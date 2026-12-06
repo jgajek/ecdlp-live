@@ -8,3 +8,4 @@ __pycache__/
 /checkpoints/
 /runs/
 /target-public-check/
+/dist/

@@ -4,6 +4,24 @@ A native Rust CPU participant for [ecdlp.live](https://ecdlp.live/how-it-works),
 
 Every solve requires an explicit `--handle`. There is no default competitor identity.
 
+## Releases
+
+Version tags such as `v0.1.0` trigger the [tagged release workflow](.github/workflows/release.yml). A tag must exactly match the package version in both `Cargo.toml` and `Cargo.lock`. Stable and prerelease tags such as `v0.2.0-rc.1` are supported; build metadata in tags is not supported.
+
+The workflow tests and builds on Linux, Windows and macOS. It packages each native host binary with the README, public beacon fixture, independent ECDSA audit and source commit information. Archive names include the tag and Rust target triple; Windows uses ZIP and the other platforms use tar.gz. A combined `SHA256SUMS` file accompanies the downloads. Extract an archive and run `./ecdlp-participant --version` (or `./ecdlp-participant.exe --version` on Windows); replace `./target/release/` in the examples below with `./` when using a release binary.
+
+Publication starts only after every platform passes. Assets are uploaded to a draft, then the complete release is published with generated notes. Prerelease tags produce GitHub prereleases. Rerunning a failed publish can finish an existing draft; an already published release is never overwritten. The workflow uses the repository's built-in `GITHUB_TOKEN`; no personal token is required. CI runs the same test and static checks on pushes to `main` and pull requests.
+
+To cut a release:
+
+1. Update `[package].version` in `Cargo.toml`, then run `cargo check` to refresh the local package entry in `Cargo.lock`.
+2. Run `python scripts/release.py check --tag vX.Y.Z` (Python 3.11+), `cargo fmt --check`, `cargo test --release --locked`, and `cargo clippy --release --locked --all-targets -- -D warnings`.
+3. Commit and push the version change to `main`, and wait for CI to pass.
+4. Create and push an annotated tag: `git tag -a vX.Y.Z -m "Release vX.Y.Z"`, then `git push origin vX.Y.Z`.
+5. Check the Tagged release workflow and the repository's [Releases](https://github.com/jgajek/ecdlp-live/releases) page. Do not move an existing release tag; use a new version for corrections.
+
+The release scripts can be tested with `python -m unittest discover -s scripts -p 'test_release.py'`. `python scripts/release.py package --tag vX.Y.Z` packages a previously built native binary locally, and `python scripts/release.py checksums dist` hashes the resulting archives. No tag is created or pushed by these helper commands.
+
 ## Supported challenges
 
 | Challenge | Backend | Checkpoints |

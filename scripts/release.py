@@ -1,0 +1,106 @@
+"""Validate release versions, package native binaries, and hash release assets."""
+import argparse
+import hashlib
+import io
+import os
+import re
+import subprocess
+import tarfile
+import tomllib
+import zipfile
+from pathlib import Path
+
+
+def check_version(root: Path, tag: str) -> str:
+    version = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
+    pattern = r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+    match = re.fullmatch(pattern, tag)
+    if not match or (match[4] and any(s.isdigit() and len(s) > 1 and s[0] == "0" for s in match[4].split("."))):
+        raise ValueError("tag must be vMAJOR.MINOR.PATCH or a SemVer prerelease such as v0.2.0-rc.1")
+    if tag != f"v{version}":
+        raise ValueError(f"tag {tag} does not match Cargo.toml version {version}")
+    packages = tomllib.loads((root / "Cargo.lock").read_text(encoding="utf-8"))["package"]
+    local = [p for p in packages if p["name"] == "ecdlp-participant" and "source" not in p]
+    if len(local) != 1 or local[0]["version"] != version:
+        raise ValueError("Cargo.lock package version does not match Cargo.toml; refresh the lockfile")
+    return version
+
+
+def archive(destination: Path, prefix: str, files: dict[str, bytes], windows: bool):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists():
+        raise ValueError(f"refusing to overwrite {destination}")
+    if windows:
+        with zipfile.ZipFile(destination, "x", compression=zipfile.ZIP_DEFLATED) as bundle:
+            for name, data in sorted(files.items()):
+                bundle.writestr(f"{prefix}/{name}", data)
+    else:
+        with tarfile.open(destination, "x:gz") as bundle:
+            for name, data in sorted(files.items()):
+                info = tarfile.TarInfo(f"{prefix}/{name}")
+                info.size = len(data)
+                info.mode = 0o755 if name == "ecdlp-participant" else 0o644
+                bundle.addfile(info, io.BytesIO(data))
+
+
+def checksums(directory: Path):
+    assets = sorted(p for p in directory.iterdir() if p.name.endswith((".zip", ".tar.gz")))
+    if not assets:
+        raise ValueError("no release archives found")
+    lines = []
+    for path in assets:
+        with path.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        lines.append(f"{digest}  {path.name}\n")
+    (directory / "SHA256SUMS").write_text("".join(lines), encoding="utf-8", newline="\n")
+
+
+def package(root: Path, tag: str, output: Path):
+    version = check_version(root, tag)
+    rust = subprocess.check_output(["rustc", "-vV"], text=True)
+    target = next(line.removeprefix("host: ") for line in rust.splitlines() if line.startswith("host: "))
+    windows = "windows" in target
+    binary_name = "ecdlp-participant.exe" if windows else "ecdlp-participant"
+    binary = root / Path(os.environ.get("CARGO_TARGET_DIR", "target")) / "release" / binary_name
+    reported = subprocess.check_output([str(binary.resolve()), "--version"], text=True).strip()
+    if reported != f"ecdlp-participant {version}":
+        raise ValueError(f"built binary version mismatch: {reported}")
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+    files = {
+        binary_name: binary.read_bytes(),
+        "README.md": (root / "README.md").read_bytes(),
+        "scripts/audit_ecdsa.py": (root / "scripts/audit_ecdsa.py").read_bytes(),
+        "fixtures/beacon-2026-12-06.json": (root / "fixtures/beacon-2026-12-06.json").read_bytes(),
+        "SOURCE.txt": f"Tag: {tag}\nCommit: {commit}\nTarget: {target}\nSource: https://github.com/jgajek/ecdlp-live/tree/{commit}\n".encode(),
+    }
+    prefix = f"ecdlp-participant-{tag}-{target}"
+    destination = output / (prefix + (".zip" if windows else ".tar.gz"))
+    archive(destination, prefix, files, windows)
+    print(destination)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name in ("check", "package"):
+        command = commands.add_parser(name)
+        command.add_argument("--tag", required=True)
+        if name == "package":
+            command.add_argument("--out", type=Path, default=Path("dist"))
+    command = commands.add_parser("checksums")
+    command.add_argument("directory", type=Path)
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    try:
+        if args.command == "check":
+            print(check_version(root, args.tag))
+        elif args.command == "package":
+            package(root, args.tag, args.out)
+        else:
+            checksums(args.directory)
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        parser.exit(1, f"Release error: {error}\n")
+
+
+if __name__ == "__main__":
+    main()
