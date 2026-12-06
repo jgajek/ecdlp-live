@@ -1,0 +1,25 @@
+[package]
+name = "ecdlp-participant"
+version = "0.1.0"
+edition = "2021"
+description = "Verified, proof-preserving CPU participant for ecdlp.live"
+publish = false
+
+[dependencies]
+ecdlp-core = { git = "https://github.com/grittygrease/ecdlp.live.git", rev = "a42866b2e0b27e3138e21fca99600efe1fdbb139" }
+bls12_381 = { version = "0.9", features = ["experimental"] }
+chrono = "0.4"
+clap = { version = "4", features = ["derive"] }
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+ureq = { version = "2", features = ["json"] }
+
+[dev-dependencies]
+num-bigint = "0.4"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

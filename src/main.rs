@@ -1,0 +1,432 @@
+mod protocol;
+mod wide;
+
+use clap::{Parser, Subcommand};
+use ecdlp_core::{
+    curves::{canonical_message, validate_handle, CurveId},
+    keygen::derive_public_key,
+    rho::solve_parallel,
+    small_curve::{get_small_curve, SmallPoint},
+    verify::{sign_with_scalar, verify_signature},
+};
+use protocol::*;
+use serde::{Deserialize, Serialize};
+use std::{
+    fs::{self, OpenOptions},
+    io::Write,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
+    time::Instant,
+};
+
+type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
+const SCHEMA: &str = "ecdlp-participant/proof/v1";
+
+#[derive(Parser)]
+#[command(version, about = "Verified CPU participation in ecdlp.live")]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Solve and save a proof locally. Does not submit.
+    Solve(SolveArgs),
+    /// Verify a saved participant proof, including its drand beacon
+    Verify { proof: PathBuf },
+    /// Verify and submit an existing proof to https://ecdlp.live
+    Submit { proof: PathBuf },
+    /// Repeated known-answer solves, with correctness checks on every trial
+    Bench {
+        #[arg(long, default_value = "ecdlp-36", value_parser = parse_curve)]
+        curve: String,
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        threads: Option<u16>,
+        #[arg(long, default_value_t = 3, value_parser = clap::value_parser!(u16).range(1..=100))]
+        trials: u16,
+        #[arg(long, value_parser = clap::value_parser!(u32).range(1..=30))]
+        dp_bits: Option<u32>,
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
+    /// Benchmark the actual 80-bit walk kernel for a bounded duration
+    Bench80 {
+        #[arg(long, default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..))]
+        seconds: u64,
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        threads: Option<u16>,
+    },
+}
+
+#[derive(clap::Args)]
+struct SolveArgs {
+    #[arg(long, default_value = "ecdlp-52", value_parser = parse_curve)]
+    curve: String,
+    /// Competitor handle (required; no default identity)
+    #[arg(long, value_parser = parse_handle)]
+    handle: String,
+    /// UTC date, defaults to today UTC
+    #[arg(long)]
+    date: Option<String>,
+    /// A complete signed drand beacon JSON for offline operation
+    #[arg(long)]
+    beacon: Option<PathBuf>,
+    #[arg(long, value_parser = clap::value_parser!(u16).range(1..=1024))]
+    threads: Option<u16>,
+    /// Use the engine's tuned defaults unless benchmarking demonstrates a benefit
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..=30))]
+    dp_bits: Option<u32>,
+    /// Never overwrites an existing proof
+    #[arg(long)]
+    out: Option<PathBuf>,
+    /// 80-bit solve budget per invocation; checkpoint survives budget expiration
+    #[arg(long, default_value_t = 86400, value_parser = clap::value_parser!(u64).range(1..))]
+    max_seconds: u64,
+    /// 80-bit distinguished-point checkpoint (saved every five minutes)
+    #[arg(long)]
+    checkpoint: Option<PathBuf>,
+}
+
+fn parse_curve(s: &str) -> std::result::Result<String, String> {
+    match s {
+        "ecdlp-36" | "ecdlp-52" | "ecdlp-64" | "ecdlp-80" | "ss-36" | "ss-52" => Ok(s.into()),
+        _ => {
+            Err("supported CPU curves: ecdlp-36, ecdlp-52, ecdlp-64, ecdlp-80, ss-36, ss-52".into())
+        }
+    }
+}
+fn parse_handle(s: &str) -> std::result::Result<String, String> {
+    if validate_handle(s) {
+        Ok(s.into())
+    } else {
+        Err("handle must be 1–15 ASCII letters, digits or underscores".into())
+    }
+}
+fn thread_count(threads: Option<u16>) -> usize {
+    threads.map(usize::from).unwrap_or_else(|| {
+        std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(1)
+    })
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Proof {
+    schema: String,
+    curve_id: String,
+    handle: String,
+    beacon: Beacon,
+    public_key_compressed: String,
+    message: String,
+    signature_hex: String,
+    compute_ms: u64,
+    total_ops: u64,
+    threads: usize,
+    engine_revision: String,
+}
+const ENGINE_REVISION: &str = "a42866b2e0b27e3138e21fca99600efe1fdbb139";
+
+fn verify(proof: &Proof) -> Result<()> {
+    if proof.schema != SCHEMA {
+        return Err("unsupported proof schema".into());
+    }
+    parse_curve(&proof.curve_id)?;
+    parse_handle(&proof.handle)?;
+    validate_daily_round(proof.beacon.round)?;
+    verify_beacon(&proof.beacon)?;
+    let randomness = randomness_bytes(&proof.beacon.randomness)?;
+    let cid = CurveId::from_str(&proof.curve_id).ok_or("unknown curve")?;
+    let pk = derive_public_key(cid, proof.beacon.round, &randomness)?;
+    if pk.compressed_hex != proof.public_key_compressed {
+        return Err("public key mismatch".into());
+    }
+    if canonical_message(cid, proof.beacon.round, &proof.handle) != proof.message {
+        return Err("canonical message mismatch".into());
+    }
+    let result = verify_signature(
+        cid,
+        proof.beacon.round,
+        &randomness,
+        &proof.handle,
+        &proof.signature_hex,
+    )?;
+    if !result.valid {
+        return Err(format!("signature verification failed: {:?}", result.error).into());
+    }
+    Ok(())
+}
+
+// create_new prevents accidental overwrite, including when two solvers finish together.
+// A failed/interrupted write can leave an incomplete file, which verify/submit rejects.
+fn save_new(path: &Path, value: &impl Serialize) -> Result<()> {
+    let bytes = serde_json::to_vec_pretty(value)?;
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
+    file.write_all(&bytes)?;
+    file.write_all(b"\n")?;
+    file.sync_all()?;
+    Ok(())
+}
+
+fn read_proof(path: &Path) -> Result<Proof> {
+    // Bound untrusted local inputs before allocating or parsing.
+    Ok(serde_json::from_str(&read_bounded(path)?)?)
+}
+
+fn solve(args: SolveArgs) -> Result<()> {
+    let SolveArgs {
+        curve,
+        handle,
+        date,
+        beacon: beacon_path,
+        threads,
+        dp_bits,
+        out,
+        max_seconds,
+        checkpoint,
+    } = args;
+    let curve = curve.as_str();
+    let round = daily_round(date.as_deref())?;
+    let beacon: Beacon = match beacon_path {
+        Some(path) => serde_json::from_str(&read_bounded(&path)?)?,
+        None => fetch_beacon(round)?,
+    };
+    if beacon.round != round {
+        return Err(format!("beacon round {} differs from requested daily round {round}; supply --date for offline historical runs", beacon.round).into());
+    }
+    validate_daily_round(round)?;
+    verify_beacon(&beacon)?;
+    let cid = CurveId::from_str(curve).ok_or("unknown curve")?;
+    let pk = derive_public_key(cid, round, &randomness_bytes(&beacon.randomness)?)?;
+    let threads = thread_count(threads);
+    let path =
+        out.unwrap_or_else(|| PathBuf::from(format!("proofs/{curve}-{round}-{handle}.json")));
+    if path.exists() {
+        return Err(format!(
+            "{} already exists; verify or submit that proof, or choose another --out",
+            path.display()
+        )
+        .into());
+    }
+    eprintln!(
+        "Verified beacon. Solving {curve}, round {round}, handle {handle}, {threads} threads."
+    );
+    let start = Instant::now();
+    let (scalar_hex, total_ops, compute_ms) = if cid == CurveId::Ecdlp80 {
+        let q = wide::Point::Affine(
+            u128::from_str_radix(&pk.x_hex, 16)?,
+            u128::from_str_radix(pk.y_hex.as_ref().ok_or("missing y")?, 16)?,
+        );
+        let checkpoint =
+            checkpoint.unwrap_or_else(|| PathBuf::from(format!("checkpoints/{curve}-{round}.bin")));
+        let stats = wide::solve(
+            q,
+            wide::Options {
+                threads,
+                dp_bits: dp_bits.unwrap_or(22),
+                seed: round,
+                seconds: max_seconds,
+                checkpoint: Some(&checkpoint),
+            },
+        )?;
+        let d = stats.scalar.ok_or_else(|| {
+            format!(
+                "solve budget expired; {} ops, {} DPs saved in {}. Run the same command to resume",
+                stats.ops,
+                stats.dps,
+                checkpoint.display()
+            )
+        })?;
+        if wide::point_mul(wide::G, d) != q {
+            return Err("80-bit recovered scalar failed d*G == Q".into());
+        }
+        (format!("{d:020x}"), stats.ops, stats.compute_ms)
+    } else {
+        if checkpoint.is_some() {
+            return Err("--checkpoint is supported only for ecdlp-80".into());
+        }
+        let sc = get_small_curve(cid).ok_or("unsupported CPU curve")?;
+        let qx = sc.decode_coord(&hex::decode(&pk.x_hex)?)?;
+        let qy = sc.decode_coord(&hex::decode(
+            pk.y_hex.as_ref().ok_or("missing y coordinate")?,
+        )?)?;
+        let last = Arc::new(AtomicU64::new(0));
+        let progress = Arc::new(move |ops: u64, dps: u64| {
+            let ms = start.elapsed().as_millis() as u64;
+            let previous = last.load(Ordering::Relaxed);
+            if ms.saturating_sub(previous) >= 1000
+                && last
+                    .compare_exchange(previous, ms, Ordering::Relaxed, Ordering::Relaxed)
+                    .is_ok()
+            {
+                eprintln!(
+                    "{:.1}s | {:.2} M ops/s | {dps} distinguished points",
+                    ms as f64 / 1000.,
+                    ops as f64 / (ms as f64 * 1000.)
+                );
+            }
+        });
+        // Round-derived seeds make single-thread replay possible without exposing scalar material.
+        let stats = solve_parallel(sc, qx, qy, threads, dp_bits, round, Some(progress));
+        if sc.scalar_mul(sc.generator(), stats.scalar) != SmallPoint::Affine(qx, qy) {
+            return Err("recovered scalar failed d*G == Q".into());
+        }
+        (
+            hex::encode(sc.encode_coord(stats.scalar)),
+            stats.total_ops,
+            start.elapsed().as_millis() as u64,
+        )
+    };
+    let signature = sign_with_scalar(cid, round, &handle, &scalar_hex)?;
+    let message = canonical_message(cid, round, &handle);
+    let proof = Proof {
+        schema: SCHEMA.into(),
+        curve_id: curve.into(),
+        handle,
+        beacon,
+        public_key_compressed: pk.compressed_hex,
+        message,
+        signature_hex: signature,
+        compute_ms,
+        total_ops,
+        threads,
+        engine_revision: if cid == CurveId::Ecdlp80 {
+            format!("{ENGINE_REVISION}+participant-wide-v1")
+        } else {
+            ENGINE_REVISION.into()
+        },
+    };
+    verify(&proof)?;
+    save_new(&path, &proof)?;
+    println!(
+        "Saved verified proof: {} ({:.3}s, {:.2} M ops/s)",
+        path.display(),
+        compute_ms as f64 / 1000.,
+        total_ops as f64 / (compute_ms as f64 / 1000.).max(1e-6) / 1e6
+    );
+    Ok(())
+}
+
+fn bench(
+    curve: &str,
+    threads: Option<u16>,
+    trials: u16,
+    dp_bits: Option<u32>,
+    seed: u64,
+) -> Result<()> {
+    let cid = CurveId::from_str(curve).ok_or("unknown curve")?;
+    let sc = get_small_curve(cid).ok_or("unsupported CPU curve")?;
+    let threads = thread_count(threads);
+    let mut reports = Vec::new();
+    for trial in 0..trials {
+        let trial_seed = seed.wrapping_add(u64::from(trial));
+        let secret = (ecdlp_core::rho::SplitMix64::new(trial_seed).next_u64() % (sc.n - 1)) + 1;
+        let SmallPoint::Affine(qx, qy) = sc.scalar_mul(sc.generator(), secret) else {
+            return Err("unexpected identity".into());
+        };
+        let start = Instant::now();
+        let stats = solve_parallel(sc, qx, qy, threads, dp_bits, trial_seed, None);
+        let seconds = start.elapsed().as_secs_f64();
+        if stats.scalar != secret
+            || sc.scalar_mul(sc.generator(), stats.scalar) != SmallPoint::Affine(qx, qy)
+        {
+            return Err("benchmark known-answer failure".into());
+        }
+        eprintln!(
+            "Trial {}/{}: {:.3}s, {:.2} M ops/s, verified",
+            trial + 1,
+            trials,
+            seconds,
+            stats.total_ops as f64 / seconds / 1e6
+        );
+        reports.push(serde_json::json!({"seed":trial_seed,"seconds":seconds,"ops":stats.total_ops,"ops_per_second":stats.total_ops as f64 / seconds,"distinguished_points":stats.total_dps}));
+    }
+    println!(
+        "{}",
+        serde_json::to_string_pretty(
+            &serde_json::json!({"curve":curve,"threads":threads,"dp_bits":dp_bits,"engine_revision":ENGINE_REVISION,"trials":reports,"verified":true,"arch":std::env::consts::ARCH,"os":std::env::consts::OS})
+        )?
+    );
+    Ok(())
+}
+
+fn submit(proof: &Proof) -> Result<()> {
+    verify(proof)?;
+    if proof.beacon.round > daily_round(None)? {
+        return Err("cannot submit a future daily round".into());
+    }
+    let payload = serde_json::json!({"curve_id":proof.curve_id,"round":proof.beacon.round,
+        "handle":proof.handle,"signature_hex":proof.signature_hex,"compute_ms":proof.compute_ms,
+        "client_meta":format!("ecdlp-participant/{} ({} threads)", env!("CARGO_PKG_VERSION"),proof.threads)});
+    // Never re-sign on retry: the same saved proof is safe to send again after an ambiguous network error.
+    let response = http_agent()
+        .post("https://ecdlp.live/api/submissions")
+        .send_json(payload);
+    match response {
+        Ok(resp) if (200..300).contains(&resp.status()) => println!("Accepted: {}", read_response(resp)?),
+        Ok(resp) => return Err(format!("unexpected HTTP {}: {}", resp.status(), read_response(resp)?).into()),
+        Err(ureq::Error::Status(code, resp)) => return Err(format!("HTTP {code}: {}. Proof remains saved; 409 may mean this handle or nonce was already recorded.", read_response(resp)?).into()),
+        Err(err) => return Err(format!("Submission outcome unknown: {err}. Proof remains saved. Check the leaderboard before retrying this same file.").into()),
+    }
+    Ok(())
+}
+
+fn run() -> Result<()> {
+    match Cli::parse().command {
+        Command::Solve(args) => solve(args),
+        Command::Verify { proof } => {
+            verify(&read_proof(&proof)?)?;
+            println!("Valid: daily beacon, derived public key, handle-bound signature.");
+            Ok(())
+        }
+        Command::Submit { proof } => submit(&read_proof(&proof)?),
+        Command::Bench {
+            curve,
+            threads,
+            trials,
+            dp_bits,
+            seed,
+        } => bench(&curve, threads, trials, dp_bits, seed),
+        Command::Bench80 { seconds, threads } => {
+            let q = wide::point_mul(wide::G, 0x123456789abcdef01234);
+            let threads = thread_count(threads);
+            let start = Instant::now();
+            let stats = wide::solve(
+                q,
+                wide::Options {
+                    threads,
+                    dp_bits: 22,
+                    seed: 42,
+                    seconds,
+                    checkpoint: None,
+                },
+            )?;
+            if let Some(d) = stats.scalar {
+                if wide::point_mul(wide::G, d) != q {
+                    return Err("80-bit benchmark failure".into());
+                }
+            }
+            println!(
+                "{}",
+                serde_json::json!({"curve":"ecdlp-80","threads":threads,"seconds":start.elapsed().as_secs_f64(),"ops":stats.ops,"ops_per_second":stats.ops as f64/start.elapsed().as_secs_f64(),"dps":stats.dps,"kernel_only":true})
+            );
+            Ok(())
+        }
+    }
+}
+fn main() {
+    if let Err(err) = run() {
+        eprintln!("Error: {err}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests;

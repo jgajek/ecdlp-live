@@ -1,0 +1,25 @@
+{
+  "curve": "ecdlp-80",
+  "round": 34570612,
+  "public_key_compressed": "02e68f86163ce53be70ee5",
+  "participant_tests_passed": 10,
+  "clippy_warnings": 0,
+  "arithmetic_reference": "num-bigint and upstream BigWeierstrassCurve",
+  "checkpoint_resume_smoke_test": "passed; 325042176 -> 640532480 cumulative ops; 84 -> 150 DPs",
+  "live_target_match": true,
+  "benchmark": {
+    "curve": "ecdlp-80",
+    "dps": 1015,
+    "kernel_only": true,
+    "ops": 4239237120,
+    "ops_per_second": 140668498.15500638,
+    "seconds": 30.1363603,
+    "threads": 22
+  },
+  "expected_hours_at_benchmark_rate": 2.7301,
+  "expected_time_caveat": "random-walk estimate, no completion guarantee; throughput can decline under sustained load",
+  "run_limit_seconds": 86400,
+  "checkpoint_interval_seconds": 300,
+  "proof_saved_on_success": true,
+  "automatic_submission": false
+}

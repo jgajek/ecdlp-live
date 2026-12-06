@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-06",
+  "cpu": "Intel Core Ultra 7 155H",
+  "physical_cores": 16,
+  "logical_processors": 22,
+  "rust": "1.98.1 x86_64-pc-windows-msvc",
+  "engine_revision": "a42866b2e0b27e3138e21fca99600efe1fdbb139",
+  "benchmarks": [
+    {
+      "threads": 1,
+      "trials": 3,
+      "median_million_ops_per_second": 32.59
+    },
+    {
+      "threads": 4,
+      "trials": 3,
+      "median_million_ops_per_second": 118.66
+    },
+    {
+      "threads": 8,
+      "trials": 3,
+      "median_million_ops_per_second": 180.73
+    },
+    {
+      "threads": 16,
+      "trials": 3,
+      "median_million_ops_per_second": 266.62
+    },
+    {
+      "threads": 22,
+      "trials": 5,
+      "median_million_ops_per_second": 274.56
+    }
+  ],
+  "live_solves": [
+    {
+      "curve": "ecdlp-36",
+      "round": 34570612,
+      "compute_ms": 13,
+      "ops": 311296,
+      "threads": 22
+    },
+    {
+      "curve": "ecdlp-52",
+      "round": 34570612,
+      "compute_ms": 65,
+      "ops": 14753792,
+      "threads": 16
+    },
+    {
+      "curve": "ecdlp-64",
+      "round": 34570612,
+      "compute_ms": 19619,
+      "ops": 5921390592,
+      "threads": 16
+    },
+    {
+      "curve": "ss-36",
+      "round": 34570612,
+      "compute_ms": 12,
+      "ops": 286720,
+      "threads": 16
+    },
+    {
+      "curve": "ss-52",
+      "round": 34570612,
+      "compute_ms": 148,
+      "ops": 37175296,
+      "threads": 16
+    }
+  ],
+  "checks": {
+    "upstream_tests_passed": 19,
+    "participant_tests_passed": 6,
+    "clippy_warnings": 0,
+    "independent_ecdsa_passed": 5,
+    "live_stateless_verifier_passed": 5,
+    "leaderboard_submissions": 0
+  }
+}

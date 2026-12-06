@@ -1,0 +1,192 @@
+// Beacon verification adapted from grittygrease/ecdlp.live, revision
+// a42866b2e0b27e3138e21fca99600efe1fdbb139, crates/ecdlp-solver/src/main.rs.
+use crate::Result;
+use bls12_381::hash_to_curve::{ExpandMsgXmd, HashToCurve};
+use bls12_381::{G1Affine, G1Projective, G2Affine};
+use chrono::{NaiveDate, Utc};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{io::Read, path::Path, time::Duration};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Beacon {
+    pub round: u64,
+    pub randomness: String,
+    pub signature: String,
+}
+
+pub fn randomness_bytes(s: &str) -> Result<[u8; 32]> {
+    Ok(parse_32_bytes("randomness", s)?)
+}
+pub fn verify_beacon(b: &Beacon) -> Result<()> {
+    Ok(verify_drand_quicknet_beacon(
+        b.round,
+        &b.randomness,
+        &b.signature,
+    )?)
+}
+
+pub fn daily_round(date: Option<&str>) -> Result<u64> {
+    let date = match date {
+        Some(s) => NaiveDate::parse_from_str(s, "%Y-%m-%d")?,
+        None => Utc::now().date_naive(),
+    };
+    let midnight = date
+        .and_hms_opt(0, 0, 0)
+        .ok_or("invalid date")?
+        .and_utc()
+        .timestamp();
+    let diff = midnight - DRAND_GENESIS_TIME;
+    if diff < 0 {
+        return Err("date predates quicknet genesis".into());
+    }
+    Ok(((diff + DRAND_PERIOD - 1) / DRAND_PERIOD + 1) as u64)
+}
+
+pub fn validate_daily_round(round: u64) -> Result<()> {
+    let offset = i64::try_from(round.checked_sub(1).ok_or("round must be positive")?)?
+        .checked_mul(DRAND_PERIOD)
+        .ok_or("round overflow")?;
+    let timestamp = DRAND_GENESIS_TIME
+        .checked_add(offset)
+        .ok_or("round overflow")?;
+    let date = chrono::DateTime::from_timestamp(timestamp, 0)
+        .ok_or("round out of date range")?
+        .date_naive();
+    if daily_round(Some(&date.to_string()))? != round {
+        return Err("round is not a daily 00:00 UTC anchor".into());
+    }
+    Ok(())
+}
+
+pub fn http_agent() -> ureq::Agent {
+    ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(30))
+        .timeout_connect(Duration::from_secs(10))
+        .timeout_read(Duration::from_secs(15))
+        .timeout_write(Duration::from_secs(15))
+        .redirects(0)
+        .user_agent(concat!("ecdlp-participant/", env!("CARGO_PKG_VERSION")))
+        .build()
+}
+const MAX_JSON: u64 = 65536;
+fn read_limited(reader: impl Read) -> Result<String> {
+    let mut bytes = Vec::new();
+    reader.take(MAX_JSON + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_JSON {
+        return Err("JSON exceeds 64 KiB".into());
+    }
+    Ok(String::from_utf8(bytes)?)
+}
+pub fn read_bounded(path: &Path) -> Result<String> {
+    read_limited(std::fs::File::open(path)?)
+}
+pub fn read_response(resp: ureq::Response) -> Result<String> {
+    read_limited(resp.into_reader())
+}
+
+pub fn fetch_beacon(round: u64) -> Result<Beacon> {
+    let agent = http_agent();
+    let mut failures = Vec::new();
+    for host in ["api.drand.sh", "drand.cloudflare.com"] {
+        let attempt = || -> Result<Beacon> {
+            let url = format!("https://{host}/{DRAND_CHAIN_HASH}/public/{round}");
+            let resp = agent.get(&url).call()?;
+            if resp.status() != 200 {
+                return Err(format!("unexpected HTTP {}", resp.status()).into());
+            }
+            let beacon: Beacon = serde_json::from_str(&read_response(resp)?)?;
+            if beacon.round != round {
+                return Err("server returned wrong round".into());
+            }
+            verify_beacon(&beacon)?;
+            Ok(beacon)
+        };
+        match attempt() {
+            Ok(beacon) => return Ok(beacon),
+            Err(e) => failures.push(format!("{host}: {e}")),
+        }
+    }
+    Err(format!("failed to obtain verified beacon: {}", failures.join("; ")).into())
+}
+const DRAND_CHAIN_HASH: &str = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971";
+const DRAND_QUICKNET_PUBKEY_HEX: &str = "83cf0f2896adee7eb8b5f01fcad3912212c437e0073e911fb90022d3e760183c8c4b450b6a0a6c3ac6a5776a2d1064510d1fec758c921cc22b0e17e63aaf4bcb5ed66304de9cf809bd274ca73bab4af5a6e9c76a4bc09e76eae8991ef5ece45a";
+const DRAND_QUICKNET_DST: &[u8] = b"BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_";
+const DRAND_GENESIS_TIME: i64 = 1692803367;
+const DRAND_PERIOD: i64 = 3;
+
+fn strip_hex_prefix(s: &str) -> String {
+    s.trim()
+        .trim_start_matches("0x")
+        .trim_start_matches("0X")
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .collect::<String>()
+        .to_lowercase()
+}
+
+fn parse_32_bytes(label: &str, hex_str: &str) -> Result<[u8; 32], String> {
+    let cleaned = strip_hex_prefix(hex_str);
+    let raw = hex::decode(&cleaned).map_err(|e| format!("invalid {} hex: {}", label, e))?;
+    raw.try_into()
+        .map_err(|_| format!("{} must be exactly 32 bytes (64 hex chars)", label))
+}
+
+/// Cryptographically verify a League of Entropy `drand quicknet` (`bls-unchained-g1-rfc9380`) beacon
+/// using pure-Rust BLS12-381 pairing + RFC 9380 SHA-256 hash-to-G1 against the pinned G2 public key.
+pub fn verify_drand_quicknet_beacon(
+    round: u64,
+    randomness_hex: &str,
+    signature_hex: &str,
+) -> Result<(), String> {
+    let rand_bytes = parse_32_bytes("beacon randomness", randomness_hex)?;
+    let sig_clean = strip_hex_prefix(signature_hex);
+    let sig_raw =
+        hex::decode(&sig_clean).map_err(|e| format!("invalid beacon signature hex: {}", e))?;
+    let sig_arr: [u8; 48] = sig_raw.try_into().map_err(|_| {
+        "beacon BLS12-381 G1 signature must be exactly 48 bytes (96 hex chars)".to_string()
+    })?;
+
+    // 1. randomness == SHA-256(signature)
+    let computed_rand: [u8; 32] = Sha256::digest(sig_arr).into();
+    if computed_rand != rand_bytes {
+        return Err("drand randomness does not match SHA-256(beacon signature)".to_string());
+    }
+
+    // 2. Decompress G1 signature (enforces curve equation + prime-order subgroup check)
+    let sig_opt = G1Affine::from_compressed(&sig_arr);
+    if !bool::from(sig_opt.is_some()) {
+        return Err("beacon signature is not a valid compressed BLS12-381 G1 point".to_string());
+    }
+    let sig_g1 = sig_opt.unwrap();
+    if bool::from(sig_g1.is_identity()) {
+        return Err("beacon signature must not be the G1 identity point".to_string());
+    }
+
+    // 3. Decompress pinned quicknet G2 group public key
+    let pk_raw = hex::decode(DRAND_QUICKNET_PUBKEY_HEX)
+        .map_err(|e| format!("internal pinned G2 pubkey decode error: {}", e))?;
+    let pk_arr: [u8; 96] = pk_raw
+        .try_into()
+        .map_err(|_| "internal pinned G2 pubkey length error".to_string())?;
+    let pk_g2 = G2Affine::from_compressed(&pk_arr).unwrap();
+
+    // 4. Hash message = SHA-256(be_u64(round)) to G1 via RFC 9380 SSWU_RO_NUL
+    let msg_digest: [u8; 32] = Sha256::digest(round.to_be_bytes()).into();
+    let hm_proj = <G1Projective as HashToCurve<ExpandMsgXmd<Sha256>>>::hash_to_curve(
+        [msg_digest.as_slice()],
+        DRAND_QUICKNET_DST,
+    );
+    let hm_g1 = G1Affine::from(hm_proj);
+
+    // 5. Verify e(sig, G2) == e(H(m), PK)
+    let lhs = bls12_381::pairing(&sig_g1, &G2Affine::generator());
+    let rhs = bls12_381::pairing(&hm_g1, &pk_g2);
+    if lhs != rhs {
+        return Err(format!(
+            "BLS12-381 pairing verification FAILED for drand quicknet round {}",
+            round
+        ));
+    }
+    Ok(())
+}

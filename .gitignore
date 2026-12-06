@@ -1,0 +1,10 @@
+/target/
+/upstream/
+/how-it-works.html
+/proofs/
+/benchmarks/
+*.tmp
+__pycache__/
+/checkpoints/
+/runs/
+/target-public-check/
