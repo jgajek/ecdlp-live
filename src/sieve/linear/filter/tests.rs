@@ -12,7 +12,14 @@ fn system(columns: usize, rows: Vec<Vec<(usize, i64)>>, rhs: Option<Vec<String>>
         schema: crate::sieve::SYSTEM.into(),
         curve: "ss-128".into(),
         columns,
-        rows,
+        rows: rows
+            .into_iter()
+            .map(|row| {
+                row.into_iter()
+                    .map(|(i, c)| (i, crate::sieve::Coefficient::Signed(c)))
+                    .collect()
+            })
+            .collect(),
         rhs,
     }
 }
@@ -53,7 +60,8 @@ fn dense(input: &System, p: &BigUint) -> Vec<Vec<BigUint>> {
         .iter()
         .map(|row| {
             let mut out = vec![BigUint::zero(); input.columns];
-            for &(c, a) in row {
+            for (c, a) in row {
+                let (c, a) = (*c, a.signed());
                 let value = BigUint::from(a.unsigned_abs()) % p;
                 out[c] = if a < 0 {
                     (&out[c] + p - value) % p

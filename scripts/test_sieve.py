@@ -16,6 +16,7 @@ from audit_schirokauer import audit as audit_schirokauer
 from audit_cofactor import audit as audit_cofactor
 from audit_relations import audit as audit_relations, frames as relation_frames
 from audit_units import audit as audit_units
+from audit_log_system import audit as audit_log_system
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -108,6 +109,74 @@ class SieveTests(unittest.TestCase):
             out = self.root / f"{curve}-projected.json"
             self.call("sieve", "project-maps", "--unit-maps", path, "--coefficients=2,3", "--out", out)
             self.assertTrue(audit_units(json.loads(out.read_text(encoding="utf-8")))["valid"])
+
+    def test_modular_coefficients_rectangular_solve_and_strict_legacy_schema(self):
+        a, b = ORDER-2, ORDER//2+123
+        known = [ORDER-7, ORDER//3+1]
+        values = [[a, 1], [1, b], [a+1, b+1]]
+        system = dict(schema="ecdlp-participant/sieve-linear-system/v2", curve="ss-128", columns=2,
+                      rows=[[[i, format(c, "x")] for i, c in enumerate(row)] for row in values],
+                      rhs=[format(sum(x*y for x, y in zip(row, known)) % ORDER, "x") for row in values])
+        for filtered in (False, True):
+            self.system.write_text(json.dumps(system), encoding="utf-8")
+            self.certificate = self.root / f"wide-{filtered}.json"
+            self.linear("solve", *( ["--filter"] if filtered else []))
+            self.assertEqual(self.independent(system), known)
+            self.call("sieve", "verify-linear", "--system", self.system, "--certificate", self.certificate)
+        self.certificate = self.root / "invalid-wide.json"
+        for invalid in ("00", "0x1", "ABC", "-1", format(ORDER, "x")):
+            changed = json.loads(json.dumps(system))
+            changed["rows"][0][0][1] = invalid
+            self.system.write_text(json.dumps(changed), encoding="utf-8")
+            self.linear(ok=False)
+            self.assertFalse(self.certificate.exists())
+        system["schema"] = "ecdlp-participant/sieve-linear-system/v1"
+        self.system.write_text(json.dumps(system), encoding="utf-8")
+        self.linear(ok=False)
+
+    def test_logarithm_bundle_rebuilds_real_relations_and_has_an_exact_affine_model(self):
+        base = self.relation_base()
+        relations = self.root / "relations"
+        self.collect(relations, "--factor-base", base, "--radius", "32", "--b-max", "32")
+        directory = self.root / "logarithms"
+        unit_maps = ROOT / "fixtures/sieve-unit-maps-ss-36.json"
+        result = self.call("sieve", "build-log-system", "--relations", relations, "--unit-maps", unit_maps, "--directory", directory)
+        status = json.loads(result.stdout)
+        self.assertGreater(status["equations"], 0)
+        self.assertGreater(status["duplicate_rows"], 0)
+        self.assertFalse(status["full_field_logs_certified"])
+        self.assertTrue(audit_log_system(directory)["valid"])
+        self.call("sieve", "verify-log-system", directory)
+        self.call("sieve", "build-log-system", "--relations", relations, "--unit-maps", unit_maps, "--directory", directory, ok=False)
+        wrong = self.root / "wrong-units"
+        self.call("sieve", "build-log-system", "--relations", relations, "--unit-maps", ROOT / "fixtures/sieve-unit-maps-ss-52.json",
+                  "--directory", wrong, ok=False)
+        self.assertFalse(wrong.exists())
+        self.call("sieve", "linear", "--system", directory / "system.json", "--mode", "solve", "--filter", "--out", self.certificate)
+        self.call("sieve", "verify-linear", "--system", directory / "system.json", "--certificate", self.certificate)
+        system = json.loads((directory / "system.json").read_text(encoding="utf-8"))
+        vector = [int(x, 16) for x in json.loads(self.certificate.read_text(encoding="utf-8"))["vector"]]
+        ell = int(json.loads(unit_maps.read_text(encoding="utf-8"))["polynomial"]["subgroup_order"], 16)
+        self.assertEqual([sum(int(c, 16)*vector[i] for i, c in row) % ell for row in system["rows"]], [int(x, 16) for x in system["rhs"]])
+        # A valid affine model is explicitly not a rank certificate or recovered field logarithms.
+        system_path = directory / "system.json"
+        original = system_path.read_bytes()
+        system["rhs"][0] = format((int(system["rhs"][0],16)+1) % ell, "x")
+        system_path.write_text(json.dumps(system), encoding="utf-8")
+        self.call("sieve", "verify-log-system", directory, ok=False)
+        with self.assertRaises(ValueError):
+            audit_log_system(directory)
+        system_path.write_bytes(original)
+        relocated = self.root / "relocated-logarithms"
+        directory.rename(relocated)
+        self.call("sieve", "verify-log-system", relocated)
+        self.assertTrue(audit_log_system(relocated)["valid"])
+
+    def test_previous_native_integer_linear_certificate_keeps_its_original_digest(self):
+        self.system.write_bytes((ROOT / "fixtures/sieve-linear-ss128.json").read_bytes())
+        self.certificate.write_bytes((ROOT / "fixtures/sieve-linear-ss128-legacy-certificate.json").read_bytes())
+        self.call("sieve", "verify-linear", "--system", self.system, "--certificate", self.certificate)
+        self.assertEqual(self.independent(json.loads(self.system.read_text(encoding="utf-8"))), [2,3,5,7])
 
     def relation_base(self):
         polynomial, base = self.root / "polynomial.json", self.root / "base.json"
@@ -345,7 +414,7 @@ class SieveTests(unittest.TestCase):
             rhs = [0]*len(system["rows"])
         else:
             rhs = [int(s, 16) for s in system["rhs"]]
-        self.assertEqual([sum(vector[j]*c for j, c in row) % ORDER for row in system["rows"]], rhs)
+        self.assertEqual([sum(vector[j]*(int(c,16) if isinstance(c,str) else c) for j, c in row) % ORDER for row in system["rows"]], rhs)
         return vector
 
     def test_fixture_certificate_tampering_and_immutable_output(self):
@@ -470,7 +539,7 @@ class SieveTests(unittest.TestCase):
         result = self.linear("solve", "--filter")
         self.independent(system)
         stats = self.filter_stats(result)
-        self.assertFalse(stats["used"])
+        self.assertTrue(stats["used"])
         self.assertEqual((stats["core_rows"], stats["core_columns"]), (3, 2))
         self.certificate = self.root / "contradiction.json"
         self.save(2, [[(0, 1), (1, 2)], [(0, 2), (1, 4)]], ["5", "b"])

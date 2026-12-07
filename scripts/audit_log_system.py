@@ -1,0 +1,149 @@
+"""Independently rebuild Frobenius-reduced NFS logarithm equations.
+
+Valid equations are not a full-rank certificate or recovered field logarithms.
+"""
+import hashlib
+import json
+from pathlib import Path
+import sys
+from audit_polynomial import require
+from audit_relations import prepare as prepare_relations, audit_row, canonical_manifest, ordered
+from audit_units import prepare as prepare_units
+from audit_schirokauer import full_map
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, separators=(",", ":")).encode()).hexdigest()
+
+
+def generator(polynomial, ell):
+    p = int(polynomial["characteristic"], 16)
+    alpha = list(map(lambda s: int(s, 16), polynomial["root_in_pairing_field"]))
+    g = list(map(int, polynomial["g"]))
+    require(p % 8 == 3 and p+1 == 4*ell and g[0] == -g[2], "unsupported normalization parameters")
+    def multiply(x, y):
+        return [(x[0]*y[0]-x[1]*y[1]) % p, (x[0]*y[1]+x[1]*y[0]) % p]
+    def power(x, n):
+        out = [1, 0]
+        while n:
+            if n & 1:
+                out = multiply(out, x)
+            x = multiply(x, x)
+            n >>= 1
+        return out
+    cube = power(alpha, 3)
+    conjugate = [(-g[1]*pow(g[2], -1, p)-alpha[0]) % p, -alpha[1] % p]
+    require(power(alpha, 4) == [p-1, 0] and cube == power(alpha, p) == conjugate, "incorrect Frobenius embeddings")
+    epsilon = [(1+alpha[0]-cube[0]) % p, (alpha[1]-cube[1]) % p]
+    require(power(epsilon, p+1) == [p-1, 0], "wrong relative unit norm")
+    value = power(epsilon, 8)
+    require(value != [1, 0] and power(value, ell) == [1, 0], "wrong field-logarithm generator")
+    return list(map(lambda n: format(n, "x"), value))
+
+
+def orbit(side, prime, root):
+    require(prime > 2 and 0 < root < prime, "incorrect ordinary ideal")
+    other = pow(root, 3, prime) if side == 0 else -pow(root, -1, prime) % prime
+    require(other != root, "unexpected fixed ordinary ideal")
+    return (side, prime, min(root, other)), (1 if root < other else -1)
+
+
+def audit(directory):
+    directory = Path(directory)
+    def read(name):
+        with (directory / name).open("rb") as stream:
+            raw = stream.read(64*1024*1024+1)
+        require(len(raw) <= 64*1024*1024, "logarithm artifact exceeds 64 MiB")
+        return json.loads(raw)
+    source, system, meta = read("source.json"), read("system.json"), read("log-context.json")
+    ordered(source, ("manifest", "rows"))
+    ordered(meta, ("schema", "method", "source_sha256", "system_sha256", "unit_maps", "field_generator", "columns",
+                   "source_rows", "zero_rows", "duplicate_rows", "full_field_logs_certified"))
+    require(meta["schema"] == "ecdlp-participant/sieve-log-system/v1" and meta["method"] == "phi8-frobenius-anti-log/v1",
+            "unsupported log-system method")
+    require(meta["full_field_logs_certified"] is False, "unproved field logarithm claim")
+    relation_plan = prepare_relations(source["manifest"])
+    ell, polynomials, degrees, _ = prepare_units(meta["unit_maps"])
+    require(meta["unit_maps"]["complete"], "missing unit-map rank witness")
+    require(meta["unit_maps"]["polynomial_sha256"] == source["manifest"]["factor_base"]["polynomial_sha256"], "different polynomial identities")
+    require(isinstance(source["rows"], list) and 0 < len(source["rows"]) <= 100000, "wrong snapshot dimensions")
+    require(sum(len(side) for r in source["rows"] for side in r["powers"])+2*len(source["rows"]) <= 1000000,
+            "snapshot exceeds term limit")
+    previous, canonical_rows, names = -1, [], set()
+    for row in source["rows"]:
+        index = audit_row(row, relation_plan)
+        require(index > previous, "unordered or repeated source rows")
+        previous = index
+        canonical = ordered(row, ("index", "a", "b", "forms", "powers", "quartic_two_exponent", "quadratic_denominator_exponent", "full_maps"))
+        canonical["powers"] = [[ordered(p, ("prime", "root", "exponent")) for p in side] for side in row["powers"]]
+        canonical_rows.append(canonical)
+        for side, powers in enumerate(row["powers"]):
+            for p in powers:
+                names.add(orbit(side, p["prime"], p["root"])[0])
+    canonical_source = dict(manifest=json.loads(canonical_manifest(source["manifest"])), rows=canonical_rows)
+    require(meta["source_sha256"] == digest(canonical_source), "source identity mismatch")
+    names = sorted(names)
+    columns = [dict(kind="ideal", side=s, prime=p, root=r) for s, p, r in names]+[dict(kind="quadratic-unit")]
+    require(isinstance(meta["columns"], list), "invalid column list")
+    for column in meta["columns"]:
+        require(isinstance(column, dict), "invalid column record")
+        if column.get("kind") == "ideal":
+            ordered(column, ("kind", "side", "prime", "root"))
+            require(all(type(column[k]) is int for k in ("side", "prime", "root")), "invalid ideal column types")
+        else:
+            require(column == dict(kind="quadratic-unit"), "unknown logarithm column")
+    require(meta["columns"] == columns and len(columns) <= 100000, "wrong ideal orbit columns")
+    indices = {name: i for i, name in enumerate(names)}
+    unit_column = len(names)
+    unit_f = list(map(lambda s: int(s, 16), meta["unit_maps"]["quartic"]["full_vector"]))
+    unit_g = list(map(lambda s: int(s, 16), meta["unit_maps"]["quadratic"]["full_vector"]))
+    inverse_f, inverse_g = pow((unit_f[1]-unit_f[3]) % ell, -1, ell), pow(unit_g[1], -1, ell)
+    alpha = full_map([0, 1], polynomials[1], ell, ell**degrees[1]-1)[1]*inverse_g % ell
+    alpha_half, eighth = alpha*pow(2, -1, ell) % ell, pow(8, -1, ell)
+    rows, right, seen, zero, duplicates = [], [], set(), 0, 0
+    for row in source["rows"]:
+        values = {}
+        for side, powers in enumerate(row["powers"]):
+            for power in powers:
+                column, sign = orbit(side, power["prime"], power["root"])
+                i = indices[column]
+                values[i] = (values.get(i, 0)+(1 if side == 0 else -1)*sign*power["exponent"]) % ell
+        vectors = [[int(s, 16) for s in side] for side in row["full_maps"]]
+        first = (vectors[0][1]-vectors[0][3])*inverse_f % ell
+        second = vectors[1][1]*inverse_g % ell
+        values[unit_column] = (alpha_half-second) % ell
+        values = {i: v for i, v in values.items() if v}
+        b = -first*eighth % ell
+        if not values:
+            require(b == 0, "contradictory zero equation")
+            zero += 1
+            continue
+        pivot = min(values)
+        scale = pow(values[pivot], -1, ell)
+        equation = [[i, format(values[i]*scale % ell, "x")] for i in sorted(values)]
+        b = format(b*scale % ell, "x")
+        key = (tuple((i, c) for i, c in equation), b)
+        if key in seen:
+            duplicates += 1
+            continue
+        seen.add(key)
+        rows.append(equation)
+        right.append(b)
+    expected = dict(schema="ecdlp-participant/sieve-linear-system/v2", curve=meta["unit_maps"]["polynomial"]["curve"],
+                    columns=len(columns), rows=rows, rhs=right)
+    ordered(system, ("schema", "curve", "columns", "rows", "rhs"))
+    require(type(system["columns"]) is int and isinstance(system["rows"], list), "invalid system dimensions")
+    require(all(type(i) is int and isinstance(c, str) for row in system["rows"] for i, c in row), "invalid modular entry types")
+    require(system == expected and meta["system_sha256"] == digest(expected), "incorrect logarithm equations")
+    require(meta["field_generator"] == generator(meta["unit_maps"]["polynomial"], ell), "wrong generator or scale")
+    require(all(type(meta[k]) is int for k in ("source_rows", "zero_rows", "duplicate_rows")), "invalid statistics type")
+    require((meta["source_rows"], meta["zero_rows"], meta["duplicate_rows"]) == (len(source["rows"]), zero, duplicates), "incorrect row accounting")
+    return dict(valid=True, curve=expected["curve"], equations=len(rows), columns=len(columns), duplicate_rows=duplicates,
+                full_field_logs_certified=False, complete_nfs=False)
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(audit(sys.argv[1]), indent=2))
+    except (ValueError, TypeError, OSError, IndexError, KeyError) as error:
+        sys.exit(f"Invalid logarithm system: {error}")

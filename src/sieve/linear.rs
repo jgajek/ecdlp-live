@@ -73,13 +73,8 @@ impl<const L: usize> Matrix<L> {
                     if i % 4096 == 0 {
                         control.check()?;
                     }
-                    let coefficient = row[i].1;
-                    let scalar = f.encode(&(BigUint::from(coefficient.unsigned_abs()) % modulus));
-                    value = if coefficient < 0 {
-                        f.sub(value, scalar)
-                    } else {
-                        f.add(value, scalar)
-                    };
+                    let scalar = f.encode(&row[i].1.residue(modulus)?);
+                    value = f.add(value, scalar);
                     i += 1;
                 }
                 if value != Uint::ZERO {
@@ -321,18 +316,9 @@ fn execute<const L: usize>(
         .transpose()?;
 
     if !filtered {
-        return search(&matrix, rhs, modulus, mode, attempts, seed, control);
+        return solve_core(&matrix, rhs, modulus, mode, attempts, seed, control);
     }
-    let mut reduced = filter::reduce(&matrix, rhs.as_deref(), control)?;
-    // A consistent singular square input may leave a rectangular core. The
-    // existing inhomogeneous search accepts square operators, so retain its
-    // original behavior rather than discard constraints or assume full rank.
-    if mode == Mode::Solve && reduced.matrix.rows() != reduced.matrix.columns {
-        reduced.stats.used = false;
-        eprintln!("Sparse filter: {}", serde_json::to_string(&reduced.stats)?);
-        drop(reduced);
-        return search(&matrix, rhs, modulus, mode, attempts, seed, control);
-    }
+    let reduced = filter::reduce(&matrix, rhs.as_deref(), control)?;
     eprintln!("Sparse filter: {}", serde_json::to_string(&reduced.stats)?);
     let free = if mode == Mode::Kernel {
         reduced.free_column()
@@ -347,7 +333,7 @@ fn execute<const L: usize>(
         }
         (vec![Uint::ZERO; reduced.matrix.columns], 0)
     } else {
-        let answer = search(
+        let answer = solve_core(
             &reduced.matrix,
             reduced.rhs.clone(),
             modulus,
@@ -378,7 +364,7 @@ fn execute<const L: usize>(
         attempts: passes,
     })
 }
-fn search<const L: usize>(
+fn solve_core<const L: usize>(
     matrix: &Matrix<L>,
     rhs: Option<Vec<Uint<L>>>,
     modulus: &BigUint,
@@ -387,9 +373,98 @@ fn search<const L: usize>(
     seed: u64,
     control: &mut Control,
 ) -> Result<Answer> {
+    if mode != Mode::Solve || matrix.rows() == matrix.columns {
+        return search(
+            matrix,
+            rhs,
+            modulus,
+            mode,
+            control,
+            SearchPlan {
+                attempts,
+                seed,
+                required_nonzero: None,
+            },
+        );
+    }
+    let rhs = rhs.ok_or("affine solve requires a right-hand side")?;
+    if rhs.len() != matrix.rows() {
+        return Err("affine right-hand side dimension mismatch".into());
+    }
+    if rhs.iter().all(|&x| x == Uint::ZERO) {
+        return Ok(Answer {
+            vector: vec![BigUint::zero(); matrix.columns],
+            attempts: 0,
+        });
+    }
+    // [A|-b] (y,t)=0 only represents an affine solution when t is nonzero.
+    // A null vector with t=0 is never accepted as a solution of A*x=b.
+    let mut augmented = Matrix {
+        f: matrix.f,
+        columns: matrix.columns + 1,
+        offsets: vec![0],
+        indices: Vec::with_capacity(matrix.indices.len() + matrix.rows()),
+        values: Vec::with_capacity(matrix.values.len() + matrix.rows()),
+    };
+    for (row, &b) in rhs.iter().enumerate() {
+        control.check()?;
+        let range = matrix.offsets[row]..matrix.offsets[row + 1];
+        augmented
+            .indices
+            .extend_from_slice(&matrix.indices[range.clone()]);
+        augmented.values.extend_from_slice(&matrix.values[range]);
+        if b != Uint::ZERO {
+            augmented.indices.push(matrix.columns);
+            augmented.values.push(matrix.f.neg(b));
+        }
+        augmented.offsets.push(augmented.indices.len());
+    }
+    let answer = search(
+        &augmented,
+        None,
+        modulus,
+        Mode::Kernel,
+        control,
+        SearchPlan {
+            attempts,
+            seed,
+            required_nonzero: Some(matrix.columns),
+        },
+    )?;
+    let scale = matrix
+        .f
+        .inverse(matrix.f.encode(&answer.vector[matrix.columns]))
+        .ok_or("zero affine homogenizing coordinate")?;
+    let vector: Vec<_> = answer.vector[..matrix.columns]
+        .iter()
+        .map(|x| matrix.f.mul(matrix.f.encode(x), scale))
+        .collect();
+    let mut residual = vec![Uint::ZERO; matrix.rows()];
+    matrix.apply(&vector, &mut residual, false, control)?;
+    if residual != rhs {
+        return Err("rectangular affine reconstruction failed the original residual".into());
+    }
+    Ok(Answer {
+        vector: vector.into_iter().map(|x| matrix.f.decode(x)).collect(),
+        attempts: answer.attempts,
+    })
+}
+struct SearchPlan {
+    attempts: u32,
+    seed: u64,
+    required_nonzero: Option<usize>,
+}
+fn search<const L: usize>(
+    matrix: &Matrix<L>,
+    rhs: Option<Vec<Uint<L>>>,
+    modulus: &BigUint,
+    mode: Mode,
+    control: &mut Control,
+    plan: SearchPlan,
+) -> Result<Answer> {
     control.check()?;
     let f = matrix.f;
-    let mut rng = SplitMix64::new(seed);
+    let mut rng = SplitMix64::new(plan.seed);
     if mode == Mode::Solve
         && rhs
             .as_ref()
@@ -400,7 +475,7 @@ fn search<const L: usize>(
             attempts: 0,
         });
     }
-    for attempt in 1..=attempts {
+    for attempt in 1..=plan.attempts {
         control.check()?;
         let mut operator = Operator {
             matrix,
@@ -454,7 +529,11 @@ fn search<const L: usize>(
                 vector.iter().any(|x| *x != Uint::ZERO) && residual.iter().all(|x| *x == Uint::ZERO)
             }
         };
-        if valid {
+        if valid
+            && plan
+                .required_nonzero
+                .is_none_or(|i| vector[i] != Uint::ZERO)
+        {
             return Ok(Answer {
                 vector: vector.iter().map(|x| f.decode(*x)).collect(),
                 attempts: attempt,

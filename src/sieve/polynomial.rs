@@ -259,6 +259,9 @@ impl Certificate {
         use sha2::{Digest, Sha256};
         Ok(hex::encode(Sha256::digest(serde_json::to_vec(self)?)))
     }
+    pub(super) fn pairing_root(&self) -> Result<Fp2> {
+        Ok(self.verify()?.alpha)
+    }
     fn check(&self, p: &BigUint, order: &BigUint) -> Result<Selected> {
         if self.schema != SCHEMA
             || self.method != METHOD

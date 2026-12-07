@@ -2,6 +2,7 @@
 mod cofactor;
 mod factor_base;
 mod linear;
+mod logarithms;
 mod polynomial;
 mod relations;
 mod schirokauer;
@@ -22,11 +23,23 @@ use std::{
 };
 
 const SYSTEM: &str = "ecdlp-participant/sieve-linear-system/v1";
+const MODULAR_SYSTEM: &str = "ecdlp-participant/sieve-linear-system/v2";
 const CERTIFICATE: &str = "ecdlp-participant/sieve-linear-certificate/v1";
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Build self-contained, Frobenius-reduced NFS logarithm equations
+    BuildLogSystem {
+        #[arg(long)]
+        relations: PathBuf,
+        #[arg(long)]
+        unit_maps: PathBuf,
+        #[arg(long)]
+        directory: PathBuf,
+    },
+    /// Rebuild every logarithm equation from its saved mathematical witnesses
+    VerifyLogSystem { directory: PathBuf },
     /// Certify rank-one unit-map projections using a compact Pell-unit witness
     UnitMaps {
         #[arg(long, required_unless_present = "resume", conflicts_with = "resume")]
@@ -188,14 +201,42 @@ pub enum Mode {
     Solve,
     Kernel,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(untagged)]
+enum Coefficient {
+    Signed(i64),
+    Residue(String),
+}
+impl Coefficient {
+    fn residue(&self, modulus: &BigUint) -> Result<BigUint> {
+        match self {
+            Self::Signed(n) => {
+                let value = BigUint::from(n.unsigned_abs()) % modulus;
+                Ok(if *n < 0 && !value.is_zero() {
+                    modulus - value
+                } else {
+                    value
+                })
+            }
+            Self::Residue(s) => number(s, modulus),
+        }
+    }
+    #[cfg(test)]
+    fn signed(&self) -> i64 {
+        match self {
+            Self::Signed(n) => *n,
+            Self::Residue(_) => panic!("integer reference requires signed coefficients"),
+        }
+    }
+}
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct System {
     schema: String,
     curve: String,
     columns: usize,
     // Repeated columns and negative exponents are accepted and combined modulo n.
-    rows: Vec<Vec<(usize, i64)>>,
+    rows: Vec<Vec<(usize, Coefficient)>>,
     // Canonical lowercase hex, without 0x. Required for solve, absent for kernel.
     rhs: Option<Vec<String>>,
 }
@@ -240,7 +281,7 @@ fn number(s: &str, modulus: &BigUint) -> Result<BigUint> {
 }
 impl System {
     fn validate(&self) -> Result<BigUint> {
-        if self.schema != SYSTEM
+        if !matches!(self.schema.as_str(), SYSTEM | MODULAR_SYSTEM)
             || self.columns == 0
             || self.columns > 100000
             || self.rows.is_empty()
@@ -258,6 +299,14 @@ impl System {
         }
         let id = CurveId::from_str(&self.curve).ok_or("unknown curve for subgroup modulus")?;
         let modulus = Group::for_curve(id).order();
+        for (_, coefficient) in self.rows.iter().flatten() {
+            if let Coefficient::Residue(s) = coefficient {
+                if self.schema != MODULAR_SYSTEM {
+                    return Err("hexadecimal coefficients require linear-system/v2".into());
+                }
+                number(s, &modulus)?;
+            }
+        }
         if let Some(rhs) = &self.rhs {
             if rhs.len() != self.rows.len() {
                 return Err("right-hand side dimension mismatch".into());
@@ -279,21 +328,28 @@ impl System {
         if mode == Mode::Kernel && vector.iter().all(Zero::is_zero) {
             return Err("a zero vector is not a kernel certificate".into());
         }
-        if mode == Mode::Solve && (self.rhs.is_none() || self.rows.len() != self.columns) {
-            return Err("solve requires a square matrix and right-hand side".into());
+        if mode == Mode::Solve && self.rhs.is_none() {
+            return Err("solve requires a right-hand side".into());
         }
         if mode == Mode::Kernel && self.rhs.is_some() {
             return Err("kernel mode requires an absent/null right-hand side".into());
         }
         for (row, entries) in self.rows.iter().enumerate() {
             let mut sum = BigUint::zero();
-            for &(column, coefficient) in entries {
-                let term = &vector[column] * coefficient.unsigned_abs() % modulus;
-                sum = if coefficient < 0 {
-                    (sum + modulus - term) % modulus
-                } else {
-                    (sum + term) % modulus
-                };
+            for (column, coefficient) in entries {
+                match coefficient {
+                    Coefficient::Signed(n) => {
+                        let term = &vector[*column] * n.unsigned_abs() % modulus;
+                        sum = if *n < 0 {
+                            (sum + modulus - term) % modulus
+                        } else {
+                            (sum + term) % modulus
+                        };
+                    }
+                    Coefficient::Residue(s) => {
+                        sum = (sum + &vector[*column] * number(s, modulus)?) % modulus;
+                    }
+                }
             }
             let expected = match mode {
                 Mode::Kernel => BigUint::zero(),
@@ -308,6 +364,12 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::BuildLogSystem {
+            relations,
+            unit_maps,
+            directory,
+        } => logarithms::build(&relations, &unit_maps, &directory)?,
+        Command::VerifyLogSystem { directory } => logarithms::verify_file(&directory)?,
         Command::UnitMaps {
             polynomial,
             resume,
@@ -406,9 +468,8 @@ pub fn run(command: Command) -> Result<()> {
             }
             let system: System = read(&system)?;
             let modulus = system.validate()?;
-            if mode == Mode::Solve && (system.rows.len() != system.columns || system.rhs.is_none())
-            {
-                return Err("solve requires a square matrix and right-hand side".into());
+            if mode == Mode::Solve && system.rhs.is_none() {
+                return Err("solve requires a right-hand side".into());
             }
             if mode == Mode::Kernel && system.rhs.is_some() {
                 return Err("kernel mode requires an absent/null right-hand side".into());

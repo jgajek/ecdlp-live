@@ -1,0 +1,307 @@
+//! Actual NFS logarithm equations, not yet certified factor-base logarithms.
+//! Frobenius eigenprojections permit signed ideal orbits and remove J/ramified2.
+use super::{
+    relations::{self, Snapshot},
+    units, Coefficient, System, MODULAR_SYSTEM,
+};
+use crate::{
+    pairing::{Fp2, Supersingular},
+    Result,
+};
+use ecdlp_core::curves::CurveId;
+use num_bigint::{BigInt, BigUint};
+use num_traits::{One, Zero};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
+const SCHEMA: &str = "ecdlp-participant/sieve-log-system/v1";
+const METHOD: &str = "phi8-frobenius-anti-log/v1";
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+enum Column {
+    Ideal { side: usize, prime: u64, root: u64 },
+    QuadraticUnit,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Context {
+    schema: String,
+    method: String,
+    source_sha256: String,
+    system_sha256: String,
+    unit_maps: units::Certificate,
+    field_generator: [String; 2],
+    columns: Vec<Column>,
+    source_rows: usize,
+    zero_rows: usize,
+    duplicate_rows: usize,
+    full_field_logs_certified: bool,
+}
+fn residue(x: &BigInt, p: &BigUint) -> BigUint {
+    let p = BigInt::from(p.clone());
+    ((x % &p + &p) % p).to_biguint().unwrap()
+}
+fn generator(polynomial: &super::polynomial::Certificate, order: &BigUint) -> Result<[String; 2]> {
+    let group = Supersingular::new(
+        CurveId::from_str(polynomial.curve()).ok_or("unknown logarithm curve")?,
+    )?;
+    let fields = polynomial.polynomials()?;
+    let g = &fields[1];
+    let alpha = polynomial.pairing_root()?;
+    if &group.p % 8u32 != BigUint::from(3u32)
+        || &group.p + 1u32 != &group.n * 4u32
+        || &group.n != order
+        || g[0] != -&g[2]
+    {
+        return Err("unsupported Frobenius logarithm normalization parameters".into());
+    }
+    let minus_one = Fp2 {
+        re: &group.p - 1u32,
+        im: BigUint::zero(),
+    };
+    let cube = alpha.pow(&3u32.into(), &group.p);
+    let frobenius = alpha.pow(&group.p, &group.p);
+    if alpha.pow(&4u32.into(), &group.p) != minus_one || cube != frobenius {
+        return Err("quartic automorphism does not realize the required field Frobenius".into());
+    }
+    let inverse_v = residue(&g[2], &group.p)
+        .modinv(&group.p)
+        .ok_or("noninvertible finite-field leading coefficient")?;
+    let trace = (BigUint::zero() + &group.p - residue(&g[1], &group.p)) * inverse_v % &group.p;
+    let conjugate = Fp2 {
+        re: (&trace + &group.p - &alpha.re) % &group.p,
+        im: (&group.p - &alpha.im) % &group.p,
+    };
+    if conjugate != frobenius {
+        return Err("quadratic conjugation does not realize field Frobenius".into());
+    }
+    let epsilon = Fp2 {
+        re: (BigUint::one() + &alpha.re + &group.p - &cube.re) % &group.p,
+        im: (&alpha.im + &group.p - &cube.im) % &group.p,
+    };
+    if epsilon.pow(&(&group.p + 1u32), &group.p) != minus_one {
+        return Err("quartic normalization unit has the wrong relative norm".into());
+    }
+    let generator = epsilon.pow(&8u32.into(), &group.p);
+    if generator == Fp2::one() || generator.pow(&group.n, &group.p) != Fp2::one() {
+        return Err("quartic unit does not provide a nontrivial subgroup generator".into());
+    }
+    Ok([generator.re.to_str_radix(16), generator.im.to_str_radix(16)])
+}
+fn power(mut a: u64, mut n: u64, q: u64) -> u64 {
+    let mut out = 1;
+    while n != 0 {
+        if n & 1 != 0 {
+            out = (u128::from(out) * u128::from(a) % u128::from(q)) as u64;
+        }
+        a = (u128::from(a) * u128::from(a) % u128::from(q)) as u64;
+        n >>= 1;
+    }
+    out
+}
+fn orbit(side: usize, prime: u64, root: u64) -> Result<(Column, i32)> {
+    if prime < 3 || root == 0 || root >= prime {
+        return Err("invalid ordinary logarithm ideal".into());
+    }
+    let conjugate = if side == 0 {
+        power(root, 3, prime)
+    } else {
+        (prime - power(root, prime - 2, prime)) % prime
+    };
+    if conjugate == root {
+        return Err("ordinary ideal unexpectedly fixed by Frobenius".into());
+    }
+    let representative = root.min(conjugate);
+    Ok((
+        Column::Ideal {
+            side,
+            prime,
+            root: representative,
+        },
+        if root == representative { 1 } else { -1 },
+    ))
+}
+fn add(row: &mut BTreeMap<usize, BigUint>, column: usize, value: BigUint, p: &BigUint) {
+    let value = (row.get(&column).cloned().unwrap_or_default() + value) % p;
+    if value.is_zero() {
+        row.remove(&column);
+    } else {
+        row.insert(column, value);
+    }
+}
+fn construct(source: &Snapshot, proof: units::Certificate) -> Result<(System, Context)> {
+    let units = proof.into_anti()?;
+    if source.manifest.polynomial().digest()? != units.proof.polynomial().digest()? {
+        return Err("unit witness and relation polynomials differ".into());
+    }
+    let generator = generator(units.proof.polynomial(), &units.order)?;
+    let mut names = BTreeSet::from([Column::QuadraticUnit]);
+    for row in &source.rows {
+        for (side, powers) in row.powers.iter().enumerate() {
+            for p in powers {
+                names.insert(orbit(side, p.prime, p.root)?.0);
+            }
+        }
+    }
+    let columns: Vec<_> = names.into_iter().collect();
+    if columns.len() > 100000 {
+        return Err("logarithm column count exceeds the native linear-system limit".into());
+    }
+    let indices: BTreeMap<_, _> = columns
+        .iter()
+        .cloned()
+        .enumerate()
+        .map(|(i, c)| (c, i))
+        .collect();
+    let unit_column = indices[&Column::QuadraticUnit];
+    let p = &units.order;
+    let inverse_two = BigUint::from(2u32).modinv(p).ok_or("even subgroup order")?;
+    let inverse_eight = BigUint::from(8u32)
+        .modinv(p)
+        .ok_or("invalid logarithm scale")?;
+    let alpha_half = &units.alpha * &inverse_two % p;
+    let mut equations = BTreeSet::new();
+    let (mut rows, mut rhs) = (Vec::new(), Vec::new());
+    let (mut zero_rows, mut duplicate_rows) = (0, 0);
+    for relation in &source.rows {
+        let mut row = BTreeMap::new();
+        for (side, powers) in relation.powers.iter().enumerate() {
+            for exponent in powers {
+                let (column, sign) = orbit(side, exponent.prime, exponent.root)?;
+                let value = BigUint::from(exponent.exponent) % p;
+                let negative = (sign < 0) ^ (side == 1);
+                add(
+                    &mut row,
+                    indices[&column],
+                    if negative && !value.is_zero() {
+                        p - value
+                    } else {
+                        value
+                    },
+                    p,
+                );
+            }
+        }
+        let projected = units.project(&relation.full_maps)?;
+        // L(J)=kappa_g*lambda_g(alpha)/2, since (alpha)=Jbar/J,
+        // Jbar*v^-1=J^-1 and alpha maps to an eighth root of unity.
+        let correction = (&projected[1] + p - &alpha_half) % p;
+        add(
+            &mut row,
+            unit_column,
+            if correction.is_zero() {
+                correction
+            } else {
+                p - correction
+            },
+            p,
+        );
+        let mut right = (p - (&projected[0] * &inverse_eight % p)) % p;
+        let Some(first) = row.values().next().cloned() else {
+            if !right.is_zero() {
+                return Err(
+                    "a proved relation produced a contradictory zero logarithm equation".into(),
+                );
+            }
+            zero_rows += 1;
+            continue;
+        };
+        // Normalize row scale before deduplication, so conjugate/sign-equivalent
+        // equations are not counted as independent collection progress.
+        let scale = if first.is_one() {
+            BigUint::one()
+        } else {
+            first.modinv(p).ok_or("noninvertible logarithm row pivot")?
+        };
+        let normalized: Vec<_> = row
+            .into_iter()
+            .map(|(c, v)| (c, (v * &scale % p).to_str_radix(16)))
+            .collect();
+        right = right * &scale % p;
+        let right = right.to_str_radix(16);
+        if !equations.insert((normalized.clone(), right.clone())) {
+            duplicate_rows += 1;
+            continue;
+        }
+        rows.push(
+            normalized
+                .into_iter()
+                .map(|(c, v)| (c, Coefficient::Residue(v)))
+                .collect(),
+        );
+        rhs.push(right);
+    }
+    if rows.is_empty() {
+        return Err("no nontrivial logarithm equations remain".into());
+    }
+    let system = System {
+        schema: MODULAR_SYSTEM.into(),
+        curve: units.proof.polynomial().curve().into(),
+        columns: columns.len(),
+        rows,
+        rhs: Some(rhs),
+    };
+    system.validate()?;
+    let context = Context {
+        schema: SCHEMA.into(),
+        method: METHOD.into(),
+        source_sha256: source.digest()?,
+        system_sha256: system.digest()?,
+        unit_maps: units.proof,
+        field_generator: generator,
+        columns,
+        source_rows: source.rows.len(),
+        zero_rows,
+        duplicate_rows,
+        full_field_logs_certified: false,
+    };
+    Ok((system, context))
+}
+fn save(path: &Path, value: &impl Serialize) -> Result<()> {
+    if serde_json::to_vec_pretty(value)?.len() as u64 + 1 > super::MAX_BYTES {
+        return Err("logarithm artifact exceeds 64 MiB".into());
+    }
+    crate::save_new(path, value)
+}
+fn status(system: &System, context: &Context) -> serde_json::Value {
+    serde_json::json!({"curve":system.curve,"source_rows":context.source_rows,"equations":system.rows.len(),"columns":system.columns,"duplicate_rows":context.duplicate_rows,"zero_rows":context.zero_rows,"full_field_logs_certified":false,"complete_nfs":false})
+}
+pub(super) fn build(relations: &Path, unit_maps: &Path, directory: &Path) -> Result<()> {
+    if directory.try_exists()? {
+        return Err("logarithm output directory already exists; refusing overwrite".into());
+    }
+    let proof: units::Certificate =
+        serde_json::from_str(&crate::protocol::read_bounded(unit_maps)?)?;
+    let source = relations::snapshot(relations)?;
+    let (system, context) = construct(&source, proof)?;
+    if let Some(parent) = directory.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    fs::create_dir(directory)?;
+    save(&directory.join("source.json"), &source)?;
+    save(&directory.join("system.json"), &system)?;
+    // Publish the context last. A partial folder is never a verified bundle.
+    save(&directory.join("log-context.json"), &context)?;
+    println!("{}", status(&system, &context));
+    Ok(())
+}
+pub(super) fn verify_file(directory: &Path) -> Result<()> {
+    let source: Snapshot = super::read(&directory.join("source.json"))?;
+    source.verify()?;
+    let system: System = super::read(&directory.join("system.json"))?;
+    system.validate()?;
+    let context: Context = super::read(&directory.join("log-context.json"))?;
+    let (expected, metadata) = construct(&source, context.unit_maps.clone())?;
+    if system.digest()? != expected.digest()?
+        || serde_json::to_value(&context)? != serde_json::to_value(&metadata)?
+    {
+        return Err("logarithm equation, normalization, source or column metadata mismatch".into());
+    }
+    println!("{}", status(&system, &context));
+    Ok(())
+}
+#[cfg(test)]
+mod tests;

@@ -1,0 +1,15 @@
+{
+  "schema": "ecdlp-participant/sieve-linear-certificate/v1",
+  "system_sha256": "c94d701f048aa9cf1e0e81661291ffb73f82788041063e43c6a36f271b160db2",
+  "curve": "ss-128",
+  "mode": "solve",
+  "vector": [
+    "2",
+    "3",
+    "5",
+    "7"
+  ],
+  "attempts": 1,
+  "matrix_applications": 11,
+  "elapsed_ms": 0
+}

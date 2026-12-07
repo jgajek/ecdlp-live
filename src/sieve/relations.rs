@@ -54,7 +54,7 @@ struct Denominator {
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Manifest {
+pub(super) struct Manifest {
     schema: String,
     method: String,
     factor_base: FactorBase,
@@ -73,6 +73,9 @@ struct LargePrimePlan {
     cofactor_work: u64,
 }
 impl Manifest {
+    pub(super) fn polynomial(&self) -> &polynomial::Certificate {
+        self.factor_base.polynomial()
+    }
     fn width(&self) -> u64 {
         2 * u64::from(self.radius) + 1
     }
@@ -91,23 +94,86 @@ impl Manifest {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-struct Power {
-    prime: u64,
-    root: u64,
-    exponent: u32,
+pub(super) struct Power {
+    pub prime: u64,
+    pub root: u64,
+    pub exponent: u32,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Row {
-    index: u64,
+pub(super) struct Row {
+    pub index: u64,
     a: i32,
     b: u32,
     forms: [String; 2],
-    powers: [Vec<Power>; 2],
+    pub powers: [Vec<Power>; 2],
     // pi=1-zeta_8, Norm(pi)=2, (2)=(pi)^4. Never an ordinary root.
     quartic_two_exponent: u32,
     quadratic_denominator_exponent: i32,
-    full_maps: [Vec<String>; 2],
+    pub full_maps: [Vec<String>; 2],
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Snapshot {
+    pub manifest: Manifest,
+    pub rows: Vec<Row>,
+}
+impl Snapshot {
+    fn bounds(&self) -> Result<()> {
+        if self.rows.is_empty()
+            || self.rows.len() > 100000
+            || self
+                .rows
+                .iter()
+                .map(|r| r.powers.iter().map(Vec::len).sum::<usize>() + 2)
+                .sum::<usize>()
+                > 1000000
+        {
+            return Err(
+                "logarithm snapshot requires 1–100000 rows and at most one million supplied terms"
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+    pub(super) fn verify(&self) -> Result<()> {
+        self.bounds()?;
+        let ctx = Context::new(&self.manifest)?;
+        let mut previous = None;
+        for row in &self.rows {
+            if previous.is_some_and(|n| n >= row.index) {
+                return Err("duplicate or unordered snapshot rows".into());
+            }
+            ctx.verify(&self.manifest, row)?;
+            previous = Some(row.index);
+        }
+        Ok(())
+    }
+    pub(super) fn digest(&self) -> Result<String> {
+        Ok(hex::encode(Sha256::digest(serde_json::to_vec(self)?)))
+    }
+}
+pub(super) fn snapshot(directory: &Path) -> Result<Snapshot> {
+    let _lock = runtime::JobLock::acquire(&directory.join("collection.lock"))?;
+    let manifest = load(directory)?;
+    let ctx = Context::new(&manifest)?;
+    let path = directory.join("relations.bin");
+    if fs::metadata(&path)?.len() > super::MAX_BYTES {
+        return Err("logarithm snapshot journal exceeds 64 MiB".into());
+    }
+    let mut rows = Vec::new();
+    let mut terms = 0;
+    let _journal = journal::Log::visit(&path, &manifest, &ctx, false, &mut |row| {
+        terms += row.powers.iter().map(Vec::len).sum::<usize>() + 2;
+        if rows.len() == 100000 || terms > 1000000 {
+            return Err("logarithm snapshot dimensions exceed the linear-system limits".into());
+        }
+        rows.push(row.clone());
+        Ok(())
+    })?;
+    let snapshot = Snapshot { manifest, rows };
+    snapshot.bounds()?;
+    Ok(snapshot)
 }
 
 fn gcd(mut a: u128, mut b: u128) -> u128 {

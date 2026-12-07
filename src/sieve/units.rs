@@ -87,7 +87,7 @@ impl UnitMap {
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Certificate {
+pub(super) struct Certificate {
     schema: String,
     method: String,
     polynomial_sha256: String,
@@ -102,6 +102,68 @@ struct Certificate {
     quadratic: Option<UnitMap>,
     complete: bool,
     stop_reason: String,
+}
+/// A separate Frobenius eigenprojection derived from the certified full unit
+/// images. The legacy first-coordinate projections are not silently changed.
+pub(super) struct AntiUnits {
+    pub proof: Certificate,
+    pub order: BigUint,
+    inverse: [BigUint; 2],
+    pub alpha: BigUint,
+}
+impl Certificate {
+    pub(super) fn into_anti(self) -> Result<AntiUnits> {
+        let plan = self.verify()?;
+        if !self.complete {
+            return Err("logarithm equations require both certified unit maps".into());
+        }
+        let full = [
+            &self.quartic.full_vector,
+            &self
+                .quadratic
+                .as_ref()
+                .ok_or("missing quadratic unit")?
+                .full_vector,
+        ];
+        let raw = AntiUnits::raw(full, &plan.order)?;
+        let inverse = [
+            raw[0]
+                .modinv(&plan.order)
+                .ok_or("zero quartic Frobenius unit image")?,
+            raw[1]
+                .modinv(&plan.order)
+                .ok_or("zero quadratic Frobenius unit image")?,
+        ];
+        let alpha_full = plan.maps.side_vector(1, &[0.into(), 1.into()])?;
+        let alpha = super::number(&alpha_full[1], &plan.order)? * &inverse[1] % &plan.order;
+        Ok(AntiUnits {
+            proof: self,
+            order: plan.order,
+            inverse,
+            alpha,
+        })
+    }
+    pub(super) fn polynomial(&self) -> &Polynomial {
+        &self.polynomial
+    }
+}
+impl AntiUnits {
+    fn raw(vectors: [&Vec<String>; 2], order: &BigUint) -> Result<[BigUint; 2]> {
+        if vectors[0].len() != 4 || vectors[1].len() != 2 {
+            return Err("invalid full-map dimensions".into());
+        }
+        Ok([
+            (super::number(&vectors[0][1], order)? + order - super::number(&vectors[0][3], order)?)
+                % order,
+            super::number(&vectors[1][1], order)?,
+        ])
+    }
+    pub(super) fn project(&self, vectors: &[Vec<String>; 2]) -> Result<[BigUint; 2]> {
+        let raw = Self::raw(vectors.each_ref(), &self.order)?;
+        Ok(std::array::from_fn(|i| {
+            &raw[i] * &self.inverse[i] % &self.order
+        }))
+    }
 }
 struct Plan {
     d: u128,

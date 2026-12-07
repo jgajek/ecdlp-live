@@ -1,4 +1,5 @@
 use super::*;
+use crate::general::Group;
 use ecdlp_core::curves::ALL_CURVES;
 use num_traits::One;
 use std::time::Duration;
@@ -14,15 +15,126 @@ fn system(columns: usize, rows: Vec<Vec<(usize, i64)>>, rhs: Option<Vec<String>>
         schema: super::super::SYSTEM.into(),
         curve: "ss-128".into(),
         columns,
-        rows,
+        rows: rows
+            .into_iter()
+            .map(|row| {
+                row.into_iter()
+                    .map(|(i, c)| (i, crate::sieve::Coefficient::Signed(c)))
+                    .collect()
+            })
+            .collect(),
         rhs,
+    }
+}
+#[test]
+fn wide_modular_coefficients_solve_rectangular_systems_for_all_subgroup_widths() {
+    fn check<const L: usize>(input: &System, p: &BigUint, expected: &[BigUint]) {
+        for filtered in [false, true] {
+            let result = if filtered {
+                run_filtered::<L>(input, p, Mode::Solve, 32, 42, &mut control())
+            } else {
+                run::<L>(input, p, Mode::Solve, 32, 42, &mut control())
+            }
+            .unwrap();
+            assert_eq!(result.vector, expected);
+            input.verify(p, Mode::Solve, &result.vector).unwrap();
+            let mut inconsistent = input.clone();
+            let rhs = inconsistent.rhs.as_mut().unwrap();
+            rhs[2] = ((BigUint::parse_bytes(rhs[2].as_bytes(), 16).unwrap() + 1u32) % p)
+                .to_str_radix(16);
+            assert!(if filtered {
+                run_filtered::<L>(&inconsistent, p, Mode::Solve, 8, 42, &mut control())
+            } else {
+                run::<L>(&inconsistent, p, Mode::Solve, 8, 42, &mut control())
+            }
+            .is_err());
+        }
+    }
+    for spec in ALL_CURVES {
+        let p = Group::for_curve(spec.id).order();
+        let a = &p - 2u32;
+        let b = &p / 2u32 + 123u32;
+        let values = [
+            [a.clone(), BigUint::one()],
+            [BigUint::one(), b.clone()],
+            [a + 1u32, b + 1u32],
+        ];
+        let expected = [&p - 7u32, &p / 3u32 + 1u32];
+        let rows = values
+            .iter()
+            .map(|row| {
+                row.iter()
+                    .enumerate()
+                    .map(|(i, c)| (i, crate::sieve::Coefficient::Residue(c.to_str_radix(16))))
+                    .collect()
+            })
+            .collect();
+        let rhs = values
+            .iter()
+            .map(|row| ((&row[0] * &expected[0] + &row[1] * &expected[1]) % &p).to_str_radix(16))
+            .collect();
+        let input = System {
+            schema: crate::sieve::MODULAR_SYSTEM.into(),
+            curve: spec.id.as_str().into(),
+            columns: 2,
+            rows,
+            rhs: Some(rhs),
+        };
+        input.validate().unwrap();
+        match p.bits().div_ceil(64) {
+            1 => check::<1>(&input, &p, &expected),
+            2 => check::<2>(&input, &p, &expected),
+            3 => check::<3>(&input, &p, &expected),
+            4 => check::<4>(&input, &p, &expected),
+            6 => check::<6>(&input, &p, &expected),
+            _ => unreachable!(),
+        }
+    }
+}
+#[test]
+fn tiny_rectangular_affine_search_never_accepts_a_zero_homogenizing_coordinate() {
+    let p = BigUint::from(3u32);
+    for columns in [1, 2] {
+        let row_count = 3 - columns;
+        for matrix in 0..9u32 {
+            let coeff = [i64::from(matrix / 3), i64::from(matrix % 3)];
+            for right in 0..3u32.pow(row_count as u32) {
+                let rows = if columns == 1 {
+                    vec![vec![(0, coeff[0])], vec![(0, coeff[1])]]
+                } else {
+                    vec![vec![(0, coeff[0]), (1, coeff[1])]]
+                };
+                let rhs: Vec<_> = (0..row_count)
+                    .map(|i| ((right / 3u32.pow(i as u32)) % 3).to_string())
+                    .collect();
+                let input = system(columns, rows, Some(rhs));
+                let exists = (0..3u32.pow(columns as u32)).any(|x| {
+                    let v: Vec<_> = (0..columns)
+                        .map(|i| BigUint::from((x / 3u32.pow(i as u32)) % 3))
+                        .collect();
+                    input.verify(&p, Mode::Solve, &v).is_ok()
+                });
+                for filtered in [false, true] {
+                    let result = if filtered {
+                        run_filtered::<1>(&input, &p, Mode::Solve, 64, 42, &mut control())
+                    } else {
+                        run::<1>(&input, &p, Mode::Solve, 64, 42, &mut control())
+                    };
+                    assert_eq!(result.is_ok(), exists);
+                    if let Ok(answer) = result {
+                        input.verify(&p, Mode::Solve, &answer.vector).unwrap();
+                    }
+                }
+            }
+        }
     }
 }
 fn dense_solution(system: &System, modulus: &BigUint) -> Option<Vec<BigUint>> {
     let n = system.columns;
     let mut a = vec![vec![BigUint::zero(); n + 1]; n];
     for (i, row) in system.rows.iter().enumerate() {
-        for &(column, value) in row {
+        for (column, value) in row {
+            let (column, value) = (*column, value.signed());
             let term = BigUint::from(value.unsigned_abs()) % modulus;
             a[i][column] = if value < 0 {
                 (&a[i][column] + modulus - term) % modulus
@@ -100,7 +212,8 @@ fn check_square<const L: usize>(modulus: &BigUint) {
         .unwrap();
     let mut expected = vec![BigUint::zero(); n];
     for (i, row) in system.rows.iter().enumerate() {
-        for &(column, coefficient) in row {
+        for (column, coefficient) in row {
+            let (column, coefficient) = (*column, coefficient.signed());
             let term = BigUint::from(i + 1) * coefficient.unsigned_abs() % modulus;
             expected[column] = if coefficient < 0 {
                 (&expected[column] + modulus - term) % modulus

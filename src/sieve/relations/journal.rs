@@ -38,6 +38,15 @@ fn checksum(id: &[u8; 32], length: &[u8; 4], payload: &[u8]) -> [u8; 32] {
 }
 impl Log {
     pub fn open(path: &Path, job: &Manifest, ctx: &Context, repair: bool) -> Result<Self> {
+        Self::visit(path, job, ctx, repair, &mut |_| Ok(()))
+    }
+    pub fn visit(
+        path: &Path,
+        job: &Manifest,
+        ctx: &Context,
+        repair: bool,
+        visitor: &mut impl FnMut(&Row) -> Result<()>,
+    ) -> Result<Self> {
         let mut options = OpenOptions::new();
         options.read(true);
         if repair {
@@ -108,6 +117,7 @@ impl Log {
                     return Err("relation frame contains repeated or misplaced rows".into());
                 }
                 ctx.verify(job, row)?;
+                visitor(row)?;
                 previous = Some(row.index);
             }
             state.cursor = frame.to;
