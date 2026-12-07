@@ -1,5 +1,6 @@
 //! Scalar Wiedemann with Berlekamp–Massey and O(rows+columns+nonzeros) storage.
 //! Every randomized answer is checked; an exhausted search proves nothing about rank.
+mod filter;
 use super::{Mode, System};
 use crate::{fixed::Field, Result};
 use crypto_bigint::{Limb, Uint};
@@ -50,7 +51,8 @@ struct Matrix<const L: usize> {
     values: Vec<Uint<L>>,
 }
 impl<const L: usize> Matrix<L> {
-    fn new(system: &System, modulus: &BigUint) -> Self {
+    fn new(system: &System, modulus: &BigUint, control: &Control) -> Result<Self> {
+        control.check()?;
         let f = Field::new(modulus);
         let mut matrix = Self {
             f,
@@ -60,6 +62,7 @@ impl<const L: usize> Matrix<L> {
             values: vec![],
         };
         for entries in &system.rows {
+            control.check()?;
             let mut row = entries.clone();
             row.sort_unstable_by_key(|&(column, _)| column);
             let mut i = 0;
@@ -67,6 +70,9 @@ impl<const L: usize> Matrix<L> {
                 let column = row[i].0;
                 let mut value = Uint::ZERO;
                 while i < row.len() && row[i].0 == column {
+                    if i % 4096 == 0 {
+                        control.check()?;
+                    }
                     let coefficient = row[i].1;
                     let scalar = f.encode(&(BigUint::from(coefficient.unsigned_abs()) % modulus));
                     value = if coefficient < 0 {
@@ -83,7 +89,7 @@ impl<const L: usize> Matrix<L> {
             }
             matrix.offsets.push(matrix.indices.len());
         }
-        matrix
+        Ok(matrix)
     }
     fn rows(&self) -> usize {
         self.offsets.len() - 1
@@ -279,10 +285,30 @@ pub(super) fn run<const L: usize>(
     seed: u64,
     control: &mut Control,
 ) -> Result<Answer> {
+    execute::<L>(system, modulus, mode, attempts, seed, control, false)
+}
+pub(super) fn run_filtered<const L: usize>(
+    system: &System,
+    modulus: &BigUint,
+    mode: Mode,
+    attempts: u32,
+    seed: u64,
+    control: &mut Control,
+) -> Result<Answer> {
+    execute::<L>(system, modulus, mode, attempts, seed, control, true)
+}
+fn execute<const L: usize>(
+    system: &System,
+    modulus: &BigUint,
+    mode: Mode,
+    attempts: u32,
+    seed: u64,
+    control: &mut Control,
+    filtered: bool,
+) -> Result<Answer> {
     control.check()?;
-    let matrix = Matrix::<L>::new(system, modulus);
+    let matrix = Matrix::<L>::new(system, modulus, control)?;
     let f = matrix.f;
-    let mut rng = SplitMix64::new(seed);
     let rhs = system
         .rhs
         .as_ref()
@@ -293,6 +319,77 @@ pub(super) fn run<const L: usize>(
                 .collect::<Result<Vec<_>>>()
         })
         .transpose()?;
+
+    if !filtered {
+        return search(&matrix, rhs, modulus, mode, attempts, seed, control);
+    }
+    let mut reduced = filter::reduce(&matrix, rhs.as_deref(), control)?;
+    // A consistent singular square input may leave a rectangular core. The
+    // existing inhomogeneous search accepts square operators, so retain its
+    // original behavior rather than discard constraints or assume full rank.
+    if mode == Mode::Solve && reduced.matrix.rows() != reduced.matrix.columns {
+        reduced.stats.used = false;
+        eprintln!("Sparse filter: {}", serde_json::to_string(&reduced.stats)?);
+        drop(reduced);
+        return search(&matrix, rhs, modulus, mode, attempts, seed, control);
+    }
+    eprintln!("Sparse filter: {}", serde_json::to_string(&reduced.stats)?);
+    let free = if mode == Mode::Kernel {
+        reduced.free_column()
+    } else {
+        None
+    };
+    let (core, passes) = if reduced.matrix.columns == 0 || free.is_some() {
+        if mode == Mode::Kernel && free.is_none() {
+            return Err(
+                "sparse elimination found a trivial kernel; no nonzero certificate exists".into(),
+            );
+        }
+        (vec![Uint::ZERO; reduced.matrix.columns], 0)
+    } else {
+        let answer = search(
+            &reduced.matrix,
+            reduced.rhs.clone(),
+            modulus,
+            mode,
+            attempts,
+            seed,
+            control,
+        )?;
+        (
+            answer.vector.iter().map(|x| f.encode(x)).collect(),
+            answer.attempts,
+        )
+    };
+    let vector = reduced.lift(&core, free, control)?;
+    let mut residual = vec![Uint::ZERO; matrix.rows()];
+    matrix.apply(&vector, &mut residual, false, control)?;
+    let valid = match mode {
+        Mode::Solve => Some(&residual) == rhs.as_ref(),
+        Mode::Kernel => {
+            vector.iter().any(|x| *x != Uint::ZERO) && residual.iter().all(|x| *x == Uint::ZERO)
+        }
+    };
+    if !valid {
+        return Err("filtered reconstruction failed the original native residual".into());
+    }
+    Ok(Answer {
+        vector: vector.iter().map(|x| f.decode(*x)).collect(),
+        attempts: passes,
+    })
+}
+fn search<const L: usize>(
+    matrix: &Matrix<L>,
+    rhs: Option<Vec<Uint<L>>>,
+    modulus: &BigUint,
+    mode: Mode,
+    attempts: u32,
+    seed: u64,
+    control: &mut Control,
+) -> Result<Answer> {
+    control.check()?;
+    let f = matrix.f;
+    let mut rng = SplitMix64::new(seed);
     if mode == Mode::Solve
         && rhs
             .as_ref()
@@ -306,7 +403,7 @@ pub(super) fn run<const L: usize>(
     for attempt in 1..=attempts {
         control.check()?;
         let mut operator = Operator {
-            matrix: &matrix,
+            matrix,
             diagonal: (matrix.rows() != matrix.columns).then(|| {
                 (0..matrix.rows())
                     .map(|_| random(&f, modulus, &mut rng, true))

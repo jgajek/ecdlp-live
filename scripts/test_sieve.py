@@ -132,6 +132,75 @@ class SieveTests(unittest.TestCase):
         self.assertLess(time.monotonic()-start, 10)
         self.assertFalse(self.certificate.exists())
 
+    def filter_stats(self, result):
+        lines = [s.removeprefix("Sparse filter: ") for s in result.stderr.splitlines()
+                 if s.startswith("Sparse filter: ")]
+        self.assertEqual(len(lines), 1, result.stderr)
+        return json.loads(lines[0])
+
+    def test_filter_eliminates_a_sparse_solve_and_lifts_the_unique_original_answer(self):
+        n = 512
+        rows = [[(i, 2), (i, 7), (i, -7)] + ([(i+1, -1)] if i+1 < n else []) for i in range(n)]
+        rhs = [format(i if i+1 < n else 2*n, "x") for i in range(n)]
+        system = self.save(n, rows, rhs)
+        self.linear()
+        original = self.certificate.read_bytes()
+        self.certificate = self.root / "filtered.json"
+        result = self.linear("solve", "--filter")
+        self.assertEqual(self.independent(system), list(range(1, n+1)))
+        filtered = json.loads(self.certificate.read_text(encoding="utf-8"))
+        self.assertEqual(filtered["vector"], json.loads(original)["vector"])
+        self.assertEqual(filtered["system_sha256"], json.loads(original)["system_sha256"])
+        self.assertEqual(filtered["attempts"], 0)
+        self.assertEqual(filtered["matrix_applications"], 1)
+        stats = self.filter_stats(result)
+        self.assertTrue(stats["used"])
+        self.assertEqual(stats["core_columns"], 0)
+        self.assertEqual(stats["core_rows"], 0)
+        self.assertEqual(stats["singletons"], n)
+        self.call("sieve", "verify-linear", "--system", self.system, "--certificate", self.certificate)
+
+    def test_filtered_rectangular_kernel_reconstructs_modular_pivot_divisions(self):
+        n = 128
+        system = self.save(n, [[(i, 2), (i+1, -3)] for i in range(n-1)])
+        result = self.linear("kernel", "--filter")
+        self.independent(system)
+        stats = self.filter_stats(result)
+        self.assertEqual(stats["free_columns"], 1)
+        self.assertEqual(stats["core_columns"], 0)
+        self.call("sieve", "verify-linear", "--system", self.system, "--certificate", self.certificate)
+
+    def test_filtered_affine_systems_reject_contradictions_and_preserve_rectangular_cores(self):
+        system = self.save(2, [[(0, 1), (1, 2)], [(0, 2), (1, 4)]], ["5", "a"])
+        self.linear("solve", "--filter")
+        self.independent(system)
+        self.certificate = self.root / "fallback.json"
+        system = self.save(4, [[(0, 1), (1, 1)], [(0, 1), (1, 2)], [(0, 2), (1, 3)], []],
+                           ["3", "5", "8", "0"])
+        result = self.linear("solve", "--filter")
+        self.independent(system)
+        stats = self.filter_stats(result)
+        self.assertFalse(stats["used"])
+        self.assertEqual((stats["core_rows"], stats["core_columns"]), (3, 2))
+        self.certificate = self.root / "contradiction.json"
+        self.save(2, [[(0, 1), (1, 2)], [(0, 2), (1, 4)]], ["5", "b"])
+        result = self.linear("solve", "--filter", ok=False)
+        self.assertIn("inconsistent zero row", result.stderr)
+        self.assertFalse(self.certificate.exists())
+        self.save(2, [[(0, 1)], [(1, 1)]])
+        result = self.linear("kernel", "--filter", ok=False)
+        self.assertIn("trivial kernel", result.stderr)
+        self.assertFalse(self.certificate.exists())
+
+    def test_filtered_unfinished_core_honors_the_same_deadline(self):
+        n = 10000
+        self.save(n, [[(i, 3), ((i+1) % n, -1), ((i+2) % n, -1)] for i in range(n)], ["1"]*n)
+        start = time.monotonic()
+        result = self.linear("solve", "--filter", "--seconds", "1", ok=False)
+        self.assertIn("stopped before a verified result", result.stderr)
+        self.assertLess(time.monotonic()-start, 10)
+        self.assertFalse(self.certificate.exists())
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

@@ -35,6 +35,9 @@ pub enum Command {
         attempts: u32,
         #[arg(long, default_value_t = 42)]
         seed: u64,
+        /// Remove degree-one/two columns and reconstruct the original vector
+        #[arg(long)]
+        filter: bool,
     },
     /// Independently verify every original equation in a saved linear certificate
     VerifyLinear {
@@ -177,6 +180,7 @@ pub fn run(command: Command) -> Result<()> {
             seconds,
             attempts,
             seed,
+            filter,
         } => {
             if out.try_exists()? {
                 return Err("certificate already exists; refusing overwrite".into());
@@ -195,15 +199,25 @@ pub fn run(command: Command) -> Result<()> {
             ctrlc::set_handler(move || signal.store(true, std::sync::atomic::Ordering::Relaxed))?;
             let start = Instant::now();
             let mut control = linear::Control::new(start + Duration::from_secs(seconds), stop);
+            macro_rules! solve_width {
+                ($limbs:literal) => {{
+                    let solver = if filter {
+                        linear::run_filtered::<$limbs>
+                    } else {
+                        linear::run::<$limbs>
+                    };
+                    solver(&system, &modulus, mode, attempts, seed, &mut control)
+                }};
+            }
             let answer = match modulus
                 .bits()
                 .div_ceil(u64::from(crypto_bigint::Word::BITS))
             {
-                1 => linear::run::<1>(&system, &modulus, mode, attempts, seed, &mut control)?,
-                2 => linear::run::<2>(&system, &modulus, mode, attempts, seed, &mut control)?,
-                3 => linear::run::<3>(&system, &modulus, mode, attempts, seed, &mut control)?,
-                4 => linear::run::<4>(&system, &modulus, mode, attempts, seed, &mut control)?,
-                6 => linear::run::<6>(&system, &modulus, mode, attempts, seed, &mut control)?,
+                1 => solve_width!(1)?,
+                2 => solve_width!(2)?,
+                3 => solve_width!(3)?,
+                4 => solve_width!(4)?,
+                6 => solve_width!(6)?,
                 _ => {
                     return Err(
                         "unsupported subgroup width for native sparse linear algebra".into(),

@@ -86,8 +86,11 @@ fn check_square<const L: usize>(modulus: &BigUint) {
     assert_eq!(dense_solution(&system, modulus).unwrap(), x);
     let answer = run::<L>(&system, modulus, Mode::Solve, 16, 42, &mut control()).unwrap();
     assert_eq!(answer.vector, x);
+    let filtered =
+        run_filtered::<L>(&system, modulus, Mode::Solve, 16, 42, &mut control()).unwrap();
+    assert_eq!(filtered.vector, x);
     system.verify(modulus, Mode::Solve, &answer.vector).unwrap();
-    let matrix = Matrix::<L>::new(&system, modulus);
+    let matrix = Matrix::<L>::new(&system, modulus, &control()).unwrap();
     let input: Vec<_> = (0..n)
         .map(|i| matrix.f.encode(&BigUint::from(i + 1)))
         .collect();
@@ -235,11 +238,17 @@ fn every_two_by_two_matrix_over_f3_has_checked_solutions_or_a_nonzero_kernel() {
                 let expected = dense_solution(&input, &p).unwrap();
                 let answer = run::<1>(&input, &p, Mode::Solve, 64, 42, &mut control()).unwrap();
                 assert_eq!(answer.vector, expected);
+                let filtered =
+                    run_filtered::<1>(&input, &p, Mode::Solve, 64, 42, &mut control()).unwrap();
+                assert_eq!(filtered.vector, expected);
             }
         } else {
             input.rhs = None;
             let answer = run::<1>(&input, &p, Mode::Kernel, 64, 42, &mut control()).unwrap();
             input.verify(&p, Mode::Kernel, &answer.vector).unwrap();
+            let filtered =
+                run_filtered::<1>(&input, &p, Mode::Kernel, 64, 42, &mut control()).unwrap();
+            input.verify(&p, Mode::Kernel, &filtered.vector).unwrap();
         }
     }
 }
