@@ -15,6 +15,7 @@ from audit_factor_base import audit as audit_factor_base
 from audit_schirokauer import audit as audit_schirokauer
 from audit_cofactor import audit as audit_cofactor
 from audit_relations import audit as audit_relations, frames as relation_frames
+from audit_units import audit as audit_units
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -23,6 +24,91 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def unit_certificate(self, work="1000000", curve="ss-36", name="units.json"):
+        polynomial, out = self.root / f"{name}-polynomial.json", self.root / name
+        self.call("sieve", "select-fp2", "--curve", curve, "--out", polynomial)
+        status = self.call("sieve", "unit-maps", "--polynomial", polynomial, "--out", out, "--work", work)
+        return out, json.loads(status.stdout)
+
+    def test_native_unit_certificate_has_a_compact_exact_witness_and_normalized_projections(self):
+        path, status = self.unit_certificate()
+        self.assertTrue(status["unit_maps_certified"])
+        self.assertEqual(status["steps"], 508820)
+        self.assertFalse(status["complete_nfs"])
+        self.assertLess(path.stat().st_size, 4096)
+        certificate = json.loads(path.read_text(encoding="utf-8"))
+        self.assertTrue(audit_units(certificate)["unit_maps_certified"])
+        self.call("sieve", "verify-unit-maps", path)
+        before = path.read_bytes()
+        self.call("sieve", "unit-maps", "--resume", path, "--out", path, ok=False)
+        self.assertEqual(path.read_bytes(), before)
+        for coefficients in ("1", "2,3", "-1,2", "-2,1,6"):
+            out = self.root / f"projected-{coefficients}.json"
+            self.call("sieve", "project-maps", "--unit-maps", path, f"--coefficients={coefficients}", "--out", out)
+            projected = json.loads(out.read_text(encoding="utf-8"))
+            self.assertTrue(audit_units(projected)["valid"])
+            self.call("sieve", "verify-projected-maps", out)
+        ell = int(certificate["polynomial"]["subgroup_order"], 16)
+        a, b, product = [json.loads((self.root / f"projected-{s}.json").read_text(encoding="utf-8"))["projected"]
+                         for s in ("2,3", "-1,2", "-2,1,6")]
+        self.assertEqual([(int(x, 16)+int(y, 16)) % ell for x, y in zip(a, b)], [int(x, 16) for x in product])
+        rejected = self.root / "zero-projection.json"
+        self.call("sieve", "project-maps", "--unit-maps", path, "--coefficients=0", "--out", rejected, ok=False)
+        self.assertFalse(rejected.exists())
+
+    def test_unit_prefix_resume_is_immutable_and_incomplete_witnesses_cannot_be_used(self):
+        path, status = self.unit_certificate(work="10000", name="prefix.json")
+        self.assertFalse(status["unit_maps_certified"])
+        before = path.read_bytes()
+        self.assertFalse(audit_units(json.loads(before))["unit_maps_certified"])
+        out = self.root / "invalid-project.json"
+        self.call("sieve", "project-maps", "--unit-maps", path, "--coefficients=2,3", "--out", out, ok=False)
+        self.assertFalse(out.exists())
+        resumed = self.root / "resumed-units.json"
+        result = self.call("sieve", "unit-maps", "--resume", path, "--out", resumed, "--work", "1000000")
+        self.assertTrue(json.loads(result.stdout)["unit_maps_certified"])
+        self.assertEqual(path.read_bytes(), before)
+        self.assertTrue(audit_units(json.loads(resumed.read_text(encoding="utf-8")))["unit_maps_certified"])
+        for curve in ("ss-52", "ss-128"):
+            prefix, status = self.unit_certificate(work="1000", curve=curve, name=f"{curve}-prefix.json")
+            self.assertFalse(status["unit_maps_certified"])
+            self.assertFalse(audit_units(json.loads(prefix.read_text(encoding="utf-8")))["period_complete"])
+            self.call("sieve", "verify-unit-maps", prefix)
+
+    def test_unit_and_projected_certificate_forgery_fails_independent_verification(self):
+        path, _ = self.unit_certificate()
+        original = json.loads(path.read_text(encoding="utf-8"))
+        for field, value in [("steps", 508821), ("complete", False), ("period_complete", False),
+                             ("quadratic_norm", -1), ("quadratic_residue_coefficients", ["0", "0"]),
+                             ("polynomial_sha256", "00"*32)]:
+            changed = json.loads(json.dumps(original))
+            changed[field] = value
+            path.write_text(json.dumps(changed), encoding="utf-8")
+            self.call("sieve", "verify-unit-maps", path, ok=False)
+            with self.assertRaises(ValueError):
+                audit_units(changed)
+        path.write_text(json.dumps(original), encoding="utf-8")
+        out = self.root / "projected.json"
+        self.call("sieve", "project-maps", "--unit-maps", path, "--coefficients=2,3", "--out", out)
+        projected = json.loads(out.read_text(encoding="utf-8"))
+        projected["projected"] = ["0", "0"]
+        out.write_text(json.dumps(projected), encoding="utf-8")
+        self.call("sieve", "verify-projected-maps", out, ok=False)
+        with self.assertRaises(ValueError):
+            audit_units(projected)
+
+    def test_fixed_unit_witnesses_cover_both_norm_signs_and_projected_map_widths(self):
+        for curve, steps, norm in (("ss-36", 508820, 1), ("ss-52", 10275941, -1)):
+            path = ROOT / f"fixtures/sieve-unit-maps-{curve}.json"
+            certificate = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(certificate["steps"], steps)
+            self.assertEqual(certificate["quadratic_norm"], norm)
+            self.assertTrue(audit_units(certificate)["unit_maps_certified"])
+            self.call("sieve", "verify-unit-maps", path)
+            out = self.root / f"{curve}-projected.json"
+            self.call("sieve", "project-maps", "--unit-maps", path, "--coefficients=2,3", "--out", out)
+            self.assertTrue(audit_units(json.loads(out.read_text(encoding="utf-8")))["valid"])
+
     def relation_base(self):
         polynomial, base = self.root / "polynomial.json", self.root / "base.json"
         self.call("sieve", "select-fp2", "--curve", "ss-36", "--out", polynomial)

@@ -5,6 +5,7 @@ mod linear;
 mod polynomial;
 mod relations;
 mod schirokauer;
+mod units;
 use crate::{general::Group, Result};
 use clap::{Subcommand, ValueEnum};
 use ecdlp_core::curves::CurveId;
@@ -26,6 +27,38 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Certify rank-one unit-map projections using a compact Pell-unit witness
+    UnitMaps {
+        #[arg(long, required_unless_present = "resume", conflicts_with = "resume")]
+        polynomial: Option<PathBuf>,
+        #[arg(long)]
+        resume: Option<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+        /// Additional continued-fraction terms (100 million total maximum)
+        #[arg(long,default_value_t=1000000,value_parser=clap::value_parser!(u64).range(0..=100000000))]
+        work: u64,
+        #[arg(long,default_value_t=60,value_parser=clap::value_parser!(u64).range(1..=86400))]
+        seconds: u64,
+    },
+    /// Replay a saved unit-map certificate or incomplete continued-fraction prefix
+    VerifyUnitMaps { certificate: PathBuf },
+    /// Apply certified, normalized unit-map projections to an algebraic element
+    ProjectMaps {
+        #[arg(long)]
+        unit_maps: PathBuf,
+        #[arg(
+            long,
+            value_delimiter = ',',
+            allow_hyphen_values = true,
+            required = true
+        )]
+        coefficients: Vec<String>,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Recompute normalized projected maps and the embedded unit witness
+    VerifyProjectedMaps { certificate: PathBuf },
     /// Sieve primitive linear elements into a resumable verified relation journal
     CollectRelations {
         #[arg(long)]
@@ -275,6 +308,26 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::UnitMaps {
+            polynomial,
+            resume,
+            out,
+            work,
+            seconds,
+        } => units::run(units::Args {
+            polynomial,
+            resume,
+            out,
+            work,
+            seconds,
+        })?,
+        Command::VerifyUnitMaps { certificate } => units::verify_file(&certificate)?,
+        Command::ProjectMaps {
+            unit_maps,
+            coefficients,
+            out,
+        } => units::project_file(&unit_maps, coefficients, &out)?,
+        Command::VerifyProjectedMaps { certificate } => units::verify_projected_file(&certificate)?,
         Command::CollectRelations {
             directory,
             factor_base,

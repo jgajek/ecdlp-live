@@ -1,0 +1,84 @@
+{
+  "schema": "ecdlp-participant/sieve-unit-maps/v1",
+  "method": "phi8-pell-continued-fraction/v1",
+  "polynomial_sha256": "00dfa6a0d47b9f067e4944b9a2798734ed62ff5ab49bcfe4306b1be6751dfeee",
+  "polynomial": {
+    "schema": "ecdlp-participant/sieve-fp2-polynomial/v1",
+    "method": "cyclotomic8-conjugation-gauss-v1",
+    "curve": "ss-36",
+    "characteristic": "3ffffff373",
+    "subgroup_order": "ffffffcdd",
+    "quadratic_constant": -1,
+    "sqrt_2c": "84f5f0c1f",
+    "f": [
+      "1",
+      "0",
+      "0",
+      "0",
+      "1"
+    ],
+    "g": [
+      "-368025",
+      "-63191",
+      "368025"
+    ],
+    "common_factor": [
+      "3ffffff372",
+      "84f5f0c1f",
+      "1"
+    ],
+    "lattice_basis": [
+      [
+        "-63191",
+        "368025"
+      ],
+      [
+        "-736050",
+        "-63191"
+      ]
+    ],
+    "root_in_pairing_field": [
+      "1bd85073aa",
+      "2427af7fc9"
+    ],
+    "resultant": "75557861959548903720361"
+  },
+  "steps": 508820,
+  "state": {
+    "m": "738757",
+    "d": "1",
+    "a": "1477514",
+    "convergents": [
+      "515d3d22338e60712d",
+      "ce210695d4caef5e22",
+      "7570811ca70f2d3d91",
+      "10baeafb2eeb012167"
+    ]
+  },
+  "period_complete": true,
+  "quadratic_norm": 1,
+  "quadratic_residue_coefficients": [
+    "93a2df3e74b05f4d4b",
+    "6bfb2932bf57b956ad"
+  ],
+  "quartic": {
+    "full_vector": [
+      "0",
+      "203843e5d",
+      "0",
+      "dfc7bbe80"
+    ],
+    "projection": 1,
+    "inverse_image": "c4f2c6046"
+  },
+  "quadratic": {
+    "full_vector": [
+      "f03047175",
+      "569b39f3f"
+    ],
+    "projection": 0,
+    "inverse_image": "77b395cd"
+  },
+  "complete": true,
+  "stop_reason": "complete"
+}

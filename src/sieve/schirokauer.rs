@@ -318,6 +318,27 @@ impl Evaluator {
             Width::Four(ctx) => ctx.vectors(&input),
         }
     }
+    pub(super) fn side_vector(&self, side: usize, input: &[BigInt]) -> Result<Vec<String>> {
+        if side >= 2 {
+            return Err("invalid Schirokauer side".into());
+        }
+        fn vector<const L: usize>(
+            ctx: &Context<L>,
+            side: usize,
+            input: &[BigInt],
+        ) -> Result<Vec<String>> {
+            Ok(ctx.rings[side]
+                .map(input, &ctx.plan.exponents[side], &ctx.plan.order)?
+                .iter()
+                .map(|x| x.to_str_radix(16))
+                .collect())
+        }
+        match &self.0 {
+            Width::One(ctx) => vector(ctx, side, input),
+            Width::Two(ctx) => vector(ctx, side, input),
+            Width::Four(ctx) => vector(ctx, side, input),
+        }
+    }
 }
 fn calculate(polynomial: &Polynomial, input: &[BigInt]) -> Result<[Side; 2]> {
     Evaluator::new(polynomial)?.evaluate(input)

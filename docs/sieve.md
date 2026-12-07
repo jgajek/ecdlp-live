@@ -1,6 +1,6 @@
 # Native sieve development
 
-The development executable contains certified Fp2 conjugation polynomial selection, ordinary degree-one factor-base construction, proved-prime cofactorization, a resumable collector with bounded large-prime relations, full Schirokauer vectors, and sparse modular linear-algebra components for the future native NFS/TNFS pipeline. It does **not** yet recover factor-base logarithms or perform individual descent. `solve --backend mov` still uses finite-field rho; `pairing_nfs` remains false. These artifacts are not participant proofs and cannot be submitted to ecdlp.live.
+The development executable contains certified Fp2 conjugation polynomial selection, ordinary degree-one factor-base construction, proved-prime cofactorization, a resumable collector with bounded large-prime relations, full Schirokauer vectors, compact unit-map witnesses for the smaller SS fields, and sparse modular linear-algebra components for the future native NFS/TNFS pipeline. It does **not** yet recover factor-base logarithms or perform individual descent. `solve --backend mov` still uses finite-field rho; `pairing_nfs` remains false. These artifacts are not participant proofs and cannot be submitted to ecdlp.live.
 
 ## Fp2 polynomial selection for supersingular curves
 
@@ -26,7 +26,7 @@ The existing Tate reduction represents pairing values as `a+b*i`, with `i^2=-1`.
 
 Integer coefficients and lattice entries are canonical signed decimal strings (at most 256 bits); field elements are canonical reduced lowercase hexadecimal strings. The polynomial schema is `ecdlp-participant/sieve-fp2-polynomial/v1`. Certificates are bounded to 64 KiB, reject unknown fields and bind both the characteristic and published subgroup order. Output files are never overwritten. Native verification uses BigInt/BigUint arithmetic and a Bareiss determinant. The optional Python verifier independently checks divisibility by polynomial long division, the resultant using rational Gaussian elimination, irreducibility evidence, lattice conditions and field arithmetic.
 
-The quadratic polynomial is generally **nonmonic**. Relation collection must account for its leading coefficient, denominator/index primes and units; treating it as a monic integral generator would be incorrect. The restricted collector below handles the denominator and excludes other quadratic exceptional valuations. General bad-prime arithmetic, a certified unit-map projection, logarithm reconstruction and individual descent remain missing. This fixed-family selector does not provide BN/BLS tower-NFS polynomial selection, Murphy-E/root-property ranking, or a complete NFS attack.
+The quadratic polynomial is generally **nonmonic**. Relation collection must account for its leading coefficient, denominator/index primes and units; treating it as a monic integral generator would be incorrect. The restricted collector below handles the denominator and excludes other quadratic exceptional valuations. General bad-prime arithmetic, a scalable SS-128 unit-map projection, logarithm reconstruction and individual descent remain missing. This fixed-family selector does not provide BN/BLS tower-NFS polynomial selection, Murphy-E/root-property ranking, or a complete NFS attack.
 
 ## Ordinary degree-one factor bases
 
@@ -191,7 +191,42 @@ The native implementation uses allocation-free fixed arrays in the multiplicatio
 
 The certificate also gives conservative upper bounds for the **maximal-order number-field class numbers**, and checks that each is smaller than the known prime ell. These are not exact class numbers. [Minkowski's bound](https://www.mit.edu/~anser/files/18_785.pdf) gives an integral ideal representative of norm at most `M=ceil(sqrt(abs(D)))` in each class for these signatures, since the signature-dependent constant is below one and the field discriminant divides the polynomial discriminant. A degree-`k` field has at most `d_k(m)` ideals of norm `m`; summing gives the integer upper bound `M*(1+bit_length(M))^(k-1)`. This uses no floating-point estimate and establishes coprimality to ell for all three published SS fields. It does not resolve conductor or bad-prime valuations.
 
-The `unit_rank` field is the number field's Dirichlet unit rank, **not a certificate that the returned coordinates form a unit basis**. Tests exhibit a nonzero map for the explicit quartic unit `1+X-X^3` on every supported SS curve. The real-quadratic unit basis is not yet certified. Projection to the required independent unit coordinates, validation of that basis, and integration into reconstructed logarithm relations remain separate work. These vector files cannot be submitted as participant proofs or used as complete NFS relations.
+The `unit_rank` field is the number field's Dirichlet unit rank, **not a certificate that the returned coordinates form a unit basis**. Tests exhibit a nonzero map for the explicit quartic unit `1+X-X^3` on every supported SS curve. Separate compact certificates below now establish rank-one unit projections for SS-36 and SS-52; the full-vector artifact alone does not establish them. A scalable SS-128 unit witness and integration into reconstructed logarithm relations remain missing. These vector files cannot be submitted as participant proofs or used as complete NFS relations.
+
+## Certified unit-map projections
+
+Factoring an algebraic element into ideals loses its unit multiplier. A usable NFS logarithm equation needs additional coordinates that account for those units. Merely selecting an arbitrary coordinate from a full Schirokauer vector does not prove it works. The development client can now prove that a selected coordinate is nonzero on a global unit, then normalize that coordinate so the witness unit maps to one.
+
+```powershell
+./ecdlp.exe sieve unit-maps --polynomial ss36-polynomial.json --out ss36-unit-maps.json
+./ecdlp.exe sieve verify-unit-maps ss36-unit-maps.json
+python scripts/audit_units.py ss36-unit-maps.json
+./ecdlp.exe sieve project-maps --unit-maps ss36-unit-maps.json --coefficients=2,3 --out projected.json
+./ecdlp.exe sieve verify-projected-maps projected.json
+python scripts/audit_units.py projected.json
+```
+
+`project-maps` accepts the same 1–7 canonical signed decimal coefficients as the full-map command. It stores both full vectors and the two normalized values in a self-contained artifact. It refuses an unfinished unit witness or an input that is not a unit modulo ell. The result is a pair of correction coordinates, **not a discrete logarithm**. No relation matrix, logarithm normalization, descent or participant proof is produced by these commands.
+
+Both supported number fields have unit rank one and torsion order prime to ell. A nonzero Schirokauer image of any global unit therefore proves that coordinate injective on the units modulo ell-th powers. The witness need not generate the whole integer unit group. If the chosen coordinate has value `s` on the witness, the normalized projection is `s^(-1)*coordinate mod ell`. The certificate checks this inverse as well as the vector and coordinate index. The existing conservative class-number bounds also establish coprimality to ell; this does not settle general exceptional ideals or individual logarithms.
+
+On the quartic side, `epsilon=1+X-X^3` is an explicit unit with resultant norm one. On the real-quadratic side, write `D=u^2-4*c*v^2` and `sqrt(D)=u+2*v*alpha`. A [continued-fraction Pell identity](https://crypto.stanford.edu/pbc/notes/contfrac/pell.html) supplies integers `x,y` with `x^2-D*y^2=(-1)^t`, where `t` is the first period length. Then `x+y*sqrt(D)` is a global unit, represented as `(x+u*y)+(2*v*y)*alpha`.
+
+That unit can have an enormous integer expansion. The implementation never builds it: it keeps the complete-quotient state `(m,d,a)` in exact 128-bit integers and four convergent residues modulo `ell^2`. It replays the usual integer recurrence from `m=0,d=1,a=floor(sqrt(D))` to the first return to `d=1`. The period identity proves the **exact** global norm; a norm congruence alone would not. Its modular convergents then provide the input to the full map. Native modular recurrence uses fixed-width arrays and scalar doubling/addition without allocations in the term loop. The Python auditor independently replays with ordinary integers and generic quotient-ring exponentiation. Native small-discriminant tests also expand exact convergents and check the Pell equation for both norm signs at every supported residue width.
+
+On the local Windows x64 Intel Core Ultra 7 155H, a single native process check, including final witness verification and output, took about 46 ms for SS-36's 508,820-term period and 654 ms for SS-52's 10,275,941-term period. Their certificates are 1,669 and 1,802 bytes. Independent Python audits checked both, including norm signs `+1` and `-1`; fixed examples are included as `fixtures/sieve-unit-maps-ss-36.json` and `fixtures/sieve-unit-maps-ss-52.json`. Their selected coordinate indices are `[1,0]`, with separately verified normalization factors. These are reference-component measurements, not comparisons with specialized unit software or NFS performance results.
+
+`--work` defaults to one million **additional** continued-fraction terms. SS-52 needs a larger budget, for example `--work 20000000`. An unfinished result has `unit_maps_certified:false` and can be resumed into a fresh output:
+
+```powershell
+./ecdlp.exe sieve unit-maps --resume unfinished-unit-maps.json --work 20000000 --out continued-unit-maps.json
+```
+
+A closed period with a zero unit image reports `zero-unit-map` and cannot be used for projection; repeating powers of that witness does not fix a zero image. A different witness or method is required.
+
+The total limit is 100 million terms. `--seconds` bounds the continuation loop, checking time and cancellation at least every 1,024 terms; startup replay, final verification and durable output can extend wall time. Ctrl+C saves a valid prefix. Resume verifies the entire saved prefix before continuing, so repeated short resumes repeat that verification cost. Outputs never overwrite previous files. Inputs are bounded to 64 KiB and reject unknown fields. Schema `ecdlp-participant/sieve-unit-maps/v1`, method `phi8-pell-continued-fraction/v1`, binds the polynomial, exact prefix/first-period state, norm sign, unit residues, maps, projections and inverses. `ecdlp-participant/sieve-projected-maps/v1` embeds the complete witness and recomputes the input maps and projections.
+
+This linear-period method is a **bounded reference route**, not scalable general unit infrastructure. SS-128 remained incomplete after the measured one-million-term prefix; its quadratic projection cannot be used. Relation-based unit witnesses, compact infrastructure algorithms, wider unit ranks for tower fields, actual logarithm systems and independent complete finite-field solves remain required. The native NFS/TNFS objective is still unfinished.
 
 ## Linear systems and certificates
 
