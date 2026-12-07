@@ -20,6 +20,8 @@ The active objective is to close outstanding algorithm gaps for state-of-the-art
 
 v0.5.1 retains native CPU rho for all 18 challenges, verified cubic/negation quotients, supersingular Tate/Fp2 rho, seven experimental CUDA curves, bounded local checkpoints and proof verification. It adds password-enrolled TLS clusters, an opt-in daily runner, the shorter `ecdlp` executable name and experimentally integrated sieve components through small smooth-target recovery. Complete NFS/TNFS, representative state-of-the-art comparisons and demonstrated RTX hardware throughput remain requirements. Publishing this milestone does not complete the objective above.
 
+The development logarithm builder also combines up to 64 independent rectangular or special-q journals and portable snapshots, preserving their manifests and verifying every supplied relation. A versioned aggregate context records exact equation provenance and removes normalized duplicates across sources. Full-rank SS-128 precomputation, scalable multi-q scheduling, larger sparse systems and recursive descent remain outstanding.
+
 ## Work order and evidence
 
 1. Build supported daily execution and durable state while preserving the existing fast small-curve routes; verify offline end-to-end behavior and restart semantics.

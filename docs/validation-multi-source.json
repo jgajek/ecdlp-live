@@ -1,0 +1,235 @@
+{
+  "schema": "ecdlp-participant/validation-multi-source/v1",
+  "binary_sha256": "5196434355e4a271e1d63e24c756982d88de2d778b32596319db7677859424ae",
+  "host": "Windows x64, Intel Core Ultra 7 155H",
+  "events": [
+    {
+      "label": "ss36-aggregate-build",
+      "seconds": 1.9746364001184702,
+      "status": {
+        "columns": 9546,
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "duplicate_rows": 0,
+        "equations": 26757,
+        "full_field_logs_certified": false,
+        "source_rows": 26757,
+        "zero_rows": 0
+      }
+    },
+    {
+      "label": "ss36-aggregate-replay",
+      "seconds": 2.1110767999198288,
+      "status": {
+        "columns": 9546,
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "duplicate_rows": 0,
+        "equations": 26757,
+        "full_field_logs_certified": false,
+        "source_rows": 26757,
+        "zero_rows": 0
+      }
+    },
+    {
+      "label": "ss36-certify-original-rank-and-solution",
+      "seconds": 48.906020200112835,
+      "status": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "factor_base_logs_certified": true,
+        "virtual_ideal_logs": 9545
+      }
+    },
+    {
+      "label": "ss36-certified-replay",
+      "seconds": 48.87692890013568,
+      "status": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "factor_base_logs_certified": true,
+        "virtual_ideal_logs": 9545
+      }
+    },
+    {
+      "label": "ss36-independent-equations-values-and-bindings",
+      "seconds": 29.633532699896023,
+      "status": {
+        "valid": true,
+        "curve": "ss-36",
+        "equations": 26757,
+        "columns": 9546,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false,
+        "virtual_ideal_logs": 9545
+      },
+      "rank_scope": "Native full replay twice. Independent rank witness unchanged from exact previously fully audited source/system/solution/rank files; no repeated Python rank recurrence."
+    },
+    {
+      "label": "ss128-five-journal-build",
+      "seconds": 1.321833400055766,
+      "status": {
+        "columns": 623,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 45,
+        "equations": 88,
+        "full_field_logs_certified": false,
+        "source_rows": 133,
+        "zero_rows": 0
+      }
+    },
+    {
+      "label": "ss128-five-journal-replay",
+      "seconds": 1.2017870000563562,
+      "status": {
+        "columns": 623,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 45,
+        "equations": 88,
+        "full_field_logs_certified": false,
+        "source_rows": 133,
+        "zero_rows": 0
+      }
+    },
+    {
+      "label": "ss128-independent-equation-audit",
+      "seconds": 18.207769699860364,
+      "status": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 88,
+        "columns": 623,
+        "duplicate_rows": 45,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      }
+    }
+  ],
+  "scope": "Actual native SS36 full-rank basis split into independently replayed snapshots; existing rank/solution reused only after exact system equality. SS128 rectangular and special-q journals merged; underconstrained, no full-size solve or performance comparison.",
+  "schemas": {
+    "single_context": "ecdlp-participant/sieve-log-system/v1",
+    "aggregate_context": "ecdlp-participant/sieve-log-system/v2",
+    "aggregate_source": "ecdlp-participant/sieve-relation-sources/v1"
+  },
+  "limits": {
+    "sources": 64,
+    "rows_total": 100000,
+    "terms_total": 1000000,
+    "bytes_per_artifact": 67108864
+  },
+  "tests": {
+    "native_passed": 148,
+    "native_optional_cuda_ignored": 2,
+    "sieve_process_passed": 60,
+    "final_focused_multi_source_passed": 1,
+    "debug_logarithm_tests_passed": 17,
+    "release_helper_passed": 6,
+    "clippy_features_cuda_all_targets": "passed",
+    "fmt": "passed",
+    "legacy_full_size_native_equation_replay": "passed",
+    "scope": "No NVIDIA hardware, complete SS128 solve, comparative throughput benchmark or live submission in this validation."
+  },
+  "ss36_input": "Two ordered snapshots selected from the same previously collected 48287-row SS36 journal, retaining one source relation per distinct normalized equation. Not claimed to be independently collected jobs. Original manifest/row indices retained and mathematically replayed.",
+  "independent_rank_scope": "Native full rank replay repeated for aggregate certification and verification. Python re-audited aggregate equations, residuals, context/record bindings and actual quadratic-unit field image. Previously fully independently audited rank/system/solution bytes were pinned; Python CG recurrence was not repeated.",
+  "prior_full_python_base_audit_files": {
+    "field-logs.json": {
+      "bytes": 162516,
+      "sha256": "373399a97ed2dbceb46cdc2c53ff6f473ef9464321f103530cce593774a4603d"
+    },
+    "log-context.json": {
+      "bytes": 901804,
+      "sha256": "ad472668fe6735ec789e5b4b1551489b9024d99a3044a13f1a24e21a3556b95e"
+    },
+    "rank.json": {
+      "bytes": 835593,
+      "sha256": "1f5c04d0bc294b45e2c42a3395a452425f16105e3eeb2e42c8856c8777cb40ed"
+    },
+    "solution.json": {
+      "bytes": 161956,
+      "sha256": "f2a4a7ca5837de1dcd1da3b4bcddab762bab22f391f514b631c6f7d8b0fcd8d4"
+    },
+    "source.json": {
+      "bytes": 66138379,
+      "sha256": "1c2580e6b403fe4ee0c4df03b34b6f1dfd1d0466ab3cda21fceb17cec21b3399"
+    },
+    "system.json": {
+      "bytes": 12329319,
+      "sha256": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd"
+    }
+  },
+  "artifacts": {
+    "ss36-aggregate": {
+      "log-context.json": {
+        "bytes": 2458475,
+        "sha256": "84ada0a4819a48b1d23070df9ed96513b9db5b06d63e2ea08c8aadfba29b578b"
+      },
+      "source.json": {
+        "bytes": 46513762,
+        "sha256": "4b8b1547a46e99d51f750bde33f0247c7fa06d6f3ca500e7410c1e0f3243a15d"
+      },
+      "system.json": {
+        "bytes": 12329319,
+        "sha256": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd"
+      },
+      "equation_contributions": [
+        13378,
+        13379
+      ]
+    },
+    "ss36-certified": {
+      "field-logs.json": {
+        "bytes": 162516,
+        "sha256": "d3b22d356b64a26953a059e225ea5346cabcbd1a7685c366c9e409963854c405"
+      },
+      "log-context.json": {
+        "bytes": 2458475,
+        "sha256": "84ada0a4819a48b1d23070df9ed96513b9db5b06d63e2ea08c8aadfba29b578b"
+      },
+      "rank.json": {
+        "bytes": 835593,
+        "sha256": "1f5c04d0bc294b45e2c42a3395a452425f16105e3eeb2e42c8856c8777cb40ed"
+      },
+      "solution.json": {
+        "bytes": 161956,
+        "sha256": "f2a4a7ca5837de1dcd1da3b4bcddab762bab22f391f514b631c6f7d8b0fcd8d4"
+      },
+      "source.json": {
+        "bytes": 46513762,
+        "sha256": "4b8b1547a46e99d51f750bde33f0247c7fa06d6f3ca500e7410c1e0f3243a15d"
+      },
+      "system.json": {
+        "bytes": 12329319,
+        "sha256": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd"
+      },
+      "equation_contributions": [
+        13378,
+        13379
+      ]
+    },
+    "ss128-aggregate": {
+      "log-context.json": {
+        "bytes": 12356620,
+        "sha256": "9884b44d3a26c2cea0f935c815dc9cb629bf67ea62a3b672fae587b8e0616155"
+      },
+      "source.json": {
+        "bytes": 7078154,
+        "sha256": "7061ab2c1ecb1c1b5bb236646af4d9647f49c438cfc8788d6dc5cf1dd4616294"
+      },
+      "system.json": {
+        "bytes": 62433,
+        "sha256": "229dd01607224e8eef72a627b202adfadffda2f2858706537e927cce01fca281"
+      },
+      "equation_contributions": [
+        29,
+        7,
+        6,
+        21,
+        25
+      ]
+    }
+  },
+  "ss128_scope": "Five actual independently collected rectangular/special-q journals. 133 source rows, 88 distinct equations, 623 columns, 45 duplicates; provably underconstrained, no full-rank/log claim."
+}

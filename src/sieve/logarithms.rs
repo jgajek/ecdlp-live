@@ -1,5 +1,6 @@
 //! Verified NFS equations and uniquely reconstructed virtual ideal logarithms.
 //! Frobenius eigenprojections permit signed ideal orbits and remove J/ramified2.
+mod sources;
 pub(super) mod values;
 use super::{
     relations::{self, Snapshot},
@@ -19,6 +20,7 @@ use std::{
     path::Path,
 };
 const SCHEMA: &str = "ecdlp-participant/sieve-log-system/v1";
+const MULTI_SCHEMA: &str = "ecdlp-participant/sieve-log-system/v2";
 const METHOD: &str = "phi8-frobenius-anti-log/v1";
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
@@ -40,6 +42,8 @@ struct Context {
     zero_rows: usize,
     duplicate_rows: usize,
     full_field_logs_certified: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    aggregation: Option<sources::Provenance>,
 }
 fn residue(x: &BigInt, p: &BigUint) -> BigUint {
     let p = BigInt::from(p.clone());
@@ -134,15 +138,25 @@ fn add(row: &mut BTreeMap<usize, BigUint>, column: usize, value: BigUint, p: &Bi
     }
 }
 fn construct(source: &Snapshot, proof: impl Into<units::Witness>) -> Result<(System, Context)> {
-    source.manifest.require_two_sided()?;
+    construct_many(std::slice::from_ref(source), proof, false)
+}
+fn construct_many(
+    sources: &[Snapshot],
+    proof: impl Into<units::Witness>,
+    multiple: bool,
+) -> Result<(System, Context)> {
     let proof = proof.into();
     let units = proof.into_anti()?;
-    if source.manifest.polynomial().digest()? != units.proof.polynomial().digest()? {
-        return Err("unit witness and relation polynomials differ".into());
+    let polynomial = units.proof.polynomial().digest()?;
+    for source in sources {
+        source.manifest.require_two_sided()?;
+        if source.manifest.polynomial().digest()? != polynomial {
+            return Err("unit witness and relation polynomials differ".into());
+        }
     }
     let generator = generator(units.proof.polynomial(), &units.order)?;
     let mut names = BTreeSet::from([Column::QuadraticUnit {}]);
-    for row in &source.rows {
+    for row in sources.iter().flat_map(|s| &s.rows) {
         for (side, powers) in row.powers.iter().enumerate() {
             for p in powers {
                 names.insert(orbit(side, p.prime, p.root)?.0);
@@ -169,73 +183,80 @@ fn construct(source: &Snapshot, proof: impl Into<units::Witness>) -> Result<(Sys
     let mut equations = BTreeSet::new();
     let (mut rows, mut rhs) = (Vec::new(), Vec::new());
     let (mut zero_rows, mut duplicate_rows) = (0, 0);
-    for relation in &source.rows {
-        let mut row = BTreeMap::new();
-        for (side, powers) in relation.powers.iter().enumerate() {
-            for exponent in powers {
-                let (column, sign) = orbit(side, exponent.prime, exponent.root)?;
-                let value = BigUint::from(exponent.exponent) % p;
-                let negative = (sign < 0) ^ (side == 1);
-                add(
-                    &mut row,
-                    indices[&column],
-                    if negative && !value.is_zero() {
-                        p - value
-                    } else {
-                        value
-                    },
-                    p,
-                );
+    let mut equation_sources = Vec::new();
+    for (source_index, source) in sources.iter().enumerate() {
+        for (row_index, relation) in source.rows.iter().enumerate() {
+            let mut row = BTreeMap::new();
+            for (side, powers) in relation.powers.iter().enumerate() {
+                for exponent in powers {
+                    let (column, sign) = orbit(side, exponent.prime, exponent.root)?;
+                    let value = BigUint::from(exponent.exponent) % p;
+                    let negative = (sign < 0) ^ (side == 1);
+                    add(
+                        &mut row,
+                        indices[&column],
+                        if negative && !value.is_zero() {
+                            p - value
+                        } else {
+                            value
+                        },
+                        p,
+                    );
+                }
             }
-        }
-        let projected = units.project(&relation.full_maps)?;
-        // L(J)=kappa_g*lambda_g(alpha)/2, since (alpha)=Jbar/J,
-        // Jbar*v^-1=J^-1 and alpha maps to an eighth root of unity.
-        let correction = (&projected[1] + p - &alpha_half) % p;
-        add(
-            &mut row,
-            unit_column,
-            if correction.is_zero() {
-                correction
+            let projected = units.project(&relation.full_maps)?;
+            // L(J)=kappa_g*lambda_g(alpha)/2, since (alpha)=Jbar/J,
+            // Jbar*v^-1=J^-1 and alpha maps to an eighth root of unity.
+            let correction = (&projected[1] + p - &alpha_half) % p;
+            add(
+                &mut row,
+                unit_column,
+                if correction.is_zero() {
+                    correction
+                } else {
+                    p - correction
+                },
+                p,
+            );
+            let mut right = (p - (&projected[0] * &inverse_eight % p)) % p;
+            let Some(first) = row.values().next().cloned() else {
+                if !right.is_zero() {
+                    return Err(
+                        "a proved relation produced a contradictory zero logarithm equation".into(),
+                    );
+                }
+                zero_rows += 1;
+                continue;
+            };
+            // Normalize row scale before deduplication, so conjugate/sign-equivalent
+            // equations are not counted as independent collection progress.
+            let scale = if first.is_one() {
+                BigUint::one()
             } else {
-                p - correction
-            },
-            p,
-        );
-        let mut right = (p - (&projected[0] * &inverse_eight % p)) % p;
-        let Some(first) = row.values().next().cloned() else {
-            if !right.is_zero() {
-                return Err(
-                    "a proved relation produced a contradictory zero logarithm equation".into(),
-                );
-            }
-            zero_rows += 1;
-            continue;
-        };
-        // Normalize row scale before deduplication, so conjugate/sign-equivalent
-        // equations are not counted as independent collection progress.
-        let scale = if first.is_one() {
-            BigUint::one()
-        } else {
-            first.modinv(p).ok_or("noninvertible logarithm row pivot")?
-        };
-        let normalized: Vec<_> = row
-            .into_iter()
-            .map(|(c, v)| (c, (v * &scale % p).to_str_radix(16)))
-            .collect();
-        right = right * &scale % p;
-        let right = right.to_str_radix(16);
-        if !equations.insert((normalized.clone(), right.clone())) {
-            duplicate_rows += 1;
-            continue;
-        }
-        rows.push(
-            normalized
+                first.modinv(p).ok_or("noninvertible logarithm row pivot")?
+            };
+            let normalized: Vec<_> = row
                 .into_iter()
-                .map(|(c, v)| (c, Coefficient::Residue(v)))
-                .collect(),
-        );
-        rhs.push(right);
+                .map(|(c, v)| (c, (v * &scale % p).to_str_radix(16)))
+                .collect();
+            right = right * &scale % p;
+            let right = right.to_str_radix(16);
+            if !equations.insert((normalized.clone(), right.clone())) {
+                duplicate_rows += 1;
+                continue;
+            }
+            rows.push(
+                normalized
+                    .into_iter()
+                    .map(|(c, v)| (c, Coefficient::Residue(v)))
+                    .collect(),
+            );
+            rhs.push(right);
+            equation_sources.push(sources::RowRef {
+                source: source_index,
+                row: row_index,
+            });
+        }
     }
     if rows.is_empty() {
         return Err("no nontrivial logarithm equations remain".into());
@@ -249,17 +270,28 @@ fn construct(source: &Snapshot, proof: impl Into<units::Witness>) -> Result<(Sys
     };
     system.validate()?;
     let context = Context {
-        schema: SCHEMA.into(),
+        schema: if multiple { MULTI_SCHEMA } else { SCHEMA }.into(),
         method: METHOD.into(),
-        source_sha256: source.digest()?,
+        source_sha256: sources::digest(sources, multiple)?,
         system_sha256: system.digest()?,
         unit_maps: units.proof,
         field_generator: generator,
         columns,
-        source_rows: source.rows.len(),
+        source_rows: sources.iter().map(|s| s.rows.len()).sum(),
         zero_rows,
         duplicate_rows,
         full_field_logs_certified: false,
+        aggregation: if multiple {
+            Some(sources::Provenance {
+                source_sha256: sources
+                    .iter()
+                    .map(Snapshot::digest)
+                    .collect::<Result<_>>()?,
+                equation_sources,
+            })
+        } else {
+            None
+        },
     };
     Ok((system, context))
 }
@@ -272,13 +304,18 @@ fn save(path: &Path, value: &impl Serialize) -> Result<()> {
 fn status(system: &System, context: &Context) -> serde_json::Value {
     serde_json::json!({"curve":system.curve,"source_rows":context.source_rows,"equations":system.rows.len(),"columns":system.columns,"duplicate_rows":context.duplicate_rows,"zero_rows":context.zero_rows,"full_field_logs_certified":false,"complete_nfs":false})
 }
-pub(super) fn build(relations: &Path, unit_maps: &Path, directory: &Path) -> Result<()> {
+pub(super) fn build(
+    relations: &[std::path::PathBuf],
+    snapshots: &[std::path::PathBuf],
+    unit_maps: &Path,
+    directory: &Path,
+) -> Result<()> {
     if directory.try_exists()? {
         return Err("logarithm output directory already exists; refusing overwrite".into());
     }
     let proof: units::Witness = super::read(unit_maps)?;
-    let source = relations::snapshot(relations)?;
-    let (system, context) = construct(&source, proof)?;
+    let source = sources::Data::from_inputs(relations, snapshots)?;
+    let (system, context) = source.construct(proof)?;
     if let Some(parent) = directory.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
@@ -295,13 +332,13 @@ pub(super) fn verify_file(directory: &Path) -> Result<()> {
     println!("{}", status(&system, &context));
     Ok(())
 }
-fn load_verified(directory: &Path) -> Result<(Snapshot, System, Context)> {
-    let source: Snapshot = super::read(&directory.join("source.json"))?;
+fn load_verified(directory: &Path) -> Result<(sources::Data, System, Context)> {
+    let source: sources::Data = super::read(&directory.join("source.json"))?;
     source.verify()?;
     let system: System = super::read(&directory.join("system.json"))?;
     system.validate()?;
     let context: Context = super::read(&directory.join("log-context.json"))?;
-    let (expected, metadata) = construct(&source, context.unit_maps.clone())?;
+    let (expected, metadata) = source.construct(context.unit_maps.clone())?;
     if system.digest()? != expected.digest()?
         || serde_json::to_value(&context)? != serde_json::to_value(&metadata)?
     {

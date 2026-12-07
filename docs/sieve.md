@@ -299,6 +299,24 @@ Rows are scaled to make the first nonzero coefficient one, then exact duplicate 
 
 The fresh output directory contains `source.json` (a checked snapshot), `system.json` (v2 sparse coefficients), and `log-context.json` (the complete unit proof, field generator, columns, hashes and row accounting). The context is written last. Verification rebuilds every equation from the snapshot and witness; it needs no original collection directory. The independent Python auditor repeats the ideal signs, projections, denominator correction, normalization and hashes using ordinary integer arithmetic. Snapshot validation proves the saved rows mathematically, rather than proving that every possible grid candidate was collected. Limits are 64 MiB per file, 100,000 source rows, one million supplied ideal terms including exceptional terms, and the ordinary linear-system bounds. Existing output directories are never overwritten.
 
+### Combine collection jobs
+
+Several collectors can contribute to the same precomputation. Stop each collector before taking its snapshot, then pass their directories together:
+
+```powershell
+./ecdlp.exe sieve build-log-system --relations rectangular-job special-q-job-1 special-q-job-2 --unit-maps fixtures/sieve-unit-class-ss128.json --directory combined-system
+./ecdlp.exe sieve verify-log-system combined-system
+python scripts/audit_log_system.py combined-system
+```
+
+All inputs must use the same polynomial and a compatible, complete unit witness. Factor-base bounds, special-q ideals and collection regions can differ. Each original manifest is preserved, and its rows are mathematically checked before equations are combined. Columns represent the union of encountered ideal orbits. Scale-normalized equations are compared exactly across all jobs, so overlapping work and repeated snapshots do not inflate the equation count.
+
+For files transferred from another machine, use `--snapshots first-source.json second-source.json`, alone or alongside `--relations`. Each input file must be a single manifest/rows snapshot; nested aggregate files are refused. Journals precede snapshots in the source array, and order within each argument is retained. A single input retains the original v1 source/context representation. Two or more inputs produce a `sieve-relation-sources/v1` source bundle and a `sieve-log-system/v2` context. The context binds each source hash and the original source/row position of every retained equation. The native verifier and Python auditor reconstruct these references; they are not trusted annotations.
+
+The aggregate can be relocated and passed to the existing affine solver, rank verifier, field-log certification and descent commands. It needs no original journals. The 64-source maximum, 100,000-row and one-million-term limits apply to the combined input; the byte limit applies to the aggregate artifact as well as each file. A partial output folder has no valid final context and is never silently reused. Combining sources supplies equations; full rank and the complete NFS pipeline still require separate evidence.
+
+[Aggregate validation](validation-multi-source.json) records a real 26,757-equation SS-36 system reconstructed exactly from two snapshots, with 9,545 ideal logarithms certified after full native rank replay. The Python check rebuilds all aggregate equations and values; the unchanged rank/system/solution files are pinned to their earlier complete independent rank audit. A separate merge of five actual SS-128 journals supplies 133 rows, 88 distinct equations and 623 columns, with 45 duplicates removed. Native and independent replay pass, but that system is underconstrained. These are integration checks, with no comparative throughput or complete NFS claim.
+
 On the local Intel Core Ultra 7 155H, the saved SS-36 large-prime sample's 4,618 rows produced 2,309 distinct equations and 5,043 columns. Construction took about 0.38 seconds and independent Python auditing 4.56 seconds. Degree-one/two filtering eliminated all equations, leaving 2,734 free variables; an exact affine model took about 0.04 seconds including verification and output. SS-52's 4,784 rows similarly gave 2,392 equations, 5,828 columns and 3,436 free variables; construction took 0.74 seconds, Python auditing 9.89 seconds, and model recovery 0.04 seconds. These are single process measurements on saved samples, not NFS solves or comparisons with another implementation.
 
 ## Linear systems and certificates

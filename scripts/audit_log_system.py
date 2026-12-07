@@ -82,31 +82,47 @@ def audit(directory):
         require(len(raw) <= 64*1024*1024, "logarithm artifact exceeds 64 MiB")
         return json.loads(raw)
     source, system, meta = read("source.json"), read("system.json"), read("log-context.json")
-    ordered(source, ("manifest", "rows"))
+    require(isinstance(source, dict), 'expected a relation source object')
+    multiple = source.get('schema') == 'ecdlp-participant/sieve-relation-sources/v1'
+    if multiple:
+        ordered(source, ('schema', 'sources'))
+        sources = source['sources']
+        require(isinstance(sources, list) and 2 <= len(sources) <= 64, 'invalid aggregate source count')
+    else:
+        ordered(source, ('manifest', 'rows'))
+        sources = [source]
     ordered(meta, ("schema", "method", "source_sha256", "system_sha256", "unit_maps", "field_generator", "columns",
-                   "source_rows", "zero_rows", "duplicate_rows", "full_field_logs_certified"))
-    require(meta["schema"] == "ecdlp-participant/sieve-log-system/v1" and meta["method"] == "phi8-frobenius-anti-log/v1",
+                   "source_rows", "zero_rows", "duplicate_rows", "full_field_logs_certified") +
+                   (('aggregation',) if multiple else ()))
+    require(meta["schema"] == f"ecdlp-participant/sieve-log-system/v{2 if multiple else 1}" and meta["method"] == "phi8-frobenius-anti-log/v1",
             "unsupported log-system method")
     require(meta["full_field_logs_certified"] is False, "unproved field logarithm claim")
-    relation_plan = prepare_relations(source["manifest"])
-    require(not relation_plan[9], 'quadratic-only relations cannot supply two-sided logarithm equations')
     ell, polynomials, degrees, polynomial, unit_vectors = prepare_witness(meta["unit_maps"])
-    require(digest(ordered(polynomial,POLYNOMIAL_FIELDS)) == source["manifest"]["factor_base"]["polynomial_sha256"], "different polynomial identities")
-    require(isinstance(source["rows"], list) and 0 < len(source["rows"]) <= 100000, "wrong snapshot dimensions")
-    require(sum(len(side) for r in source["rows"] for side in r["powers"])+2*len(source["rows"]) <= 1000000,
+    require(all(isinstance(s, dict) and isinstance(s.get('rows'), list) and s['rows'] for s in sources), 'wrong snapshot dimensions')
+    source_rows = sum(len(s['rows']) for s in sources)
+    require(source_rows <= 100000, 'aggregate row limit exceeded')
+    require(sum(len(side) for s in sources for r in s["rows"] for side in r["powers"])+2*source_rows <= 1000000,
             "snapshot exceeds term limit")
-    previous, canonical_rows, names = -1, [], set()
-    for row in source["rows"]:
-        index = audit_row(row, relation_plan)
-        require(index > previous, "unordered or repeated source rows")
-        previous = index
-        canonical = ordered(row, ("index", "a", "b", "forms", "powers", "quartic_two_exponent", "quadratic_denominator_exponent", "full_maps"))
-        canonical["powers"] = [[ordered(p, ("prime", "root", "exponent")) for p in side] for side in row["powers"]]
-        canonical_rows.append(canonical)
-        for side, powers in enumerate(row["powers"]):
-            for p in powers:
-                names.add(orbit(side, p["prime"], p["root"])[0])
-    canonical_source = dict(manifest=json.loads(canonical_manifest(source["manifest"])), rows=canonical_rows)
+    canonical_sources, names = [], set()
+    for s in sources:
+        ordered(s, ('manifest', 'rows'))
+        relation_plan = prepare_relations(s['manifest'])
+        require(not relation_plan[9], 'quadratic-only relations cannot supply two-sided logarithm equations')
+        require(digest(ordered(polynomial,POLYNOMIAL_FIELDS)) == s['manifest']['factor_base']['polynomial_sha256'], 'different polynomial identities')
+        previous, canonical_rows = -1, []
+        for row in s["rows"]:
+            index = audit_row(row, relation_plan)
+            require(index > previous, "unordered or repeated source rows")
+            previous = index
+            canonical = ordered(row, ("index", "a", "b", "forms", "powers", "quartic_two_exponent", "quadratic_denominator_exponent", "full_maps"))
+            canonical["powers"] = [[ordered(p, ("prime", "root", "exponent")) for p in side] for side in row["powers"]]
+            canonical_rows.append(canonical)
+            for side, powers in enumerate(row["powers"]):
+                for p in powers:
+                    names.add(orbit(side, p["prime"], p["root"])[0])
+        canonical_sources.append(dict(manifest=json.loads(canonical_manifest(s['manifest'])), rows=canonical_rows))
+    canonical_source = (dict(schema=source['schema'], sources=canonical_sources) if multiple else canonical_sources[0])
+    require(len(json.dumps(canonical_source, separators=(',', ':')).encode()) <= 64*1024*1024, 'source payload exceeds 64 MiB')
     require(meta["source_sha256"] == digest(canonical_source), "source identity mismatch")
     names = sorted(names)
     columns = [dict(kind="ideal", side=s, prime=p, root=r) for s, p, r in names]+[dict(kind="quadratic-unit")]
@@ -125,8 +141,8 @@ def audit(directory):
     inverse_f, inverse_g = pow((unit_f[1]-unit_f[3]) % ell, -1, ell), pow(unit_g[1], -1, ell)
     alpha = full_map([0, 1], polynomials[1], ell, ell**degrees[1]-1)[1]*inverse_g % ell
     alpha_half, eighth = alpha*pow(2, -1, ell) % ell, pow(8, -1, ell)
-    rows, right, seen, zero, duplicates = [], [], set(), 0, 0
-    for row in source["rows"]:
+    rows, right, seen, zero, duplicates, refs = [], [], set(), 0, 0, []
+    for source_index, row_index, row in ((i, j, r) for i, s in enumerate(sources) for j, r in enumerate(s['rows'])):
         values = {}
         for side, powers in enumerate(row["powers"]):
             for power in powers:
@@ -154,6 +170,7 @@ def audit(directory):
         seen.add(key)
         rows.append(equation)
         right.append(b)
+        refs.append(dict(source=source_index, row=row_index))
     expected = dict(schema="ecdlp-participant/sieve-linear-system/v2", curve=polynomial["curve"],
                     columns=len(columns), rows=rows, rhs=right)
     ordered(system, ("schema", "curve", "columns", "rows", "rhs"))
@@ -162,7 +179,14 @@ def audit(directory):
     require(system == expected and meta["system_sha256"] == digest(expected), "incorrect logarithm equations")
     require(meta["field_generator"] == generator(polynomial, ell), "wrong generator or scale")
     require(all(type(meta[k]) is int for k in ("source_rows", "zero_rows", "duplicate_rows")), "invalid statistics type")
-    require((meta["source_rows"], meta["zero_rows"], meta["duplicate_rows"]) == (len(source["rows"]), zero, duplicates), "incorrect row accounting")
+    require((meta["source_rows"], meta["zero_rows"], meta["duplicate_rows"]) == (source_rows, zero, duplicates), "incorrect row accounting")
+    if multiple:
+        aggregation = ordered(meta['aggregation'], ('source_sha256', 'equation_sources'))
+        require(isinstance(aggregation['equation_sources'], list), 'invalid equation provenance')
+        for ref in aggregation['equation_sources']:
+            ordered(ref, ('source', 'row'))
+            require(type(ref['source']) is int and type(ref['row']) is int, 'invalid provenance types')
+        require(aggregation == dict(source_sha256=[digest(s) for s in canonical_sources], equation_sources=refs), 'incorrect source bindings or equation provenance')
     return dict(valid=True, curve=expected["curve"], equations=len(rows), columns=len(columns), duplicate_rows=duplicates,
                 full_field_logs_certified=False, complete_nfs=False)
 

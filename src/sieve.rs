@@ -119,8 +119,11 @@ pub enum Command {
     },
     /// Build self-contained, Frobenius-reduced NFS logarithm equations
     BuildLogSystem {
-        #[arg(long)]
-        relations: PathBuf,
+        #[arg(long, required_unless_present = "snapshots", num_args=1..)]
+        relations: Vec<PathBuf>,
+        /// Portable, mathematically verified relation snapshots
+        #[arg(long, required_unless_present = "relations", num_args=1..)]
+        snapshots: Vec<PathBuf>,
         #[arg(long)]
         unit_maps: PathBuf,
         #[arg(long)]
@@ -533,9 +536,10 @@ pub fn run(command: Command) -> Result<()> {
         } => linear::rank::verify_file(&system, &certificate, seconds)?,
         Command::BuildLogSystem {
             relations,
+            snapshots,
             unit_maps,
             directory,
-        } => logarithms::build(&relations, &unit_maps, &directory)?,
+        } => logarithms::build(&relations, &snapshots, &unit_maps, &directory)?,
         Command::VerifyLogSystem { directory } => logarithms::verify_file(&directory)?,
         Command::UnitMaps {
             polynomial,

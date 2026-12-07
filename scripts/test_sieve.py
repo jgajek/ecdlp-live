@@ -768,6 +768,76 @@ class SieveTests(unittest.TestCase):
         self.call("sieve", "verify-log-system", relocated)
         self.assertTrue(audit_log_system(relocated)["valid"])
 
+    def test_multi_source_log_system_combines_special_q_and_portable_rows_with_exact_provenance(self):
+        base = self.relation_base()
+        first, second = self.root/'rectangular', self.root/'special-q'
+        self.collect(first, '--factor-base', base, '--radius', '32', '--b-max', '32')
+        entry=json.loads(base.read_text(encoding='utf-8'))['sides'][1]['ordinary'][0]
+        self.collect(second, '--factor-base', base, '--radius', '32', '--b-max', '32',
+                     '--special-q', str(entry['prime']), '--special-q-root', str(entry['roots'][0]), '--special-q-side', 'quadratic')
+        unit = ROOT/'fixtures/sieve-unit-maps-ss-36.json'
+        single = self.root/'single'
+        self.call('sieve','build-log-system','--relations',first,'--unit-maps',unit,'--directory',single)
+        legacy_context = json.loads((single/'log-context.json').read_text(encoding='utf-8'))
+        self.assertEqual(legacy_context['schema'],'ecdlp-participant/sieve-log-system/v1')
+        self.assertNotIn('aggregation',legacy_context)
+        portable = self.root/'portable'
+        self.call('sieve','build-log-system','--snapshots',single/'source.json','--unit-maps',unit,'--directory',portable)
+        for name in ('source.json','system.json','log-context.json'):
+            self.assertEqual((single/name).read_bytes(),(portable/name).read_bytes())
+        merged = self.root/'merged'
+        self.call('sieve','build-log-system','--relations',first,second,'--snapshots',single/'source.json',
+                  '--unit-maps',unit,'--directory',merged)
+        self.call('sieve','verify-log-system',merged)
+        self.assertTrue(audit_log_system(merged)['valid'])
+        source = json.loads((merged/'source.json').read_text(encoding='utf-8'))
+        context = json.loads((merged/'log-context.json').read_text(encoding='utf-8'))
+        system = json.loads((merged/'system.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(source['sources']),3)
+        self.assertEqual(context['schema'],'ecdlp-participant/sieve-log-system/v2')
+        self.assertEqual(len(context['aggregation']['equation_sources']),len(system['rows']))
+        self.assertTrue(any(r['source']==1 for r in context['aggregation']['equation_sources']))
+        self.assertFalse(any(r['source']==2 for r in context['aggregation']['equation_sources']))
+        self.assertGreater(context['duplicate_rows'],legacy_context['duplicate_rows'])
+        self.assertEqual(context['source_rows'],sum(len(s['rows']) for s in source['sources']))
+        self.call('sieve','linear','--system',merged/'system.json','--mode','solve','--filter','--out',self.certificate)
+        self.call('sieve','verify-linear','--system',merged/'system.json','--certificate',self.certificate)
+        # Metadata is reconstructed, including source positions and schema selection.
+        path = merged/'log-context.json'
+        before = path.read_bytes()
+        changes = [dict(context, schema='ecdlp-participant/sieve-log-system/v1')]
+        for field in ('source_sha256','equation_sources'):
+            changed = json.loads(before)
+            changed['aggregation'][field][0] = ('0'*64 if field=='source_sha256' else dict(source=2,row=0))
+            changes.append(changed)
+        changed = json.loads(before); changed.pop('aggregation'); changes.append(changed)
+        for changed in changes:
+            path.write_text(json.dumps(changed),encoding='utf-8')
+            self.call('sieve','verify-log-system',merged,ok=False)
+            with self.assertRaises(ValueError): audit_log_system(merged)
+        path.write_bytes(before)
+        source_path = merged/'source.json'; original = source_path.read_bytes()
+        changed = json.loads(original)
+        maps=changed['sources'][1]['rows'][0]['full_maps'][0]
+        maps[0]=format(int(maps[0],16)+1,'x')
+        source_path.write_text(json.dumps(changed),encoding='utf-8')
+        self.call('sieve','verify-log-system',merged,ok=False)
+        with self.assertRaises(ValueError): audit_log_system(merged)
+        for changed_source in (dict(source,schema='unknown'),dict(source,sources=source['sources'][:1]),
+                               dict(source,sources=[]),dict(source,unexpected=True)):
+            source_path.write_text(json.dumps(changed_source),encoding='utf-8')
+            self.call('sieve','verify-log-system',merged,ok=False)
+            with self.assertRaises(ValueError): audit_log_system(merged)
+        source_path.write_bytes(original)
+        bad = self.root/'bad-snapshot.json'; bad.write_text(json.dumps(changed['sources'][1]),encoding='utf-8')
+        for extra in [('--snapshots',bad), ('--snapshots',*([single/'source.json']*65))]:
+            output=self.root/'invalid-output'
+            self.call('sieve','build-log-system',*extra,'--unit-maps',unit,'--directory',output,ok=False)
+            self.assertFalse(output.exists())
+        relocated=self.root/'relocated-aggregate'; merged.rename(relocated)
+        self.call('sieve','verify-log-system',relocated)
+        self.assertTrue(audit_log_system(relocated)['valid'])
+
     def test_previous_native_integer_linear_certificate_keeps_its_original_digest(self):
         self.system.write_bytes((ROOT / "fixtures/sieve-linear-ss128.json").read_bytes())
         self.certificate.write_bytes((ROOT / "fixtures/sieve-linear-ss128-legacy-certificate.json").read_bytes())

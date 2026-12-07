@@ -17,7 +17,8 @@ from audit_unit_class import audit as audit_unit_class, canonical as canonical_u
 def canonical_context(meta):
     context = ordered(meta, ('schema', 'method', 'source_sha256', 'system_sha256', 'unit_maps',
                              'field_generator', 'columns', 'source_rows', 'zero_rows', 'duplicate_rows',
-                             'full_field_logs_certified'))
+                             'full_field_logs_certified') + (('aggregation',) if meta.get('schema') ==
+                             'ecdlp-participant/sieve-log-system/v2' else ()))
     if meta['unit_maps'].get('schema')=='ecdlp-participant/sieve-unit-class/v1':
         unit=canonical_unit_class(meta['unit_maps'])
     else:
@@ -25,6 +26,10 @@ def canonical_context(meta):
     context['unit_maps'] = unit
     context['columns'] = [ordered(c, ('kind', 'side', 'prime', 'root')) if c['kind'] == 'ideal'
                           else ordered(c, ('kind',)) for c in meta['columns']]
+    if 'aggregation' in context:
+        aggregation = ordered(context['aggregation'], ('source_sha256', 'equation_sources'))
+        aggregation['equation_sources'] = [ordered(r, ('source', 'row')) for r in aggregation['equation_sources']]
+        context['aggregation'] = aggregation
     return context
 
 

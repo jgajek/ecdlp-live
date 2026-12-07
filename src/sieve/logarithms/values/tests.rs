@@ -62,6 +62,7 @@ fn scalar_assembly_requires_both_unique_residuals_and_the_correct_actual_unit_lo
             zero_rows: 0,
             duplicate_rows: 0,
             full_field_logs_certified: false,
+            aggregation: None,
         };
         let solution = Solution {
             schema: crate::sieve::CERTIFICATE.into(),
