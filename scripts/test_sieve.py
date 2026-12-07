@@ -32,6 +32,40 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_signed_ate_certificates_replay_full_reverse_tate_and_preserve_v1(self):
+        fixture=ROOT/'fixtures/mnt4-ate-pairing.json'
+        legacy=ROOT/'fixtures/mnt4-pairing.json'
+        proof=json.loads(fixture.read_text(encoding='utf-8'))
+        self.call('sieve','verify-mnt4-pairing',fixture)
+        self.assertEqual(audit_mnt4(proof)['pairing'],'ate')
+        output=self.root/'ate.json'
+        self.call('sieve','mnt4-pairing','--pairing','ate','--scalar','11','--out',output)
+        self.assertEqual(json.loads(output.read_text(encoding='utf-8')),proof)
+        default=self.root/'default-ate.json'
+        self.call('sieve','mnt4-pairing','--scalar','11','--out',default)
+        self.assertEqual(json.loads(default.read_text(encoding='utf-8')),proof)
+        original=json.loads(legacy.read_text(encoding='utf-8'))
+        self.call('sieve','verify-mnt4-pairing',legacy)
+        self.assertEqual(audit_mnt4(original)['pairing'],'tate')
+        mutations=[dict(pairing='tate'),dict(schema=original['schema']),
+                   dict(generator_image=original['generator_image']),dict(pairing=None),
+                   dict(unknown=True),dict(target_image=['1','0','0','0'])]
+        missing=dict(proof);missing.pop('pairing')
+        for changed in [dict(proof,**m) for m in mutations]+[missing]:
+            output.write_text(json.dumps(changed),encoding='utf-8')
+            self.call('sieve','verify-mnt4-pairing',output,ok=False)
+            with self.assertRaises(ValueError):audit_mnt4(changed)
+
+    def test_mnt4_benchmark_uses_matched_inputs_and_alternating_order(self):
+        report=json.loads(self.call('sieve','benchmark-mnt4','--iterations','1','--repeats','2').stdout)
+        self.assertTrue(report['verified'])
+        self.assertTrue(report['target_membership_and_image_order_checks_included'])
+        self.assertEqual([s['pairing'] for s in report['samples']],['tate','ate','ate','tate'])
+        self.assertEqual(len(report['target_scalars']),3)
+        self.assertTrue(all(s['iterations']==1 and s['elapsed_ns']>0 for s in report['samples']))
+        self.call('sieve','benchmark-mnt4','--iterations','0',ok=False)
+        self.call('sieve','benchmark-mnt4','--repeats','1',ok=False)
+
     def test_mnt4_pairing_has_independent_full_replay_and_rejects_wrong_eigenspaces(self):
         fixture = ROOT / 'fixtures/mnt4-pairing.json'
         self.call('sieve', 'verify-mnt4-pairing', fixture)
@@ -40,7 +74,7 @@ class SieveTests(unittest.TestCase):
         output = self.root / 'mnt4.json'
         key = next(v['public_key_compressed'] for v in json.loads(
             (ROOT/'fixtures/new-curves.json').read_text(encoding='utf-8')) if v['curve']=='mnt4-126')
-        self.call('sieve', 'mnt4-pairing', '--target', key, '--out', output)
+        self.call('sieve', 'mnt4-pairing', '--pairing', 'tate', '--target', key, '--out', output)
         generated = json.loads(output.read_text(encoding='utf-8'))
         self.assertEqual(generated, original)
         from audit_mnt4_pairing import Field

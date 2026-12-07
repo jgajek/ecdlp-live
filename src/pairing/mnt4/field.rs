@@ -5,7 +5,8 @@ use num_bigint::BigUint;
 use num_traits::{One, Zero};
 
 const LIMBS: usize = 128 / Word::BITS as usize;
-type Base = Uint<LIMBS>;
+pub(super) type Base = Uint<LIMBS>;
+pub(super) type Pair = [Base; 2];
 pub(super) type Element = [Base; 4];
 pub(super) const ZERO: Element = [Uint::ZERO; 4];
 pub(super) struct Tower {
@@ -66,7 +67,7 @@ impl Tower {
     pub fn neg(&self, a: Element) -> Element {
         a.map(|v| self.base.neg(v))
     }
-    fn pair_mul(&self, a: [Base; 2], b: [Base; 2]) -> [Base; 2] {
+    pub fn pair_mul(&self, a: Pair, b: Pair) -> Pair {
         let ac = self.base.mul(a[0], b[0]);
         let bd = self.base.mul(a[1], b[1]);
         [
@@ -81,8 +82,41 @@ impl Tower {
             ),
         ]
     }
-    fn pair_u(&self, a: [Base; 2]) -> [Base; 2] {
+    pub fn pair_u(&self, a: Pair) -> Pair {
         [self.base.mul(self.nu, a[1]), a[0]]
+    }
+    pub fn scalar(&self, value: &BigUint) -> Base {
+        self.base.encode(value)
+    }
+    pub fn pair_add(&self, a: Pair, b: Pair) -> Pair {
+        [self.base.add(a[0], b[0]), self.base.add(a[1], b[1])]
+    }
+    pub fn pair_sub(&self, a: Pair, b: Pair) -> Pair {
+        [self.base.sub(a[0], b[0]), self.base.sub(a[1], b[1])]
+    }
+    pub fn pair_scale(&self, a: Pair, scalar: Base) -> Pair {
+        a.map(|x| self.base.mul(x, scalar))
+    }
+    pub fn twist(&self, point: (Element, Element)) -> Result<(Pair, Pair)> {
+        let (x, y) = point;
+        if x[1] != Uint::ZERO || x[3] != Uint::ZERO || y[0] != Uint::ZERO || y[2] != Uint::ZERO {
+            return Err("MNT4 point is outside the quadratic twist image".into());
+        }
+        let inverse = self
+            .base
+            .inverse(self.nu)
+            .ok_or("invalid twist nonresidue")?;
+        Ok((
+            [x[2], self.base.mul(x[0], inverse)],
+            [y[3], self.base.mul(y[1], inverse)],
+        ))
+    }
+    pub fn twist_a(&self, a: &BigUint) -> Result<Pair> {
+        let inverse = self
+            .base
+            .inverse(self.nu)
+            .ok_or("invalid twist nonresidue")?;
+        Ok([self.base.mul(self.base.encode(a), inverse), Uint::ZERO])
     }
     pub fn mul(&self, a: Element, b: Element) -> Element {
         let ac = self.pair_mul([a[0], a[2]], [b[0], b[2]]);

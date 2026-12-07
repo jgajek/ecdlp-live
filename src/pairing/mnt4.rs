@@ -1,4 +1,7 @@
 //! Native MNT4-126 Tate reduction. The target field still needs a TNFS solver.
+mod ate;
+mod benchmark;
+pub(crate) use benchmark::{benchmark, Args as BenchmarkArgs};
 mod certificate;
 mod field;
 use crate::{

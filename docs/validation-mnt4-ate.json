@@ -1,0 +1,315 @@
+{
+  "schema": "ecdlp-participant/validation-mnt4-ate/v1",
+  "binary_sha256": "6e7c703eb4e131626fa3613069bfce8d5cb089d3790f1b7a5a7f9d3a61e5b58e",
+  "curve": "mnt4-126",
+  "default_pairing": "ate",
+  "native_algorithm": {
+    "loop_integer": "-8261653936315654576",
+    "absolute_loop_bits": 63,
+    "naf_digits": 64,
+    "doublings": 63,
+    "additions": 23,
+    "coordinates": "Jacobian over the quadratic twist",
+    "inversions_inside_miller_loop": 0,
+    "frobenius_endpoint_checked": true,
+    "original_point_membership_and_image_order_checked": true
+  },
+  "certificate": {
+    "schema": "ecdlp-participant/mnt4-pairing/v2",
+    "path": "fixtures/mnt4-ate-pairing.json",
+    "sha256": "c94c830e5fc5d4b4045317d4fb48f8175b03e65b6d882e43822706405ab520f1",
+    "independent_audit": {
+      "valid": true,
+      "curve": "mnt4-126",
+      "pairing": "ate",
+      "embedding_degree": 4,
+      "full_denominators": true,
+      "full_final_exponent": true,
+      "g2_frobenius_eigenvalue_verified": true,
+      "complete_nfs": false
+    }
+  },
+  "legacy_v1": {
+    "sha256": "cc412d8f76a179640dc3c7edf73f1647c87be02ce3cb9ea2d3b35f2acf6b2767",
+    "independent_audit": {
+      "valid": true,
+      "curve": "mnt4-126",
+      "pairing": "tate",
+      "embedding_degree": 4,
+      "full_denominators": true,
+      "full_final_exponent": true,
+      "g2_frobenius_eigenvalue_verified": true,
+      "complete_nfs": false
+    },
+    "native_replay_passed": true
+  },
+  "independent_reference": {
+    "method": "full r-bit reverse Tate loop, affine flat polynomial arithmetic, Euclidean inverses, all Miller denominators and unsplit final exponent",
+    "identity": "Ate(Q,P)^(2*T)=Tate(Q,P), with r=T^2+1 and p=T^2+T+1",
+    "source": "https://docs.magma-maths.org/v2.30-1/ArithmeticGeometry/EllipticCurvesOverFiniteFields/pairings.html",
+    "fixture_generation": "separate signed affine Miller loop with explicit negative-loop vertical correction"
+  },
+  "benchmark": {
+    "schema": "ecdlp-participant/mnt4-ate-benchmark/v1",
+    "binary_sha256": "6e7c703eb4e131626fa3613069bfce8d5cb089d3790f1b7a5a7f9d3a61e5b58e",
+    "host": "Intel Core Ultra 7 155H, 22 logical CPUs, Windows x64 (NT 10.0.26300.0)",
+    "pairing_threads": 1,
+    "other_ecdlp_build_or_test_work_active": false,
+    "affinity_pinned": false,
+    "pairing_benchmark": {
+      "arch": "x86_64",
+      "cli_startup_included": false,
+      "complete_nfs": false,
+      "curve": "mnt4-126",
+      "input_derivation_ns": 218300,
+      "normalizations_cross_checked": true,
+      "os": "windows",
+      "preflight_ns": 11867100,
+      "proof_generation_or_replay_included": false,
+      "samples": [
+        {
+          "elapsed_ns": 3366419300,
+          "iterations": 1000,
+          "pairing": "tate",
+          "repeat": 0
+        },
+        {
+          "elapsed_ns": 590743400,
+          "iterations": 1000,
+          "pairing": "ate",
+          "repeat": 0
+        },
+        {
+          "elapsed_ns": 571228300,
+          "iterations": 1000,
+          "pairing": "ate",
+          "repeat": 1
+        },
+        {
+          "elapsed_ns": 3368526800,
+          "iterations": 1000,
+          "pairing": "tate",
+          "repeat": 1
+        },
+        {
+          "elapsed_ns": 3284618000,
+          "iterations": 1000,
+          "pairing": "tate",
+          "repeat": 2
+        },
+        {
+          "elapsed_ns": 602830400,
+          "iterations": 1000,
+          "pairing": "ate",
+          "repeat": 2
+        },
+        {
+          "elapsed_ns": 602881300,
+          "iterations": 1000,
+          "pairing": "ate",
+          "repeat": 3
+        },
+        {
+          "elapsed_ns": 3332930700,
+          "iterations": 1000,
+          "pairing": "tate",
+          "repeat": 3
+        },
+        {
+          "elapsed_ns": 3407057700,
+          "iterations": 1000,
+          "pairing": "tate",
+          "repeat": 4
+        },
+        {
+          "elapsed_ns": 573505600,
+          "iterations": 1000,
+          "pairing": "ate",
+          "repeat": 4
+        },
+        {
+          "elapsed_ns": 566644400,
+          "iterations": 1000,
+          "pairing": "ate",
+          "repeat": 5
+        },
+        {
+          "elapsed_ns": 3348718900,
+          "iterations": 1000,
+          "pairing": "tate",
+          "repeat": 5
+        }
+      ],
+      "schema": "ecdlp-participant/mnt4-benchmark/v1",
+      "setup_ns": 2478500,
+      "target_membership_and_image_order_checks_included": true,
+      "target_scalars": [
+        "1",
+        "11",
+        "75bcd15"
+      ],
+      "total_ns": 23630716800,
+      "verified": true
+    },
+    "cli_samples": [
+      {
+        "repeat": 0,
+        "pairing": "tate",
+        "creation_ns": 36916900,
+        "replay_ns": 22502800,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 0,
+        "pairing": "ate",
+        "creation_ns": 25806500,
+        "replay_ns": 14745600,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 1,
+        "pairing": "ate",
+        "creation_ns": 22704100,
+        "replay_ns": 14671100,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 1,
+        "pairing": "tate",
+        "creation_ns": 33497500,
+        "replay_ns": 20511400,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 2,
+        "pairing": "tate",
+        "creation_ns": 31586400,
+        "replay_ns": 20081200,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 2,
+        "pairing": "ate",
+        "creation_ns": 19365900,
+        "replay_ns": 16297300,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 3,
+        "pairing": "ate",
+        "creation_ns": 23348500,
+        "replay_ns": 14447300,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 3,
+        "pairing": "tate",
+        "creation_ns": 34824800,
+        "replay_ns": 22445200,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 4,
+        "pairing": "tate",
+        "creation_ns": 32145600,
+        "replay_ns": 20440100,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 4,
+        "pairing": "ate",
+        "creation_ns": 21075600,
+        "replay_ns": 15119800,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 5,
+        "pairing": "ate",
+        "creation_ns": 21884300,
+        "replay_ns": 14227500,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 5,
+        "pairing": "tate",
+        "creation_ns": 37390200,
+        "replay_ns": 19460300,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 6,
+        "pairing": "tate",
+        "creation_ns": 32937500,
+        "replay_ns": 21248000,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 6,
+        "pairing": "ate",
+        "creation_ns": 22048400,
+        "replay_ns": 13536800,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 7,
+        "pairing": "ate",
+        "creation_ns": 21670000,
+        "replay_ns": 15348400,
+        "independent_audit_passed": true
+      },
+      {
+        "repeat": 7,
+        "pairing": "tate",
+        "creation_ns": 34084600,
+        "replay_ns": 21545800,
+        "independent_audit_passed": true
+      }
+    ],
+    "summary": {
+      "median_ns_per_checked_pairing": {
+        "tate": 3357569.0999999996,
+        "ate": 582124.5
+      },
+      "checked_pairing_latency_reduction": 0.8266232257141037,
+      "cli_median_ns": {
+        "tate": {
+          "creation_ns": 33791050.0,
+          "replay_ns": 20879700.0
+        },
+        "ate": {
+          "creation_ns": 21966350.0,
+          "replay_ns": 14708350.0
+        }
+      },
+      "cli_creation_latency_reduction": 0.3499358557961354,
+      "cli_replay_latency_reduction": 0.29556698611570087
+    },
+    "scope": "Matched local native implementations, no external reference comparison; paired calls reuse G2 context and include target/output checks. Fresh CLI processes include context creation/replay, serialization, file I/O and process startup with warmed OS caches. Not complete TNFS throughput."
+  },
+  "verification": {
+    "native_tests_passed": 148,
+    "optional_cuda_tests_ignored": 2,
+    "focused_ate_native_tests_passed": 3,
+    "sieve_process_tests_passed": 59,
+    "daily_process_tests_passed": 7,
+    "cluster_process_tests_passed": 14,
+    "release_helper_tests_passed": 6,
+    "clippy_cuda_all_targets_warnings_denied": true,
+    "fmt_check_passed": true,
+    "commands": [
+      "cargo test --release --locked --target-dir target-public-check --features cuda",
+      "cargo clippy --locked --target-dir target-public-check --features cuda --all-targets -- -D warnings",
+      "cargo fmt --check",
+      "python scripts/test_sieve.py --binary target-public-check/release/ecdlp.exe -v",
+      "python scripts/test_daily.py --binary target-public-check/release/ecdlp.exe -v",
+      "python scripts/test_cluster.py --binary target-public-check/release/ecdlp.exe -v",
+      "python scripts/test_release.py"
+    ]
+  },
+  "limitations": [
+    "Local comparison of this client native Tate and ate implementations, not an external reference benchmark.",
+    "No complete TNFS/NFS recovery or full-size MNT4 daily solution.",
+    "Normal participant backend remains curve rho; no MNT4 CUDA or cluster worker backend.",
+    "No NVIDIA hardware measurements or live submission."
+  ]
+}

@@ -126,11 +126,47 @@ def pairing(q, evaluation, field, a, n):
     return out
 
 
+def full_miller(k, q, evaluation, field, a):
+    """Affine full-denominator Miller function; signed k, arbitrary field points."""
+    require(k != 0, 'zero Miller loop')
+    def step(q, r):
+        if q is None: return r, field.one
+        if r is None: return q, field.one
+        x, y = q
+        u, v = r
+        ex, ey = evaluation
+        if x == u and field.add(y, v) == field.zero:
+            return None, field.sub(ex, x)
+        num, den = ((field.add(field.mul(field.integer(3), field.mul(x, x)), field.integer(a)),
+                     field.add(y, y)) if x == u else (field.sub(v, y), field.sub(u, x)))
+        slope = field.mul(num, field.inverse(den))
+        result = add(q, r, field, a)
+        line = field.sub(field.sub(ey, y), field.mul(slope, field.sub(ex, x)))
+        return result, field.mul(line, field.inverse(field.sub(ex, result[0])))
+    current, value = q, field.one
+    for bit in bin(abs(k))[3:]:
+        current, line = step(current, current)
+        value = field.mul(field.mul(value, value), line)
+        if bit == '1':
+            current, line = step(current, q)
+            value = field.mul(value, line)
+    if k < 0:
+        vertical = field.one if current is None else field.sub(evaluation[0], current[0])
+        value = field.inverse(field.mul(value, vertical))
+        current = None if current is None else (current[0], field.neg(current[1]))
+    return current, value
+
+
 def audit(proof):
     keys = {'schema', 'curve', 'characteristic', 'subgroup_order', 'embedding_degree',
             'nonresidue', 'extension_curve_order', 'g2', 'target', 'generator_image', 'target_image'}
-    require(isinstance(proof, dict) and set(proof) == keys, 'MNT4 certificate fields')
-    require(proof['schema'] == 'ecdlp-participant/mnt4-pairing/v1' and proof['curve'] == 'mnt4-126'
+    require(isinstance(proof, dict), 'MNT4 certificate object')
+    if 'pairing' in proof: keys.add('pairing')
+    require(set(proof) == keys, 'MNT4 certificate fields')
+    algorithm = proof.get('pairing')
+    require(((proof['schema'] == 'ecdlp-participant/mnt4-pairing/v1' and algorithm is None) or
+             (proof['schema'] == 'ecdlp-participant/mnt4-pairing/v2' and algorithm == 'ate'))
+            and proof['curve'] == 'mnt4-126'
             and type(proof['embedding_degree']) is int and proof['embedding_degree'] == 4, 'MNT4 schema or curve')
     p, a, b, n, gx, gy, _ = CURVES['mnt4-126']
     require(proof['characteristic'] == format(p, 'x') and proof['subgroup_order'] == format(n, 'x'), 'MNT4 published parameters')
@@ -160,8 +196,23 @@ def audit(proof):
     for point, image in [((gx, gy), proof['generator_image']), (target, proof['target_image'])]:
         embedded = tuple(field.integer(v) for v in point)
         require(on_curve(embedded) and scale(n, embedded, field, a) is None, 'MNT4 G1 curve or torsion')
-        require(pairing(point, g2, field, a, n) == element(image), 'MNT4 full pairing replay mismatch')
-    return dict(valid=True, curve='mnt4-126', embedding_degree=4, full_denominators=True,
+        if algorithm == 'ate':
+            # For this MNT family r=T²+1 and p=T²+T+1, T=t-1=p-r.
+            # The ate/Tate identity A^c=t_r(Q,P)^L has c=4T³, L=r-2,
+            # hence t_r(Q,P)=A^(2T). Replay the full r-loop in the reverse
+            # direction, independently of the native short projective loop.
+            T = p-n
+            require(n == T*T+1 and p == T*T+T+1, 'MNT4 ate family identities')
+            evaluation = tuple(field.integer(v) for v in point)
+            endpoint, raw = full_miller(n, g2, evaluation, field, a)
+            require(endpoint is None and raw != field.zero, 'MNT4 reverse Tate endpoint')
+            reverse = field.power(raw, (p**4-1)//n)
+            candidate = element(image)
+            require(candidate != field.one and field.power(candidate, n) == field.one and
+                    field.power(candidate, 2*T % n) == reverse, 'MNT4 ate/full reverse Tate mismatch')
+        else:
+            require(pairing(point, g2, field, a, n) == element(image), 'MNT4 full pairing replay mismatch')
+    return dict(valid=True, curve='mnt4-126', pairing=algorithm or 'tate', embedding_degree=4, full_denominators=True,
                 full_final_exponent=True, g2_frobenius_eigenvalue_verified=True, complete_nfs=False)
 
 

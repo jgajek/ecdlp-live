@@ -16,7 +16,7 @@ Pollard rho needs roughly the square root of the subgroup size in group operatio
 | Ed25519 | Fixed-width batched rho | Exact birational curve conversion, optional negation | Compare against a tuned projective Edwards implementation |
 | secp256k1 | Fixed-width batched rho | Verified six-point automorphism quotient | GPU/SIMD tuning |
 | SS-128/192/256 | Fixed-width batched rho | Native reduced Tate pairing and Fp2 rho | Native extension-field NFS |
-| MNT4-126 | Fixed-width batched rho | Certified native Tate/Fp4 reduction | Optimized ate pairing and native exTNFS |
+| MNT4-126 | Fixed-width batched rho | Certified native signed-ate/Tate Fp4 reductions | Native exTNFS and further pairing tuning |
 | BN-128 | Fixed-width batched rho | Verified six-point automorphism quotient | Pairing/NFS route requires a demonstrated practical advantage |
 | BN254, BLS12-381 | Fixed-width batched rho | Verified six-point automorphism quotient | Native pairing plus exTNFS/SexTNFS |
 

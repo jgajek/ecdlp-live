@@ -2,6 +2,21 @@ use super::*;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 const SCHEMA: &str = "ecdlp-participant/mnt4-pairing/v1";
+const ATE_SCHEMA: &str = "ecdlp-participant/mnt4-pairing/v2";
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum Algorithm {
+    Tate,
+    Ate,
+}
+impl Algorithm {
+    pub fn apply(self, t: &Tate, point: &Point) -> Result<Option<Element>> {
+        match self {
+            Self::Tate => t.apply(point, false),
+            Self::Ate => t.ate(point),
+        }
+    }
+}
 #[derive(clap::Args)]
 pub(crate) struct Args {
     /// Compressed MNT4-126 point; no discrete logarithm is required
@@ -10,6 +25,9 @@ pub(crate) struct Args {
     /// Known scalar in canonical hexadecimal, for component checks
     #[arg(long, required_unless_present = "target", conflicts_with = "target")]
     scalar: Option<String>,
+    /// Pairing normalization; old Tate certificates retain exact v1 replay
+    #[arg(long, value_enum, default_value = "ate")]
+    pairing: Algorithm,
     #[arg(long)]
     out: PathBuf,
 }
@@ -18,6 +36,8 @@ pub(crate) struct Args {
 struct Proof {
     schema: String,
     curve: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pairing: Option<Algorithm>,
     characteristic: String,
     subgroup_order: String,
     embedding_degree: u32,
@@ -48,14 +68,20 @@ fn element(t: &Tate, values: &[String; 4]) -> Result<Element> {
         .collect::<Result<Vec<_>>>()?;
     Ok(t.field.encode(&values.try_into().unwrap()))
 }
-fn build(t: &Tate, target: &Point) -> Result<Proof> {
+fn build(t: &Tate, target: &Point, algorithm: Algorithm) -> Result<Proof> {
     let Point::Big(BigPoint::Affine(x, y)) = target else {
         return Err("nonidentity MNT4 target required".into());
     };
     let (ex, ey) = t.evaluation.ok_or("missing MNT4 G2 point")?;
     Ok(Proof {
-        schema: SCHEMA.into(),
+        schema: if algorithm == Algorithm::Tate {
+            SCHEMA
+        } else {
+            ATE_SCHEMA
+        }
+        .into(),
         curve: "mnt4-126".into(),
+        pairing: (algorithm == Algorithm::Ate).then_some(algorithm),
         characteristic: t.field.p.to_str_radix(16),
         subgroup_order: t.n.to_str_radix(16),
         embedding_degree: 4,
@@ -65,14 +91,20 @@ fn build(t: &Tate, target: &Point) -> Result<Proof> {
         target: [x.to_str_radix(16), y.to_str_radix(16)],
         generator_image: strings(
             t,
-            t.apply(&t.group.generator(), false)?
+            algorithm
+                .apply(t, &t.group.generator())?
                 .ok_or("identity generator")?,
         ),
-        target_image: strings(t, t.apply(target, false)?.ok_or("identity target")?),
+        target_image: strings(t, algorithm.apply(t, target)?.ok_or("identity target")?),
     })
 }
 fn verify(proof: &Proof) -> Result<()> {
-    if proof.schema != SCHEMA || proof.curve != "mnt4-126" || proof.embedding_degree != 4 {
+    let algorithm = match (proof.schema.as_str(), proof.pairing) {
+        (SCHEMA, None) => Algorithm::Tate,
+        (ATE_SCHEMA, Some(Algorithm::Ate)) => Algorithm::Ate,
+        _ => return Err("invalid MNT4 pairing schema or normalization".into()),
+    };
+    if proof.curve != "mnt4-126" || proof.embedding_degree != 4 {
         return Err("invalid MNT4 pairing certificate schema or curve".into());
     }
     let default = Tate::parameters(None)?;
@@ -94,7 +126,7 @@ fn verify(proof: &Proof) -> Result<()> {
         (t.group.generator(), &proof.generator_image),
         (target, &proof.target_image),
     ] {
-        if t.apply(&point, false)? != Some(element(&t, expected)?) {
+        if algorithm.apply(&t, &point)? != Some(element(&t, expected)?) {
             return Err("MNT4 pairing image replay mismatch".into());
         }
     }
@@ -118,12 +150,12 @@ pub(crate) fn create(args: Args) -> Result<()> {
         }
         t.group.decode(&hex::decode(key)?)?
     };
-    let proof = build(&t, &target)?;
+    let proof = build(&t, &target, args.pairing)?;
     verify(&proof)?;
     crate::save_new(&args.out, &proof)?;
     println!(
         "{}",
-        serde_json::json!({"verified":true,"curve":"mnt4-126","embedding_degree":4,"complete_nfs":false})
+        serde_json::json!({"verified":true,"curve":"mnt4-126","pairing":args.pairing,"embedding_degree":4,"complete_nfs":false})
     );
     Ok(())
 }
@@ -132,7 +164,7 @@ pub(crate) fn verify_file(path: &Path) -> Result<()> {
     verify(&proof)?;
     println!(
         "{}",
-        serde_json::json!({"verified":true,"curve":"mnt4-126","embedding_degree":4,"complete_nfs":false})
+        serde_json::json!({"verified":true,"curve":"mnt4-126","pairing":proof.pairing.unwrap_or(Algorithm::Tate),"embedding_degree":4,"complete_nfs":false})
     );
     Ok(())
 }

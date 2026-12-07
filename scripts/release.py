@@ -83,6 +83,8 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/daily.md": (root / "docs/daily.md").read_bytes(),
         "docs/cluster.md": (root / "docs/cluster.md").read_bytes(),
         "docs/mnt4.md": (root / "docs/mnt4.md").read_bytes(),
+        "docs/validation-mnt4-ate.json": (root / "docs/validation-mnt4-ate.json").read_bytes(),
+        "fixtures/mnt4-ate-pairing.json": (root / "fixtures/mnt4-ate-pairing.json").read_bytes(),
         "docs/validation-mnt4.json": (root / "docs/validation-mnt4.json").read_bytes(),
         "scripts/audit_mnt4_pairing.py": (root / "scripts/audit_mnt4_pairing.py").read_bytes(),
         "fixtures/mnt4-pairing.json": (root / "fixtures/mnt4-pairing.json").read_bytes(),

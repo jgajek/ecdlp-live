@@ -45,6 +45,8 @@ pub(crate) fn solve_curve(
 pub enum Command {
     /// Certify a native MNT4-126 curve-to-Fp4 Tate reduction; no TNFS search
     Mnt4Pairing(crate::pairing::mnt4::Args),
+    /// Compare checked Tate/ate pairings on matched inputs, alternating order
+    BenchmarkMnt4(crate::pairing::mnt4::BenchmarkArgs),
     /// Replay the tower, G2 eigenspace and both MNT4 pairing images
     VerifyMnt4Pairing { certificate: PathBuf },
     /// Certify the logarithm of an already chosen linear algebraic lift
@@ -485,6 +487,7 @@ pub fn run(command: Command) -> Result<()> {
     // Dispatch shares the same immutable output and bounded certificate rules.
     match command {
         Command::Mnt4Pairing(args) => crate::pairing::mnt4::create(args)?,
+        Command::BenchmarkMnt4(args) => crate::pairing::mnt4::benchmark(args)?,
         Command::VerifyMnt4Pairing { certificate } => {
             crate::pairing::mnt4::verify_file(&certificate)?
         }
