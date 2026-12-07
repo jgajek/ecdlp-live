@@ -1,0 +1,51 @@
+{
+  "schema": "ecdlp-participant/sieve-curve-logarithm/v1",
+  "polynomial": {
+    "schema": "ecdlp-participant/sieve-fp2-polynomial/v1",
+    "method": "cyclotomic8-conjugation-gauss-v1",
+    "curve": "ss-36",
+    "characteristic": "3ffffff373",
+    "subgroup_order": "ffffffcdd",
+    "quadratic_constant": -1,
+    "sqrt_2c": "84f5f0c1f",
+    "f": [
+      "1",
+      "0",
+      "0",
+      "0",
+      "1"
+    ],
+    "g": [
+      "-368025",
+      "-63191",
+      "368025"
+    ],
+    "common_factor": [
+      "3ffffff372",
+      "84f5f0c1f",
+      "1"
+    ],
+    "lattice_basis": [
+      [
+        "-63191",
+        "368025"
+      ],
+      [
+        "-736050",
+        "-63191"
+      ]
+    ],
+    "root_in_pairing_field": [
+      "1bd85073aa",
+      "2427af7fc9"
+    ],
+    "resultant": "75557861959548903720361"
+  },
+  "target": [
+    "18479effd9",
+    "26e8cabf6a"
+  ],
+  "generator_log": "abfa1d186",
+  "target_log": "5f33cc2ac",
+  "scalar": "75bcd15"
+}

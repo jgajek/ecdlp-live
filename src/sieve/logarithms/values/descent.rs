@@ -4,6 +4,7 @@ use super::*;
 use crate::sieve::{polynomial, schirokauer::Evaluator};
 use ecdlp_core::rho::SplitMix64;
 use num_traits::ToPrimitive;
+pub(in crate::sieve) mod curve;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-field-logarithm/v1";
 #[derive(Clone, Serialize, Deserialize)]

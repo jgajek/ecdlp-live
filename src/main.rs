@@ -179,6 +179,12 @@ struct SolveArgs {
     /// Select a CPU engine, supersingular MOV, or explicit NVIDIA CUDA (auto uses CPU)
     #[arg(long, value_enum, default_value = "auto")]
     backend: Backend,
+    /// Experimental SS smooth-lift solver using this certified precomputation (auto only)
+    #[arg(long, conflicts_with_all = ["checkpoint", "dp_bits"])]
+    field_logs: Option<PathBuf>,
+    /// Per-pairing smooth-lift trials; requires --field-logs
+    #[arg(long, requires = "field_logs", value_parser = clap::value_parser!(u64).range(1..=1000000))]
+    sieve_trials: Option<u64>,
     /// Native engine orbit reduction; endomorphism includes negation when applicable
     #[arg(long, value_enum, default_value = "endomorphism")]
     orbit: native::Orbit,
@@ -292,6 +298,8 @@ fn solve(args: SolveArgs) -> Result<()> {
         max_seconds,
         checkpoint,
         backend,
+        field_logs,
+        sieve_trials,
         max_points,
         device,
         gpu_threads,
@@ -299,6 +307,16 @@ fn solve(args: SolveArgs) -> Result<()> {
     } = args;
     if matches!(backend, Backend::Cuda) {
         require_cuda()?;
+    }
+    if field_logs.is_some()
+        && (!matches!(backend, Backend::Auto)
+            || !matches!(curve.as_str(), "ss-36" | "ss-52" | "ss-128")
+            || max_seconds > 86400)
+    {
+        return Err(
+            "--field-logs requires an SS curve, --backend auto and --max-seconds at most 86400"
+                .into(),
+        );
     }
     let curve = curve.as_str();
     let round = daily_round(date.as_deref())?;
@@ -327,12 +345,15 @@ fn solve(args: SolveArgs) -> Result<()> {
     if path.exists() {
         return Err(format!("{} already exists; verify or submit it", path.display()).into());
     }
-    if matches!(backend, Backend::Cuda) {
+    if field_logs.is_some() {
+        eprintln!("Verified beacon. Solving {curve}, round {round}, handle {handle}, native certified smooth-lift search.");
+    } else if matches!(backend, Backend::Cuda) {
         eprintln!("Verified beacon. Solving {curve}, round {round}, handle {handle}, CUDA device {device}, {gpu_threads} GPU threads.");
     } else {
         eprintln!("Verified beacon. Solving {curve}, round {round}, handle {handle}, {threads} CPU threads.");
     }
     let start = Instant::now();
+    let use_sieve = field_logs.is_some();
     let use_cuda = matches!(backend, Backend::Cuda);
     let use_mov = matches!(backend, Backend::Mov);
     let use_native = matches!(backend, Backend::Native | Backend::Mov)
@@ -344,7 +365,27 @@ fn solve(args: SolveArgs) -> Result<()> {
         && (matches!(backend, Backend::Generic)
             || (get_small_curve(cid).is_none()
                 && !matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96)));
-    let (scalar_hex, total_ops, compute_ms) = if use_cuda {
+    let (scalar_hex, total_ops, compute_ms) = if let Some(directory) = field_logs {
+        let group = general::Group::for_curve(cid);
+        let target = group.target(&pk)?;
+        let scalar = sieve::solve_curve(
+            &directory,
+            cid,
+            &target,
+            sieve_trials.unwrap_or(100000),
+            round,
+            max_seconds,
+        )?;
+        if group.scale(&group.generator(), &scalar) != target {
+            return Err("sieve scalar failed original curve verification".into());
+        }
+        let width = cid.spec().sig_bytes;
+        (
+            format!("{:0>width$}", scalar.to_str_radix(16)),
+            0,
+            start.elapsed().as_millis() as u64,
+        )
+    } else if use_cuda {
         solve_cuda(
             cid,
             &pk,
@@ -552,12 +593,16 @@ fn solve(args: SolveArgs) -> Result<()> {
         signature_hex: signature,
         compute_ms,
         total_ops,
-        threads: if use_cuda {
+        threads: if use_sieve {
+            1
+        } else if use_cuda {
             gpu_threads as usize
         } else {
             threads
         },
-        engine_revision: if use_cuda {
+        engine_revision: if use_sieve {
+            format!("{ENGINE_REVISION}+tate-quartic-smooth-lift-v1")
+        } else if use_cuda {
             format!("{ENGINE_REVISION}+cuda-mont96-v2")
         } else if use_native {
             let engine = if use_mov {
@@ -576,12 +621,20 @@ fn solve(args: SolveArgs) -> Result<()> {
     };
     verify(&proof)?;
     save_new(&path, &proof)?;
-    println!(
-        "Saved verified proof: {} ({:.3}s, {:.2} M ops/s)",
-        path.display(),
-        compute_ms as f64 / 1000.,
-        total_ops as f64 / (compute_ms as f64 / 1000.).max(1e-6) / 1e6
-    );
+    if use_sieve {
+        println!(
+            "Saved verified proof: {} ({:.3}s, including certified precomputation replay)",
+            path.display(),
+            compute_ms as f64 / 1000.
+        );
+    } else {
+        println!(
+            "Saved verified proof: {} ({:.3}s, {:.2} M ops/s)",
+            path.display(),
+            compute_ms as f64 / 1000.,
+            total_ops as f64 / (compute_ms as f64 / 1000.).max(1e-6) / 1e6
+        );
+    }
     Ok(())
 }
 

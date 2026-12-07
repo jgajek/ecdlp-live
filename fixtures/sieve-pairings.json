@@ -1,0 +1,51 @@
+{
+  "schema": "ecdlp-participant/pairing-test-vectors/v1",
+  "scalar": "75bcd15",
+  "cases": [
+    {
+      "curve": "ss-36",
+      "target": [
+        "18479effd9",
+        "26e8cabf6a"
+      ],
+      "base_pairing": [
+        "417302ecd",
+        "176fa81f98"
+      ],
+      "target_pairing": [
+        "d159effec",
+        "5d09f4048"
+      ]
+    },
+    {
+      "curve": "ss-52",
+      "target": [
+        "270f682686690b",
+        "1d09d77fe697bf"
+      ],
+      "base_pairing": [
+        "277e511fc90fc3",
+        "28dac3daebc69f"
+      ],
+      "target_pairing": [
+        "3253940fe3ad26",
+        "33c33bdbb3fee8"
+      ]
+    },
+    {
+      "curve": "ss-128",
+      "target": [
+        "66f51c6a6e5554f3b8a0d13dcd97288c",
+        "783acfebbd89225ec7fb4e1dfb9029da"
+      ],
+      "base_pairing": [
+        "7aa5010abeaf000e5e646d692316566c",
+        "7b411eef267b5c6dfb3b18d9a4c41205"
+      ],
+      "target_pairing": [
+        "3f3299efe2bedafa82fdd497aa930a0",
+        "26fb6737aeb33c04c7fdb83b1574ece0"
+      ]
+    }
+  ]
+}

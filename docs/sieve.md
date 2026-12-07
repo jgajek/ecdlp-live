@@ -321,7 +321,7 @@ The output contains `source.json`, `system.json`, `log-context.json`, `solution.
 
 Each input/output file is limited to 64 MiB, with the existing snapshot and matrix bounds. An existing output directory is refused. Validation happens before creating it; a disk failure during output can leave a partial directory, which does not verify as a complete bundle. Preserve that directory for inspection and choose a fresh output for a retry. `--seconds` defaults to 600, with the same 1–86,400 range as rank replay. Parsing, bounded source/unit-witness verification and final synchronization can extend wall time; deadline/cancellation checks surround stages and run within sparse rank replay. Computation checkpoints are not implemented for this command.
 
-This is logarithm reconstruction for the stored ideal set. The bounded individual search below uses these values. General descent, pairing/participant-solver integration, scalable SS-128 unit infrastructure and a complete optimized NFS/TNFS route remain outstanding.
+This is logarithm reconstruction for the stored ideal set. The bounded individual and curve searches below use these values. General descent, scalable SS-128 unit infrastructure and a complete optimized NFS/TNFS route remain outstanding.
 
 ## Individual field logarithms
 
@@ -333,13 +333,38 @@ Once a verified field-log bundle exists, the development client can try to recov
 python scripts/audit_field_target.py individual.json
 ```
 
-The result is the ell-primary logarithm `psi(z)`, normalized by the same `psi(G)=1` as the bundle. It satisfies `G^(h*psi(z))=z^h`, where `h=(p^2-1)/ell`. Rational factors and other cofactor torsion disappear under this projection. The returned value is not generally the elliptic-curve private scalar: that additionally requires pairing both the curve generator and target, dividing their field logarithms, and verifying the original curve equation.
+The result is the ell-primary logarithm `psi(z)`, normalized by the same `psi(G)=1` as the bundle. It satisfies `G^(h*psi(z))=z^h`, where `h=(p^2-1)/ell`. Rational factors and other cofactor torsion disappear under this projection. The returned value is not generally the elliptic-curve private scalar. The curve command below handles that additional reduction and verification.
 
 The search first revalidates the entire six-file bundle, including rank, residuals and actual unit normalization. It multiplies the target by known powers of G, takes a short lattice lift up to a rational factor, and tries to factor the quartic norm over known ideals. A fully known factorization yields the logarithm after its Schirokauer unit correction and shift are removed. A missing ideal or unresolved factor rejects that candidate. Every answer is checked by exact finite-field exponentiation before publication. The shortest-lift search is bounded and can exhaust its budget even when a logarithm exists; it does not yet descend larger primes recursively.
 
 `--trials` defaults to 100,000 (range 1–1,000,000), `--seed` to 42, and `--seconds` to 600 (range 1–86,400, including bundle replay). Budgets are cooperative; parsing and unit-witness replay can extend wall time. Cancellation or exhaustion produces no proof. An existing output file is refused. There is no search checkpoint yet. The stderr trial count is diagnostic telemetry, not a mathematical certificate or exhaustive coverage claim.
 
 The compact result certificate embeds the polynomial setup and verifies without the precomputation or search transcript. Its native and independent Python verifiers enforce a 64 KiB input limit and check exact field exponentiation. `fixtures/sieve-field-target-ss36.json` records a real recovered answer: the known target `G^123456789` gave `75bcd15` after 2,513 trials with seed 42 and the larger SS-36 precomputation described above. This is a scaled individual-log validation, with `complete_nfs:false`; it does not establish SS-128 feasibility or state-of-the-art throughput.
+
+## Curve recovery and participant proofs
+
+The development client connects these field logarithms to actual SS curve points. Supply the affine target's canonical hexadecimal `x,y` coordinates and a certified precomputation for the same curve:
+
+```powershell
+./ecdlp.exe sieve curve-target --logs ss36-field-logs --target 18479effd9,26e8cabf6a --out curve-result.json --seconds 600
+./ecdlp.exe sieve verify-curve-target curve-result.json
+python scripts/audit_curve_target.py curve-result.json
+```
+
+The command checks subgroup membership, replays the precomputation once, computes reduced Tate pairings of both the standard curve generator P and target Q, and searches both field logarithms in that one verified runtime. If their logarithms are b and t, the recovered scalar is `d=t/b mod ell`. A zero generator logarithm is an error. Before saving anything, it checks both field powers and **dP=Q in the original curve**. Curve-result certificates contain the polynomial setup, target, both field logarithms and scalar. Their verifiers recompute the actual pairings and the curve equation without the large precomputation. The Python verifier uses ordinary affine integer arithmetic and retains all vertical Miller denominators, independently checking the native denominator-elimination route.
+
+The trial cap and time budget have the same bounds as `field-target`. The trial cap applies to each of the two searches; the time budget covers the whole command. Seeds are `--seed` (default 42) and `seed+1` modulo 2^64. Existing outputs are refused. These searches currently have no checkpoints. The 64 KiB result-file limit applies to both native and Python command-line verifiers. `fixtures/sieve-curve-target-ss36.json` is a real recovered example with scalar 123456789: the generator and target searches took 502 and 1,843 trials. Independent full-denominator pairing vectors for all three SS fields are in `fixtures/sieve-pairings.json`.
+
+For a normal participant proof, use the explicit experimental `--field-logs` option on `solve`:
+
+```powershell
+./ecdlp.exe solve --curve ss-36 --handle YOUR_HANDLE --field-logs ss36-field-logs --max-seconds 600 --out proof.json
+./ecdlp.exe verify proof.json
+```
+
+This verifies the day's signed beacon, derives its exact target, runs the same native recovery path, signs with the recovered scalar and verifies the standard participant proof before saving it. It does not submit automatically. `--field-logs` requires the default `--backend auto`, an SS curve and a budget of at most 86,400 seconds; it conflicts with rho checkpoints and distinguished-point settings. Optional `--sieve-trials` sets the per-pairing trial cap (default 100,000). The deterministic search seed is the daily round. Precomputation/target curve mismatches are rejected, and exhaustion does not silently fall back to rho. The route is currently single-threaded. Its proof metadata reports one thread and `total_ops:0`, because smooth-lift trials and finite-field/matrix operations are not a measured count of rho curve operations. Reported computation time includes precomputation replay. Daily-runner configuration does not yet select this experimental route.
+
+The successful SS-36 fixture and participant path close the scaled pairing-to-scalar integration step. They do not implement general recursive descent, scalable SS-128 units, special-q collection, BN/BLS tower attacks or a complete state-of-the-art solver. `complete_nfs` and the catalog's `pairing_nfs` remain false. The existing `--backend mov` still denotes finite-field rho.
 
 ## Optional sparse filtering and reconstruction
 

@@ -27,8 +27,23 @@ const MODULAR_SYSTEM: &str = "ecdlp-participant/sieve-linear-system/v2";
 const CERTIFICATE: &str = "ecdlp-participant/sieve-linear-certificate/v1";
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
+pub(crate) fn solve_curve(
+    directory: &Path,
+    id: CurveId,
+    target: &crate::general::Point,
+    trials: u64,
+    seed: u64,
+    seconds: u64,
+) -> Result<BigUint> {
+    logarithms::values::descent::curve::solve(directory, id, target, trials, seed, seconds)
+}
+
 #[derive(Subcommand)]
 pub enum Command {
+    /// Recover an SS curve scalar via pairings and certified smooth-lift searches
+    CurveTarget(logarithms::values::descent::curve::Args),
+    /// Check both pairing logarithms and the original curve scalar
+    VerifyCurveTarget { certificate: PathBuf },
     /// Recover an ell-primary target log through a bounded smooth-lift search
     FieldTarget(logarithms::values::descent::Args),
     /// Verify an individual field result by exact exponentiation, without search
@@ -429,6 +444,10 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::CurveTarget(args) => logarithms::values::descent::curve::run(args)?,
+        Command::VerifyCurveTarget { certificate } => {
+            logarithms::values::descent::curve::verify_file(&certificate)?
+        }
         Command::FieldTarget(args) => logarithms::values::descent::run(args)?,
         Command::VerifyFieldTarget { certificate } => {
             logarithms::values::descent::verify_file(&certificate)?

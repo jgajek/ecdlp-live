@@ -20,6 +20,7 @@ from audit_log_system import audit as audit_log_system
 from audit_rank import audit as audit_rank, ORDERS as RANK_ORDERS
 from audit_field_logs import unit_image as audit_unit_image
 from audit_field_target import audit as audit_field_target
+from audit_curve_target import audit as audit_curve_target
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -28,6 +29,56 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_curve_results_bind_both_actual_pairings_and_the_original_curve_scalar(self):
+        from audit_curve_target import CURVES, GENERATORS, multiply, pairing
+        vectors=json.loads((ROOT/'fixtures/sieve-pairings.json').read_text(encoding='utf-8'))
+        for case in vectors['cases']:
+            curve=case['curve']
+            p,_=CURVES[curve]
+            q=multiply(int(vectors['scalar'],16),GENERATORS[curve],p)
+            self.assertEqual([format(v,'x') for v in q],case['target'])
+            self.assertEqual([format(v,'x') for v in pairing(GENERATORS[curve],curve)],case['base_pairing'])
+            self.assertEqual([format(v,'x') for v in pairing(q,curve)],case['target_pairing'])
+        recovered=ROOT/'fixtures/sieve-curve-target-ss36.json'
+        proof=json.loads(recovered.read_text(encoding='utf-8'))
+        self.call('sieve','verify-curve-target',recovered)
+        self.assertEqual(audit_curve_target(proof)['scalar'],'75bcd15')
+        p,ell=CURVES['ss-36']
+        mutations=[dict(scalar='75bcd16'),dict(scalar='00'),dict(scalar='0'),
+                   dict(generator_log='0'),dict(target_log=format((int(proof['target_log'],16)+1)%ell,'x')),
+                   dict(target=['0','0']),dict(target=[format(p,'x'),'1']),
+                   dict(target=[format(v,'x') for v in GENERATORS['ss-36']]),dict(unknown=True),
+                   dict(generator_log=format(int(proof['generator_log'],16)*2%ell,'x'),
+                        target_log=format(int(proof['target_log'],16)*2%ell,'x'))]
+        for mutation in mutations:
+            changed=dict(proof,**mutation)
+            self.certificate.write_text(json.dumps(changed),encoding='utf-8')
+            self.call('sieve','verify-curve-target',self.certificate,ok=False)
+            with self.assertRaises(ValueError): audit_curve_target(changed)
+        self.certificate.write_bytes(b' '*65537)
+        self.call('sieve','verify-curve-target',self.certificate,ok=False)
+        self.certificate.write_text(json.dumps(proof),encoding='utf-8')
+        original=self.certificate.read_bytes()
+        rejected=self.call('sieve','curve-target','--logs',self.root/'missing',
+                           '--target=0,0','--out',self.certificate,ok=False)
+        self.assertIn('refusing overwrite',rejected.stderr)
+        self.assertEqual(self.certificate.read_bytes(),original)
+        out=self.root/'no-curve-answer.json'
+        for coordinate,reason in [('0','expected two target coordinates'),('00,1','canonical')]:
+            rejected=self.call('sieve','curve-target','--logs',self.root/'missing',
+                               '--target='+coordinate,'--out',out,ok=False)
+            self.assertIn(reason,rejected.stderr)
+            self.assertFalse(out.exists())
+        for extra in [[],['--curve','ss-36','--backend','native'],
+                      ['--curve','ss-36','--max-seconds','86401']]:
+            rejected=self.call('solve','--handle','sieve_test','--field-logs',self.root/'missing',
+                               '--out',out,*extra,ok=False)
+            self.assertIn('--field-logs requires',rejected.stderr)
+            self.assertFalse(out.exists())
+        self.call('solve','--handle','sieve_test','--sieve-trials','1','--out',out,ok=False)
+        self.call('solve','--handle','sieve_test','--field-logs',self.root/'missing',
+                  '--checkpoint',self.root/'checkpoint','--out',out,ok=False)
+
     def test_individual_field_result_proofs_are_checked_without_trusting_search_or_precomputation(self):
         from audit_log_system import generator
         recovered=ROOT/'fixtures/sieve-field-target-ss36.json'
