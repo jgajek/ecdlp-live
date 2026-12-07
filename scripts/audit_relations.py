@@ -11,6 +11,7 @@ import sys
 from audit_factor_base import audit as audit_factor_base
 from audit_polynomial import FIELDS, decimal, require, resultant
 from audit_schirokauer import full_map
+from audit_cofactor import prime64
 
 
 def ordered(record, fields):
@@ -19,7 +20,12 @@ def ordered(record, fields):
 
 
 def canonical_manifest(job):
-    job = ordered(job, ("schema", "method", "factor_base", "radius", "b_max", "quadratic_denominator"))
+    fields = ("schema", "method", "factor_base", "radius", "b_max", "quadratic_denominator")
+    job = ordered(job, fields + (("large_primes",) if "large_primes" in job else ()))
+    if job.get("large_primes") is not None:
+        job["large_primes"] = ordered(job["large_primes"], ("bound", "max_per_side", "cofactor_work"))
+    else:
+        job.pop("large_primes", None)
     base = ordered(job["factor_base"], ("schema", "coverage", "polynomial_sha256", "polynomial", "bound", "sides"))
     base["polynomial"] = ordered(base["polynomial"], FIELDS)
     base["sides"] = [dict(ordinary=[ordered(e, ("prime", "roots")) for e in side["ordinary"]],
@@ -37,8 +43,9 @@ def uint(n, low, high):
 
 def prepare(job):
     raw = canonical_manifest(job)
-    require(job["schema"] == "ecdlp-participant/sieve-relations/v1" and
-            job["method"] == "primitive-ordinary-smooth-phi8-quadratic/v1", "unsupported collection")
+    plan = job.get("large_primes")
+    method = "primitive-large-prime-phi8-quadratic/v1" if plan is not None else "primitive-ordinary-smooth-phi8-quadratic/v1"
+    require(job["schema"] == "ecdlp-participant/sieve-relations/v1" and job["method"] == method, "unsupported collection")
     radius = uint(job["radius"], 1, 1000000)
     b_max = uint(job["b_max"], 1, 1000000)
     base = job["factor_base"]
@@ -54,14 +61,18 @@ def prepare(job):
                                                 theta_shift=str(u)), "incorrect denominator ideal")
     order = int(poly["subgroup_order"], 16)
     require(base["bound"] < order, "factor-base primes must be below ell")
+    if plan is not None:
+        uint(plan["bound"], base["bound"]+1, min(10**12, order-1))
+        uint(plan["max_per_side"], 1, 2)
+        uint(plan["cofactor_work"], 1, 1000000000)
     require(v % order and d % order, "ramified or nonintegral ell-adic input")
     ideals = [{(e["prime"], r) for e in side["ordinary"] for r in e["roots"]} for side in base["sides"]]
     degrees = [1 if order % 8 == 1 else 2, 1 if pow(d % order, (order-1)//2, order) == 1 else 2]
-    return raw, radius, b_max, [f, g], order, ideals, degrees
+    return raw, radius, b_max, [f, g], order, ideals, degrees, plan, base["bound"]
 
 
 def audit_row(row, context):
-    _, radius, b_max, fields, order, ideals, degrees = context
+    _, radius, b_max, fields, order, ideals, degrees, plan, bound = context
     ordered(row, ("index", "a", "b", "forms", "powers", "quartic_two_exponent",
                   "quadratic_denominator_exponent", "full_maps"))
     a = uint(row["a"], -radius, radius)
@@ -82,14 +93,24 @@ def audit_row(row, context):
     require(isinstance(row["powers"], list) and len(row["powers"]) == 2, "wrong side dimensions")
     for side, powers in enumerate(row["powers"]):
         require(isinstance(powers, list) and len(powers) <= 128, "too many factors")
-        previous, product = 0, (2**two if side == 0 else 1)
+        previous, product, large_count = 0, (2**two if side == 0 else 1), 0
         for power in powers:
             ordered(power, ("prime", "root", "exponent"))
-            q = uint(power["prime"], 2, 1000000)
+            q = uint(power["prime"], 2, plan["bound"] if plan else bound)
             root = uint(power["root"], 0, q-1)
             exponent = uint(power["exponent"], 1, 128)
-            require(q > previous and (q, root) in ideals[side] and (a+b*root) % q == 0,
-                    "unproved, duplicated or incorrect ideal")
+            require(q > previous and (a+b*root) % q == 0, "duplicated or incorrect ideal")
+            if q <= bound:
+                require((q, root) in ideals[side], "unrecognized small ideal")
+            else:
+                require(plan is not None and prime64(q), "unproved large prime")
+                large_count += exponent
+                poly = fields[side]
+                derivative = [i*x for i, x in enumerate(poly) if i]
+                evaluate = lambda f: sum(x*pow(root, i, q) for i, x in enumerate(f)) % q
+                require(large_count <= plan["max_per_side"] and poly[-1] % q and
+                        (256 if side == 0 else d) % q and evaluate(poly) == 0 and evaluate(derivative),
+                        "large-prime root, exception or multiplicity mismatch")
             product *= q**exponent
             require(product.bit_length() <= 128, "factor product exceeds norm bound")
             previous = q

@@ -1,14 +1,20 @@
 //! Primitive linear-element relations, including the nonmonic denominator.
 //! Ordinary smooth rows are a subset, not a complete NFS logarithm system.
 mod journal;
-use super::{factor_base::FactorBase, polynomial, schirokauer::Evaluator};
+use super::{
+    cofactor::{self, BatchResult},
+    factor_base::FactorBase,
+    polynomial,
+    schirokauer::Evaluator,
+};
 use crate::{runtime, Result};
 use ecdlp_core::curves::CurveId;
-use num_bigint::BigInt;
+use num_bigint::{BigInt, BigUint};
 use num_traits::{One, ToPrimitive, Zero};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
+    cell::RefCell,
     collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
@@ -21,6 +27,7 @@ use std::{
 
 const SCHEMA: &str = "ecdlp-participant/sieve-relations/v1";
 const METHOD: &str = "primitive-ordinary-smooth-phi8-quadratic/v1";
+const LARGE_METHOD: &str = "primitive-large-prime-phi8-quadratic/v1";
 const BLOCK: usize = 4096;
 const FRAME_ROWS: usize = 128;
 
@@ -29,6 +36,9 @@ pub(super) struct Args {
     pub factor_base: Option<PathBuf>,
     pub radius: Option<u32>,
     pub b_max: Option<u32>,
+    pub large_primes: Option<u32>,
+    pub large_prime_bound: Option<u64>,
+    pub cofactor_work: Option<u64>,
     pub seconds: u64,
     pub rows: u64,
     pub max_bytes: u64,
@@ -51,6 +61,16 @@ struct Manifest {
     radius: u32,
     b_max: u32,
     quadratic_denominator: Denominator,
+    // Omitted for legacy fully-smooth manifests, preserving their exact identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    large_primes: Option<LargePrimePlan>,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LargePrimePlan {
+    bound: u64,
+    max_per_side: u32,
+    cofactor_work: u64,
 }
 impl Manifest {
     fn width(&self) -> u64 {
@@ -72,8 +92,8 @@ impl Manifest {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Power {
-    prime: u32,
-    root: u32,
+    prime: u64,
+    root: u64,
     exponent: u32,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -96,6 +116,12 @@ fn gcd(mut a: u128, mut b: u128) -> u128 {
     }
     a
 }
+fn subgroup_order(base: &FactorBase) -> Result<BigUint> {
+    Ok(crate::general::Group::for_curve(
+        CurveId::from_str(base.polynomial().curve()).ok_or("unknown relation curve")?,
+    )
+    .order())
+}
 fn denominator(g: &[BigInt]) -> Denominator {
     Denominator {
         norm: g[2].to_string(),
@@ -110,13 +136,19 @@ struct Context {
     c: i128,
     discriminant: u128,
     entries: [Vec<(u32, u32)>; 2],
-    ideals: [BTreeSet<(u32, u32)>; 2],
+    ideals: [BTreeSet<(u64, u64)>; 2],
+    prime_cache: RefCell<BTreeSet<u64>>,
     maps: Evaluator,
 }
 impl Context {
     fn new(job: &Manifest) -> Result<Self> {
         if job.schema != SCHEMA
-            || job.method != METHOD
+            || job.method
+                != if job.large_primes.is_some() {
+                    LARGE_METHOD
+                } else {
+                    METHOD
+                }
             || !(1..=1_000_000).contains(&job.radius)
             || !(1..=1_000_000).contains(&job.b_max)
         {
@@ -155,18 +187,26 @@ impl Context {
             return Err("unproved quadratic denominator ideal".into());
         }
         // Bound all hot i128 operations: |u|,v<2^64, |a|,b<=10^6.
-        let order = crate::general::Group::for_curve(
-            CurveId::from_str(job.factor_base.polynomial().curve())
-                .ok_or("unknown relation curve")?,
-        )
-        .order();
+        let order = subgroup_order(&job.factor_base)?;
         if order <= job.factor_base.bound().into() {
             return Err("factor-base primes must be below the subgroup order".into());
         }
+        if let Some(plan) = &job.large_primes {
+            if !(1..=2).contains(&plan.max_per_side)
+                || plan.bound <= u64::from(job.factor_base.bound())
+                || plan.bound > 1_000_000_000_000
+                || BigUint::from(plan.bound) >= order
+                || !(1..=1_000_000_000).contains(&plan.cofactor_work)
+            {
+                return Err("invalid large-prime bounds, count or cofactor work".into());
+            }
+        }
         let entries = [job.factor_base.entries(0), job.factor_base.entries(1)];
-        let ideals = entries
-            .each_ref()
-            .map(|side| side.iter().copied().collect());
+        let ideals = entries.each_ref().map(|side| {
+            side.iter()
+                .map(|&(q, r)| (u64::from(q), u64::from(r)))
+                .collect()
+        });
         let maps = Evaluator::new(job.factor_base.polynomial())?;
         Ok(Self {
             fields,
@@ -176,6 +216,7 @@ impl Context {
             discriminant: d,
             entries,
             ideals,
+            prime_cache: RefCell::new(BTreeSet::new()),
             maps,
         })
     }
@@ -192,6 +233,40 @@ impl Context {
     }
     fn ordinary_norm(&self, n: u128) -> bool {
         gcd(n, self.v as u128) == 1 && gcd(n, self.discriminant) == 1
+    }
+    fn prime(&self, q: u64) -> bool {
+        if self.prime_cache.borrow().contains(&q) {
+            return true;
+        }
+        if !cofactor::prime64_reference(&BigUint::from(q)) {
+            return false;
+        }
+        let mut cache = self.prime_cache.borrow_mut();
+        if cache.len() >= 65536 {
+            cache.pop_first();
+        }
+        cache.insert(q);
+        true
+    }
+    fn large_ideal(&self, side: usize, q: u64, r: u64) -> bool {
+        if r >= q || !self.prime(q) {
+            return false;
+        }
+        let (q, r) = (u128::from(q), u128::from(r));
+        if side == 0 {
+            let square = r * r % q;
+            (square * square + 1) % q == 0 && (4 * square * r) % q != 0
+        } else {
+            let (v, u, c) = (
+                (self.v.rem_euclid(q as i128)) as u128,
+                (self.u.rem_euclid(q as i128)) as u128,
+                ((self.c * self.v).rem_euclid(q as i128)) as u128,
+            );
+            v != 0
+                && !self.discriminant.is_multiple_of(q)
+                && ((v * r + u) % q * r + c) % q == 0
+                && (2 * v * r + u) % q != 0
+        }
     }
     fn verify(&self, job: &Manifest, row: &Row) -> Result<()> {
         if row.index >= job.total()
@@ -230,18 +305,35 @@ impl Context {
                 BigInt::one()
             };
             let mut previous = 0;
+            let mut large_count = 0;
             if row.powers[side].len() > 128 {
                 return Err("too many factors in relation".into());
             }
             for power in &row.powers[side] {
                 if power.prime <= previous
                     || !(1..=128).contains(&power.exponent)
-                    || !self.ideals[side].contains(&(power.prime, power.root))
-                    || (i64::from(row.a) + i64::from(row.b) * i64::from(power.root))
-                        .rem_euclid(i64::from(power.prime))
+                    || (i128::from(row.a) + i128::from(row.b) * i128::from(power.root))
+                        .rem_euclid(i128::from(power.prime))
                         != 0
                 {
                     return Err("invalid ordinary ideal, root, order or exponent".into());
+                }
+                if power.prime <= u64::from(job.factor_base.bound()) {
+                    if !self.ideals[side].contains(&(power.prime, power.root)) {
+                        return Err("unrecognized small ordinary ideal".into());
+                    }
+                } else {
+                    let plan = job
+                        .large_primes
+                        .as_ref()
+                        .ok_or("unexpected large prime in smooth relation")?;
+                    large_count += power.exponent;
+                    if power.prime > plan.bound
+                        || large_count > plan.max_per_side
+                        || !self.large_ideal(side, power.prime, power.root)
+                    {
+                        return Err("invalid large prime, root, multiplicity or bound".into());
+                    }
                 }
                 previous = power.prime;
                 product *= BigInt::from(power.prime).pow(power.exponent);
@@ -262,7 +354,11 @@ impl Context {
 
 struct Hit {
     next: u32,
-    power: Power,
+    // Sieved primes/roots are <=10^6. Keep the dense hit arena at 16 bytes
+    // even though accepted large-prime records need 64-bit values.
+    prime: u32,
+    root: u32,
+    exponent: u32,
 }
 struct Sieve {
     remaining: Vec<u128>,
@@ -299,11 +395,9 @@ impl Sieve {
                 self.heads[cell] = self.hits.len() as u32;
                 self.hits.push(Hit {
                     next,
-                    power: Power {
-                        prime,
-                        root,
-                        exponent,
-                    },
+                    prime,
+                    root,
+                    exponent,
                 });
             }
         }
@@ -313,7 +407,11 @@ impl Sieve {
         let mut hit = self.heads[cell];
         while hit != u32::MAX {
             let h = &self.hits[hit as usize];
-            out.push(h.power.clone());
+            out.push(Power {
+                prime: u64::from(h.prime),
+                root: u64::from(h.root),
+                exponent: h.exponent,
+            });
             hit = h.next;
         }
         out.sort_unstable_by_key(|p| p.prime);
@@ -345,16 +443,126 @@ fn block(ctx: &Context, lo: i32, b: u32, len: usize) -> [Sieve; 2] {
 fn load(directory: &Path) -> Result<Manifest> {
     super::read(&directory.join("manifest.json"))
 }
+fn power_mod(mut a: u64, mut n: u64, q: u64) -> u64 {
+    let mut out = 1u64;
+    while n != 0 {
+        if n & 1 != 0 {
+            out = (u128::from(out) * u128::from(a) % u128::from(q)) as u64;
+        }
+        a = (u128::from(a) * u128::from(a) % u128::from(q)) as u64;
+        n >>= 1;
+    }
+    out
+}
+enum Candidate {
+    Accepted([Vec<Power>; 2]),
+    Rejected,
+    Stopped,
+}
+struct Cofactoring<'a> {
+    batch: &'a cofactor::Batch,
+    deadline: Instant,
+    stop: Arc<AtomicBool>,
+}
+fn candidate(
+    ctx: &Context,
+    job: &Manifest,
+    sieves: &[Sieve; 2],
+    cell: usize,
+    index: u64,
+    cofactoring: Option<&Cofactoring<'_>>,
+) -> Result<Candidate> {
+    let residual = sieves.each_ref().map(|s| s.remaining[cell]);
+    let cap = job
+        .large_primes
+        .as_ref()
+        .map_or(1, |p| u128::from(p.bound).pow(p.max_per_side));
+    if residual.iter().any(|&n| n == 0 || n > cap) {
+        return Ok(Candidate::Rejected);
+    }
+    let (a, b) = job.pair(index);
+    if !ctx.ordinary_norm(ctx.forms(a, b)[1].unsigned_abs()) {
+        return Ok(Candidate::Rejected);
+    }
+    let mut extras: [Vec<Power>; 2] = std::array::from_fn(|_| Vec::new());
+    let order = if residual[0] >= residual[1] {
+        [0, 1]
+    } else {
+        [1, 0]
+    };
+    for side in order {
+        if residual[side] == 1 {
+            continue;
+        }
+        let plan = job
+            .large_primes
+            .as_ref()
+            .ok_or("large cofactor without plan")?;
+        let worker = cofactoring.ok_or("large cofactor without shared engine")?;
+        let seed = index
+            .wrapping_mul(0x9e3779b97f4a7c15)
+            .wrapping_add(42 + side as u64);
+        let result = worker.batch.factor(
+            residual[side],
+            plan.cofactor_work,
+            seed,
+            worker.deadline,
+            worker.stop.clone(),
+        )?;
+        if worker.stop.load(Ordering::Relaxed) || Instant::now() >= worker.deadline {
+            return Ok(Candidate::Stopped);
+        }
+        let factors = match result {
+            BatchResult::Complete(f) => f,
+            BatchResult::Unresolved => return Ok(Candidate::Rejected),
+            BatchResult::Stopped => return Ok(Candidate::Stopped),
+        };
+        let mut count = 0;
+        for (prime, exponent) in factors {
+            count += exponent;
+            if prime <= u64::from(job.factor_base.bound())
+                || prime > plan.bound
+                || count > plan.max_per_side
+                || u64::from(b) % prime == 0
+            {
+                return Ok(Candidate::Rejected);
+            }
+            let negative_a = (-i128::from(a)).rem_euclid(i128::from(prime)) as u64;
+            let inverse = power_mod(u64::from(b) % prime, prime - 2, prime);
+            let root = (u128::from(negative_a) * u128::from(inverse) % u128::from(prime)) as u64;
+            extras[side].push(Power {
+                prime,
+                root,
+                exponent,
+            });
+        }
+    }
+    let mut powers = sieves.each_ref().map(|s| s.powers(cell));
+    for (side, extra) in extras.into_iter().enumerate() {
+        powers[side].extend(extra);
+        powers[side].sort_unstable_by_key(|p| p.prime);
+    }
+    Ok(Candidate::Accepted(powers))
+}
 fn status(job: &Manifest, state: &journal::State, reason: &str) -> serde_json::Value {
-    serde_json::json!({"curve":job.factor_base.polynomial().curve(),"rows":state.rows,"next_index":state.cursor,"grid_points":job.total(),"grid_finished":state.cursor==job.total(),"journal_bytes":state.bytes,"stop_reason":reason,"complete_nfs_logarithm_system":false})
+    serde_json::json!({"curve":job.factor_base.polynomial().curve(),"rows":state.rows,"next_index":state.cursor,"grid_points":job.total(),"grid_finished":state.cursor==job.total(),"journal_bytes":state.bytes,"stop_reason":reason,"large_prime_bound":job.large_primes.as_ref().map(|p|p.bound),"large_primes_per_side":job.large_primes.as_ref().map_or(0,|p|p.max_per_side),"complete_nfs_logarithm_system":false})
 }
 pub(super) fn collect(args: Args) -> Result<()> {
     fs::create_dir_all(&args.directory)?;
     let _lock = runtime::JobLock::acquire(&args.directory.join("collection.lock"))?;
     let manifest_path = args.directory.join("manifest.json");
     let job = if manifest_path.try_exists()? {
-        if args.factor_base.is_some() || args.radius.is_some() || args.b_max.is_some() {
-            return Err("resume uses the saved factor base and grid; omit creation options".into());
+        if args.factor_base.is_some()
+            || args.radius.is_some()
+            || args.b_max.is_some()
+            || args.large_primes.is_some()
+            || args.large_prime_bound.is_some()
+            || args.cofactor_work.is_some()
+        {
+            return Err(
+                "resume uses the saved factor base, grid and cofactor plan; omit creation options"
+                    .into(),
+            );
         }
         load(&args.directory)?
     } else {
@@ -367,13 +575,37 @@ pub(super) fn collect(args: Args) -> Result<()> {
                 .ok_or("new collection requires --factor-base")?,
         )?;
         let fields = factor_base.polynomial().polynomials()?;
+        let count = args.large_primes.unwrap_or(2);
+        let large_primes = if count == 0 {
+            if args.large_prime_bound.is_some() || args.cofactor_work.is_some() {
+                return Err("large-prime options require --large-primes 1 or 2".into());
+            }
+            None
+        } else {
+            let bound = args.large_prime_bound.unwrap_or(
+                (u64::from(factor_base.bound()).pow(2))
+                    .min(1_000_000_000_000)
+                    .min(subgroup_order(&factor_base)?.to_u64().unwrap_or(u64::MAX) - 1),
+            );
+            Some(LargePrimePlan {
+                bound,
+                max_per_side: count,
+                cofactor_work: args.cofactor_work.unwrap_or(100000),
+            })
+        };
         let job = Manifest {
             schema: SCHEMA.into(),
-            method: METHOD.into(),
+            method: if large_primes.is_some() {
+                LARGE_METHOD
+            } else {
+                METHOD
+            }
+            .into(),
             radius: args.radius.unwrap_or(1024),
             b_max: args.b_max.unwrap_or(1024),
             quadratic_denominator: denominator(&fields[1]),
             factor_base,
+            large_primes,
         };
         Context::new(&job)?;
         crate::save_new(&manifest_path, &job)?;
@@ -391,6 +623,16 @@ pub(super) fn collect(args: Args) -> Result<()> {
     let signal = stop.clone();
     ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;
     let start = Instant::now();
+    let batch = job
+        .large_primes
+        .as_ref()
+        .map(|_| cofactor::Batch::new())
+        .transpose()?;
+    let cofactoring = batch.as_ref().map(|batch| Cofactoring {
+        batch,
+        deadline: start + Duration::from_secs(args.seconds),
+        stop: stop.clone(),
+    });
     let mut checkpoint = Instant::now();
     let mut cursor = log.state.cursor;
     let mut pending = Vec::new();
@@ -408,21 +650,32 @@ pub(super) fn collect(args: Args) -> Result<()> {
                 reason = "time_budget";
                 break 'outer;
             }
-            if sieves.iter().all(|s| s.remaining[cell] == 1) {
-                let a = lo + cell as i32;
-                let row = Row {
-                    index: cursor,
-                    a,
-                    b,
-                    forms: ctx.forms(a, b).map(|n| n.to_string()),
-                    powers: sieves.each_ref().map(|s| s.powers(cell)),
-                    quartic_two_exponent: u32::from(a & 1 != 0 && b & 1 != 0),
-                    quadratic_denominator_exponent: -1,
-                    full_maps: ctx.maps.vectors(a, b)?,
-                };
-                // An independent resultant/product check is required before durable publication.
-                ctx.verify(&job, &row)?;
-                pending.push(row);
+            match candidate(&ctx, &job, &sieves, cell, cursor, cofactoring.as_ref())? {
+                Candidate::Stopped => {
+                    reason = if stop.load(Ordering::Relaxed) {
+                        "interrupted"
+                    } else {
+                        "time_budget"
+                    };
+                    break 'outer;
+                }
+                Candidate::Rejected => {}
+                Candidate::Accepted(powers) => {
+                    let a = lo + cell as i32;
+                    let row = Row {
+                        index: cursor,
+                        a,
+                        b,
+                        forms: ctx.forms(a, b).map(|n| n.to_string()),
+                        powers,
+                        quartic_two_exponent: u32::from(a & 1 != 0 && b & 1 != 0),
+                        quadratic_denominator_exponent: -1,
+                        full_maps: ctx.maps.vectors(a, b)?,
+                    };
+                    // An independent resultant/product check is required before durable publication.
+                    ctx.verify(&job, &row)?;
+                    pending.push(row);
+                }
             }
             cursor += 1;
             let limit = log.state.rows - initial + pending.len() as u64 >= args.rows;

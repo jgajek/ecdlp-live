@@ -100,6 +100,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/sieve-schirokauer-ss128.json": (root / "fixtures/sieve-schirokauer-ss128.json").read_bytes(),
         "fixtures/sieve-factor-base-ss128-257.json": (root / "fixtures/sieve-factor-base-ss128-257.json").read_bytes(),
         "fixtures/sieve-fp2-ss128.json": (root / "fixtures/sieve-fp2-ss128.json").read_bytes(),
+        "fixtures/sieve-relations-legacy.json": (root / "fixtures/sieve-relations-legacy.json").read_bytes(),
         "scripts/test_daily.py": (root / "scripts/test_daily.py").read_bytes(),
         "scripts/test_cluster.py": (root / "scripts/test_cluster.py").read_bytes(),
         "scripts/test_sieve.py": (root / "scripts/test_sieve.py").read_bytes(),

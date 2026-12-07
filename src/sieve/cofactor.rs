@@ -379,14 +379,90 @@ enum Verdict {
     Composite,
     Unknown,
 }
+/// Shared immutable ECM setup, with fresh per-residue proof/split caches. This
+/// avoids growing a single engine's proof limit across an entire sieve job.
+pub(super) struct Batch {
+    plan: Arc<ecm::Plan>,
+    small: Arc<[u32]>,
+}
+pub(super) enum BatchResult {
+    Complete(Vec<(u64, u32)>),
+    Unresolved,
+    Stopped,
+}
+impl Batch {
+    pub(super) fn new() -> Result<Self> {
+        Ok(Self {
+            plan: Arc::new(ecm::Plan::new(2000, 20000, 64)?),
+            small: Arc::from([]),
+        })
+    }
+    /// The sieve already removed small ordinary primes. Work exhaustion rejects
+    /// this candidate; cancellation/deadline exhaustion must preserve its cursor.
+    pub(super) fn factor(
+        &self,
+        n: u128,
+        limit: u64,
+        seed: u64,
+        deadline: Instant,
+        stop: Arc<AtomicBool>,
+    ) -> Result<BatchResult> {
+        if n == 0 {
+            return Err("zero sieve cofactor".into());
+        }
+        if stop.load(Ordering::Relaxed) || Instant::now() >= deadline {
+            return Ok(BatchResult::Stopped);
+        }
+        let number = BigUint::from(n);
+        let mut engine = Engine {
+            work: Work {
+                limit,
+                used: 0,
+                deadline,
+                stop,
+                reason: None,
+            },
+            rng: SplitMix64::new(seed),
+            small: self.small.clone(),
+            proofs: BTreeMap::new(),
+            splits: BTreeMap::new(),
+            method: Method::Auto,
+            ecm: self.plan.clone(),
+        };
+        let result = engine.factor(vec![number.clone()], None, 0);
+        if matches!(engine.work.reason, Some("time-limit" | "interrupted")) {
+            return Ok(BatchResult::Stopped);
+        }
+        if !result.pending.is_empty() {
+            return Ok(BatchResult::Unresolved);
+        }
+        let mut factors = Vec::new();
+        let mut product = BigUint::one();
+        for (prime, exponent) in result.factors {
+            // Batch consumers accept only deterministic 64-bit prime proofs.
+            let Some(value) = prime.to_u64() else {
+                return Ok(BatchResult::Unresolved);
+            };
+            if !prime64_reference(&prime) || !(1..=128).contains(&exponent) {
+                return Err("invalid proved factor from native sieve cofactorizer".into());
+            }
+            product *= prime.pow(exponent);
+            factors.push((value, exponent));
+        }
+        if product != number {
+            return Err("sieve cofactor product mismatch".into());
+        }
+        Ok(BatchResult::Complete(factors))
+    }
+}
 struct Engine {
     work: Work,
     rng: SplitMix64,
-    small: Vec<u32>,
+    small: Arc<[u32]>,
     proofs: BTreeMap<BigUint, Proof>,
     splits: BTreeMap<BigUint, BigUint>,
     method: Method,
-    ecm: ecm::Plan,
+    ecm: Arc<ecm::Plan>,
 }
 impl Engine {
     fn certify(&mut self, n: &BigUint, depth: u32) -> Verdict {
@@ -462,7 +538,7 @@ impl Engine {
                 result.pending.extend([&n / divisor, divisor.clone()]);
                 continue;
             }
-            for &q in &self.small {
+            for &q in self.small.iter() {
                 if n.to_u64().is_some_and(|v| u64::from(q) * u64::from(q) > v) {
                     break;
                 }
@@ -539,14 +615,22 @@ impl Engine {
                 Verdict::Prime => result.record(&n),
                 Verdict::Unknown => deferred.push(n),
                 Verdict::Composite => {
-                    if let Some(divisor) = arithmetic!(
-                        &n,
-                        find_factor,
-                        self.method,
-                        &self.ecm,
-                        &mut self.rng,
-                        &mut self.work
-                    ) {
+                    // A sieve residue is odd, but recursive n-1 certification
+                    // can introduce even auxiliary integers when trial primes
+                    // are omitted. Never construct a Montgomery field for them.
+                    let divisor = if !n.bit(0) {
+                        Some(BigUint::from(2u32))
+                    } else {
+                        arithmetic!(
+                            &n,
+                            find_factor,
+                            self.method,
+                            &self.ecm,
+                            &mut self.rng,
+                            &mut self.work
+                        )
+                    };
+                    if let Some(divisor) = divisor {
                         if divisor > BigUint::one() && divisor < n && (&n % &divisor).is_zero() {
                             if self.splits.len() >= MAX_SPLITS {
                                 self.work.reason = Some("split-limit");
@@ -571,7 +655,7 @@ impl Engine {
     }
 }
 
-fn prime64_reference(n: &BigUint) -> bool {
+pub(super) fn prime64_reference(n: &BigUint) -> bool {
     if n.bits() > 64 || *n < BigUint::from(2u32) {
         return false;
     }
@@ -791,11 +875,11 @@ pub(super) fn run(args: Args) -> Result<()> {
     let engine = Engine {
         work: Work::new(args.work, args.seconds, stop),
         rng: SplitMix64::new(seed),
-        small: super::factor_base::primes(args.trial_bound)?,
+        small: super::factor_base::primes(args.trial_bound)?.into(),
         proofs,
         splits,
         method: args.method,
-        ecm,
+        ecm: Arc::new(ecm),
     };
     let certificate = calculate(number, accumulated, pending, engine)?;
     crate::save_new(&args.out, &certificate)?;

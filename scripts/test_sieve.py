@@ -30,6 +30,9 @@ class SieveTests(unittest.TestCase):
         return base
 
     def collect(self, directory, *extra, ok=True):
+        # Existing exact-count cases also test the backward-compatible smooth path.
+        if "--factor-base" in extra and "--large-primes" not in extra:
+            extra = (*extra, "--large-primes", "0")
         result = self.call("sieve", "collect-relations", "--directory", directory, *extra, ok=ok)
         return json.loads(result.stdout) if ok else result
 
@@ -129,6 +132,94 @@ class SieveTests(unittest.TestCase):
         self.assertGreater(status["next_index"], 0)
         self.assertEqual(status["stop_reason"], "time_budget")
         self.assertEqual(audit_relations(directory)["next_index"], status["next_index"])
+        self.call("sieve", "verify-relations", directory)
+
+    def test_large_prime_relations_expand_the_smooth_set_and_resume_with_saved_plan(self):
+        base = self.relation_base()
+        positions = []
+        for count in (1, 2):
+            directory = self.root / f"large-{count}"
+            first = self.collect(directory, "--factor-base", base, "--radius", "32", "--b-max", "32",
+                                 "--large-primes", count, "--rows", "1")
+            self.assertEqual(first["rows"], 1)
+            self.assertEqual(first["large_primes_per_side"], count)
+            for extra in [("--large-primes", count), ("--large-prime-bound", "100000001"), ("--cofactor-work", "200000")]:
+                self.collect(directory, *extra, ok=False)
+            final = self.collect(directory, "--rows", "1000000")
+            self.assertTrue(final["grid_finished"])
+            self.assertGreater(final["rows"], 20)
+            self.assertEqual(audit_relations(directory)["rows"], final["rows"])
+            self.call("sieve", "verify-relations", directory)
+            found = set()
+            for frame in relation_frames(directory):
+                for row in frame["rows"]:
+                    found.add(row["index"])
+                    for side in row["powers"]:
+                        self.assertLessEqual(sum(p["exponent"] for p in side if p["prime"] > 10000), count)
+            positions.append(found)
+        self.assertLess(positions[0], positions[1])
+
+    def test_large_prime_limits_and_default_sampling_budget_reject_without_false_relations(self):
+        base = self.relation_base()
+        for i, extra in enumerate([("--large-primes", "3"), ("--large-primes", "0", "--cofactor-work", "1"),
+                                   ("--large-primes", "2", "--large-prime-bound", "10000"),
+                                   ("--large-primes", "2", "--large-prime-bound", str(0xffffffcdd)),
+                                   ("--large-primes", "2", "--cofactor-work", "0")]):
+            directory = self.root / f"invalid-large-{i}"
+            self.collect(directory, "--factor-base", base, *extra, ok=False)
+            self.assertFalse((directory / "manifest.json").exists())
+        directory = self.root / "default-large"
+        # Call directly to exercise the CLI's default two-prime plan.
+        result = self.call("sieve", "collect-relations", "--directory", directory, "--factor-base", base,
+                           "--radius", "32", "--b-max", "32", "--cofactor-work", "1")
+        status = json.loads(result.stdout)
+        self.assertEqual(status["large_primes_per_side"], 2)
+        self.assertEqual(status["large_prime_bound"], 100000000)
+        self.assertEqual(status["rows"], 20)  # Every unresolved candidate is rejected; smooth rows survive.
+        self.assertEqual(audit_relations(directory)["rows"], 20)
+
+    def test_large_prime_cofactor_deadline_saves_verifiable_progress(self):
+        base = self.relation_base()
+        directory = self.root / "bounded cofactors"
+        start = time.monotonic()
+        status = self.collect(directory, "--factor-base", base, "--radius", "1000000", "--b-max", "1000000",
+                              "--large-primes", "2", "--rows", "1000000", "--seconds", "1")
+        self.assertLess(time.monotonic()-start, 10)
+        self.assertEqual(status["stop_reason"], "time_budget")
+        self.assertFalse(status["grid_finished"])
+        self.assertGreater(status["next_index"], 0)
+        self.assertEqual(audit_relations(directory)["next_index"], status["next_index"])
+        self.call("sieve", "verify-relations", directory)
+
+    def test_legacy_relation_journal_from_the_previous_native_client_keeps_its_identity(self):
+        fixture = json.loads((ROOT / "fixtures/sieve-relations-legacy.json").read_text(encoding="utf-8"))
+        self.assertEqual(fixture["source_commit"], "dfb37e86bb150aead31cfc686642ff0606726d6f")
+        directory = self.root / "legacy relations"
+        directory.mkdir()
+        (directory / "manifest.json").write_text(json.dumps(fixture["manifest"]), encoding="utf-8")
+        path = directory / "relations.bin"
+        original = bytes.fromhex(fixture["journal_hex"])
+        path.write_bytes(original)
+        before = audit_relations(directory)
+        self.assertEqual(before["rows"], 1)
+        self.call("sieve", "verify-relations", directory)
+        after = self.collect(directory, "--rows", "1")
+        self.assertEqual(after["large_primes_per_side"], 0)
+        self.assertGreater(after["next_index"], before["next_index"])
+        self.assertTrue(path.read_bytes().startswith(original))
+        self.assertEqual(audit_relations(directory)["rows"], after["rows"])
+
+    def test_ss128_large_prime_certification_handles_even_auxiliary_integers(self):
+        # This exact first b-row panicked before the empty-trial-list fix:
+        # a wide residue's Pocklington proof introduces even n-1 auxiliaries.
+        polynomial, base = self.root / "ss128.json", self.root / "ss128-base.json"
+        self.call("sieve", "select-fp2", "--curve", "ss-128", "--out", polynomial)
+        self.call("sieve", "build-factor-base", "--polynomial", polynomial, "--bound", "100000", "--out", base)
+        directory = self.root / "ss128-large"
+        status = self.collect(directory, "--factor-base", base, "--radius", "128", "--b-max", "1", "--large-primes", "2")
+        self.assertTrue(status["grid_finished"])
+        self.assertEqual(status["next_index"], 257)
+        self.assertEqual(audit_relations(directory)["rows"], status["rows"])
         self.call("sieve", "verify-relations", directory)
 
     def setUp(self):

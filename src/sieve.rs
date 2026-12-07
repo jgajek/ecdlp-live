@@ -39,6 +39,15 @@ pub enum Command {
         /// New collection: inclusive b range [1, b_max]
         #[arg(long, value_parser=clap::value_parser!(u32).range(1..=1000000))]
         b_max: Option<u32>,
+        /// New collection: maximum large prime factors per side, with multiplicity (default 2)
+        #[arg(long, value_parser=clap::value_parser!(u32).range(0..=2))]
+        large_primes: Option<u32>,
+        /// New collection: each large prime is at most this value (default min(bound^2, 10^12, ell-1))
+        #[arg(long, value_parser=clap::value_parser!(u64).range(3..=1000000000000))]
+        large_prime_bound: Option<u64>,
+        /// New collection: native arithmetic work per candidate side (default 100000)
+        #[arg(long, value_parser=clap::value_parser!(u64).range(1..=1000000000))]
+        cofactor_work: Option<u64>,
         #[arg(long, default_value_t=60, value_parser=clap::value_parser!(u64).range(1..=86400))]
         seconds: u64,
         /// Maximum additional accepted rows in this invocation
@@ -271,6 +280,9 @@ pub fn run(command: Command) -> Result<()> {
             factor_base,
             radius,
             b_max,
+            large_primes,
+            large_prime_bound,
+            cofactor_work,
             seconds,
             rows,
             max_bytes,
@@ -279,6 +291,9 @@ pub fn run(command: Command) -> Result<()> {
             factor_base,
             radius,
             b_max,
+            large_primes,
+            large_prime_bound,
+            cofactor_work,
             seconds,
             rows,
             max_bytes,

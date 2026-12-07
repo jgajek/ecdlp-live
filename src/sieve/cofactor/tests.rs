@@ -1,14 +1,78 @@
 use super::*;
 
+#[test]
+fn sieve_batch_reuses_setup_proves_products_and_distinguishes_work_from_global_stops() {
+    let batch = Batch::new().unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let deadline = Instant::now() + Duration::from_secs(60);
+    for n in [
+        1u128,
+        2,
+        3,
+        6,
+        1u128 << 120,
+        10007u128.pow(2),
+        10007 * 10009,
+        100000007u128 * 999999999961,
+    ] {
+        let result = batch
+            .factor(n, 1_000_000, 42, deadline, stop.clone())
+            .unwrap();
+        let BatchResult::Complete(factors) = result else {
+            panic!("bounded batch did not factor {n}");
+        };
+        assert_eq!(
+            factors
+                .iter()
+                .map(|&(p, e)| u128::from(p).pow(e))
+                .product::<u128>(),
+            n
+        );
+        for (p, _) in factors {
+            assert!(prime64_reference(&p.into()));
+        }
+    }
+    // Wide prime certification recursively factors the even integer n-1;
+    // this must work even with an empty trial-prime list. The wide prime
+    // itself cannot be returned as a 64-bit large-prime factor.
+    for n in [(1u128 << 89) - 1, (1u128 << 127) - 1] {
+        assert!(matches!(
+            batch
+                .factor(n, 1_000_000, 42, deadline, stop.clone())
+                .unwrap(),
+            BatchResult::Unresolved
+        ));
+    }
+    assert!(matches!(
+        batch
+            .factor(100160063, 1, 42, deadline, stop.clone())
+            .unwrap(),
+        BatchResult::Unresolved
+    ));
+    assert!(matches!(
+        batch
+            .factor(100160063, 100000, 42, Instant::now(), stop.clone())
+            .unwrap(),
+        BatchResult::Stopped
+    ));
+    stop.store(true, Ordering::Relaxed);
+    assert!(matches!(
+        batch.factor(1, 100000, 42, deadline, stop.clone()).unwrap(),
+        BatchResult::Stopped
+    ));
+    assert!(batch.factor(0, 100000, 42, deadline, stop).is_err());
+    assert_eq!(Arc::strong_count(&batch.plan), 1);
+}
+
 fn engine(work: u64) -> Engine {
     Engine {
         work: Work::new(work, 60, Arc::new(AtomicBool::new(false))),
         rng: SplitMix64::new(42),
-        small: super::super::factor_base::primes(1000).unwrap(),
+        small: super::super::factor_base::primes(1000).unwrap().into(),
         proofs: BTreeMap::new(),
         splits: BTreeMap::new(),
         method: Method::Auto,
-        ecm: ecm::Plan::new(2000, 20000, 64).unwrap(),
+        ecm: Arc::new(ecm::Plan::new(2000, 20000, 64).unwrap()),
     }
 }
 fn compute(n: &BigUint, work: u64) -> Certificate {
@@ -299,7 +363,7 @@ fn certificate_tampering_and_structural_limits_fail_closed() {
         e.proofs.insert(BigUint::from(p), Proof::DeterministicMr64);
     }
     let p = BigUint::from(primes[MAX_PROOFS]);
-    e.small = vec![p.to_u32().unwrap()];
+    e.small = vec![p.to_u32().unwrap()].into();
     let n = &p * &p;
     let partial = e.factor(vec![n.clone()], None, 0);
     assert_eq!(e.proofs.len(), MAX_PROOFS);

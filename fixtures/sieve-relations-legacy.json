@@ -1,0 +1,968 @@
+{
+  "source_commit": "dfb37e86bb150aead31cfc686642ff0606726d6f",
+  "manifest": {
+    "schema": "ecdlp-participant/sieve-relations/v1",
+    "method": "primitive-ordinary-smooth-phi8-quadratic/v1",
+    "factor_base": {
+      "schema": "ecdlp-participant/sieve-factor-base/v1",
+      "coverage": "ordinary-simple-affine/v1",
+      "polynomial_sha256": "00dfa6a0d47b9f067e4944b9a2798734ed62ff5ab49bcfe4306b1be6751dfeee",
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v1",
+        "method": "cyclotomic8-conjugation-gauss-v1",
+        "curve": "ss-36",
+        "characteristic": "3ffffff373",
+        "subgroup_order": "ffffffcdd",
+        "quadratic_constant": -1,
+        "sqrt_2c": "84f5f0c1f",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-368025",
+          "-63191",
+          "368025"
+        ],
+        "common_factor": [
+          "3ffffff372",
+          "84f5f0c1f",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "-63191",
+            "368025"
+          ],
+          [
+            "-736050",
+            "-63191"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "1bd85073aa",
+          "2427af7fc9"
+        ],
+        "resultant": "75557861959548903720361"
+      },
+      "bound": 1000,
+      "sides": [
+        {
+          "ordinary": [
+            {
+              "prime": 17,
+              "roots": [
+                2,
+                8,
+                9,
+                15
+              ]
+            },
+            {
+              "prime": 41,
+              "roots": [
+                3,
+                14,
+                27,
+                38
+              ]
+            },
+            {
+              "prime": 73,
+              "roots": [
+                10,
+                22,
+                51,
+                63
+              ]
+            },
+            {
+              "prime": 89,
+              "roots": [
+                12,
+                37,
+                52,
+                77
+              ]
+            },
+            {
+              "prime": 97,
+              "roots": [
+                33,
+                47,
+                50,
+                64
+              ]
+            },
+            {
+              "prime": 113,
+              "roots": [
+                18,
+                44,
+                69,
+                95
+              ]
+            },
+            {
+              "prime": 137,
+              "roots": [
+                10,
+                41,
+                96,
+                127
+              ]
+            },
+            {
+              "prime": 193,
+              "roots": [
+                9,
+                43,
+                150,
+                184
+              ]
+            },
+            {
+              "prime": 233,
+              "roots": [
+                12,
+                97,
+                136,
+                221
+              ]
+            },
+            {
+              "prime": 241,
+              "roots": [
+                8,
+                30,
+                211,
+                233
+              ]
+            },
+            {
+              "prime": 257,
+              "roots": [
+                4,
+                64,
+                193,
+                253
+              ]
+            },
+            {
+              "prime": 281,
+              "roots": [
+                60,
+                89,
+                192,
+                221
+              ]
+            },
+            {
+              "prime": 313,
+              "roots": [
+                5,
+                125,
+                188,
+                308
+              ]
+            },
+            {
+              "prime": 337,
+              "roots": [
+                85,
+                111,
+                226,
+                252
+              ]
+            },
+            {
+              "prime": 353,
+              "roots": [
+                70,
+                116,
+                237,
+                283
+              ]
+            },
+            {
+              "prime": 401,
+              "roots": [
+                45,
+                98,
+                303,
+                356
+              ]
+            },
+            {
+              "prime": 409,
+              "roots": [
+                31,
+                66,
+                343,
+                378
+              ]
+            },
+            {
+              "prime": 433,
+              "roots": [
+                79,
+                148,
+                285,
+                354
+              ]
+            },
+            {
+              "prime": 449,
+              "roots": [
+                92,
+                122,
+                327,
+                357
+              ]
+            },
+            {
+              "prime": 457,
+              "roots": [
+                170,
+                207,
+                250,
+                287
+              ]
+            },
+            {
+              "prime": 521,
+              "roots": [
+                43,
+                206,
+                315,
+                478
+              ]
+            },
+            {
+              "prime": 569,
+              "roots": [
+                76,
+                277,
+                292,
+                493
+              ]
+            },
+            {
+              "prime": 577,
+              "roots": [
+                152,
+                186,
+                391,
+                425
+              ]
+            },
+            {
+              "prime": 593,
+              "roots": [
+                59,
+                201,
+                392,
+                534
+              ]
+            },
+            {
+              "prime": 601,
+              "roots": [
+                59,
+                163,
+                438,
+                542
+              ]
+            },
+            {
+              "prime": 617,
+              "roots": [
+                139,
+                182,
+                435,
+                478
+              ]
+            },
+            {
+              "prime": 641,
+              "roots": [
+                256,
+                318,
+                323,
+                385
+              ]
+            },
+            {
+              "prime": 673,
+              "roots": [
+                64,
+                326,
+                347,
+                609
+              ]
+            },
+            {
+              "prime": 761,
+              "roots": [
+                62,
+                135,
+                626,
+                699
+              ]
+            },
+            {
+              "prime": 769,
+              "roots": [
+                40,
+                173,
+                596,
+                729
+              ]
+            },
+            {
+              "prime": 809,
+              "roots": [
+                44,
+                239,
+                570,
+                765
+              ]
+            },
+            {
+              "prime": 857,
+              "roots": [
+                188,
+                351,
+                506,
+                669
+              ]
+            },
+            {
+              "prime": 881,
+              "roots": [
+                177,
+                219,
+                662,
+                704
+              ]
+            },
+            {
+              "prime": 929,
+              "roots": [
+                18,
+                258,
+                671,
+                911
+              ]
+            },
+            {
+              "prime": 937,
+              "roots": [
+                14,
+                67,
+                870,
+                923
+              ]
+            },
+            {
+              "prime": 953,
+              "roots": [
+                156,
+                336,
+                617,
+                797
+              ]
+            },
+            {
+              "prime": 977,
+              "roots": [
+                227,
+                439,
+                538,
+                750
+              ]
+            }
+          ],
+          "exceptional": [
+            {
+              "prime": 2,
+              "divides_leading_coefficient": false,
+              "divides_discriminant": true
+            }
+          ]
+        },
+        {
+          "ordinary": [
+            {
+              "prime": 23,
+              "roots": [
+                8,
+                20
+              ]
+            },
+            {
+              "prime": 29,
+              "roots": [
+                1,
+                28
+              ]
+            },
+            {
+              "prime": 61,
+              "roots": [
+                34,
+                52
+              ]
+            },
+            {
+              "prime": 71,
+              "roots": [
+                42,
+                49
+              ]
+            },
+            {
+              "prime": 79,
+              "roots": [
+                48,
+                51
+              ]
+            },
+            {
+              "prime": 89,
+              "roots": [
+                15,
+                83
+              ]
+            },
+            {
+              "prime": 97,
+              "roots": [
+                39,
+                92
+              ]
+            },
+            {
+              "prime": 101,
+              "roots": [
+                73,
+                83
+              ]
+            },
+            {
+              "prime": 107,
+              "roots": [
+                25,
+                77
+              ]
+            },
+            {
+              "prime": 113,
+              "roots": [
+                57,
+                111
+              ]
+            },
+            {
+              "prime": 131,
+              "roots": [
+                64,
+                88
+              ]
+            },
+            {
+              "prime": 167,
+              "roots": [
+                138,
+                144
+              ]
+            },
+            {
+              "prime": 173,
+              "roots": [
+                51,
+                78
+              ]
+            },
+            {
+              "prime": 179,
+              "roots": [
+                32,
+                151
+              ]
+            },
+            {
+              "prime": 191,
+              "roots": [
+                55,
+                125
+              ]
+            },
+            {
+              "prime": 197,
+              "roots": [
+                55,
+                154
+              ]
+            },
+            {
+              "prime": 211,
+              "roots": [
+                11,
+                115
+              ]
+            },
+            {
+              "prime": 229,
+              "roots": [
+                45,
+                173
+              ]
+            },
+            {
+              "prime": 241,
+              "roots": [
+                57,
+                93
+              ]
+            },
+            {
+              "prime": 251,
+              "roots": [
+                109,
+                175
+              ]
+            },
+            {
+              "prime": 263,
+              "roots": [
+                228,
+                248
+              ]
+            },
+            {
+              "prime": 271,
+              "roots": [
+                7,
+                116
+              ]
+            },
+            {
+              "prime": 277,
+              "roots": [
+                44,
+                107
+              ]
+            },
+            {
+              "prime": 293,
+              "roots": [
+                131,
+                208
+              ]
+            },
+            {
+              "prime": 311,
+              "roots": [
+                97,
+                109
+              ]
+            },
+            {
+              "prime": 313,
+              "roots": [
+                18,
+                226
+              ]
+            },
+            {
+              "prime": 317,
+              "roots": [
+                130,
+                178
+              ]
+            },
+            {
+              "prime": 337,
+              "roots": [
+                31,
+                250
+              ]
+            },
+            {
+              "prime": 347,
+              "roots": [
+                22,
+                205
+              ]
+            },
+            {
+              "prime": 379,
+              "roots": [
+                14,
+                27
+              ]
+            },
+            {
+              "prime": 397,
+              "roots": [
+                72,
+                204
+              ]
+            },
+            {
+              "prime": 433,
+              "roots": [
+                247,
+                291
+              ]
+            },
+            {
+              "prime": 479,
+              "roots": [
+                371,
+                377
+              ]
+            },
+            {
+              "prime": 491,
+              "roots": [
+                166,
+                210
+              ]
+            },
+            {
+              "prime": 503,
+              "roots": [
+                57,
+                150
+              ]
+            },
+            {
+              "prime": 521,
+              "roots": [
+                275,
+                485
+              ]
+            },
+            {
+              "prime": 523,
+              "roots": [
+                248,
+                310
+              ]
+            },
+            {
+              "prime": 547,
+              "roots": [
+                86,
+                159
+              ]
+            },
+            {
+              "prime": 557,
+              "roots": [
+                228,
+                364
+              ]
+            },
+            {
+              "prime": 563,
+              "roots": [
+                284,
+                450
+              ]
+            },
+            {
+              "prime": 569,
+              "roots": [
+                478,
+                544
+              ]
+            },
+            {
+              "prime": 599,
+              "roots": [
+                6,
+                499
+              ]
+            },
+            {
+              "prime": 613,
+              "roots": [
+                152,
+                246
+              ]
+            },
+            {
+              "prime": 619,
+              "roots": [
+                85,
+                284
+              ]
+            },
+            {
+              "prime": 631,
+              "roots": [
+                128,
+                350
+              ]
+            },
+            {
+              "prime": 641,
+              "roots": [
+                212,
+                257
+              ]
+            },
+            {
+              "prime": 643,
+              "roots": [
+                146,
+                436
+              ]
+            },
+            {
+              "prime": 683,
+              "roots": [
+                89,
+                353
+              ]
+            },
+            {
+              "prime": 691,
+              "roots": [
+                154,
+                516
+              ]
+            },
+            {
+              "prime": 719,
+              "roots": [
+                263,
+                380
+              ]
+            },
+            {
+              "prime": 727,
+              "roots": [
+                265,
+                310
+              ]
+            },
+            {
+              "prime": 739,
+              "roots": [
+                203,
+                415
+              ]
+            },
+            {
+              "prime": 743,
+              "roots": [
+                330,
+                376
+              ]
+            },
+            {
+              "prime": 751,
+              "roots": [
+                17,
+                265
+              ]
+            },
+            {
+              "prime": 773,
+              "roots": [
+                6,
+                644
+              ]
+            },
+            {
+              "prime": 787,
+              "roots": [
+                375,
+                468
+              ]
+            },
+            {
+              "prime": 797,
+              "roots": [
+                362,
+                535
+              ]
+            },
+            {
+              "prime": 823,
+              "roots": [
+                662,
+                777
+              ]
+            },
+            {
+              "prime": 827,
+              "roots": [
+                334,
+                775
+              ]
+            },
+            {
+              "prime": 829,
+              "roots": [
+                102,
+                447
+              ]
+            },
+            {
+              "prime": 839,
+              "roots": [
+                190,
+                393
+              ]
+            },
+            {
+              "prime": 853,
+              "roots": [
+                62,
+                454
+              ]
+            },
+            {
+              "prime": 857,
+              "roots": [
+                186,
+                493
+              ]
+            },
+            {
+              "prime": 883,
+              "roots": [
+                279,
+                288
+              ]
+            },
+            {
+              "prime": 887,
+              "roots": [
+                196,
+                267
+              ]
+            },
+            {
+              "prime": 907,
+              "roots": [
+                62,
+                512
+              ]
+            },
+            {
+              "prime": 919,
+              "roots": [
+                674,
+                904
+              ]
+            },
+            {
+              "prime": 929,
+              "roots": [
+                244,
+                415
+              ]
+            },
+            {
+              "prime": 937,
+              "roots": [
+                48,
+                488
+              ]
+            },
+            {
+              "prime": 953,
+              "roots": [
+                668,
+                846
+              ]
+            },
+            {
+              "prime": 971,
+              "roots": [
+                793,
+                911
+              ]
+            },
+            {
+              "prime": 977,
+              "roots": [
+                9,
+                217
+              ]
+            },
+            {
+              "prime": 983,
+              "roots": [
+                95,
+                745
+              ]
+            },
+            {
+              "prime": 991,
+              "roots": [
+                312,
+                937
+              ]
+            },
+            {
+              "prime": 997,
+              "roots": [
+                567,
+                735
+              ]
+            }
+          ],
+          "exceptional": [
+            {
+              "prime": 3,
+              "divides_leading_coefficient": true,
+              "divides_discriminant": false
+            },
+            {
+              "prime": 5,
+              "divides_leading_coefficient": true,
+              "divides_discriminant": false
+            },
+            {
+              "prime": 7,
+              "divides_leading_coefficient": true,
+              "divides_discriminant": false
+            },
+            {
+              "prime": 13,
+              "divides_leading_coefficient": false,
+              "divides_discriminant": true
+            },
+            {
+              "prime": 701,
+              "divides_leading_coefficient": true,
+              "divides_discriminant": false
+            }
+          ]
+        }
+      ]
+    },
+    "radius": 1024,
+    "b_max": 1024,
+    "quadratic_denominator": {
+      "norm": "368025",
+      "theta_polynomial": [
+        "-135442400625",
+        "-63191",
+        "1"
+      ],
+      "theta_shift": "-63191"
+    }
+  },
+  "journal_hex": "45434452454c30317617b7504af343edaf7b2024857f047c67c6b6d0109a2b5e0d453223a2c488262b0200007b2266726f6d223a302c22746f223a3133363334352c22726f7773223a5b7b22696e646578223a3133363334342c2261223a38362c2262223a36372c22666f726d73223a5b223734383531393337222c2231343333393535323137225d2c22706f77657273223a5b5b7b227072696d65223a34312c22726f6f74223a332c226578706f6e656e74223a317d2c7b227072696d65223a37332c22726f6f74223a36332c226578706f6e656e74223a317d2c7b227072696d65223a38392c22726f6f74223a31322c226578706f6e656e74223a317d2c7b227072696d65223a3238312c22726f6f74223a3232312c226578706f6e656e74223a317d5d2c5b7b227072696d65223a32332c22726f6f74223a32302c226578706f6e656e74223a317d2c7b227072696d65223a3137392c22726f6f74223a3135312c226578706f6e656e74223a317d2c7b227072696d65223a3337392c22726f6f74223a32372c226578706f6e656e74223a317d2c7b227072696d65223a3931392c22726f6f74223a3930342c226578706f6e656e74223a317d5d5d2c22717561727469635f74776f5f6578706f6e656e74223a302c227175616472617469635f64656e6f6d696e61746f725f6578706f6e656e74223a2d312c2266756c6c5f6d617073223a5b5b22616636333030346565222c22343663663861333830222c22623235653234643961222c22383763633432326436225d2c5b22613435643634393363222c223965313439666136225d5d7d5d7dee76236e210e8587c1b2bf23d065eec97639f79b7b2803a61f6aaa4dc2d2bdf0"
+}

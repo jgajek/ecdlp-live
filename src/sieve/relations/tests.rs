@@ -15,6 +15,7 @@ fn job(curve: &str, bound: u32) -> Manifest {
         radius: 32,
         b_max: 32,
         quadratic_denominator: denominator(&fields[1]),
+        large_primes: None,
     }
 }
 fn rows(job: &Manifest, ctx: &Context) -> Vec<Row> {
@@ -42,6 +43,156 @@ fn rows(job: &Manifest, ctx: &Context) -> Vec<Row> {
         }
     }
     out
+}
+
+#[test]
+fn large_prime_candidates_match_exact_trial_factoring_and_keep_stopped_cursor() {
+    let mut job = job("ss-36", 100);
+    job.radius = 16;
+    job.b_max = 16;
+    job.method = LARGE_METHOD.into();
+    job.large_primes = Some(LargePrimePlan {
+        bound: 10000,
+        max_per_side: 2,
+        cofactor_work: 100000,
+    });
+    let ctx = Context::new(&job).unwrap();
+    let batch = cofactor::Batch::new().unwrap();
+    let worker = Cofactoring {
+        batch: &batch,
+        deadline: Instant::now() + Duration::from_secs(60),
+        stop: Arc::new(AtomicBool::new(false)),
+    };
+    let primes = super::super::factor_base::primes(10000).unwrap();
+    let mut accepted = 0;
+    let mut doubles = 0;
+    for b in 1..=job.b_max {
+        let lo = -(job.radius as i32);
+        let sieves = block(&ctx, lo, b, job.width() as usize);
+        for cell in 0..job.width() as usize {
+            let a = lo + cell as i32;
+            let index = u64::from(b - 1) * job.width() + cell as u64;
+            let forms = ctx.forms(a, b);
+            let mut eligible = ctx.admissible(a, b) && ctx.ordinary_norm(forms[1].unsigned_abs());
+            let mut counts = [0u32; 2];
+            for side in 0..2 {
+                let mut n = forms[side].unsigned_abs();
+                if side == 0 && a & 1 != 0 && b & 1 != 0 {
+                    n /= 2;
+                }
+                for &p in &primes {
+                    while n != 0 && n.is_multiple_of(u128::from(p)) {
+                        n /= u128::from(p);
+                        counts[side] += u32::from(p > 100);
+                    }
+                }
+                eligible &= n == 1 && counts[side] <= 2;
+            }
+            let result = candidate(&ctx, &job, &sieves, cell, index, Some(&worker)).unwrap();
+            assert_eq!(
+                matches!(result, Candidate::Accepted(_)),
+                eligible,
+                "({a},{b})"
+            );
+            if let Candidate::Accepted(powers) = result {
+                let row = Row {
+                    index,
+                    a,
+                    b,
+                    forms: forms.map(|n| n.to_string()),
+                    powers,
+                    quartic_two_exponent: u32::from(a & 1 != 0 && b & 1 != 0),
+                    quadratic_denominator_exponent: -1,
+                    full_maps: ctx.maps.vectors(a, b).unwrap(),
+                };
+                ctx.verify(&job, &row).unwrap();
+                accepted += 1;
+                doubles += usize::from(counts.contains(&2));
+            }
+        }
+    }
+    assert!(accepted > 0);
+    assert!(doubles > 0);
+    // Find a genuine residual candidate and stop before attempting it.
+    let sieves = block(&ctx, -16, 1, 33);
+    let cell = (0..33)
+        .find(|&i| {
+            sieves.iter().any(|s| s.remaining[i] > 1)
+                && sieves
+                    .iter()
+                    .all(|s| s.remaining[i] > 0 && s.remaining[i] <= 10000u128.pow(2))
+                && ctx.ordinary_norm(ctx.forms(-16 + i as i32, 1)[1].unsigned_abs())
+        })
+        .unwrap();
+    worker.stop.store(true, Ordering::Relaxed);
+    assert!(matches!(
+        candidate(&ctx, &job, &sieves, cell, cell as u64, Some(&worker)).unwrap(),
+        Candidate::Stopped
+    ));
+}
+
+#[test]
+fn large_prime_verification_counts_multiplicity_and_handles_full_width_roots() {
+    // (13,8) has quartic norm 17^2*113 and quadratic norm 829*54541.
+    let mut job = job("ss-36", 100);
+    job.method = LARGE_METHOD.into();
+    job.large_primes = Some(LargePrimePlan {
+        bound: 100000,
+        max_per_side: 2,
+        cofactor_work: 100000,
+    });
+    let ctx = Context::new(&job).unwrap();
+    let (a, b) = (13, 8);
+    let mut row = Row {
+        index: u64::from(b - 1) * job.width() + (a + job.radius as i32) as u64,
+        a,
+        b,
+        forms: ctx.forms(a, b).map(|x| x.to_string()),
+        powers: [
+            vec![
+                Power {
+                    prime: 17,
+                    root: 9,
+                    exponent: 2,
+                },
+                Power {
+                    prime: 113,
+                    root: 69,
+                    exponent: 1,
+                },
+            ],
+            vec![
+                Power {
+                    prime: 829,
+                    root: 102,
+                    exponent: 1,
+                },
+                Power {
+                    prime: 54541,
+                    root: 6816,
+                    exponent: 1,
+                },
+            ],
+        ],
+        quartic_two_exponent: 0,
+        quadratic_denominator_exponent: -1,
+        full_maps: ctx.maps.vectors(a, b).unwrap(),
+    };
+    ctx.verify(&job, &row).unwrap();
+    let mut too_small = job.clone();
+    too_small.large_primes.as_mut().unwrap().max_per_side = 1;
+    assert!(ctx.verify(&too_small, &row).is_err());
+    let mut lower_base = job.clone();
+    lower_base.factor_base =
+        FactorBase::construct(polynomial::Certificate::for_curve("ss-36").unwrap(), 10).unwrap();
+    let smaller = Context::new(&lower_base).unwrap();
+    assert!(smaller.verify(&lower_base, &row).is_err()); // Three factors, not two distinct primes.
+    row.powers[1][0].root += 1;
+    assert!(ctx.verify(&job, &row).is_err());
+    let wide = Context::new(&super::tests::job("ss-128", 17)).unwrap();
+    assert!(wide.large_ideal(0, 999999999961, 170291608419));
+    assert!(!wide.large_ideal(0, 999999999961, 170291608420));
+    assert!(!wide.prime(3215031751));
 }
 #[test]
 fn sieve_matches_independent_trial_division_and_resultants() {
