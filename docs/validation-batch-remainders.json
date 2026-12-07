@@ -1,0 +1,401 @@
+{
+  "schema": "ecdlp-participant/validation-batch-remainders/v1",
+  "decision": "prototype rejected; production collector unchanged",
+  "source": "https://www.yukon.org/judge-analysis/smashing-tnfs-part-1.html",
+  "method": "bounded ordinary product/remainder tree over at most 64 survivor norms, exact GCD divisors and repeated-power stripping; no scaled remainder tree or FFT implementation",
+  "host": "Windows 11 x64, Intel Core Ultra 7 155H",
+  "baseline_commit": "46cd119a01a3b555f69fa9621ff408c7a7c63c0a",
+  "prototype_patch_sha256": "1e468daeca681766315e7d43aec2737189ff2008567900412def3241f0d245f6",
+  "scope": "two fixed fully-smooth workloads; three alternating-order runs per binary; timing completed before independent audits; not complete NFS or an external reference comparison",
+  "prototype_native_relation_tests_passed": 13,
+  "comparisons": [
+    {
+      "schema": "ecdlp-participant/collector-comparison/v1",
+      "host": "Windows-11-10.0.26300-SP0",
+      "binary_sha256": {
+        "before": "60bfbe6935ca87853d3d69e62a14d931198add448d77335f220738fdfa2b972f",
+        "after": "25e91022d581bbdafbb34ad02cf76adadba5cf7df3d376ce0c6098c656ad0def"
+      },
+      "factor_base_sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58",
+      "side": "quadratic",
+      "radius": 4096,
+      "b_max": 4096,
+      "repetitions": 3,
+      "medians_seconds": {
+        "before": 4.395312400069088,
+        "after": 4.692068400094286
+      },
+      "identical_verified_rows": true,
+      "scope": "fixed fully-smooth collection grid; no complete NFS or external-reference claim",
+      "runs": [
+        {
+          "trial": 0,
+          "strategy": "before",
+          "wall_seconds": 4.395312400069088,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 48596,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 58,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quadratic",
+            "secondary": {
+              "ordinary_primes": 2384,
+              "product_bits": 468114,
+              "survivor_queries": 1166
+            }
+          },
+          "rows_sha256": "2ea77e0d277dba856527e5782188917bff47e9eb445682c66457c47e96de3020",
+          "independently_audited_rows": 58
+        },
+        {
+          "trial": 0,
+          "strategy": "after",
+          "wall_seconds": 5.121317499899305,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 48596,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 58,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quadratic",
+            "secondary": {
+              "ordinary_primes": 2384,
+              "product_bits": 468114,
+              "remainder_batches": 128,
+              "survivor_queries": 1166
+            }
+          },
+          "rows_sha256": "2ea77e0d277dba856527e5782188917bff47e9eb445682c66457c47e96de3020",
+          "independently_audited_rows": 58
+        },
+        {
+          "trial": 1,
+          "strategy": "after",
+          "wall_seconds": 4.692068400094286,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 48596,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 58,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quadratic",
+            "secondary": {
+              "ordinary_primes": 2384,
+              "product_bits": 468114,
+              "remainder_batches": 128,
+              "survivor_queries": 1166
+            }
+          },
+          "rows_sha256": "2ea77e0d277dba856527e5782188917bff47e9eb445682c66457c47e96de3020",
+          "independently_audited_rows": 58
+        },
+        {
+          "trial": 1,
+          "strategy": "before",
+          "wall_seconds": 4.604404299985617,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 48596,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 58,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quadratic",
+            "secondary": {
+              "ordinary_primes": 2384,
+              "product_bits": 468114,
+              "survivor_queries": 1166
+            }
+          },
+          "rows_sha256": "2ea77e0d277dba856527e5782188917bff47e9eb445682c66457c47e96de3020",
+          "independently_audited_rows": 58
+        },
+        {
+          "trial": 2,
+          "strategy": "before",
+          "wall_seconds": 4.139915900072083,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 48596,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 58,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quadratic",
+            "secondary": {
+              "ordinary_primes": 2384,
+              "product_bits": 468114,
+              "survivor_queries": 1166
+            }
+          },
+          "rows_sha256": "2ea77e0d277dba856527e5782188917bff47e9eb445682c66457c47e96de3020",
+          "independently_audited_rows": 58
+        },
+        {
+          "trial": 2,
+          "strategy": "after",
+          "wall_seconds": 4.118816599948332,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 48596,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 58,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quadratic",
+            "secondary": {
+              "ordinary_primes": 2384,
+              "product_bits": 468114,
+              "remainder_batches": 128,
+              "survivor_queries": 1166
+            }
+          },
+          "rows_sha256": "2ea77e0d277dba856527e5782188917bff47e9eb445682c66457c47e96de3020",
+          "independently_audited_rows": 58
+        }
+      ],
+      "curve": "ss-128",
+      "after_wall_increase_fraction": 0.06751647505659286
+    },
+    {
+      "schema": "ecdlp-participant/collector-comparison/v1",
+      "host": "Windows-11-10.0.26300-SP0",
+      "binary_sha256": {
+        "before": "60bfbe6935ca87853d3d69e62a14d931198add448d77335f220738fdfa2b972f",
+        "after": "25e91022d581bbdafbb34ad02cf76adadba5cf7df3d376ce0c6098c656ad0def"
+      },
+      "factor_base_sha256": "ca105c09c01b2f62452c4d915442a74083efa261462bdcf669b5d9a260842742",
+      "side": "quartic",
+      "radius": 4096,
+      "b_max": 4096,
+      "repetitions": 3,
+      "medians_seconds": {
+        "before": 3.289621699950658,
+        "after": 3.469866400002502
+      },
+      "identical_verified_rows": true,
+      "scope": "fixed fully-smooth collection grid; no complete NFS or external-reference claim",
+      "runs": [
+        {
+          "trial": 0,
+          "strategy": "before",
+          "wall_seconds": 3.2196552000241354,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-36",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 372589,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 684,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quartic",
+            "secondary": {
+              "ordinary_primes": 603,
+              "product_bits": 78460,
+              "survivor_queries": 75040
+            }
+          },
+          "rows_sha256": "51cb1db960da2115ed3d330cd8f127c74239c0cf7f614a2fff4c4aa170f09f5b",
+          "independently_audited_rows": 684
+        },
+        {
+          "trial": 0,
+          "strategy": "after",
+          "wall_seconds": 3.4992346999933943,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-36",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 372589,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 684,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quartic",
+            "secondary": {
+              "ordinary_primes": 603,
+              "product_bits": 78460,
+              "remainder_batches": 3638,
+              "survivor_queries": 75040
+            }
+          },
+          "rows_sha256": "51cb1db960da2115ed3d330cd8f127c74239c0cf7f614a2fff4c4aa170f09f5b",
+          "independently_audited_rows": 684
+        },
+        {
+          "trial": 1,
+          "strategy": "after",
+          "wall_seconds": 3.469866400002502,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-36",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 372589,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 684,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quartic",
+            "secondary": {
+              "ordinary_primes": 603,
+              "product_bits": 78460,
+              "remainder_batches": 3638,
+              "survivor_queries": 75040
+            }
+          },
+          "rows_sha256": "51cb1db960da2115ed3d330cd8f127c74239c0cf7f614a2fff4c4aa170f09f5b",
+          "independently_audited_rows": 684
+        },
+        {
+          "trial": 1,
+          "strategy": "before",
+          "wall_seconds": 3.5563589999219403,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-36",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 372589,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 684,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quartic",
+            "secondary": {
+              "ordinary_primes": 603,
+              "product_bits": 78460,
+              "survivor_queries": 75040
+            }
+          },
+          "rows_sha256": "51cb1db960da2115ed3d330cd8f127c74239c0cf7f614a2fff4c4aa170f09f5b",
+          "independently_audited_rows": 684
+        },
+        {
+          "trial": 2,
+          "strategy": "before",
+          "wall_seconds": 3.289621699950658,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-36",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 372589,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 684,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quartic",
+            "secondary": {
+              "ordinary_primes": 603,
+              "product_bits": 78460,
+              "survivor_queries": 75040
+            }
+          },
+          "rows_sha256": "51cb1db960da2115ed3d330cd8f127c74239c0cf7f614a2fff4c4aa170f09f5b",
+          "independently_audited_rows": 684
+        },
+        {
+          "trial": 2,
+          "strategy": "after",
+          "wall_seconds": 3.308847500011325,
+          "status": {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-36",
+            "grid_finished": true,
+            "grid_points": 33558528,
+            "journal_bytes": 372589,
+            "large_prime_bound": null,
+            "large_primes_per_side": 0,
+            "next_index": 33558528,
+            "quadratic_only": false,
+            "rows": 684,
+            "stop_reason": "grid_finished"
+          },
+          "telemetry": {
+            "first_side": "quartic",
+            "secondary": {
+              "ordinary_primes": 603,
+              "product_bits": 78460,
+              "remainder_batches": 3638,
+              "survivor_queries": 75040
+            }
+          },
+          "rows_sha256": "51cb1db960da2115ed3d330cd8f127c74239c0cf7f614a2fff4c4aa170f09f5b",
+          "independently_audited_rows": 684
+        }
+      ],
+      "curve": "ss-36",
+      "after_wall_increase_fraction": 0.05479192335536576
+    }
+  ]
+}

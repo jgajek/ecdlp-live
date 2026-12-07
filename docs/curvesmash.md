@@ -35,6 +35,14 @@ On the local Windows 11 x64 Intel Core Ultra 7 155H, three alternating-order com
 
 ## Evidence required before further adoption
 
+A bounded batch product/remainder-tree prototype was also tested against the committed selective-side collector. It computed the ordinary-prime product modulo a tree of up to 64 survivor norms, then used exact GCDs to locate factors and stripped repeated powers from the original norms. Its 13 native relation tests passed, and all 12 timed journals produced identical independently audited rows. However, three alternating-order runs per binary increased median wall time from 4.395 to 4.692 seconds on SS-128 (6.8%) and from 3.290 to 3.470 seconds on SS-36 (5.5%). The prototype was rejected; production still uses individual prime-product queries. These measurements do not reject scaled/FFT remainder trees at larger sizes. [Prototype measurements](validation-batch-remainders.json) record the actual bounded implementation and its limits.
+
+The source-tree comparator refuses existing output directories, requires completed equal grids and identical manifests, records binary/factor-base hashes, and independently audits every row after timing. To compare two builds on your own factor base:
+
+```powershell
+python scripts/benchmark_selective.py --before ./ecdlp-before.exe --after ./ecdlp-after.exe --factor-base base.json --side quadratic --out benchmarks/my-comparison
+```
+
 Each new tower needs native irreducibility and common-field proofs, a verified map from the pairing implementation, exact ideal-orbit actions and independently checked unit corrections. Filtering changes must preserve rank and reconstruction; larger solvers must verify original residuals and uniqueness before certifying ideal logs. Compare wall time, setup, memory and end-to-end solve cost on the same hardware.
 
 The preprint explicitly reports that no full-size attack was executed and identifies extrapolated filtering and very large memory demands. We will not substitute normalized estimates or benchmark-specific early-abort policies for a complete verified solve. The [full development objective](development-plan.md) remains active.
