@@ -40,12 +40,12 @@ The release scripts can be tested with `python -m unittest discover -s scripts -
 | ECDLP-36, ECDLP-52, ECDLP-64 | Pinned upstream batched negation-map rho | No |
 | SS-36, SS-52 | Pinned upstream elliptic-curve rho | No |
 | ECDLP-80, ECDLP-96 | Specialized fixed-width Crandall rho | Yes |
-| secp112r1, P-160, P-192 | Generic batched Weierstrass rho | Yes |
-| secp256k1, P-256, P-384 | Generic batched Weierstrass rho | Yes |
-| Ed25519 | Generic rho with native curve25519-dalek operations | Yes |
-| SS-128, BN-128, BN254, BLS12-381 | Generic batched Weierstrass rho | Yes |
+| secp112r1, P-160, P-192 | Native fixed-width batched rho | Yes |
+| secp256k1, P-256, P-384 | Native fixed-width batched rho | Yes |
+| Ed25519 | Native fixed-width rho through an exact curve conversion | Yes |
+| SS-128, BN-128, BN254, BLS12-381 | Native fixed-width batched rho | Yes |
 
-All 18 challenges support derivation, recovery attempts, signing, verification and submission. This does not make the larger challenges practical to solve. The pairing curves currently use rho in their elliptic-curve subgroup; MOV/NFS and distributed-cluster backends are not implemented. CUDA currently covers ECDLP-36/52/64/80/96 and SS-36/52. In particular, the project's SS-128 finite-field estimate does not describe this rho implementation. `curves` reports the automatic CPU backend, CUDA support/build availability, and a separate rho work estimate. Large-curve full solves remain unvalidated; tests use algebraic invariants, known collisions, and a complete 36-bit solve.
+All 18 challenges support derivation, recovery attempts, signing, verification and submission. This does not make the larger challenges practical to solve. Native MOV reduction plus finite-field rho is available explicitly for SS-36/52/128. NFS/TNFS and distributed-cluster backends are not implemented. CUDA currently covers ECDLP-36/52/64/80/96 and SS-36/52. The project's SS-128 finite-field estimate does not describe either rho implementation. `curves` reports automatic CPU selection, native/MOV and CUDA availability, automorphism orbit sizes, and a separate unreduced rho work estimate. See the [algorithm and performance guide](solvers.md) for the exact implementation boundaries. Large-curve full solves remain unvalidated.
 
 ## Build
 
@@ -136,11 +136,19 @@ The date must match the signed beacon's daily anchor round.
 
 Automatic selection preserves the fast upstream small-curve kernels and uses specialized half-width-limb Crandall arithmetic for 80 and 96 bits. Their common implementation lives in `src/word_backend.rs`; the 80-bit instance preserves the v0.1.0 checkpoint format and transition function. The 96-bit curve uses `p = 2^96 - 17` and its own checkpoint magic. Neither path uses arbitrary-precision arithmetic in its walk kernel.
 
+All other automatic routes use the new native engine: fixed-width Montgomery arithmetic, batched affine additions, verified negation/cubic automorphism orbits and cycle countermeasures. `--backend native` selects it explicitly on any curve. `--orbit none`, `negation`, or `endomorphism` selects its quotient; endomorphism is the default, falling back to negation on curves without the verified cubic map. This choice is configurable because quotient overhead can offset the reduced search space. `--backend mov` selects the native Tate-pairing/Fp2 engine on SS-36/52/128; it does not select NFS.
+
+Native solves share the time and point caps below. Checkpoints use a separate checksummed JSON schema, bind the orbit and curve representation as well as the target, and reject duplicate, noncanonical, off-curve and out-of-range records. Default DP bits are 6/12/16/22/30 for subgroup widths up to 36/52/64/80/greater bits. Large searches can exhaust the point cap before finding a collision; a larger DP interval does not make an infeasible curve practical. Existing reference, Crandall and CUDA checkpoints cannot be loaded into the native engine. Resumed active walks start fresh.
+
+To continue a larger-curve search started with v0.3.0's automatic backend, explicitly select `--backend generic` and its original checkpoint. The new automatic route uses a different checkpoint path and does not migrate old reference checkpoints.
+
 The generic backend uses 64 affine walks per batch and one modular inversion per Weierstrass batch. Projective scalar multiplication accelerates setup and candidate validation. Ed25519 retains native Edwards arithmetic rather than converting curve models. Coefficients are sampled across the full subgroup order; recovered scalars are checked against the target before signing. Use `--backend generic` to exercise this backend on any challenge, including the small curves.
 
 Generic solves default to 24 hours and one million stored distinguished points. `--max-seconds` and `--max-points` stop the attempt and preserve a checkpoint when reached. The time limit is cooperative and can be exceeded by setup, an in-flight batch or checkpoint I/O. Point limits count records, not bytes. Generic checkpoints include a SHA-256 corruption check and bind the engine, curve, target, seed and DP configuration. They are separate from the specialized binary checkpoints and are not interchangeable. Repeating the same command resumes; interrupted workers restart their active walks. Never run two processes against one checkpoint file.
 
 `bench-kernel` measures a bounded kernel run for every curve; it is not a claim of a full large-curve solve. For 80/96 bits it selects the specialized kernel; for the other curves it measures the generic reference backend. The older `bench` command retains complete known-answer small-curve trials.
+
+`bench-native --curve secp256k1 --threads 1 --seconds 10 --orbit endomorphism` measures the native route; add `--mov` for a supersingular pairing image. Report raw throughput together with orbit size and cycle counters, rather than treating operation counts across different quotients as equivalent. These tests use synthetic known targets, check every recovered answer and never submit.
 
 ## ECDLP-80
 
@@ -199,6 +207,8 @@ This is a separate participation tool built on [grittygrease/ecdlp.live](https:/
 - `src/protocol.rs` adapts beacon verification from that revision's native solver CLI.
 - `src/word_backend.rs`, instantiated by `src/wide.rs` and `src/wide96.rs`, implements the specialized 80/96-bit arithmetic and walk engines.
 - `src/general.rs` supplies the all-curve generic backend and native Edwards adapter.
+- `src/fixed.rs`, `src/native_model.rs`, and `src/native.rs` supply fixed-width arithmetic, exact model conversion, verified automorphisms, and parallel native rho.
+- `src/pairing.rs` supplies the native supersingular Tate reduction; its logarithm search is rho, not NFS.
 - `src/cuda.rs` and `src/cuda_kernel.cu` supply the optional NVIDIA backend, with the shared C++ arithmetic tested through `src/cuda_host_test.cpp`.
 
 Release builds use optimization level 3, thin LTO, and one codegen unit. The upstream repository had no LICENSE file at the inspected revision; this repository does not assert a license grant for upstream code.

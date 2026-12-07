@@ -1,0 +1,95 @@
+{
+  "schema": "ecdlp-participant/cuda-resources/v1",
+  "nvrtc_version": "12.9",
+  "source_sha256": "b1ed8c8f6b2e8e51314ca0edf9588920f7938192a27e0d72abd3b1eae7b6114f",
+  "hardware_execution": false,
+  "note": "Offline compiler resources only; driver-JIT resources and throughput must be measured on hardware.",
+  "targets": [
+    {
+      "architecture": "sm_89",
+      "cubin_bytes": 125736,
+      "entries": {
+        "batch_test": {
+          "stack_bytes": 224,
+          "spill_store_bytes": 0,
+          "spill_load_bytes": 0,
+          "registers_per_thread": 62
+        },
+        "arithmetic": {
+          "stack_bytes": 0,
+          "spill_store_bytes": 0,
+          "spill_load_bytes": 0,
+          "registers_per_thread": 34
+        },
+        "walk": {
+          "stack_bytes": 224,
+          "spill_store_bytes": 0,
+          "spill_load_bytes": 0,
+          "registers_per_thread": 56
+        }
+      },
+      "compiler_log": "ptxas info    : 4 bytes gmem, 8 bytes cmem[4]\nptxas info    : Compiling entry function 'batch_test' for 'sm_89'\nptxas info    : Function properties for batch_test\nptxas         .     224 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 62 registers, used 0 barriers, 224 bytes cumulative stack size, 376 bytes cmem[0]\nptxas info    : Compile time = 0.000 ms\nptxas info    : Compiling entry function 'arithmetic' for 'sm_89'\nptxas info    : Function properties for arithmetic\nptxas         .     0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 34 registers, used 0 barriers, 388 bytes cmem[0]\nptxas info    : Compile time = 0.000 ms\nptxas info    : Compiling entry function 'walk' for 'sm_89'\nptxas info    : Function properties for walk\nptxas         .     224 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 56 registers, used 0 barriers, 224 bytes cumulative stack size, 416 bytes cmem[0]\nptxas info    : Compile time = 0.000 ms\n"
+    },
+    {
+      "architecture": "sm_120",
+      "cubin_bytes": 131552,
+      "entries": {
+        "batch_test": {
+          "stack_bytes": 224,
+          "spill_store_bytes": 0,
+          "spill_load_bytes": 0,
+          "registers_per_thread": 68
+        },
+        "arithmetic": {
+          "stack_bytes": 0,
+          "spill_store_bytes": 0,
+          "spill_load_bytes": 0,
+          "registers_per_thread": 32
+        },
+        "walk": {
+          "stack_bytes": 224,
+          "spill_store_bytes": 0,
+          "spill_load_bytes": 0,
+          "registers_per_thread": 94
+        }
+      },
+      "compiler_log": "ptxas info    : 5 bytes gmem\nptxas info    : Compiling entry function 'batch_test' for 'sm_120'\nptxas info    : Function properties for batch_test\nptxas         .     224 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 68 registers, used 0 barriers, 224 bytes cumulative stack size\nptxas info    : Compile time = 0.000 ms\nptxas info    : Compiling entry function 'arithmetic' for 'sm_120'\nptxas info    : Function properties for arithmetic\nptxas         .     0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 32 registers, used 0 barriers\nptxas info    : Compile time = 0.000 ms\nptxas info    : Compiling entry function 'walk' for 'sm_120'\nptxas info    : Function properties for walk\nptxas         .     224 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads\nptxas info    : Used 94 registers, used 0 barriers, 224 bytes cumulative stack size\nptxas info    : Compile time = 0.000 ms\n"
+    }
+  ],
+  "kernel": "cuda-mont96-v2",
+  "baseline_note": "Pre-layout development kernel already using binary GCD inversion; not a measurement of the published v0.3.0 kernel.",
+  "before_layout": {
+    "sm_89": {
+      "stack_bytes": 608,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "registers_per_thread": 254
+    },
+    "sm_120": {
+      "stack_bytes": 608,
+      "spill_store_bytes": 0,
+      "spill_load_bytes": 0,
+      "registers_per_thread": 255
+    }
+  },
+  "competitor": {
+    "proof_url": "https://ecdlp.live/proof/1371",
+    "bundle_url": "https://ecdlp.live/api/proof/1371/bundle",
+    "handle": "MAXSIM",
+    "curve": "ecdlp-96",
+    "round": 34599412,
+    "beacon_target_and_signature_verified_locally": true,
+    "site_elapsed_since_midnight_ms": 8622571,
+    "compute_ms_self_reported": 2892106,
+    "screenshot_claims": {
+      "gpus": 8,
+      "gpu_model": "RTX 5090",
+      "aggregate_ops_per_second": 191100000000,
+      "total_operations": 542500000000000,
+      "distinguished_points": 258700000,
+      "registers_per_thread": 60,
+      "spill_instructions": 0
+    },
+    "performance_claims_independently_verified": false
+  }
+}

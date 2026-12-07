@@ -26,7 +26,7 @@ fn batch(r: &Reference, w: &mut [Walk], table: &[Walk]) {
 fn layouts_match_cuda_abi() {
     assert_eq!(std::mem::size_of::<U>(), 12);
     assert_eq!(std::mem::size_of::<Walk>(), 48);
-    assert_eq!(std::mem::size_of::<Params>(), 52);
+    assert_eq!(std::mem::size_of::<Params>(), 64);
     assert_eq!(std::mem::align_of::<Walk>(), 4);
 }
 #[test]

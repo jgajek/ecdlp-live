@@ -3,7 +3,11 @@ mod protocol;
 mod word_backend;
 #[cfg(feature = "cuda")]
 mod cuda;
+mod fixed;
 mod general;
+mod native;
+mod native_model;
+mod pairing;
 mod wide;
 mod wide96;
 
@@ -45,6 +49,20 @@ struct Cli {
 enum Command {
     /// List every supported challenge and its automatic backend
     Curves,
+    /// Benchmark the native fixed-width engine with verified automorphism orbits
+    BenchNative {
+        #[arg(long, value_parser = parse_curve)]
+        curve: String,
+        #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..))]
+        seconds: u64,
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        threads: Option<u16>,
+        #[arg(long, value_enum, default_value = "endomorphism")]
+        orbit: native::Orbit,
+        /// Search in the native Tate-pairing image (supersingular curves only)
+        #[arg(long)]
+        mov: bool,
+    },
     /// Diagnose an NVIDIA device and run hardware arithmetic and batch self-tests
     CudaCheck {
         #[arg(long, default_value_t = 0)]
@@ -103,6 +121,8 @@ enum Backend {
     Auto,
     Generic,
     Cuda,
+    Native,
+    Mov,
 }
 
 #[derive(clap::Args)]
@@ -132,9 +152,12 @@ struct SolveArgs {
     /// Generic or 80/96-bit distinguished-point checkpoint (every five minutes)
     #[arg(long)]
     checkpoint: Option<PathBuf>,
-    /// Select the CPU reference or explicit NVIDIA CUDA backend (auto uses CPU)
+    /// Select a CPU engine, supersingular MOV, or explicit NVIDIA CUDA (auto uses CPU)
     #[arg(long, value_enum, default_value = "auto")]
     backend: Backend,
+    /// Native engine orbit reduction; endomorphism includes negation when applicable
+    #[arg(long, value_enum, default_value = "endomorphism")]
+    orbit: native::Orbit,
     /// NVIDIA device index, used with --backend cuda
     #[arg(long, default_value_t = 0)]
     device: usize,
@@ -247,6 +270,7 @@ fn solve(args: SolveArgs) -> Result<()> {
         max_points,
         device,
         gpu_threads,
+        orbit,
     } = args;
     if matches!(backend, Backend::Cuda) {
         require_cuda()?;
@@ -281,7 +305,13 @@ fn solve(args: SolveArgs) -> Result<()> {
     }
     let start = Instant::now();
     let use_cuda = matches!(backend, Backend::Cuda);
+    let use_mov = matches!(backend, Backend::Mov);
+    let use_native = matches!(backend, Backend::Native | Backend::Mov)
+        || (matches!(backend, Backend::Auto)
+            && get_small_curve(cid).is_none()
+            && !matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96));
     let use_generic = !use_cuda
+        && !use_native
         && (matches!(backend, Backend::Generic)
             || (get_small_curve(cid).is_none()
                 && !matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96)));
@@ -299,6 +329,57 @@ fn solve(args: SolveArgs) -> Result<()> {
                 checkpoint,
             },
         )?
+    } else if use_native {
+        let group = general::Group::for_curve(cid);
+        let target = group.target(&pk)?;
+        let engine_name = if use_mov { "mov" } else { "native" };
+        let path = checkpoint.unwrap_or_else(|| {
+            PathBuf::from(format!(
+                "checkpoints/{curve}-{round}-{engine_name}-{orbit:?}.json"
+            ))
+        });
+        let solve_engine = if use_mov {
+            native::solve_mov
+        } else {
+            native::solve
+        };
+        let stats = solve_engine(
+            cid,
+            &target,
+            native::Options {
+                threads,
+                dp_bits: dp_bits.unwrap_or(match group.order().bits() {
+                    0..=36 => 6,
+                    37..=52 => 12,
+                    53..=64 => 16,
+                    65..=80 => 22,
+                    _ => 30,
+                }),
+                seed: round,
+                seconds: max_seconds,
+                max_points: max_points as usize,
+                checkpoint: Some(&path),
+                orbit,
+            },
+        )?;
+        let scalar = stats.scalar.ok_or_else(|| {
+            format!(
+                "native solver stopped: {}; {} ops, {} DPs; checkpoint {}",
+                stats.reason,
+                stats.ops,
+                stats.dps,
+                path.display()
+            )
+        })?;
+        if group.scale(&group.generator(), &scalar) != target {
+            return Err("native scalar failed d*G == Q".into());
+        }
+        let width = cid.spec().sig_bytes;
+        (
+            format!("{:0>width$}", scalar.to_str_radix(16)),
+            stats.ops,
+            stats.compute_ms,
+        )
     } else if use_generic {
         let group = general::Group::for_curve(cid);
         let target = group.target(&pk)?;
@@ -448,7 +529,14 @@ fn solve(args: SolveArgs) -> Result<()> {
             threads
         },
         engine_revision: if use_cuda {
-            format!("{ENGINE_REVISION}+cuda-mont96-v1")
+            format!("{ENGINE_REVISION}+cuda-mont96-v2")
+        } else if use_native {
+            let engine = if use_mov {
+                "native-mov-fp2-v1"
+            } else {
+                "native-montgomery-rho-v1"
+            };
+            format!("{ENGINE_REVISION}+{engine}+{orbit:?}")
         } else if use_generic {
             format!("{ENGINE_REVISION}+generic-rho-v1")
         } else if matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96) {
@@ -664,7 +752,7 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
         }
         println!(
             "{}",
-            serde_json::json!({"curve":curve,"backend":"cuda-mont96-v1","device":device,"gpu_threads":gpu_threads,"walks":gpu_threads*8,"ops":stats.ops,"compute_ms":stats.compute_ms,"ops_per_second":stats.ops as f64/(stats.compute_ms as f64/1000.).max(1e-6),"dps":stats.dps,"recovered":stats.scalar.is_some(),"reason":stats.reason,"kernel_only":true})
+            serde_json::json!({"curve":curve,"backend":"cuda-mont96-v2","device":device,"gpu_threads":gpu_threads,"walks":gpu_threads*8,"ops":stats.ops,"compute_ms":stats.compute_ms,"setup_ms":stats.setup_ms,"search_ms":stats.search_ms,"search_ops":stats.search_ops,"ops_per_second":stats.search_ops as f64/(stats.search_ms as f64/1000.).max(1e-6),"end_to_end_ops_per_second":stats.ops as f64/(stats.compute_ms as f64/1000.).max(1e-6),"rate_scope":"search loop including transfers and DP processing; excludes setup and final checkpoint","dps":stats.dps,"recovered":stats.scalar.is_some(),"reason":stats.reason,"kernel_only":true})
         );
         Ok(())
     }
@@ -677,6 +765,20 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
 
 fn run() -> Result<()> {
     match Cli::parse().command {
+        Command::BenchNative {
+            curve,
+            seconds,
+            threads,
+            orbit,
+            mov,
+        } => {
+            let id = CurveId::from_str(&curve).ok_or("unknown curve")?;
+            println!(
+                "{}",
+                native::benchmark(id, thread_count(threads), seconds, orbit, mov)?
+            );
+            Ok(())
+        }
         Command::CudaCheck { device } => cuda_check(device),
         Command::BenchCuda {
             curve,
@@ -701,6 +803,22 @@ fn run() -> Result<()> {
                 );
                 row["cuda_compiled"] = serde_json::json!(cfg!(feature = "cuda"));
                 row["cuda_supported"] = serde_json::json!(supported);
+                row["native_supported"] = serde_json::json!(true);
+                row["mov_supported"] = serde_json::json!(matches!(
+                    row["curve"].as_str(),
+                    Some("ss-36" | "ss-52" | "ss-128")
+                ));
+                row["endomorphism_orbit_size"] = serde_json::json!(if matches!(
+                    row["curve"].as_str(),
+                    Some("secp256k1" | "bn-128" | "bn254" | "bls12-381")
+                ) {
+                    6
+                } else {
+                    2
+                });
+                if row["backend"] == "generic-rho" {
+                    row["backend"] = serde_json::json!("native-montgomery-rho-v1");
+                }
             }
             println!("{}", serde_json::to_string_pretty(&catalog)?);
             Ok(())

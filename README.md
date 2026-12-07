@@ -134,7 +134,7 @@ Keep the computer awake while it searches. Heavy computation can keep its fans r
 
 Longer searches save **checkpoints**: files containing useful search progress. A checkpoint is different from a proof. It lets a search continue; it does not establish that you have solved the puzzle.
 
-The default CPU search for `ecdlp-80` and `ecdlp-96` saves checkpoints every five minutes and when its time budget ends. A slower, general-purpose CPU search (`--backend generic`) and the CUDA search also support checkpoints. The fast default methods for the five smaller challenges do not support checkpoints or a time budget. If you need a bounded small-curve attempt, select `--backend generic`.
+The default CPU searches for all except the five smallest challenges save checkpoints every five minutes and when their time budget ends. The general-purpose reference search (`--backend generic`) and the CUDA search also support checkpoints. The fast default methods for the five smaller challenges do not support checkpoints or a time budget. If you need a bounded small-curve attempt, select `--backend native`.
 
 When a budget ends without a solution, the program reports that it stopped and where it saved progress. This is not a completed proof. Setup, finishing the current calculations, and saving progress can make a run exceed its stated time budget. Repeat the command for the **same day** to continue. If UTC midnight has passed, add the original date, for example `--date 2026-12-06`, so you resume that day's puzzle rather than start the new one.
 
@@ -175,3 +175,5 @@ Without that option, the program uses the CPU. A GPU error stops the CUDA attemp
 For an older day's puzzle or a run without network access, see [offline and historical solves](docs/technical.md#offline-and-historical-solves). Those runs require a complete, signed copy of the day's random data; an example is included in the repository and release archives.
 
 For implementation details, tuning, benchmarks, validation coverage, release maintenance, and source provenance, see the [technical guide](docs/technical.md). This tool builds on the project's [upstream cryptographic code](https://github.com/grittygrease/ecdlp.live), with its exact source revision recorded there.
+
+The [solver guide](docs/solvers.md) explains which search methods apply to each curve. All searches run natively. Larger curves have a new fixed-width CPU engine; supersingular curves also have an experimental method that moves the puzzle into another mathematical system. That reduction still uses a collision search. The more advanced NFS/TNFS algorithms for pairing curves are not implemented, and the largest challenges remain impractical on a workstation.

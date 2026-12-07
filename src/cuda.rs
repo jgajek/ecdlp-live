@@ -71,6 +71,7 @@ struct Params {
     n: U,
     one: U,
     curve_a: U,
+    r2: U,
     n0: u32,
 }
 // SAFETY: repr(C), only initialized u32 fields, no padding; layouts match CUDA.
@@ -118,6 +119,7 @@ impl Reference {
             n: limbs(&c.n),
             one: limbs(&r),
             curve_a: limbs(&(&c.a * &r % &c.p)),
+            r2: limbs(&(&r * &r % &c.p)),
             n0: inverse.wrapping_neg(),
         };
         Ok(Self {
@@ -426,7 +428,7 @@ pub fn diagnose(device: usize) -> Result<()> {
     let d = Device::new(device)?;
     println!(
         "{}",
-        serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v1","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
+        serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v2","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
     );
     for id in CURVES {
         let r = Reference::new(id)?;
@@ -456,6 +458,9 @@ pub struct Stats {
     pub ops: u64,
     pub dps: usize,
     pub compute_ms: u64,
+    pub setup_ms: u64,
+    pub search_ms: u64,
+    pub search_ops: u64,
     pub reason: &'static str,
 }
 #[derive(Serialize, Deserialize)]
@@ -595,6 +600,8 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         compute_ms: previous_ms + start.elapsed().as_millis() as u64,
         entries: points.values().copied().collect(),
     };
+    let setup_ms = start.elapsed().as_millis() as u64;
+    let search_start = Instant::now();
     while start.elapsed() < Duration::from_secs(o.seconds) && points.len() < o.max_points {
         let launched = Instant::now();
         d.stream.memcpy_htod(&[0u32], &mut count)?;
@@ -674,7 +681,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             eprintln!(
                 "[cuda] {:.1}s | {:.2} M ops/s | {} DPs",
                 start.elapsed().as_secs_f64(),
-                (ops - previous_ops) as f64 / start.elapsed().as_secs_f64() / 1e6,
+                (ops - previous_ops) as f64 / search_start.elapsed().as_secs_f64() / 1e6,
                 points.len()
             );
             reported = Instant::now();
@@ -686,6 +693,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             checkpointed = Instant::now();
         }
     }
+    let search_ms = search_start.elapsed().as_millis() as u64;
     if points.len() >= o.max_points && scalar.is_none() {
         reason = "distinguished-point storage cap";
     }
@@ -702,6 +710,9 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         ops,
         dps: points.len(),
         compute_ms: previous_ms + start.elapsed().as_millis() as u64,
+        setup_ms,
+        search_ms,
+        search_ops: ops - previous_ops,
         reason,
     })
 }

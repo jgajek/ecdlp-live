@@ -1,0 +1,103 @@
+# Native solver algorithms
+
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes development after v0.3.0; the published v0.3.0 binaries do not contain these new engines.
+
+## Choosing a method
+
+The puzzle is Q = dG: recover the integer d from two known points. Collision searches build points aG + bQ while remembering a and b. If two different constructions meet, their coefficients usually reveal d. The answer is always checked against the original curve before a proof can be signed.
+
+Pollard rho needs roughly the square root of the subgroup size in group operations. Faster arithmetic and more processors help, but do not remove this exponential growth. A short kernel benchmark measures arithmetic throughput; it is not evidence of a completed large challenge.
+
+| Curve family | Automatic CPU route | Additional native method | Remaining algorithm gap |
+| --- | --- | --- | --- |
+| ECDLP-36/52/64, SS-36/52 | Existing small-curve engine | Fixed-width rho on all five; MOV/Fp2 rho on SS | No claim of optimal performance on every CPU |
+| ECDLP-80/96 | Existing specialized Crandall rho | General fixed-width rho with optional negation | SIMD/GPU hardware tuning |
+| secp112r1, P-160/192/256/384 | Fixed-width batched rho | Optional negation quotient | Architecture-specific arithmetic tuning |
+| Ed25519 | Fixed-width batched rho | Exact birational curve conversion, optional negation | Compare against a tuned projective Edwards implementation |
+| secp256k1 | Fixed-width batched rho | Verified six-point automorphism quotient | GPU/SIMD tuning |
+| SS-128 | Fixed-width batched rho | Native reduced Tate pairing and Fp2 rho | Native extension-field NFS |
+| BN-128 | Fixed-width batched rho | Verified six-point automorphism quotient | Pairing/NFS route requires a demonstrated practical advantage |
+| BN254, BLS12-381 | Fixed-width batched rho | Verified six-point automorphism quotient | Native pairing plus exTNFS/SexTNFS |
+
+This is not a complete implementation of the fastest known attacks on every pairing curve. In particular, neither MOV alone nor a faster finite-field rho kernel supplies the NFS/TNFS algorithms needed to claim that coverage. No full-size cryptographic challenge has been recovered by these new engines.
+
+## Fixed-width CPU engine
+
+`src/fixed.rs` uses pinned crypto-bigint Montgomery arithmetic. Coordinates and coefficients stay in fixed-size values in the search loop; arbitrary-precision integers are used for setup, reference calculations, checkpoint encoding and final validation. Arithmetic widths are selected from both field and subgroup sizes, including P-160's 161-bit subgroup order.
+
+`src/native.rs` uses 64 r-adding branches and 64 distinguished-point map shards. Each worker maintains 128 affine walks for fields up to 128 bits, or 64 for larger fields, sharing one inverse per ordinary batch. Exceptional additions, doubling, inverse pairs and the identity follow explicit paths. Scratch buffers are reused.
+
+Ed25519 is converted exactly through its Montgomery model to a short Weierstrass curve. Final answers are checked using the original Edwards group. Tests compare mapped arithmetic with the original group; the conversion changes the representation, not the discrete logarithm.
+
+## Automorphisms and cycles
+
+Negation identifies P and -P, reducing the effective search space by two. For secp256k1, BN-128, BN254 and BLS12-381, the native engine derives a cube root beta in the coordinate field and its matching scalar lambda. It checks lambda G = (beta Gx, Gy) before enabling the six-point quotient. Coefficients are multiplied by lambda or negated whenever the point representative changes.
+
+Quotients introduce short, fruitless cycles. The implementation uses the doubling countermeasure from section 3.3 of [Bos, Kleinjung and Lenstra](https://www.joppebos.com/files/negation.pdf), followed by per-walk Brent cycle detection. Detected short cycles choose a deterministic minimum representative and force a doubling step; longer cycles and exceptionally long paths are reseeded. This is an implementation adaptation, not a claim to reproduce the paper's measured performance.
+
+An orbit of size six suggests a square-root-of-six reduction in collision work under the random-walk model. It does not guarantee that wall-clock speedup: canonicalization, extra doublings, cycle handling, distinguished-point delay and processor behavior all matter. Compare `--orbit none`, `negation`, and `endomorphism` on the intended machine. All workers sharing a checkpoint must use the same orbit.
+
+## Native supersingular reduction
+
+For SS-36/52/128, `src/pairing.rs` implements a reduced Tate pairing using the distortion map (x,y) -> (-x, i*y), with i squared equal to -1. Miller evaluation and final exponentiation map G and Q into the same prime-order subgroup of Fp2. Vertical factors in Fp are eliminated only because the final exponent annihilates them. Tests compare this optimization with full-denominator Miller evaluation and check nondegeneracy, subgroup order and bilinearity.
+
+The native Fp2 rho kernel uses three base-field multiplications per ordinary complex product and no batch inversion. Conjugation supplies the inverse/negation quotient in this norm-one subgroup. Original-curve validation remains mandatory after recovering a logarithm.
+
+```powershell
+./target/release/ecdlp-participant.exe bench-native --curve ss-128 --mov --orbit negation --threads 1 --seconds 10
+./target/release/ecdlp-participant.exe solve --backend mov --curve ss-36 --handle YOUR_HANDLE --max-seconds 60
+```
+
+The reduction preserves the subgroup order, so finite-field rho still has square-root complexity. SS-128's roughly 126-bit subgroup therefore remains around 2^63 rho work before constant factors. The project's much lower NFS estimate cannot be used as this engine's work estimate.
+
+## What a native NFS/TNFS implementation still requires
+
+A complete solver needs compatible polynomial selection, relation collection and cofactorization, filtering, sparse linear algebra modulo the subgroup order, logarithm reconstruction and individual descent for both G and Q. Each stage must be validated before results become eligible for signing. Extension-field algorithms need additional constructions; [CADO-NFS's own DLP documentation](https://raw.githubusercontent.com/cado-nfs/cado-nfs/master/README.dlp) describes the extra polynomial/descent requirements and its limited integrated Fp2 route.
+
+These stages are not present here. BN254 and BLS12-381 also need suitable extension-field pairing arithmetic and tower-NFS variants. Returning an ordinary rho solver under an NFS name would misrepresent both performance and coverage. The catalog therefore keeps `pairing_nfs: false`.
+
+## CUDA change
+
+The seven existing CUDA curves now use binary extended GCD inversion instead of Fermat exponentiation. Initialization with R squared returns an inverse already in Montgomery representation; modular halving preserves a possible 97th carry bit. Walk states stay in coalesced device storage rather than a per-thread array of eight complete points. Batch arithmetic is shared between local-array reference tests and the production coalesced accessor; the CPU harness executes the exact production indexing and output code too.
+
+Offline NVRTC 12.9 compilation reduced the search entry from 254 to 56 registers for `sm_89` (RTX 4090), and from 255 to 94 for `sm_120` (RTX 5090). Both new targets report zero spill stores/loads and a 224-byte stack frame, reduced from 608 bytes. The baseline here is the development kernel with binary inversion before the storage change, not the published v0.3.0 binary. The extra state-buffer traffic is a real tradeoff: these resource reductions do not prove a runtime speedup. Driver-JIT resource counts may also differ. See the [compiler report](validation-gpu-resources.json).
+
+From a source checkout, reproduce the audit without a GPU using the standard NVRTC library (avoid the Windows `.alt.dll` variant):
+
+```powershell
+python scripts/cuda_resources.py --library C:/path/to/CUDA/bin/nvrtc64_120_0.dll --arch sm_89 --arch sm_120
+```
+
+Use a toolkit that supports each requested architecture. NVIDIA documents [NVRTC compilation and resource options](https://docs.nvidia.com/cuda/nvrtc/index.html). Actual GPU execution and RTX 4090 throughput still need hardware validation. `cuda-check` reports the driver's register and local-memory usage; `scripts/test-cuda.ps1` collects correctness checks and benchmarks. Compare 32,768 and 65,536 GPU threads with separate output directories. More concurrent walks also increase distinguished-point detection delay, so the largest grid is not automatically the fastest complete solver.
+
+CUDA benchmark JSON now separates setup time, search-loop time/rate and end-to-end rate. Search time includes transfers and distinguished-point processing; it excludes compilation, initial self-tests and the final checkpoint. The solve budget still includes setup. Use a sufficiently long benchmark to get past startup and compare equivalent rate definitions.
+
+## External comparison
+
+[MAXSIM's proof #1371](https://ecdlp.live/proof/1371) recovers the December 7 UTC ECDLP-96 target. Its [public bundle](https://ecdlp.live/api/proof/1371/bundle) passed this participant's beacon, target-derivation and signature verification. The bundle reports 2,892,106 ms of compute time; the site's 2h 23m 42s is elapsed time since midnight, not the computation duration.
+
+The supplied screenshot claims eight RTX 5090s, 191.1 billion aggregate operations/s, 542.5 trillion operations, 258.7 million distinguished points and a 60-register spill-free kernel. Those performance and hardware claims have not been independently verified. The claimed aggregate rate is about 23.9 billion operations/s per GPU; a single RTX 4090 is a different hardware configuration. The proof establishes a valid solution, not the method, operation count or GPU rate. Our implementation is single-device and bounds its distinguished-point table; it does not currently offer their claimed eight-device configuration or table scale.
+
+## Validation and measurement
+
+See [native validation](validation-native.json) for the measured baseline comparison and test scope. Performance was measured on a Core Ultra 7 155H while an unrelated 22-thread 80-bit solve continued running. These short, contended single-thread measurements are useful for detecting major regressions; they are not stable workstation capacity estimates or full-solve speedup claims. Specialized 80/96-bit engines were retained after the comparison.
+
+The initial three-second comparison measured the following million operations per second, using one worker. The plain native column uses the same unreduced search space as the reference; the orbit column includes quotient bookkeeping and corrective operations.
+
+| Curve | v0.3 reference | Native, no orbit | Native, default orbit |
+| --- | ---: | ---: | ---: |
+| secp112r1 | 0.170 | 3.857 | 3.099 |
+| P-160 | 0.117 | 1.658 | 1.068 |
+| P-192 | 0.175 | 1.570 | 1.375 |
+| Ed25519 | 0.059 | 0.815 | 0.694 |
+| secp256k1 | 0.132 | 0.751 | 0.362 |
+| P-256 | 0.129 | 0.784 | 0.487 |
+| P-384 | 0.081 | 0.217 | 0.187 |
+| SS-128 | 0.151 | 3.696 | 3.198 |
+| BN-128 | 0.181 | 3.633 | 2.287 |
+| BN254 | 0.096 | 0.533 | 0.386 |
+| BLS12-381 | 0.076 | 0.298 | 0.176 |
+
+A separate five-second SS-128 comparison measured 4.29 million operations/s for plain curve rho, 2.55 million for its negation quotient, 3.69 million for plain MOV/Fp2 rho and 3.71 million with the Fp2 conjugation quotient. Even mathematically identical negation/fallback-endomorphism configurations varied substantially under load. MOV remains an explicit experimental route; the data does not establish a universal winner or an end-to-end speedup.
+
+The tests cover both field and scalar arithmetic against big integers; all 18 curve models and coefficient invariants; batched versus scalar steps for every orbit; exceptional points; verified cubic maps; nontrivial collision recovery; complete 36-bit solves with and without negation; complete MOV/Fp2 recovery; and checkpoint binding, limits, resume and corruption rejection. CUDA arithmetic is checked separately across its seven supported curves. Hardware execution remains unvalidated locally.
