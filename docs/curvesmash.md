@@ -13,6 +13,7 @@ The judge analysis highlights one-sided sieving followed by secondary-norm proce
 | Signed sparse arithmetic | `Matrix::apply` already avoids Montgomery multiplication for +1 and -1 entries. Filtering uses the same shortcut. |
 | Frobenius-selected unit coordinates | Implemented and independently audited for the fixed Phi8/quadratic SS family. SS-128 now has a certified relation-derived unit witness. Higher-rank tower fields need their own proofs. |
 | One-sided detection | New opt-in `collect-relations --sieve-first` path supports either polynomial side. |
+| Associate/Frobenius duplicate work | `collect-batch --frobenius-q` proves exact signed-rotation coverage before suppressing conjugate q jobs. Versioned norm-based cofactor seeds preserve bounded attempts across that rotation. General higher-rank unit domains remain unfinished. |
 | Recorded elimination pivots | Degree-one/two filtering already retains reverse reconstruction. Higher-degree product-form filtering and block Wiedemann remain unfinished. |
 | Tower automorphisms and shaped regions | BLS/BN polynomial construction, exact embeddings, ideal actions and finite-field isomorphisms remain to be implemented and verified before use. |
 

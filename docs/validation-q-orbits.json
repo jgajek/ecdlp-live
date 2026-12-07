@@ -1,0 +1,560 @@
+{
+  "schema": "ecdlp-participant/validation-q-orbits/v1",
+  "binary_sha256": "8f76ccd430e30d9e2a89f8d9796733a8092bc9573f54d4c443d45364cf229210",
+  "platform": "Windows x64, Intel Core Ultra 7 155H, 22 logical CPUs",
+  "cases": {
+    "ss128": {
+      "schema": "ecdlp-participant/benchmark-q-orbits/v1",
+      "binary_sha256": "8f76ccd430e30d9e2a89f8d9796733a8092bc9573f54d4c443d45364cf229210",
+      "factor_base_sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58",
+      "unit_maps_sha256": "6f8b853596dbe0f3977befbc96fa215288adc0989d14f1572d36cf50347ec05e",
+      "samples": [
+        {
+          "repeat": 0,
+          "mode": "all-roots",
+          "collection_ns": 2535926200,
+          "planned_jobs": 64,
+          "rows": 596,
+          "grid_positions": 8404992,
+          "plan_sha256": "a230131c0d9a4a7dd9a1b9b236463a3803f8ee876785e116530dd679b6e9a563",
+          "equations": {
+            "columns": 1780,
+            "complete_nfs": false,
+            "curve": "ss-128",
+            "duplicate_rows": 317,
+            "equations": 279,
+            "full_field_logs_certified": false,
+            "source_rows": 596,
+            "zero_rows": 0
+          }
+        },
+        {
+          "repeat": 0,
+          "mode": "frobenius",
+          "collection_ns": 1209849800,
+          "planned_jobs": 32,
+          "rows": 298,
+          "grid_positions": 4202496,
+          "plan_sha256": "b385a41820644c5552b6b39d93ec567bd675ad546f86f73b5ff0b54c597f4145",
+          "equations": {
+            "columns": 1780,
+            "complete_nfs": false,
+            "curve": "ss-128",
+            "duplicate_rows": 19,
+            "equations": 279,
+            "full_field_logs_certified": false,
+            "source_rows": 298,
+            "zero_rows": 0
+          }
+        },
+        {
+          "repeat": 1,
+          "mode": "frobenius",
+          "collection_ns": 1201029800,
+          "planned_jobs": 32,
+          "rows": 298,
+          "grid_positions": 4202496,
+          "plan_sha256": "b385a41820644c5552b6b39d93ec567bd675ad546f86f73b5ff0b54c597f4145",
+          "equations": {
+            "columns": 1780,
+            "complete_nfs": false,
+            "curve": "ss-128",
+            "duplicate_rows": 19,
+            "equations": 279,
+            "full_field_logs_certified": false,
+            "source_rows": 298,
+            "zero_rows": 0
+          }
+        },
+        {
+          "repeat": 1,
+          "mode": "all-roots",
+          "collection_ns": 2457863000,
+          "planned_jobs": 64,
+          "rows": 596,
+          "grid_positions": 8404992,
+          "plan_sha256": "a230131c0d9a4a7dd9a1b9b236463a3803f8ee876785e116530dd679b6e9a563",
+          "equations": {
+            "columns": 1780,
+            "complete_nfs": false,
+            "curve": "ss-128",
+            "duplicate_rows": 317,
+            "equations": 279,
+            "full_field_logs_certified": false,
+            "source_rows": 596,
+            "zero_rows": 0
+          }
+        },
+        {
+          "repeat": 2,
+          "mode": "all-roots",
+          "collection_ns": 2581930900,
+          "planned_jobs": 64,
+          "rows": 596,
+          "grid_positions": 8404992,
+          "plan_sha256": "a230131c0d9a4a7dd9a1b9b236463a3803f8ee876785e116530dd679b6e9a563",
+          "equations": {
+            "columns": 1780,
+            "complete_nfs": false,
+            "curve": "ss-128",
+            "duplicate_rows": 317,
+            "equations": 279,
+            "full_field_logs_certified": false,
+            "source_rows": 596,
+            "zero_rows": 0
+          }
+        },
+        {
+          "repeat": 2,
+          "mode": "frobenius",
+          "collection_ns": 1349711300,
+          "planned_jobs": 32,
+          "rows": 298,
+          "grid_positions": 4202496,
+          "plan_sha256": "b385a41820644c5552b6b39d93ec567bd675ad546f86f73b5ff0b54c597f4145",
+          "equations": {
+            "columns": 1780,
+            "complete_nfs": false,
+            "curve": "ss-128",
+            "duplicate_rows": 19,
+            "equations": 279,
+            "full_field_logs_certified": false,
+            "source_rows": 298,
+            "zero_rows": 0
+          }
+        }
+      ],
+      "audits": {
+        "all-roots": {
+          "selection": {
+            "valid": true,
+            "curve": "ss-128",
+            "side": 1,
+            "minimum": 1000,
+            "maximum": 1483,
+            "maximum_ideals": 4096,
+            "selected_ideals": 64,
+            "plan_sha256": "a230131c0d9a4a7dd9a1b9b236463a3803f8ee876785e116530dd679b6e9a563",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+          },
+          "equations": {
+            "valid": true,
+            "curve": "ss-128",
+            "equations": 279,
+            "columns": 1780,
+            "duplicate_rows": 317,
+            "full_field_logs_certified": false,
+            "complete_nfs": false
+          }
+        },
+        "frobenius": {
+          "selection": {
+            "valid": true,
+            "curve": "ss-128",
+            "side": 1,
+            "minimum": 1000,
+            "maximum": 1483,
+            "maximum_ideals": 4096,
+            "selected_ideals": 32,
+            "plan_sha256": "b385a41820644c5552b6b39d93ec567bd675ad546f86f73b5ff0b54c597f4145",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+            "frobenius_q": true
+          },
+          "equations": {
+            "valid": true,
+            "curve": "ss-128",
+            "equations": 279,
+            "columns": 1780,
+            "duplicate_rows": 19,
+            "full_field_logs_certified": false,
+            "complete_nfs": false
+          }
+        }
+      },
+      "median_collection_ns": {
+        "all-roots": 2535926200,
+        "frobenius": 1209849800
+      },
+      "ratio": 2.0960669663292086,
+      "equations_byte_identical": true,
+      "system_sha256": "a8a52641034f3fcf529322f442c5cfb50ce57ac12e4fd27920b2598efd843516",
+      "parameters": {
+        "q_min": 1000,
+        "q_max": 1483,
+        "side": "quadratic",
+        "radius": 256,
+        "b_max": 256,
+        "large_primes": 2,
+        "large_prime_bound": 1000000,
+        "cofactor_work": 20000,
+        "workers": 4,
+        "seconds": 120,
+        "repeats": 3
+      },
+      "scope": "Same binary, complete prime interval and grid bounds; norm-v1 cofactor seeds in both modes when large primes are enabled. Exact conjugate grid coverage, not identical raw rows. Times include CLI setup, collection, verification and durable journal/status writes; equation export and independent audits excluded. Warm caches, affinity not pinned, OS activity uncontrolled. No external-reference, rank or complete-NFS performance claim.",
+      "quality": {
+        "equations": 279,
+        "columns": 1780,
+        "large_prime_columns": 646,
+        "rows_after_recursive_large_prime_singleton_removal": 10,
+        "scope": "Exact incidence peeling only; not a rank certificate."
+      },
+      "source_files": {
+        "all-roots": {
+          "source.json": {
+            "bytes": 823785,
+            "sha256": "938932658da1fd4fddf9df8aa850d044fc8d8051b4e3259c92bb86f065eb0dff"
+          },
+          "system.json": {
+            "bytes": 211675,
+            "sha256": "a8a52641034f3fcf529322f442c5cfb50ce57ac12e4fd27920b2598efd843516"
+          },
+          "log-context.json": {
+            "bytes": 12480639,
+            "sha256": "ca16e11bc3ca736f5f3c63178c76a3f995a1e468491254b3d45362060c410a69"
+          }
+        },
+        "frobenius": {
+          "source.json": {
+            "bytes": 558030,
+            "sha256": "37a5836b391a6dedb14861b502e8361da5fcc1e441c6ab1e42928b5a8f0fc491"
+          },
+          "system.json": {
+            "bytes": 211675,
+            "sha256": "a8a52641034f3fcf529322f442c5cfb50ce57ac12e4fd27920b2598efd843516"
+          },
+          "log-context.json": {
+            "bytes": 12478217,
+            "sha256": "bf0702d694dec60579cefc7468e5d15ae2e8bda3a883941fb7c4442354c95987"
+          }
+        }
+      },
+      "time_reduction_percent": 52.291600599418075
+    },
+    "ss36": {
+      "schema": "ecdlp-participant/benchmark-q-orbits/v1",
+      "binary_sha256": "8f76ccd430e30d9e2a89f8d9796733a8092bc9573f54d4c443d45364cf229210",
+      "factor_base_sha256": "ca105c09c01b2f62452c4d915442a74083efa261462bdcf669b5d9a260842742",
+      "unit_maps_sha256": "e5b5121b53060118315d5c380c776249ac092b9b2423bcd3cca9f0c782017cf1",
+      "samples": [
+        {
+          "repeat": 0,
+          "mode": "all-roots",
+          "collection_ns": 861403100,
+          "planned_jobs": 66,
+          "rows": 212,
+          "grid_positions": 8667648,
+          "plan_sha256": "ec00e36fd2c590748ac64400e97c9b51288b51662c77d6c4e4b46c22f2657038",
+          "equations": {
+            "columns": 389,
+            "complete_nfs": false,
+            "curve": "ss-36",
+            "duplicate_rows": 117,
+            "equations": 95,
+            "full_field_logs_certified": false,
+            "source_rows": 212,
+            "zero_rows": 0
+          }
+        },
+        {
+          "repeat": 0,
+          "mode": "frobenius",
+          "collection_ns": 455823200,
+          "planned_jobs": 33,
+          "rows": 106,
+          "grid_positions": 4333824,
+          "plan_sha256": "7ba0f30e5dfaf406a059299c3b8b7c1a34a09b5a54aa0e016f7b71a18fb76f0b",
+          "equations": {
+            "columns": 389,
+            "complete_nfs": false,
+            "curve": "ss-36",
+            "duplicate_rows": 11,
+            "equations": 95,
+            "full_field_logs_certified": false,
+            "source_rows": 106,
+            "zero_rows": 0
+          }
+        },
+        {
+          "repeat": 1,
+          "mode": "frobenius",
+          "collection_ns": 480919500,
+          "planned_jobs": 33,
+          "rows": 106,
+          "grid_positions": 4333824,
+          "plan_sha256": "7ba0f30e5dfaf406a059299c3b8b7c1a34a09b5a54aa0e016f7b71a18fb76f0b",
+          "equations": {
+            "columns": 389,
+            "complete_nfs": false,
+            "curve": "ss-36",
+            "duplicate_rows": 11,
+            "equations": 95,
+            "full_field_logs_certified": false,
+            "source_rows": 106,
+            "zero_rows": 0
+          }
+        },
+        {
+          "repeat": 1,
+          "mode": "all-roots",
+          "collection_ns": 842290200,
+          "planned_jobs": 66,
+          "rows": 212,
+          "grid_positions": 8667648,
+          "plan_sha256": "ec00e36fd2c590748ac64400e97c9b51288b51662c77d6c4e4b46c22f2657038",
+          "equations": {
+            "columns": 389,
+            "complete_nfs": false,
+            "curve": "ss-36",
+            "duplicate_rows": 117,
+            "equations": 95,
+            "full_field_logs_certified": false,
+            "source_rows": 212,
+            "zero_rows": 0
+          }
+        },
+        {
+          "repeat": 2,
+          "mode": "all-roots",
+          "collection_ns": 882967400,
+          "planned_jobs": 66,
+          "rows": 212,
+          "grid_positions": 8667648,
+          "plan_sha256": "ec00e36fd2c590748ac64400e97c9b51288b51662c77d6c4e4b46c22f2657038",
+          "equations": {
+            "columns": 389,
+            "complete_nfs": false,
+            "curve": "ss-36",
+            "duplicate_rows": 117,
+            "equations": 95,
+            "full_field_logs_certified": false,
+            "source_rows": 212,
+            "zero_rows": 0
+          }
+        },
+        {
+          "repeat": 2,
+          "mode": "frobenius",
+          "collection_ns": 479321700,
+          "planned_jobs": 33,
+          "rows": 106,
+          "grid_positions": 4333824,
+          "plan_sha256": "7ba0f30e5dfaf406a059299c3b8b7c1a34a09b5a54aa0e016f7b71a18fb76f0b",
+          "equations": {
+            "columns": 389,
+            "complete_nfs": false,
+            "curve": "ss-36",
+            "duplicate_rows": 11,
+            "equations": 95,
+            "full_field_logs_certified": false,
+            "source_rows": 106,
+            "zero_rows": 0
+          }
+        }
+      ],
+      "audits": {
+        "all-roots": {
+          "selection": {
+            "valid": true,
+            "curve": "ss-36",
+            "side": 1,
+            "minimum": 1000,
+            "maximum": 1483,
+            "maximum_ideals": 4096,
+            "selected_ideals": 66,
+            "plan_sha256": "ec00e36fd2c590748ac64400e97c9b51288b51662c77d6c4e4b46c22f2657038",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+          },
+          "equations": {
+            "valid": true,
+            "curve": "ss-36",
+            "equations": 95,
+            "columns": 389,
+            "duplicate_rows": 117,
+            "full_field_logs_certified": false,
+            "complete_nfs": false
+          }
+        },
+        "frobenius": {
+          "selection": {
+            "valid": true,
+            "curve": "ss-36",
+            "side": 1,
+            "minimum": 1000,
+            "maximum": 1483,
+            "maximum_ideals": 4096,
+            "selected_ideals": 33,
+            "plan_sha256": "7ba0f30e5dfaf406a059299c3b8b7c1a34a09b5a54aa0e016f7b71a18fb76f0b",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+            "frobenius_q": true
+          },
+          "equations": {
+            "valid": true,
+            "curve": "ss-36",
+            "equations": 95,
+            "columns": 389,
+            "duplicate_rows": 11,
+            "full_field_logs_certified": false,
+            "complete_nfs": false
+          }
+        }
+      },
+      "median_collection_ns": {
+        "all-roots": 861403100,
+        "frobenius": 479321700
+      },
+      "ratio": 1.797129360093649,
+      "equations_byte_identical": true,
+      "system_sha256": "cbf2a460a1b9c86680f301055133e690ea45e89533779d22d9c66e6e38a90d56",
+      "parameters": {
+        "q_min": 1000,
+        "q_max": 1483,
+        "side": "quadratic",
+        "radius": 256,
+        "b_max": 256,
+        "large_primes": 0,
+        "large_prime_bound": 1000000,
+        "cofactor_work": 20000,
+        "workers": 4,
+        "seconds": 120,
+        "repeats": 3
+      },
+      "scope": "Same binary, complete prime interval and grid bounds; norm-v1 cofactor seeds in both modes when large primes are enabled. Exact conjugate grid coverage, not identical raw rows. Times include CLI setup, collection, verification and durable journal/status writes; equation export and independent audits excluded. Warm caches, affinity not pinned, OS activity uncontrolled. No external-reference, rank or complete-NFS performance claim.",
+      "quality": {
+        "equations": 95,
+        "columns": 389,
+        "large_prime_columns": 0,
+        "rows_after_recursive_large_prime_singleton_removal": 95,
+        "scope": "Exact incidence peeling only; not a rank certificate."
+      },
+      "source_files": {
+        "all-roots": {
+          "source.json": {
+            "bytes": 175719,
+            "sha256": "464aa7544e3479fa21c9b912b79b153dd4992c8cc7aec9ff06fba6397b5ab0c5"
+          },
+          "system.json": {
+            "bytes": 43588,
+            "sha256": "cbf2a460a1b9c86680f301055133e690ea45e89533779d22d9c66e6e38a90d56"
+          },
+          "log-context.json": {
+            "bytes": 47897,
+            "sha256": "55ba2aff95e5941cb46f67b3ad93475752c8d28b276290dbf3b5f9aa041903bd"
+          }
+        },
+        "frobenius": {
+          "source.json": {
+            "bytes": 105094,
+            "sha256": "c3cbc907b1d0215b1b2293f351a6aa6cf96c4cbe35ff1818ed9e56da2f4feb2b"
+          },
+          "system.json": {
+            "bytes": 43588,
+            "sha256": "cbf2a460a1b9c86680f301055133e690ea45e89533779d22d9c66e6e38a90d56"
+          },
+          "log-context.json": {
+            "bytes": 45583,
+            "sha256": "c51cf1448245e3e88b6d287879190075126689848f1520fd8c82282e7cdb92c0"
+          }
+        }
+      },
+      "time_reduction_percent": 44.35570292236004
+    }
+  },
+  "tests": {
+    "native_passed": 158,
+    "optional_cuda_ignored": 2,
+    "new_native_cases": 2,
+    "new_process_cases": 3,
+    "sieve_process_passed": 73,
+    "daily_process_passed": 7,
+    "cluster_process_passed": 14,
+    "release_helpers_passed": 6,
+    "fmt": "passed",
+    "clippy_features_cuda_all_targets": "passed"
+  },
+  "proof_scope": "Exact signed-basis rotation, norm/admissibility identities, independently reconstructed selected prefixes and unchanged native/audited equations. Native exhaustive grid tests cover all nonzero roots at odd primes below 257, reduction ties, unequal coordinate bounds; process checks cover both sides on SS36/52/128, a 34359738467 root pair, catalog/generated equality, resume and unknown seed-rule rejection.",
+  "cofactor_seed": {
+    "version": "norm-v1",
+    "definition": "((low64(residual) XOR rotate_left(high64(residual),29))*0x9e3779b97f4a7c15 + 42 + side) modulo 2^64",
+    "legacy": "Absent optional manifest field retains index-derived seeds and original hashes.",
+    "counterexample": "An initial grid-index-seeded SS128 quartic comparison at q=17..97, radius=16, b-max=9, LP2 bound=10^12, work=20000 produced 82 versus 79 equations. Three physical conjugate orbits received different bounded factor attempts. The corrected native/process checks require equal norm-seeded systems on that same geometry; no index-seeded prototype was published."
+  },
+  "timing_scope": "Three alternating-order complete collections per mode/case, same final release executable. All client builds/tests finished before timing; cases ran sequentially. Setup, prime/root generation, mathematical checks and durable writes included; exports and independent audits run after timed samples. Affinity not pinned; warm caches and uncontrolled OS activity.",
+  "outstanding": "The SS128 matrix remains underconstrained. Duplicate-job suppression does not add independent equations or establish full-rank field logs, complete NFS/TNFS, GPU throughput or external state-of-the-art performance.",
+  "broader_ss128": {
+    "q_min": 1000,
+    "q_max": 6000,
+    "radius": 256,
+    "b_max": 256,
+    "large_prime_bound": 1000000,
+    "large_primes": 2,
+    "cofactor_work": 20000,
+    "workers": 4,
+    "planned": 322,
+    "finished": 322,
+    "grid_positions": 42287616,
+    "source_rows": 2390,
+    "collection_ns": 11214655700,
+    "audits": {
+      "status": {
+        "columns": 7996,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 666,
+        "equations": 1724,
+        "full_field_logs_certified": false,
+        "source_rows": 2390,
+        "zero_rows": 0
+      },
+      "selection": {
+        "valid": true,
+        "curve": "ss-128",
+        "side": 1,
+        "minimum": 1000,
+        "maximum": 6000,
+        "maximum_ideals": 4096,
+        "selected_ideals": 322,
+        "plan_sha256": "4a41eaf55cbeec4b2512732b025dc636f458fe379618f95c331b79a91d6614dd",
+        "complete_nfs": false,
+        "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+        "frobenius_q": true
+      },
+      "equations": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1724,
+        "columns": 7996,
+        "duplicate_rows": 666,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      }
+    },
+    "quality": {
+      "equations": 1724,
+      "columns": 7996,
+      "large_prime_columns": 3808,
+      "rows_after_recursive_large_prime_singleton_removal": 48
+    },
+    "preserved_smaller_system_equations": 279,
+    "new_distinct_equations": 1445,
+    "artifacts": {
+      "log-context.json": {
+        "bytes": 13173689,
+        "sha256": "79bf5d4625cb32847d1462f61b42fdfee3b9bbc8ae0cfaccf9f65979c9a93c66"
+      },
+      "source.json": {
+        "bytes": 2478017,
+        "sha256": "4d77224a97ec9566e4ad74cec98305c1ecd47ba439390edb96f8bf0276f4521c"
+      },
+      "system.json": {
+        "bytes": 1330223,
+        "sha256": "2ebb7564ea5f1bf125a25724df09d58c20b3b0778949a8c686c55eafab4ef50d"
+      }
+    },
+    "scope": "Single completed broader interval, not a comparative timing. Every equation audited natively and independently. Exact logical-column comparison preserves all 279 equations of the smaller sample. Singleton peeling is a connectivity diagnostic, not a rank certificate; the matrix remains underconstrained."
+  }
+}

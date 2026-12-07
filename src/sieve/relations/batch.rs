@@ -2,6 +2,7 @@
 use super::*;
 use std::sync::{atomic::AtomicUsize, Mutex};
 mod generate;
+mod orbits;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-batch/v1";
 const STATUS: &str = "ecdlp-participant/sieve-batch-status/v1";
@@ -20,6 +21,12 @@ pub struct Args {
     /// Creation only; generate ordinary roots natively in an explicit prime interval
     #[arg(long, conflicts_with="q_factor_base", requires_all=["q_min","q_max"])]
     generate_q: bool,
+    /// Creation only; omit conjugate q jobs only when their whole grids are proved equivalent
+    #[arg(long)]
+    frobenius_q: bool,
+    /// Creation only; seed bounded cofactor attempts from residual norms, independently of grid orientation
+    #[arg(long)]
+    norm_cofactor_seeds: bool,
     #[arg(long, value_enum)]
     side: Option<FirstSide>,
     #[arg(long,value_parser=clap::value_parser!(u64).range(3..=1000000000000))]
@@ -107,7 +114,7 @@ fn load(directory: &Path) -> Result<Plan> {
     Ok(plan)
 }
 fn new_plan(args: &Args) -> Result<Plan> {
-    let template = new_manifest(&super::Args {
+    let mut template = new_manifest(&super::Args {
         directory: args.directory.clone(),
         factor_base: args.factor_base.clone(),
         quadratic_only: false,
@@ -124,8 +131,17 @@ fn new_plan(args: &Args) -> Result<Plan> {
         rows: args.rows,
         max_bytes: args.max_bytes,
     })?;
+    if args.norm_cofactor_seeds && template.large_primes.is_none() {
+        return Err("--norm-cofactor-seeds requires --large-primes 1 or 2".into());
+    }
+    if (args.norm_cofactor_seeds || args.frobenius_q) && template.large_primes.is_some() {
+        template.cofactor_seed = Some(CofactorSeed::NormV1);
+    }
     let side = args.side.unwrap_or(FirstSide::Quadratic).index();
     let limit = args.jobs.unwrap_or(32) as usize;
+    if args.frobenius_q {
+        orbits::require_family(&template)?;
+    }
     let ideals = if args.generate_q {
         Context::new(&template)?;
         generate::select(
@@ -134,6 +150,7 @@ fn new_plan(args: &Args) -> Result<Plan> {
             args.q_min.ok_or("generated q requires --q-min")?,
             args.q_max.ok_or("generated q requires --q-max")?,
             limit,
+            args.frobenius_q,
         )?
     } else {
         let roots = match &args.q_factor_base {
@@ -148,13 +165,21 @@ fn new_plan(args: &Args) -> Result<Plan> {
         if lo > hi || hi > u64::from(roots.bound()) {
             return Err("special-q interval is empty or exceeds its verified root catalog".into());
         }
-        roots
+        let mut selected = Vec::new();
+        for (q, r) in roots
             .entries(side)
             .into_iter()
             .filter(|&(q, _)| u64::from(q) >= lo && u64::from(q) <= hi)
-            .take(limit)
-            .map(|(q, r)| lattice::Plan::new(side, u64::from(q), u64::from(r)))
-            .collect::<Result<Vec<_>>>()?
+        {
+            let ideal = lattice::Plan::new(side, u64::from(q), u64::from(r))?;
+            if !args.frobenius_q || orbits::keep(&ideal)? {
+                selected.push(ideal);
+                if selected.len() == limit {
+                    break;
+                }
+            }
+        }
+        selected
     };
     if ideals.is_empty() {
         return Err("no ordinary special-q ideals in the selected interval".into());
@@ -183,6 +208,8 @@ fn summary(
 }
 fn creation_options(args: &Args) -> bool {
     args.generate_q
+        || args.frobenius_q
+        || args.norm_cofactor_seeds
         || args.factor_base.is_some()
         || args.q_factor_base.is_some()
         || args.side.is_some()

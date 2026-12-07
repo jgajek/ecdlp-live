@@ -44,7 +44,11 @@ class VerifiedFactorBase:
 
 def canonical_manifest_object(job, base_override=None):
     fields = ("schema", "method", "factor_base", "radius", "b_max", "quadratic_denominator")
-    job = ordered(job, fields + tuple(key for key in ('large_primes', 'special_q') if key in job))
+    job = ordered(job, fields + tuple(key for key in ('large_primes', 'special_q', 'cofactor_seed') if key in job))
+    if job.get('cofactor_seed') is None:
+        job.pop('cofactor_seed', None)
+    else:
+        require(job['cofactor_seed']=='norm-v1' and job.get('large_primes') is not None, 'unknown or inapplicable cofactor seed rule')
     if job.get("large_primes") is not None:
         job["large_primes"] = ordered(job["large_primes"], ("bound", "max_per_side", "cofactor_work"))
     else:

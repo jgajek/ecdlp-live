@@ -161,6 +161,7 @@ pub(super) fn select(
     lo: u64,
     hi: u64,
     limit: usize,
+    frobenius: bool,
 ) -> Result<Vec<lattice::Plan>> {
     if side > 1
         || lo < 3
@@ -184,13 +185,20 @@ pub(super) fn select(
         );
     }
     let fields = template.factor_base.polynomial().polynomials()?;
+    if frobenius {
+        super::orbits::require_family(template)?;
+    }
     let mut out = Vec::new();
     for q in lo..=hi {
         if (side == 0 && q % 8 != 1) || !prime(q) {
             continue;
         }
         for root in roots(&fields[side], side, q)? {
-            out.push(lattice::Plan::new(side, q, root)?);
+            let ideal = lattice::Plan::new(side, q, root)?;
+            if frobenius && !super::orbits::keep(&ideal)? {
+                continue;
+            }
+            out.push(ideal);
             if out.len() == limit {
                 return Ok(out);
             }

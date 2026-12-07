@@ -105,6 +105,8 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-multi-source.json": (root / "docs/validation-multi-source.json").read_bytes(),
         "docs/validation-special-q-batch.json": (root / "docs/validation-special-q-batch.json").read_bytes(),
         "scripts/benchmark_batch.py": (root / "scripts/benchmark_batch.py").read_bytes(),
+        "scripts/benchmark_q_orbits.py": (root / "scripts/benchmark_q_orbits.py").read_bytes(),
+        "docs/validation-q-orbits.json": (root / "docs/validation-q-orbits.json").read_bytes(),
         "scripts/audit_q_selection.py": (root / "scripts/audit_q_selection.py").read_bytes(),
         "docs/validation-generated-q.json": (root / "docs/validation-generated-q.json").read_bytes(),
         "docs/validation-compact-sources.json": (root / "docs/validation-compact-sources.json").read_bytes(),

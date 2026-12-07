@@ -34,7 +34,27 @@ def roots(poly, side, q):
     return sorted([(-b+square)*inv % q, (-b-square)*inv % q])
 
 
-def audit(directory, minimum, maximum, limit):
+def reduced_basis(q, r):
+    x, y = [q, 0], [-r, 1]
+    while True:
+        norm = lambda v: sum(a*a for a in v)
+        if norm(y) < norm(x): x, y = y, x
+        denominator = norm(x)
+        product = sum(a*b for a,b in zip(x,y))
+        quotient, remainder = divmod(product, denominator)
+        if 2*remainder > denominator: quotient += 1
+        if not quotient: return [x, y]
+        y = [b-quotient*a for a,b in zip(x,y)]
+
+
+def keep_frobenius(q, r):
+    conjugate = -pow(r, -1, q) % q
+    if r <= conjugate: return True
+    actual, other = reduced_basis(q,r), reduced_basis(q,conjugate)
+    return not all(v == [-b,a] or v == [b,-a] for v,(a,b) in zip(actual,other))
+
+
+def audit(directory, minimum, maximum, limit, frobenius=False):
     require(type(minimum) is int and type(maximum) is int and 3 <= minimum <= maximum <= 10**12 and
             maximum-minimum < 1000000 and type(limit) is int and 1 <= limit <= 4096, 'invalid bounded selection request')
     with (Path(directory)/'batch.json').open('rb') as stream:
@@ -44,6 +64,9 @@ def audit(directory, minimum, maximum, limit):
     require(plan['schema']=='ecdlp-participant/sieve-batch/v1', 'unsupported batch schema')
     context = prepare(plan['template'])
     _, radius, b_max, fields, _, small_ideals, _, large, bound, quadratic_only, special = context
+    if frobenius:
+        require(fields[0]==[1,0,0,0,1] and fields[1][0]==-fields[1][2], 'unsupported Frobenius family')
+        require(large is None or plan['template'].get('cofactor_seed')=='norm-v1', 'Frobenius grid suppression requires norm-based cofactor seeds')
     require(not quadratic_only and special is None, 'expected two-sided batch template')
     require(isinstance(plan['ideals'],list) and 0 < len(plan['ideals']) <= limit, 'wrong selected ideal count')
     side = uint(plan['ideals'][0]['side'],0,1)
@@ -71,12 +94,18 @@ def audit(directory, minimum, maximum, limit):
         xx,yy,xy = sum(v*v for v in x),sum(v*v for v in y),sum(a*b for a,b in zip(x,y))
         require(abs(x[0]*y[1]-x[1]*y[0])==q and 0 < xx <= yy and 2*abs(xy)<=xx, 'incorrect reduced lattice')
         require(all(abs(x[k])*radius+abs(y[k])*b_max <= 1000000 for k in range(2)), 'transformed coordinates exceed the limit')
+        if frobenius:
+            require(basis == reduced_basis(q,r), 'unexpected canonical q grid for Frobenius selection')
         chosen.append((q,r))
     expected = []
     for q in range(minimum, maximum+1):
         if not prime64(q):
             continue
-        for r in roots(fields[side],side,q):
+        candidates = roots(fields[side],side,q)
+        if frobenius:
+            require(all(-pow(r,-1,q) % q in candidates for r in candidates), 'root set is not Frobenius closed')
+        for r in candidates:
+            if frobenius and not keep_frobenius(q,r): continue
             expected.append((q,r))
             if len(expected)==limit:
                 break
@@ -84,10 +113,12 @@ def audit(directory, minimum, maximum, limit):
             break
     require(chosen==expected, 'generated ideals differ from the complete ordered prefix')
     canonical = dict(schema=plan['schema'], template=json.loads(canonical_manifest(plan['template'])), ideals=canonical_ideals)
-    return dict(valid=True, curve=canonical['template']['factor_base']['polynomial']['curve'], side=side,
+    result = dict(valid=True, curve=canonical['template']['factor_base']['polynomial']['curve'], side=side,
         minimum=minimum, maximum=maximum, maximum_ideals=limit, selected_ideals=len(chosen),
         plan_sha256=hashlib.sha256(json.dumps(canonical,separators=(',',':')).encode()).hexdigest(),
         complete_nfs=False, scope='Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.')
+    if frobenius: result['frobenius_q'] = True
+    return result
 
 
 if __name__=='__main__':
@@ -96,8 +127,9 @@ if __name__=='__main__':
     parser.add_argument('--q-min',type=int,required=True)
     parser.add_argument('--q-max',type=int,required=True)
     parser.add_argument('--jobs',type=int,default=32)
+    parser.add_argument('--frobenius-q',action='store_true')
     args=parser.parse_args()
     try:
-        print(json.dumps(audit(args.directory,args.q_min,args.q_max,args.jobs),indent=2))
+        print(json.dumps(audit(args.directory,args.q_min,args.q_max,args.jobs,args.frobenius_q),indent=2))
     except (ValueError,TypeError,KeyError,OSError,IndexError) as error:
         parser.exit(1,f'Invalid q selection: {error}\n')

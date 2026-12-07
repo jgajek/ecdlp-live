@@ -193,6 +193,38 @@ Four workers reduced median wall time by 62.5% on this workload, including proce
 
 The eight-job export builds 302 distinct equations with 1,609 columns, removing 287 duplicates. Native and independent replay pass. Recursively removing rows with singleton large-prime ideals removes **all 302 equations** in this small sample, so the collection does not yet constrain a full factor-base logarithm system. Tuning ideal ranges/cofactor policies and collecting enough connected relations remain necessary; this measured collection speedup is not a complete NFS speedup.
 
+To avoid collecting equivalent q grids, add creation-only `--frobenius-q`. It works with catalog roots and `--generate-q`:
+
+```powershell
+./ecdlp.exe sieve collect-batch --directory orbit-batch --factor-base base.json --generate-q --frobenius-q --q-min 1000 --q-max 1483 --side quadratic --jobs 4096 --radius 256 --b-max 256 --large-primes 2 --large-prime-bound 1000000 --cofactor-work 20000 --workers 4 --seconds 120
+python scripts/audit_q_selection.py orbit-batch --q-min 1000 --q-max 1483 --jobs 4096 --frobenius-q
+```
+
+The verified Phi8/negative-constant quadratic family has `alpha^p=alpha^3=-1/alpha`. Multiplying the conjugate of `a+b*alpha` by alpha gives `-b+a*alpha`. The rotation `(a,b) -> (-b,a)` preserves the quartic norm and negates the quadratic norm; primitive-pair and ordinary-denominator acceptance conditions remain equivalent. On both sides it sends root `r` to `-1/r mod q` (also `r^3` on Phi8). The unit-corrected logarithm equation changes by an overall sign, removed by equation normalization.
+
+Root equivalence alone is insufficient: two reduced bases can choose different long vectors at rounding ties. The selector keeps the smaller root and omits its partner only if the partner's exact reduced basis is the rotated representative basis up to independent vector signs. This proves coverage of the entire symmetric-i, positive-j box after physical sign folding, including unequal coordinate bounds. Both jobs remain when that proof fails. The ideal cap counts retained jobs; capped prefixes therefore need not cover the same prime interval as default selection. The Python auditor independently reconstructs the exact basis/selection and checks the declared interval and cap.
+
+Large-prime jobs selected this way automatically record `cofactor_seed:"norm-v1"` in their manifests. It seeds bounded factor attempts from the side and residual norm, so mirrored grid positions use identical attempts. Grid-index seeds can otherwise reject different positions when the cofactor budget expires; skipping a conjugate job would then remove a second, differently seeded attempt. Creation-only `--norm-cofactor-seeds` enables the same rule without suppressing jobs, for matched comparisons. It requires a large-prime plan. Old journals omit this field and retain their original index seeds and hashes; resume uses the saved rule. Unknown seed versions are refused. Complete grids with the same norm-seed rule are required for equation-preserving comparisons; a time-limited partial run need not contain the same rows.
+
+`scripts/benchmark_q_orbits.py` runs three fresh, alternating-order comparisons by default. Both modes use norm seeds when large primes are enabled. It refuses unfinished grids or an interval that reaches the ideal cap, checks byte-identical mathematical systems, and runs independent selection/equation audits after timing:
+
+```powershell
+python scripts/benchmark_q_orbits.py --binary ./ecdlp.exe --factor-base base.json --unit-maps fixtures/sieve-unit-class-ss128.json --q-min 1000 --q-max 1483 --out orbit-measurements
+```
+
+This avoids duplicate mathematical work; it does not increase matrix rank or establish complete NFS performance. [Validation](validation-q-orbits.json) records measured collection costs and the scope of the exact comparisons.
+
+On the local Intel Core Ultra 7 155H, three alternating-order full-interval comparisons used the same release binary, four workers, quadratic q from 1,000 through 1,483 and coordinate bounds 256 by 256. Exports were byte-identical across all repeats and modes, and both representative bundles passed independent selection and equation replay:
+
+| Collection sample | All roots: jobs / median | Proved orbit grids: jobs / median | Lower wall time |
+| --- | ---: | ---: | ---: |
+| SS-128, base 100,000, two large primes bounded by one million | 64 / 2.536 s | 32 / 1.210 s | 52.3% |
+| SS-36, base 10,000, fully smooth | 66 / 0.861 s | 33 / 0.479 s | 44.4% |
+
+The SS-128 modes retained 596 and 298 raw rows respectively, with the same 279 distinct equations and 1,780 columns. Recursive large-prime singleton removal leaves ten equations. SS-36 retained 212 and 106 rows, with the same 95 equations and 389 columns. These samples demonstrate less duplicated collection effort, while both matrices remain underconstrained. The recorded timings include setup and durable writes and exclude the subsequent exports/audits; warm caches, unpinned CPU affinity and other OS activity limit generalization.
+
+A broader SS-128 interval from 1,000 through 6,000 finished all 322 selected jobs and supplied 2,390 rows. The compact export has 1,724 distinct equations and 7,996 columns; exact logical-column comparison preserves every one of the smaller sample's 279 equations. Native and independent audits pass. Large-prime singleton removal leaves 48 equations, so connected-data growth is observable, but full rank is still absent. This single broader run is dataset evidence, not a comparative timing.
+
 The nonmonic correction is explicit. With `theta=v*alpha`, the integral quadratic polynomial is `theta^2+u*theta+c*v^2`, its discriminant is `D=u^2-4*c*v^2`, and `J=(v,theta+u)` has norm `v`. Acceptance requires `gcd(a,b)=gcd(b,v)=gcd(Fg,v*D)=1`, where `Fg=v*a^2-u*a*b+c*v*b^2`. The quadratic ideal identity is
 
 ```text

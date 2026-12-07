@@ -17,6 +17,7 @@ pub(super) fn job(curve: &str, bound: u32) -> Manifest {
         quadratic_denominator: denominator(&fields[1]),
         large_primes: None,
         special_q: None,
+        cofactor_seed: None,
     }
 }
 fn rows(job: &Manifest, ctx: &Context) -> Vec<Row> {

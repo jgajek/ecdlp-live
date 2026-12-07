@@ -873,6 +873,80 @@ class SieveTests(unittest.TestCase):
         self.call('sieve','verify-log-system',many);self.assertTrue(audit_log_system(many)['valid'])
         self.assertEqual((many/'system.json').read_bytes(),(single/'system.json').read_bytes())
 
+    def test_frobenius_q_grids_preserve_exact_equations_on_both_sides(self):
+        for curve in ['ss-36','ss-52','ss-128']:
+            poly=self.root/f'{curve}-poly.json';base=self.root/f'{curve}-base.json'
+            self.call('sieve','select-fp2','--curve',curve,'--out',poly)
+            self.call('sieve','build-factor-base','--polynomial',poly,'--bound','10000','--out',base)
+            unit=ROOT/('fixtures/sieve-unit-class-ss128.json' if curve=='ss-128' else f'fixtures/sieve-unit-maps-{curve}.json')
+            bound=str(min(10**12,int(json.loads(poly.read_text(encoding='utf-8'))['subgroup_order'],16)-1))
+            radius,b_max=('16','9') if curve=='ss-128' else ('4','3')
+            for side in ['quartic','quadratic']:
+                results=[]
+                for orbit in [False,True]:
+                    batch=self.root/f'{curve}-{side}-{orbit}'
+                    status=json.loads(self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,
+                        '--side',side,'--q-min','17','--q-max','97','--jobs','4096','--radius',radius,'--b-max',b_max,
+                        '--large-primes','2','--large-prime-bound',bound,'--cofactor-work','20000',
+                        '--norm-cofactor-seeds',
+                        '--workers','2','--seconds','30',*(['--frobenius-q'] if orbit else [])).stdout)
+                    self.assertEqual(status['finished_jobs'],status['planned_jobs'])
+                    self.assertGreater(status['rows'],0)
+                    plan=json.loads((batch/'batch.json').read_text(encoding='utf-8'))
+                    self.assertEqual(plan['template']['cofactor_seed'],'norm-v1')
+                    self.assertTrue(audit_q_selection(batch,17,97,4096,orbit)['valid'])
+                    equations=self.root/f'{curve}-{side}-{orbit}-equations'
+                    self.call('sieve','build-log-system','--compact-sources','--batch',batch,'--unit-maps',unit,'--directory',equations)
+                    self.call('sieve','verify-log-system',equations)
+                    self.assertTrue(audit_log_system(equations)['valid'])
+                    if orbit and curve=='ss-36' and side=='quartic':
+                        path=equations/'source.json';original=path.read_bytes();wire=json.loads(original)
+                        wire['sources'][0]['manifest']['cofactor_seed']='unknown'
+                        path.write_text(json.dumps(wire),encoding='utf-8')
+                        self.call('sieve','verify-log-system',equations,ok=False)
+                        with self.assertRaises(ValueError):audit_log_system(equations)
+                        path.write_bytes(original)
+                    results.append((status,(equations/'system.json').read_bytes()))
+                self.assertLess(results[1][0]['planned_jobs'],results[0][0]['planned_jobs'])
+                self.assertEqual(results[0][1],results[1][1],(curve,side))
+
+    def test_frobenius_q_generated_prefix_matches_catalog_and_resume_is_immutable(self):
+        base=self.relation_base();plans=[]
+        invalid=self.root/'invalid'
+        self.call('sieve','collect-batch','--directory',invalid,'--factor-base',base,
+            '--large-primes','0','--norm-cofactor-seeds',ok=False)
+        self.assertFalse((invalid/'batch.json').exists())
+        for generated in [False,True]:
+            batch=self.root/f'batch-{generated}'
+            self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,'--side','quadratic',
+                '--q-min','17','--q-max','1000','--jobs','8','--radius','2','--b-max','3','--large-primes','0',
+                '--frobenius-q',*(['--generate-q'] if generated else []))
+            self.assertTrue(audit_q_selection(batch,17,1000,8,True)['valid'])
+            with self.assertRaises(ValueError):audit_q_selection(batch,17,1000,8)
+            original=(batch/'batch.json').read_bytes();plans.append(original)
+            self.call('sieve','collect-batch','--directory',batch,'--frobenius-q',ok=False)
+            self.assertEqual((batch/'batch.json').read_bytes(),original)
+            self.call('sieve','collect-batch','--directory',batch)
+            self.assertEqual((batch/'batch.json').read_bytes(),original)
+            self.call('sieve','batch-status',batch)
+        self.assertEqual(plans[0],plans[1])
+
+    def test_frobenius_q_wide_roots_have_independent_exact_grid_coverage(self):
+        poly=self.root/'poly.json';base=self.root/'base.json';batch=self.root/'batch'
+        self.call('sieve','select-fp2','--curve','ss-128','--out',poly)
+        self.call('sieve','build-factor-base','--polynomial',poly,'--bound','1000','--out',base)
+        self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,'--generate-q','--frobenius-q',
+            '--side','quadratic','--q-min','34359738467','--q-max','34359738467','--jobs','2',
+            '--radius','1','--b-max','1','--large-primes','2','--large-prime-bound','1000000000000','--cofactor-work','1000')
+        report=audit_q_selection(batch,34359738467,34359738467,2,True)
+        self.assertEqual(report['selected_ideals'],1)
+        plan=json.loads((batch/'batch.json').read_text(encoding='utf-8'))
+        # A reduced sign-alternative grid must not silently change the proved selection.
+        plan['ideals'][0]['basis'][0]=[-v for v in plan['ideals'][0]['basis'][0]]
+        (batch/'batch.json').write_text(json.dumps(plan),encoding='utf-8')
+        with self.assertRaises(ValueError):audit_q_selection(batch,34359738467,34359738467,2,True)
+        self.call('sieve','batch-status',batch,ok=False)
+
     def test_shared_source_pool_tampering_and_changed_cached_bases_fail_without_publication(self):
         base=self.relation_base();relations=self.root/'relations'
         self.collect(relations,'--factor-base',base,'--radius','32','--b-max','32')

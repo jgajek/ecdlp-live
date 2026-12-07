@@ -220,6 +220,6 @@ For implementation details, tuning, benchmarks, validation coverage, release mai
 
 The [solver guide](docs/solvers.md) explains which search methods apply to each curve. All searches run natively. Larger curves have a fixed-width CPU engine; supersingular curves also support a method that moves the puzzle into another mathematical system and uses a collision search there. An experimental [sieve pipeline](docs/sieve.md) can instead use certified precomputed field logarithms for small smooth targets. It has recovered a known SS-36 answer, but complete NFS/TNFS algorithms and practical solutions to the largest challenges remain unfinished.
 
-For sieve development, the client can now manage several collection jobs on CPU workers, save each job's progress, and combine their checked results. The [batch walkthrough](docs/sieve.md#run-and-resume-a-special-q-batch) covers setup, resume, status and verification.
+For sieve development, the client can now manage several collection jobs on CPU workers, save each job's progress, and combine their checked results. An optional setting avoids jobs that repeat mathematically equivalent work. The [batch walkthrough](docs/sieve.md#run-and-resume-a-special-q-batch) covers setup, resume, status and verification.
 
 See the [v0.5.1 release notes](docs/releases/v0.5.1.md) for changes and validation limits.

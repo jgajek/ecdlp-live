@@ -110,7 +110,7 @@ fn all_five_ss_root_sets_match_catalogs_and_independent_wide_root_counts() {
 fn bounded_selection_matches_catalog_order_and_refuses_invalid_intervals() {
     let mut template = crate::sieve::relations::tests::job("ss-128", 1000);
     for side in 0..2 {
-        let selected = select(&template, side, 3, 1000, 7).unwrap();
+        let selected = select(&template, side, 3, 1000, 7, false).unwrap();
         let expected = template
             .factor_base
             .entries(side)
@@ -136,7 +136,7 @@ fn bounded_selection_matches_catalog_order_and_refuses_invalid_intervals() {
         (0, 3, 100, 4097),
         (0, 1001, 2000, 1),
     ] {
-        assert!(select(&template, side, lo, hi, limit).is_err());
+        assert!(select(&template, side, lo, hi, limit, false).is_err());
     }
     template.large_primes = Some(LargePrimePlan {
         bound: MAX_Q,
@@ -146,7 +146,7 @@ fn bounded_selection_matches_catalog_order_and_refuses_invalid_intervals() {
     template.method = LARGE_METHOD.into();
     template.radius = 1;
     template.b_max = 1;
-    let selected = select(&template, 1, 34359738467, 34359738467, 2).unwrap();
+    let selected = select(&template, 1, 34359738467, 34359738467, 2, false).unwrap();
     assert_eq!(selected.len(), 2);
     let plan = Plan {
         schema: super::super::SCHEMA.into(),

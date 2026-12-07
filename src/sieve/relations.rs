@@ -92,6 +92,13 @@ pub(super) struct Manifest<B = Arc<FactorBase>> {
     large_primes: Option<LargePrimePlan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     special_q: Option<lattice::Plan>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    cofactor_seed: Option<CofactorSeed>,
+}
+#[derive(Clone, Copy, Serialize, Deserialize)]
+enum CofactorSeed {
+    #[serde(rename = "norm-v1")]
+    NormV1,
 }
 impl<B> Manifest<B> {
     fn bind_base<C>(self, factor_base: C) -> Manifest<C> {
@@ -104,6 +111,7 @@ impl<B> Manifest<B> {
             quadratic_denominator: self.quadratic_denominator,
             large_primes: self.large_primes,
             special_q: self.special_q,
+            cofactor_seed: self.cofactor_seed,
         }
     }
 }
@@ -414,6 +422,9 @@ impl Context {
             {
                 return Err("invalid large-prime bounds, count or cofactor work".into());
             }
+        }
+        if job.cofactor_seed.is_some() && job.large_primes.is_none() {
+            return Err("cofactor seed rule requires a large-prime plan".into());
         }
         let entries = [job.factor_base.entries(0), job.factor_base.entries(1)];
         if let Some(plan) = &job.special_q {
@@ -818,6 +829,17 @@ struct Cofactoring<'a> {
     deadline: Instant,
     stop: Arc<AtomicBool>,
 }
+fn cofactor_seed(rule: Option<CofactorSeed>, norm: u128, side: usize, index: u64) -> u64 {
+    let input = match rule {
+        None => index,
+        // Noncryptographic mixing. Equal side/residual pairs must use exactly
+        // the same bounded factor attempts, independently of grid orientation.
+        Some(CofactorSeed::NormV1) => (norm as u64) ^ ((norm >> 64) as u64).rotate_left(29),
+    };
+    input
+        .wrapping_mul(0x9e3779b97f4a7c15)
+        .wrapping_add(42 + side as u64)
+}
 fn candidate(
     ctx: &Context,
     job: &Manifest,
@@ -853,9 +875,7 @@ fn candidate(
             .as_ref()
             .ok_or("large cofactor without plan")?;
         let worker = cofactoring.ok_or("large cofactor without shared engine")?;
-        let seed = index
-            .wrapping_mul(0x9e3779b97f4a7c15)
-            .wrapping_add(42 + side as u64);
+        let seed = cofactor_seed(job.cofactor_seed, residual[side], side, index);
         let result = worker.batch.factor(
             residual[side],
             plan.cofactor_work,
@@ -955,6 +975,7 @@ fn new_manifest(args: &Args) -> Result<Manifest> {
         factor_base: factor_base.into(),
         large_primes,
         special_q,
+        cofactor_seed: None,
     };
     Ok(job)
 }
