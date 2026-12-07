@@ -1,6 +1,6 @@
 # Native MNT4-126 pairing reduction
 
-The development client can map an MNT4-126 public point into a multiplicative group in a degree-four finite field. It saves and verifies both the curve generator's image and the target's image. Recovering the target image's logarithm relative to the generator image would recover the original curve scalar. A signed ate pairing is the default; `--pairing tate` retains the earlier Tate method. The finite-field solver and its TNFS pipeline remain outstanding; ordinary participation continues to use curve rho.
+The client can map an MNT4-126 public point into a multiplicative group in a degree-four finite field. It saves and verifies both the curve generator's image and the target's image. Recovering the target image's logarithm relative to the generator image would recover the original curve scalar. A signed ate pairing is the default; `--pairing tate` retains the earlier Tate method. The finite-field solver and its TNFS pipeline remain outstanding; ordinary participation continues to use curve rho.
 
 Use a compressed MNT4 point with `--target`, or choose a known hexadecimal scalar for a component check:
 

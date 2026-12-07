@@ -46,11 +46,11 @@ The release scripts can be tested with `python -m unittest discover -s scripts -
 | Ed25519 | Native fixed-width rho through an exact curve conversion | Yes |
 | SS-128/192/256, MNT4-126, BN-128, BN254, BLS12-381 | Native fixed-width batched rho | Yes |
 
-All 22 challenges in the development build support derivation, recovery attempts, signing, verification and submission. This does not make the larger challenges practical to solve. Native MOV reduction plus finite-field rho is available explicitly for SS-36/52/128/192/256. A complete NFS/TNFS backend is not implemented. The development build includes [shared GPU clusters](cluster.md) and [native sieve linear-algebra components](sieve.md); these do not add a complete NFS attack. CUDA currently covers ECDLP-36/52/64/80/96 and SS-36/52. The project's SS-128 finite-field estimate does not describe either rho implementation. `curves` reports automatic CPU selection, native/MOV and CUDA availability, automorphism orbit sizes, and a separate unreduced rho work estimate. See the [algorithm and performance guide](solvers.md) for the exact implementation boundaries. Large-curve full solves remain unvalidated.
+All 22 challenges in v0.6.0 support derivation, recovery attempts, signing, verification and submission. This does not make the larger challenges practical to solve. Native MOV reduction plus finite-field rho is available explicitly for SS-36/52/128/192/256. A complete NFS/TNFS backend is not implemented. The client includes [shared GPU clusters](cluster.md) and [native sieve linear-algebra components](sieve.md); these do not add a complete NFS attack. CUDA currently covers ECDLP-36/52/64/80/96 and SS-36/52. The project's SS-128 finite-field estimate does not describe either rho implementation. `curves` reports automatic CPU selection, native/MOV and CUDA availability, automorphism orbit sizes, and a separate unreduced rho work estimate. See the [algorithm and performance guide](solvers.md) for the exact implementation boundaries. Large-curve full solves remain unvalidated.
 
 ## Build
 
-The four added curves require the development build; v0.5.1 predates them. See the [new-curve validation record](validation-new-curves.json) for exact coverage and remaining pairing/GPU limits.
+The four added curves require v0.6.0 or later; v0.5.1 predates them. See the [new-curve validation record](validation-new-curves.json) for exact coverage and remaining pairing/GPU limits.
 
 Install the [Rust toolchain](https://rustup.rs/). On Windows, the MSVC toolchain also needs the Visual Studio C++ build tools and Windows SDK.
 

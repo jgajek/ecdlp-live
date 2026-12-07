@@ -102,7 +102,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The development client understands all 22 project challenges, but being able to attempt a challenge does not mean your computer can finish it in a useful amount of time.
+The v0.6.0 client understands all 22 project challenges, but being able to attempt a challenge does not mean your computer can finish it in a useful amount of time.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -116,7 +116,7 @@ The numbers in the small challenge names describe their approximate size in **bi
 
 Search time also depends on hardware, cooling, and chance. A benchmark measures how quickly your computer performs calculations. It cannot predict exactly when two useful search paths will meet. A run taking longer than average is not by itself a sign that something is wrong.
 
-The development build adds `eccp-109`, `ss-192`, `ss-256`, and `mnt4-126`. All four have native CPU search; the two new supersingular curves also support the explicit MOV method. These larger puzzles are experimental targets. The published v0.5.1 release predates these additions.
+Version 0.6.0 adds `eccp-109`, `ss-192`, `ss-256`, and `mnt4-126`. All four have native CPU search; the two new supersingular curves also support the explicit MOV method. These larger puzzles are experimental targets. Use v0.6.0 or later for these additions.
 
 List the supported challenges with:
 
@@ -222,4 +222,4 @@ The [solver guide](docs/solvers.md) explains which search methods apply to each 
 
 For sieve development, the client can now manage several collection jobs on CPU workers, save each job's progress, and combine their checked results. An optional setting avoids jobs that repeat mathematically equivalent work. The [batch walkthrough](docs/sieve.md#run-and-resume-a-special-q-batch) covers setup, resume, status and verification.
 
-See the [v0.5.1 release notes](docs/releases/v0.5.1.md) for changes and validation limits.
+See the [v0.6.0 release notes](docs/releases/v0.6.0.md) for changes and validation limits.

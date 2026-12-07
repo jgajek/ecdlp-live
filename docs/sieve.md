@@ -8,7 +8,7 @@ SS-192/256 use the same polynomial family, ordinary factor-base construction, re
 
 For the separate MNT4-126 degree-four reduction, see [the MNT4 guide](mnt4.md). Its Tate images are available as certified components; normal participant recovery still uses curve rho while the TNFS solver remains outstanding.
 
-NFS needs two integer polynomials that define number fields and share an irreducible factor modulo the target prime. The development build now selects a verified degree-four/degree-two pair for all five supersingular curves: SS-36, SS-52, SS-128, SS-192 and SS-256. This uses a fixed cyclotomic family of the [conjugation method of Barbulescu, Gaudry, Guillevic and Morain](https://razvanbarbulescu.pages.math.cnrs.fr/p2dd90.pdf). It is not a full polynomial quality search or a comparison with alternative NFS families.
+NFS needs two integer polynomials that define number fields and share an irreducible factor modulo the target prime. The client now selects a verified degree-four/degree-two pair for all five supersingular curves: SS-36, SS-52, SS-128, SS-192 and SS-256. This uses a fixed cyclotomic family of the [conjugation method of Barbulescu, Gaudry, Guillevic and Morain](https://razvanbarbulescu.pages.math.cnrs.fr/p2dd90.pdf). It is not a full polynomial quality search or a comparison with alternative NFS families.
 
 ```powershell
 ./ecdlp.exe sieve select-fp2 --curve ss-128 --out ss128-polynomial.json
@@ -16,7 +16,7 @@ NFS needs two integer polynomials that define number fields and share an irreduc
 python scripts/audit_polynomial.py ss128-polynomial.json
 ```
 
-The default curve is `ss-128`; `ss-36`, `ss-52`, `ss-192` and `ss-256` are also accepted. The latter two require the development build. Other curves are rejected. No handle, daily beacon, GPU or external math program is needed for selection: these polynomials depend on the curve's field and can be reused across daily targets. Selection runs natively inside the executable. Python is an optional independent verifier. The included `fixtures/sieve-fp2-ss128.json` is a fixed example certificate that both verifiers can check.
+The default curve is `ss-128`; `ss-36`, `ss-52`, `ss-192` and `ss-256` are also accepted. The latter two require v0.6.0 or later. Other curves are rejected. No handle, daily beacon, GPU or external math program is needed for selection: these polynomials depend on the curve's field and can be reused across daily targets. Selection runs natively inside the executable. Python is an optional independent verifier. The included `fixtures/sieve-fp2-ss128.json` is a fixed example certificate that both verifiers can check.
 
 Write the characteristic as `p`, and choose `c=-1` for `p=3 mod 8`, or `c=1` for `p=7 mod 8`. The selector finds the canonical square root `s` of `2*c` modulo `p`. Exact two-dimensional Gauss reduction finds short integers `(u,v)` satisfying `u=s*v mod p`, with `v>0`. It then constructs:
 
@@ -30,11 +30,11 @@ The existing Tate reduction represents pairing values as `a+b*i`, with `i^2=-1`.
 
 Integer coefficients and lattice entries are canonical signed decimal strings (at most 256 bits); field elements are canonical reduced lowercase hexadecimal strings. The polynomial schema is `ecdlp-participant/sieve-fp2-polynomial/v1`. Certificates are bounded to 64 KiB, reject unknown fields and bind both the characteristic and published subgroup order. Output files are never overwritten. Native verification uses BigInt/BigUint arithmetic and a Bareiss determinant. The optional Python verifier independently checks divisibility by polynomial long division, the resultant using rational Gaussian elimination, irreducibility evidence, lattice conditions and field arithmetic.
 
-The quadratic polynomial is generally **nonmonic**. Relation collection must account for its leading coefficient, denominator/index primes and units; treating it as a monic integral generator would be incorrect. The restricted collector below handles the denominator and excludes other quadratic exceptional valuations. General bad-prime arithmetic and scalable relation collection remain missing. The development client now certifies an SS-128 unit-map projection through quadratic-only relations, while SS-128 field-log reconstruction and a complete solve remain unverified. This fixed-family selector does not provide BN/BLS tower-NFS polynomial selection, Murphy-E/root-property ranking, or a complete NFS attack.
+The quadratic polynomial is generally **nonmonic**. Relation collection must account for its leading coefficient, denominator/index primes and units; treating it as a monic integral generator would be incorrect. The restricted collector below handles the denominator and excludes other quadratic exceptional valuations. General bad-prime arithmetic and scalable relation collection remain missing. The client now certifies an SS-128 unit-map projection through quadratic-only relations, while SS-128 field-log reconstruction and a complete solve remain unverified. This fixed-family selector does not provide BN/BLS tower-NFS polynomial selection, Murphy-E/root-property ranking, or a complete NFS attack.
 
 ## Ordinary degree-one factor bases
 
-A factor base names the small prime ideals used to describe smooth algebraic norms. For the selected SS polynomials, the development build constructs **all ordinary simple affine roots** up to a chosen rational-prime bound. It separately records primes where the leading coefficient or polynomial discriminant vanishes. That distinction matters: a root after a degree drop does not by itself justify applying the ordinary ideal-valuation rules.
+A factor base names the small prime ideals used to describe smooth algebraic norms. For the selected SS polynomials, the client constructs **all ordinary simple affine roots** up to a chosen rational-prime bound. It separately records primes where the leading coefficient or polynomial discriminant vanishes. That distinction matters: a root after a degree drop does not by itself justify applying the ordinary ideal-valuation rules.
 
 ```powershell
 ./ecdlp.exe sieve build-factor-base --polynomial ss128-polynomial.json --bound 10000 --out ss128-factor-base.json
@@ -94,7 +94,7 @@ Legacy fully smooth manifests remain readable with the same canonical identity. 
 
 The collector divides exact 128-bit norm remainders in blocks of at most 4,096 positions. Each ordinary root `(q,r)` visits only the progression `a=-b*r mod q`, dividing all powers at a hit. Linked hit lists retain ideal exponents without allocating a factor vector for every cell or trial-dividing every accepted norm by the whole base. Native verification independently computes generic BigInt Sylvester resultants, checks exact prime-power products and ideal roots, and recomputes full maps using cached fixed-width Montgomery contexts. The Python auditor streams the journal and uses rational Gaussian elimination for resultants and generic integer quotient-ring arithmetic for maps.
 
-The development build also offers `--sieve-first quartic` or `--sieve-first quadratic` for selective collection. It sieves that side first, uses exact prime-product queries for sparse survivors on the other side, and retains root sieving for dense blocks. Both norm factorizations are still required and verified. The flag can change between resumes without changing the saved relation identity; it conflicts with `--quadratic-only`. See the [CurveSmash integration notes](curvesmash.md) for the implementation, measurements and outstanding research methods.
+The client also offers `--sieve-first quartic` or `--sieve-first quadratic` for selective collection. It sieves that side first, uses exact prime-product queries for sparse survivors on the other side, and retains root sieving for dense blocks. Both norm factorizations are still required and verified. The flag can change between resumes without changing the saved relation identity; it conflicts with `--quadratic-only`. See the [CurveSmash integration notes](curvesmash.md) for the implementation, measurements and outstanding research methods.
 
 ### Special-q lattice collection (development)
 
@@ -308,7 +308,7 @@ It tests three seeds on five products of a 32–48-bit prime and `2^89-1`, audit
 
 ## Full Schirokauer vectors
 
-Ideal factorizations determine an algebraic element only up to a unit. NFS logarithm relations must account for those units. The development build now computes exact **full coefficient vectors** for the current SS polynomials, using the subgroup order `ell` (not the target field characteristic `p`):
+Ideal factorizations determine an algebraic element only up to a unit. NFS logarithm relations must account for those units. The client now computes exact **full coefficient vectors** for the current SS polynomials, using the subgroup order `ell` (not the target field characteristic `p`):
 
 ```powershell
 ./ecdlp.exe sieve schirokauer --polynomial ss128-polynomial.json --coefficients=1,-2 --out ss128-maps.json
@@ -330,7 +330,7 @@ The `unit_rank` field is the number field's Dirichlet unit rank, **not a certifi
 
 ## Certified unit-map projections
 
-Factoring an algebraic element into ideals loses its unit multiplier. A usable NFS logarithm equation needs additional coordinates that account for those units. Merely selecting an arbitrary coordinate from a full Schirokauer vector does not prove it works. The development client can now prove that a selected coordinate is nonzero on a global unit, then normalize that coordinate so the witness unit maps to one.
+Factoring an algebraic element into ideals loses its unit multiplier. A usable NFS logarithm equation needs additional coordinates that account for those units. Merely selecting an arbitrary coordinate from a full Schirokauer vector does not prove it works. The client can now prove that a selected coordinate is nonzero on a global unit, then normalize that coordinate so the witness unit maps to one.
 
 ```powershell
 ./ecdlp.exe sieve unit-maps --polynomial ss36-polynomial.json --out ss36-unit-maps.json
@@ -365,7 +365,7 @@ This linear-period method is a **bounded reference route**, not scalable general
 
 ## From collected relations to logarithm equations
 
-The development client now exports actual unit-corrected equations from a verified relation journal. This connects collection to the linear solver. It requires complete unit witnesses, now available for SS-36, SS-52 and SS-128. An unfinished Pell prefix is still refused.
+The client now exports actual unit-corrected equations from a verified relation journal. This connects collection to the linear solver. It requires complete unit witnesses, now available for SS-36, SS-52 and SS-128. An unfinished Pell prefix is still refused.
 
 ```powershell
 ./ecdlp.exe sieve build-log-system --relations ss36-relations --unit-maps fixtures/sieve-unit-maps-ss-36.json --directory ss36-log-system
@@ -488,7 +488,7 @@ The real SS-36 sample described below now also has a generated, natively replaye
 
 ## Relation-derived quadratic unit classes
 
-The development client can certify a quadratic unit-map basis without expanding a fundamental unit or walking its full continued-fraction period:
+The client can certify a quadratic unit-map basis without expanding a fundamental unit or walking its full continued-fraction period:
 
 ```powershell
 ./ecdlp.exe sieve unit-class --relations collected-relations --out unit-class.json --seconds 600
@@ -498,7 +498,7 @@ python scripts/audit_unit_class.py unit-class.json
 
 ### Quadratic-only collection and the SS-128 witness
 
-Starting with the development build after v0.5.1, unit setup can collect quadratic relations without also factoring the quartic norm. The unit proof uses only the quadratic ideal divisor and map, so imposing quartic smoothness wastes candidates. Create a separate journal with `--quadratic-only`; omit creation options to resume it:
+Starting with v0.6.0, unit setup can collect quadratic relations without also factoring the quartic norm. The unit proof uses only the quadratic ideal divisor and map, so imposing quartic smoothness wastes candidates. Create a separate journal with `--quadratic-only`; omit creation options to resume it:
 
 ```powershell
 ./ecdlp.exe sieve collect-relations --factor-base ss128-base.json --quadratic-only --directory ss128-units --radius 16384 --b-max 16384 --large-primes 0 --rows 20000 --seconds 90
@@ -530,7 +530,7 @@ The logarithm-equation builder accepts either this certificate or the earlier Pe
 
 ## Certified virtual ideal logarithms
 
-The development client can now combine the verified equations, full-rank proof and affine solution into a self-contained directory of certified virtual ideal logarithms. It requires complete unit witnesses. The SS-128 relation-derived witness now satisfies the unit prerequisite, but a full-rank SS-128 ideal-log bundle has not yet been constructed; an unfinished Pell prefix remains insufficient.
+The client can now combine the verified equations, full-rank proof and affine solution into a self-contained directory of certified virtual ideal logarithms. It requires complete unit witnesses. The SS-128 relation-derived witness now satisfies the unit prerequisite, but a full-rank SS-128 ideal-log bundle has not yet been constructed; an unfinished Pell prefix remains insufficient.
 
 ```powershell
 ./ecdlp.exe sieve certify-field-logs --directory ss36-log-system --solution affine-model.json --rank rank.json --out ss36-field-logs
@@ -592,7 +592,7 @@ A separate [cyclic-component validation](validation-log-cycles.json) uses two in
 
 ## Individual field logarithms
 
-Once a verified field-log bundle exists, the development client can try to recover an individual target logarithm. A field element has two hexadecimal coordinates: `real,imaginary` represents `real + imaginary*i`, where `i^2=-1`. Coordinates must be canonical lowercase hex, smaller than the field characteristic. Zero has no multiplicative logarithm.
+Once a verified field-log bundle exists, the client can try to recover an individual target logarithm. A field element has two hexadecimal coordinates: `real,imaginary` represents `real + imaginary*i`, where `i^2=-1`. Coordinates must be canonical lowercase hex, smaller than the field characteristic. Zero has no multiplicative logarithm.
 
 ```powershell
 ./ecdlp.exe sieve field-target --logs ss36-field-logs --element 3735aae0ed,3e64571779 --out individual.json --trials 100000 --seconds 600
@@ -610,7 +610,7 @@ The compact result certificate embeds the polynomial setup and verifies without 
 
 ## Curve recovery and participant proofs
 
-The development client connects these field logarithms to actual SS curve points. Supply the affine target's canonical hexadecimal `x,y` coordinates and a certified precomputation for the same curve:
+The client connects these field logarithms to actual SS curve points. Supply the affine target's canonical hexadecimal `x,y` coordinates and a certified precomputation for the same curve:
 
 ```powershell
 ./ecdlp.exe sieve curve-target --logs ss36-field-logs --target 18479effd9,26e8cabf6a --out curve-result.json --seconds 600
