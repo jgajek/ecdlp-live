@@ -176,6 +176,8 @@ Without that option, the program uses the CPU. A GPU error stops the CUDA attemp
 
 ## 7. Combine several GPUs or computers
 
+Password enrollment and automatic work assignment require the development client from `main`; the v0.4.0 release does not include them. Use the same version on the coordinator and every worker. Until a release includes these features, follow the [source build instructions](docs/technical.md#build), using `--features cuda` for workers.
+
 A **cluster** lets several GPUs search the same puzzle together. One computer acts as the **coordinator**: it assigns work, collects useful points, looks for matching paths, and saves verified proofs. Other computers are **workers**. The coordinator can use the ordinary CPU build; workers need the CUDA build and NVIDIA setup described above.
 
 On the coordinator, use an address that workers can reach:
