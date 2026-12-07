@@ -1,0 +1,259 @@
+//! Native sieve building blocks. No complete NFS or descent route exists yet.
+mod linear;
+use crate::{general::Group, Result};
+use clap::{Subcommand, ValueEnum};
+use ecdlp_core::curves::CurveId;
+use num_bigint::BigUint;
+use num_traits::Zero;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    fs,
+    io::Read,
+    path::{Path, PathBuf},
+    sync::{atomic::AtomicBool, Arc},
+    time::{Duration, Instant},
+};
+
+const SYSTEM: &str = "ecdlp-participant/sieve-linear-system/v1";
+const CERTIFICATE: &str = "ecdlp-participant/sieve-linear-certificate/v1";
+const MAX_BYTES: u64 = 64 * 1024 * 1024;
+
+#[derive(Subcommand)]
+pub enum Command {
+    /// Solve a sparse modular system or find a verified nonzero kernel vector
+    Linear {
+        #[arg(long)]
+        system: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, value_enum)]
+        mode: Mode,
+        #[arg(long, default_value_t = 600, value_parser = clap::value_parser!(u64).range(1..=86400))]
+        seconds: u64,
+        #[arg(long, default_value_t = 8, value_parser = clap::value_parser!(u32).range(1..=64))]
+        attempts: u32,
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
+    /// Independently verify every original equation in a saved linear certificate
+    VerifyLinear {
+        #[arg(long)]
+        system: PathBuf,
+        #[arg(long)]
+        certificate: PathBuf,
+    },
+}
+#[derive(Clone, Copy, PartialEq, Eq, Debug, ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mode {
+    Solve,
+    Kernel,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct System {
+    schema: String,
+    curve: String,
+    columns: usize,
+    // Repeated columns and negative exponents are accepted and combined modulo n.
+    rows: Vec<Vec<(usize, i64)>>,
+    // Canonical lowercase hex, without 0x. Required for solve, absent for kernel.
+    rhs: Option<Vec<String>>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Certificate {
+    schema: String,
+    system_sha256: String,
+    curve: String,
+    mode: Mode,
+    vector: Vec<String>,
+    attempts: u32,
+    matrix_applications: u64,
+    elapsed_ms: u64,
+}
+
+fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    let mut raw = Vec::new();
+    fs::File::open(path)?
+        .take(MAX_BYTES + 1)
+        .read_to_end(&mut raw)?;
+    if raw.len() as u64 > MAX_BYTES {
+        return Err("sieve input exceeds 64 MiB".into());
+    }
+    Ok(serde_json::from_slice(&raw)?)
+}
+fn number(s: &str, modulus: &BigUint) -> Result<BigUint> {
+    if s.is_empty()
+        || s.len() > modulus.bits().div_ceil(4) as usize
+        || (s.len() > 1 && s.starts_with('0'))
+        || !s
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        return Err("expected a canonical reduced lowercase hexadecimal value".into());
+    }
+    let value = BigUint::parse_bytes(s.as_bytes(), 16).ok_or("invalid hex value")?;
+    if &value >= modulus {
+        return Err("linear value is not reduced modulo the subgroup order".into());
+    }
+    Ok(value)
+}
+impl System {
+    fn validate(&self) -> Result<BigUint> {
+        if self.schema != SYSTEM
+            || self.columns == 0
+            || self.columns > 100000
+            || self.rows.is_empty()
+            || self.rows.len() > 100000
+            || self.rows.iter().map(Vec::len).sum::<usize>() > 1000000
+            || self
+                .rows
+                .iter()
+                .flatten()
+                .any(|(column, _)| *column >= self.columns)
+        {
+            return Err(
+                "invalid sieve matrix schema, dimensions, entry count or column index".into(),
+            );
+        }
+        let id = CurveId::from_str(&self.curve).ok_or("unknown curve for subgroup modulus")?;
+        let modulus = Group::for_curve(id).order();
+        if let Some(rhs) = &self.rhs {
+            if rhs.len() != self.rows.len() {
+                return Err("right-hand side dimension mismatch".into());
+            }
+            for s in rhs {
+                number(s, &modulus)?;
+            }
+        }
+        Ok(modulus)
+    }
+    fn digest(&self) -> Result<String> {
+        Ok(hex::encode(Sha256::digest(serde_json::to_vec(self)?)))
+    }
+    /// Deliberately independent BigUint path, using the original uncombined rows.
+    fn verify(&self, modulus: &BigUint, mode: Mode, vector: &[BigUint]) -> Result<()> {
+        if vector.len() != self.columns || vector.iter().any(|x| x >= modulus) {
+            return Err("linear certificate vector dimension or range mismatch".into());
+        }
+        if mode == Mode::Kernel && vector.iter().all(Zero::is_zero) {
+            return Err("a zero vector is not a kernel certificate".into());
+        }
+        if mode == Mode::Solve && (self.rhs.is_none() || self.rows.len() != self.columns) {
+            return Err("solve requires a square matrix and right-hand side".into());
+        }
+        if mode == Mode::Kernel && self.rhs.is_some() {
+            return Err("kernel mode requires an absent/null right-hand side".into());
+        }
+        for (row, entries) in self.rows.iter().enumerate() {
+            let mut sum = BigUint::zero();
+            for &(column, coefficient) in entries {
+                let term = &vector[column] * coefficient.unsigned_abs() % modulus;
+                sum = if coefficient < 0 {
+                    (sum + modulus - term) % modulus
+                } else {
+                    (sum + term) % modulus
+                };
+            }
+            let expected = match mode {
+                Mode::Kernel => BigUint::zero(),
+                Mode::Solve => number(&self.rhs.as_ref().unwrap()[row], modulus)?,
+            };
+            if sum != expected {
+                return Err(format!("linear residual failed at original row {row}").into());
+            }
+        }
+        Ok(())
+    }
+}
+pub fn run(command: Command) -> Result<()> {
+    match command {
+        Command::Linear {
+            system,
+            out,
+            mode,
+            seconds,
+            attempts,
+            seed,
+        } => {
+            if out.try_exists()? {
+                return Err("certificate already exists; refusing overwrite".into());
+            }
+            let system: System = read(&system)?;
+            let modulus = system.validate()?;
+            if mode == Mode::Solve && (system.rows.len() != system.columns || system.rhs.is_none())
+            {
+                return Err("solve requires a square matrix and right-hand side".into());
+            }
+            if mode == Mode::Kernel && system.rhs.is_some() {
+                return Err("kernel mode requires an absent/null right-hand side".into());
+            }
+            let stop = Arc::new(AtomicBool::new(false));
+            let signal = stop.clone();
+            ctrlc::set_handler(move || signal.store(true, std::sync::atomic::Ordering::Relaxed))?;
+            let start = Instant::now();
+            let mut control = linear::Control::new(start + Duration::from_secs(seconds), stop);
+            let answer = match modulus
+                .bits()
+                .div_ceil(u64::from(crypto_bigint::Word::BITS))
+            {
+                1 => linear::run::<1>(&system, &modulus, mode, attempts, seed, &mut control)?,
+                2 => linear::run::<2>(&system, &modulus, mode, attempts, seed, &mut control)?,
+                3 => linear::run::<3>(&system, &modulus, mode, attempts, seed, &mut control)?,
+                4 => linear::run::<4>(&system, &modulus, mode, attempts, seed, &mut control)?,
+                6 => linear::run::<6>(&system, &modulus, mode, attempts, seed, &mut control)?,
+                _ => {
+                    return Err(
+                        "unsupported subgroup width for native sparse linear algebra".into(),
+                    )
+                }
+            };
+            system.verify(&modulus, mode, &answer.vector)?;
+            let certificate = Certificate {
+                schema: CERTIFICATE.into(),
+                system_sha256: system.digest()?,
+                curve: system.curve.clone(),
+                mode,
+                vector: answer.vector.iter().map(|x| x.to_str_radix(16)).collect(),
+                attempts: answer.attempts,
+                matrix_applications: control.applications,
+                elapsed_ms: start.elapsed().as_millis().try_into()?,
+            };
+            crate::save_new(&out, &certificate)?;
+            println!(
+                "Verified every original equation; saved native linear certificate to {}",
+                out.display()
+            );
+            println!("This is a sieve component certificate, not an ecdlp.live proof.");
+        }
+        Command::VerifyLinear {
+            system,
+            certificate,
+        } => {
+            let system: System = read(&system)?;
+            let modulus = system.validate()?;
+            let certificate: Certificate = read(&certificate)?;
+            if certificate.schema != CERTIFICATE
+                || certificate.system_sha256 != system.digest()?
+                || certificate.curve != system.curve
+            {
+                return Err("linear certificate schema or system identity mismatch".into());
+            }
+            if certificate.vector.len() != system.columns {
+                return Err("linear certificate vector dimension mismatch".into());
+            }
+            let vector: Vec<_> = certificate
+                .vector
+                .iter()
+                .map(|s| number(s, &modulus))
+                .collect::<Result<_>>()?;
+            system.verify(&modulus, certificate.mode, &vector)?;
+            println!(
+                "Valid native linear certificate: all original equations verified independently."
+            );
+        }
+    }
+    Ok(())
+}

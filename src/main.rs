@@ -11,6 +11,7 @@ mod native;
 mod native_model;
 mod pairing;
 mod runtime;
+mod sieve;
 mod walk96;
 mod wide;
 mod wide96;
@@ -52,6 +53,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Experimental native sieve components (not a complete NFS solver)
+    Sieve {
+        #[command(subcommand)]
+        command: sieve::Command,
+    },
     /// Shared GPU jobs, authenticated coordinator and outbound workers
     Cluster {
         #[command(subcommand)]
@@ -870,6 +876,7 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
 
 fn run() -> Result<()> {
     match Cli::parse().command {
+        Command::Sieve { command } => sieve::run(command),
         Command::Daily { command } => daily::run(command),
         Command::Cluster { command } => cluster::run(command),
         Command::BenchNative {

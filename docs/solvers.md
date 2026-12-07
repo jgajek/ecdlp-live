@@ -54,7 +54,7 @@ The reduction preserves the subgroup order, so finite-field rho still has square
 
 A complete solver needs compatible polynomial selection, relation collection and cofactorization, filtering, sparse linear algebra modulo the subgroup order, logarithm reconstruction and individual descent for both G and Q. Each stage must be validated before results become eligible for signing. Extension-field algorithms need additional constructions; [CADO-NFS's own DLP documentation](https://raw.githubusercontent.com/cado-nfs/cado-nfs/master/README.dlp) describes the extra polynomial/descent requirements and its limited integrated Fp2 route.
 
-These stages are not present here. BN254 and BLS12-381 also need suitable extension-field pairing arithmetic and tower-NFS variants. Returning an ordinary rho solver under an NFS name would misrepresent both performance and coverage. The catalog therefore keeps `pairing_nfs: false`.
+The development build now includes a [native sparse linear-algebra component](sieve.md), with independent residual certificates and a scalar Wiedemann baseline. It is not yet integrated with relation generation or logarithm reconstruction. The remaining stages are not present here. BN254 and BLS12-381 also need suitable extension-field pairing arithmetic and tower-NFS variants. Returning an ordinary rho solver under an NFS name would misrepresent both performance and coverage. The catalog therefore keeps `pairing_nfs: false`.
 
 ## CUDA change
 
