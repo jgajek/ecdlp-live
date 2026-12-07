@@ -3,6 +3,7 @@ mod cofactor;
 mod factor_base;
 mod linear;
 mod polynomial;
+mod relations;
 mod schirokauer;
 use crate::{general::Group, Result};
 use clap::{Subcommand, ValueEnum};
@@ -25,6 +26,30 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Sieve primitive linear elements into a resumable verified relation journal
+    CollectRelations {
+        #[arg(long)]
+        directory: PathBuf,
+        /// Required only when creating a new collection
+        #[arg(long)]
+        factor_base: Option<PathBuf>,
+        /// New collection: inclusive a range [-radius, radius]
+        #[arg(long, value_parser=clap::value_parser!(u32).range(1..=1000000))]
+        radius: Option<u32>,
+        /// New collection: inclusive b range [1, b_max]
+        #[arg(long, value_parser=clap::value_parser!(u32).range(1..=1000000))]
+        b_max: Option<u32>,
+        #[arg(long, default_value_t=60, value_parser=clap::value_parser!(u64).range(1..=86400))]
+        seconds: u64,
+        /// Maximum additional accepted rows in this invocation
+        #[arg(long, default_value_t=10000, value_parser=clap::value_parser!(u64).range(1..=1000000))]
+        rows: u64,
+        /// Total journal disk budget; may be raised on resume
+        #[arg(long, default_value_t=1073741824, value_parser=clap::value_parser!(u64).range(4096..=1099511627776))]
+        max_bytes: u64,
+    },
+    /// Stream and mathematically verify every saved relation without altering it
+    VerifyRelations { directory: PathBuf },
     /// Factor a positive 256-bit integer, retaining only proved primes
     Cofactor {
         #[arg(long, required_unless_present = "resume", conflicts_with = "resume")]
@@ -241,6 +266,24 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::CollectRelations {
+            directory,
+            factor_base,
+            radius,
+            b_max,
+            seconds,
+            rows,
+            max_bytes,
+        } => relations::collect(relations::Args {
+            directory,
+            factor_base,
+            radius,
+            b_max,
+            seconds,
+            rows,
+            max_bytes,
+        })?,
+        Command::VerifyRelations { directory } => relations::verify_file(&directory)?,
         Command::Cofactor {
             number,
             resume,

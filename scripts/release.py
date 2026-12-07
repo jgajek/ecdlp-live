@@ -94,6 +94,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "scripts/audit_factor_base.py": (root / "scripts/audit_factor_base.py").read_bytes(),
         "scripts/audit_schirokauer.py": (root / "scripts/audit_schirokauer.py").read_bytes(),
         "scripts/audit_cofactor.py": (root / "scripts/audit_cofactor.py").read_bytes(),
+        "scripts/audit_relations.py": (root / "scripts/audit_relations.py").read_bytes(),
         "scripts/bench_cofactor.py": (root / "scripts/bench_cofactor.py").read_bytes(),
         "fixtures/sieve-cofactor-m127.json": (root / "fixtures/sieve-cofactor-m127.json").read_bytes(),
         "fixtures/sieve-schirokauer-ss128.json": (root / "fixtures/sieve-schirokauer-ss128.json").read_bytes(),

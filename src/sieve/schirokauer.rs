@@ -269,19 +269,58 @@ impl<const L: usize> Context<L> {
             .try_into()
             .map_err(|_| "Schirokauer side count mismatch".into())
     }
+    fn vectors(&self, input: &[BigInt]) -> Result<[Vec<String>; 2]> {
+        let mut output = Vec::with_capacity(2);
+        for side in 0..2 {
+            let vector =
+                self.rings[side].map(input, &self.plan.exponents[side], &self.plan.order)?;
+            output.push(vector.iter().map(|x| x.to_str_radix(16)).collect());
+        }
+        output
+            .try_into()
+            .map_err(|_| "Schirokauer side count mismatch".into())
+    }
 }
 
-fn calculate(polynomial: &Polynomial, input: &[BigInt]) -> Result<[Side; 2]> {
-    let plan = Plan::new(polynomial)?;
-    match (&plan.order * &plan.order)
-        .bits()
-        .div_ceil(u64::from(crypto_bigint::Word::BITS))
-    {
-        1 => Context::<1>::new(plan)?.evaluate(input),
-        2 => Context::<2>::new(plan)?.evaluate(input),
-        4 => Context::<4>::new(plan)?.evaluate(input),
-        _ => Err("unsupported Schirokauer modular width".into()),
+// Reuse Montgomery rings and exponent plans across a relation collection.
+pub(super) struct Evaluator(Width);
+enum Width {
+    One(Box<Context<1>>),
+    Two(Box<Context<2>>),
+    Four(Box<Context<4>>),
+}
+impl Evaluator {
+    pub(super) fn new(polynomial: &Polynomial) -> Result<Self> {
+        let plan = Plan::new(polynomial)?;
+        let width = match (&plan.order * &plan.order)
+            .bits()
+            .div_ceil(u64::from(crypto_bigint::Word::BITS))
+        {
+            1 => Width::One(Box::new(Context::new(plan)?)),
+            2 => Width::Two(Box::new(Context::new(plan)?)),
+            4 => Width::Four(Box::new(Context::new(plan)?)),
+            _ => return Err("unsupported Schirokauer modular width".into()),
+        };
+        Ok(Self(width))
     }
+    fn evaluate(&self, input: &[BigInt]) -> Result<[Side; 2]> {
+        match &self.0 {
+            Width::One(ctx) => ctx.evaluate(input),
+            Width::Two(ctx) => ctx.evaluate(input),
+            Width::Four(ctx) => ctx.evaluate(input),
+        }
+    }
+    pub(super) fn vectors(&self, a: i32, b: u32) -> Result<[Vec<String>; 2]> {
+        let input = [a.into(), b.into()];
+        match &self.0 {
+            Width::One(ctx) => ctx.vectors(&input),
+            Width::Two(ctx) => ctx.vectors(&input),
+            Width::Four(ctx) => ctx.vectors(&input),
+        }
+    }
+}
+fn calculate(polynomial: &Polynomial, input: &[BigInt]) -> Result<[Side; 2]> {
+    Evaluator::new(polynomial)?.evaluate(input)
 }
 impl Certificate {
     fn verify(&self) -> Result<()> {

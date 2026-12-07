@@ -14,6 +14,7 @@ from audit_polynomial import audit as audit_polynomial
 from audit_factor_base import audit as audit_factor_base
 from audit_schirokauer import audit as audit_schirokauer
 from audit_cofactor import audit as audit_cofactor
+from audit_relations import audit as audit_relations, frames as relation_frames
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -22,6 +23,114 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def relation_base(self):
+        polynomial, base = self.root / "polynomial.json", self.root / "base.json"
+        self.call("sieve", "select-fp2", "--curve", "ss-36", "--out", polynomial)
+        self.call("sieve", "build-factor-base", "--polynomial", polynomial, "--bound", "10000", "--out", base)
+        return base
+
+    def collect(self, directory, *extra, ok=True):
+        result = self.call("sieve", "collect-relations", "--directory", directory, *extra, ok=ok)
+        return json.loads(result.stdout) if ok else result
+
+    def test_relation_collection_resumes_portably_and_is_independently_audited(self):
+        base = self.relation_base()
+        directory = self.root / "relations"
+        first = self.collect(directory, "--factor-base", base, "--radius", "32", "--b-max", "32", "--rows", "1")
+        self.assertEqual(first["rows"], 1)
+        self.assertEqual(first["stop_reason"], "row_budget")
+        self.assertFalse(first["complete_nfs_logarithm_system"])
+        self.assertEqual(audit_relations(directory)["rows"], 1)
+        self.collect(directory, "--radius", "33", ok=False)
+        # Neither the polynomial nor original factor-base file is needed on resume.
+        base.unlink()
+        (self.root / "polynomial.json").unlink()
+        relocated = self.root / "relocated relations"
+        directory.rename(relocated)
+        job = relocated / "manifest.json"
+        job.write_text(json.dumps(json.loads(job.read_text(encoding="utf-8")), sort_keys=True), encoding="utf-8")
+        second = self.collect(relocated, "--rows", "2")
+        self.assertEqual(second["rows"], 3)
+        self.assertGreater(second["next_index"], first["next_index"])
+        final = self.collect(relocated)
+        self.assertTrue(final["grid_finished"])
+        self.assertEqual(final["rows"], 20)
+        self.assertEqual(audit_relations(relocated)["rows"], 20)
+        self.call("sieve", "verify-relations", relocated)
+        original = (relocated / "relations.bin").read_bytes()
+        self.collect(relocated)
+        self.assertEqual((relocated / "relations.bin").read_bytes(), original)
+
+    def test_relation_collection_has_real_wide_curve_rows_and_independent_maps(self):
+        for curve, expected in (("ss-52", 300), ("ss-128", 2)):
+            polynomial, base = self.root / f"{curve}.json", self.root / f"{curve}-base.json"
+            self.call("sieve", "select-fp2", "--curve", curve, "--out", polynomial)
+            self.call("sieve", "build-factor-base", "--polynomial", polynomial, "--bound", "100000", "--out", base)
+            directory = self.root / f"{curve}-relations"
+            status = self.collect(directory, "--factor-base", base, "--radius", "128", "--b-max", "128")
+            self.assertTrue(status["grid_finished"])
+            self.assertEqual(status["rows"], expected)
+            self.assertEqual(audit_relations(directory)["rows"], expected)
+            self.call("sieve", "verify-relations", directory)
+
+    def test_relation_journal_recovers_torn_tail_but_rejects_complete_corruption(self):
+        base = self.relation_base()
+        directory = self.root / "relations"
+        self.collect(directory, "--factor-base", base, "--radius", "32", "--b-max", "32", "--rows", "1")
+        path = directory / "relations.bin"
+        original = path.read_bytes()
+        path.write_bytes(original + b"\x00\x01\x00\x00torn")
+        self.call("sieve", "verify-relations", directory, ok=False)
+        with self.assertRaises(ValueError):
+            audit_relations(directory)
+        self.collect(directory, "--rows", "1")
+        recovered = path.read_bytes()
+        self.assertTrue(recovered.startswith(original))
+        self.assertEqual(audit_relations(directory)["rows"], 2)
+        path.write_bytes(recovered[:-1] + bytes([recovered[-1] ^ 1]))
+        self.collect(directory, ok=False)
+        self.assertEqual(path.read_bytes(), recovered[:-1] + bytes([recovered[-1] ^ 1]))
+        with self.assertRaises(ValueError):
+            audit_relations(directory)
+
+    def test_relation_math_rejects_rechecksummed_forgery_and_disk_budget_resumes(self):
+        base = self.relation_base()
+        directory = self.root / "relations"
+        self.collect(directory, "--factor-base", base, "--radius", "32", "--b-max", "32", "--rows", "1")
+        path = directory / "relations.bin"
+        original = path.read_bytes()
+        frame = next(relation_frames(directory))
+        for field, bad in [("quadratic_denominator_exponent", 0), ("forms", ["7", "11"]),
+                           ("quartic_two_exponent", 8), ("full_maps", [["0"]*4, ["0"]*2])]:
+            changed = json.loads(json.dumps(frame))
+            changed["rows"][0][field] = bad
+            payload = json.dumps(changed, separators=(",", ":")).encode()
+            size = len(payload).to_bytes(4, "little")
+            path.write_bytes(original[:40]+size+payload+hashlib.sha256(original[8:40]+size+payload).digest())
+            self.call("sieve", "verify-relations", directory, ok=False)
+            with self.assertRaises(ValueError):
+                audit_relations(directory)
+        path.write_bytes(original)
+        self.collect(directory, "--max-bytes", "4096", ok=False)
+        self.call("sieve", "verify-relations", directory)
+        audit_relations(directory)
+        final = self.collect(directory)
+        self.assertEqual(final["rows"], 20)
+        self.assertTrue(final["grid_finished"])
+
+    def test_relation_time_budget_preserves_a_verified_unfinished_cursor(self):
+        base = self.relation_base()
+        directory = self.root / "bounded relations"
+        start = time.monotonic()
+        status = self.collect(directory, "--factor-base", base, "--radius", "1000000", "--b-max", "1000000",
+                              "--rows", "1000000", "--seconds", "1")
+        self.assertLess(time.monotonic()-start, 10)
+        self.assertFalse(status["grid_finished"])
+        self.assertGreater(status["next_index"], 0)
+        self.assertEqual(status["stop_reason"], "time_budget")
+        self.assertEqual(audit_relations(directory)["next_index"], status["next_index"])
+        self.call("sieve", "verify-relations", directory)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="ecdlp sieve '")
         self.addCleanup(self.temp.cleanup)

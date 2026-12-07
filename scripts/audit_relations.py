@@ -1,0 +1,152 @@
+"""Stream an independent exact-integer audit of native smooth ideal relations.
+
+Run only while the collector is stopped. Does not alter or repair the journal.
+This verifies saved rows, not a complete NFS system or exhaustive grid coverage.
+"""
+import hashlib
+import json
+import math
+from pathlib import Path
+import sys
+from audit_factor_base import audit as audit_factor_base
+from audit_polynomial import FIELDS, decimal, require, resultant
+from audit_schirokauer import full_map
+
+
+def ordered(record, fields):
+    require(isinstance(record, dict) and set(record) == set(fields), "unknown or missing fields")
+    return {key: record[key] for key in fields}
+
+
+def canonical_manifest(job):
+    job = ordered(job, ("schema", "method", "factor_base", "radius", "b_max", "quadratic_denominator"))
+    base = ordered(job["factor_base"], ("schema", "coverage", "polynomial_sha256", "polynomial", "bound", "sides"))
+    base["polynomial"] = ordered(base["polynomial"], FIELDS)
+    base["sides"] = [dict(ordinary=[ordered(e, ("prime", "roots")) for e in side["ordinary"]],
+                          exceptional=[ordered(e, ("prime", "divides_leading_coefficient", "divides_discriminant"))
+                                       for e in side["exceptional"]]) for side in base["sides"]]
+    job["factor_base"] = base
+    job["quadratic_denominator"] = ordered(job["quadratic_denominator"], ("norm", "theta_polynomial", "theta_shift"))
+    return json.dumps(job, separators=(",", ":")).encode()
+
+
+def uint(n, low, high):
+    require(type(n) is int and low <= n <= high, "integer outside its range")
+    return n
+
+
+def prepare(job):
+    raw = canonical_manifest(job)
+    require(job["schema"] == "ecdlp-participant/sieve-relations/v1" and
+            job["method"] == "primitive-ordinary-smooth-phi8-quadratic/v1", "unsupported collection")
+    radius = uint(job["radius"], 1, 1000000)
+    b_max = uint(job["b_max"], 1, 1000000)
+    base = job["factor_base"]
+    audit_factor_base(base)
+    poly = base["polynomial"]
+    f, g = [list(map(decimal, poly[key])) for key in ("f", "g")]
+    require(f == [1, 0, 0, 0, 1] and len(g) == 3, "unsupported polynomial family")
+    v, u = g[2], g[1]
+    require(0 < v < 2**64 and abs(u) < 2**64 and g[0] in (-v, v), "unsupported coefficient range")
+    d = u*u-4*g[0]*v
+    require(abs(d) < 2**128 and math.gcd(u, v) == math.gcd(v, d) == 1, "unproved denominator ideal")
+    require(job["quadratic_denominator"] == dict(norm=str(v), theta_polynomial=[str(g[0]*v), str(u), "1"],
+                                                theta_shift=str(u)), "incorrect denominator ideal")
+    order = int(poly["subgroup_order"], 16)
+    require(base["bound"] < order, "factor-base primes must be below ell")
+    require(v % order and d % order, "ramified or nonintegral ell-adic input")
+    ideals = [{(e["prime"], r) for e in side["ordinary"] for r in e["roots"]} for side in base["sides"]]
+    degrees = [1 if order % 8 == 1 else 2, 1 if pow(d % order, (order-1)//2, order) == 1 else 2]
+    return raw, radius, b_max, [f, g], order, ideals, degrees
+
+
+def audit_row(row, context):
+    _, radius, b_max, fields, order, ideals, degrees = context
+    ordered(row, ("index", "a", "b", "forms", "powers", "quartic_two_exponent",
+                  "quadratic_denominator_exponent", "full_maps"))
+    a = uint(row["a"], -radius, radius)
+    b = uint(row["b"], 1, b_max)
+    index = uint(row["index"], 0, (2*radius+1)*b_max-1)
+    require(index == (b-1)*(2*radius+1)+a+radius, "incorrect relation position")
+    v, u = fields[1][2], fields[1][1]
+    d = u*u-4*fields[1][0]*v
+    require(math.gcd(a, b) == math.gcd(b, v) == 1, "pair is not primitive or b meets denominator")
+    forms = [resultant(poly, [a, b]) for poly in fields]
+    require(row["forms"] == list(map(str, forms)) and all(forms), "wrong integer resultants")
+    require(math.gcd(forms[1], v*d) == 1, "unhandled quadratic exceptional prime")
+    two = int(a % 2 and b % 2)
+    require(type(row["quartic_two_exponent"]) is int and row["quartic_two_exponent"] == two,
+            "wrong ramified-two valuation")
+    require(type(row["quadratic_denominator_exponent"]) is int and row["quadratic_denominator_exponent"] == -1,
+            "missing nonmonic denominator")
+    require(isinstance(row["powers"], list) and len(row["powers"]) == 2, "wrong side dimensions")
+    for side, powers in enumerate(row["powers"]):
+        require(isinstance(powers, list) and len(powers) <= 128, "too many factors")
+        previous, product = 0, (2**two if side == 0 else 1)
+        for power in powers:
+            ordered(power, ("prime", "root", "exponent"))
+            q = uint(power["prime"], 2, 1000000)
+            root = uint(power["root"], 0, q-1)
+            exponent = uint(power["exponent"], 1, 128)
+            require(q > previous and (q, root) in ideals[side] and (a+b*root) % q == 0,
+                    "unproved, duplicated or incorrect ideal")
+            product *= q**exponent
+            require(product.bit_length() <= 128, "factor product exceeds norm bound")
+            previous = q
+        require(product == abs(forms[side]), "incomplete norm factorization")
+    expected = [[format(x, "x") for x in full_map([a, b], poly, order, order**degree-1)]
+                for poly, degree in zip(fields, degrees)]
+    require(row["full_maps"] == expected, "incorrect Schirokauer vectors")
+    return index
+
+
+def frames(directory, context=None):
+    """Yield verified frames without keeping earlier rows in memory."""
+    directory = Path(directory)
+    if context is None:
+        with (directory / "manifest.json").open("rb") as stream:
+            raw = stream.read(64*1024*1024+1)
+        require(len(raw) <= 64*1024*1024, "manifest exceeds 64 MiB")
+        context = prepare(json.loads(raw))
+    identity = hashlib.sha256(context[0]).digest()
+    cursor = 0
+    total = (2*context[1]+1)*context[2]
+    with (directory / "relations.bin").open("rb") as stream:
+        require(stream.read(40) == b"ECDREL01"+identity, "wrong or truncated journal identity")
+        while True:
+            size = stream.read(4)
+            if not size:
+                return
+            require(len(size) == 4, "torn final frame length")
+            length = int.from_bytes(size, "little")
+            require(0 < length <= 8*1024*1024, "frame exceeds limit")
+            payload, digest = stream.read(length), stream.read(32)
+            require(len(payload) == length and len(digest) == 32, "torn final frame")
+            require(hashlib.sha256(identity+size+payload).digest() == digest, "bad frame checksum")
+            frame = json.loads(payload)
+            ordered(frame, ("from", "to", "rows"))
+            require(type(frame["from"]) is int and frame["from"] == cursor, "discontinuous cursor")
+            uint(frame["to"], cursor+1, total)
+            require(isinstance(frame["rows"], list) and len(frame["rows"]) <= 128, "frame has too many rows")
+            previous = cursor-1
+            for row in frame["rows"]:
+                index = audit_row(row, context)
+                require(previous < index < frame["to"], "misplaced or repeated row")
+                previous = index
+            cursor = frame["to"]
+            yield frame
+
+
+def audit(directory):
+    rows = cursor = 0
+    for frame in frames(directory):
+        rows += len(frame["rows"])
+        cursor = frame["to"]
+    return dict(valid=True, rows=rows, next_index=cursor, complete_nfs_logarithm_system=False)
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(audit(Path(sys.argv[1])), indent=2))
+    except (ValueError, TypeError, OSError, IndexError, KeyError) as error:
+        sys.exit(f"Invalid relations: {error}")

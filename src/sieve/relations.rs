@@ -1,0 +1,458 @@
+//! Primitive linear-element relations, including the nonmonic denominator.
+//! Ordinary smooth rows are a subset, not a complete NFS logarithm system.
+mod journal;
+use super::{factor_base::FactorBase, polynomial, schirokauer::Evaluator};
+use crate::{runtime, Result};
+use ecdlp_core::curves::CurveId;
+use num_bigint::BigInt;
+use num_traits::{One, ToPrimitive, Zero};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    time::{Duration, Instant},
+};
+
+const SCHEMA: &str = "ecdlp-participant/sieve-relations/v1";
+const METHOD: &str = "primitive-ordinary-smooth-phi8-quadratic/v1";
+const BLOCK: usize = 4096;
+const FRAME_ROWS: usize = 128;
+
+pub(super) struct Args {
+    pub directory: PathBuf,
+    pub factor_base: Option<PathBuf>,
+    pub radius: Option<u32>,
+    pub b_max: Option<u32>,
+    pub seconds: u64,
+    pub rows: u64,
+    pub max_bytes: u64,
+}
+
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Denominator {
+    // theta = v*alpha; J=(v, theta+u), Norm(J)=v.
+    norm: String,
+    theta_polynomial: [String; 3],
+    theta_shift: String,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest {
+    schema: String,
+    method: String,
+    factor_base: FactorBase,
+    radius: u32,
+    b_max: u32,
+    quadratic_denominator: Denominator,
+}
+impl Manifest {
+    fn width(&self) -> u64 {
+        2 * u64::from(self.radius) + 1
+    }
+    fn total(&self) -> u64 {
+        self.width() * u64::from(self.b_max)
+    }
+    fn pair(&self, index: u64) -> (i32, u32) {
+        (
+            (index % self.width()) as i32 - self.radius as i32,
+            (index / self.width() + 1) as u32,
+        )
+    }
+    fn digest(&self) -> Result<[u8; 32]> {
+        Ok(Sha256::digest(serde_json::to_vec(self)?).into())
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Power {
+    prime: u32,
+    root: u32,
+    exponent: u32,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Row {
+    index: u64,
+    a: i32,
+    b: u32,
+    forms: [String; 2],
+    powers: [Vec<Power>; 2],
+    // pi=1-zeta_8, Norm(pi)=2, (2)=(pi)^4. Never an ordinary root.
+    quartic_two_exponent: u32,
+    quadratic_denominator_exponent: i32,
+    full_maps: [Vec<String>; 2],
+}
+
+fn gcd(mut a: u128, mut b: u128) -> u128 {
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+fn denominator(g: &[BigInt]) -> Denominator {
+    Denominator {
+        norm: g[2].to_string(),
+        theta_polynomial: [(&g[0] * &g[2]).to_string(), g[1].to_string(), "1".into()],
+        theta_shift: g[1].to_string(),
+    }
+}
+struct Context {
+    fields: [Vec<BigInt>; 2],
+    u: i128,
+    v: i128,
+    c: i128,
+    discriminant: u128,
+    entries: [Vec<(u32, u32)>; 2],
+    ideals: [BTreeSet<(u32, u32)>; 2],
+    maps: Evaluator,
+}
+impl Context {
+    fn new(job: &Manifest) -> Result<Self> {
+        if job.schema != SCHEMA
+            || job.method != METHOD
+            || !(1..=1_000_000).contains(&job.radius)
+            || !(1..=1_000_000).contains(&job.b_max)
+        {
+            return Err("invalid relation schema, method or grid bounds".into());
+        }
+        job.factor_base.verify()?;
+        let fields = job.factor_base.polynomial().polynomials()?;
+        if fields[0] != [1.into(), 0.into(), 0.into(), 0.into(), 1.into()] || fields[1].len() != 3 {
+            return Err("relation collector requires Phi8 and a quadratic".into());
+        }
+        let g = &fields[1];
+        let u = g[1]
+            .to_i128()
+            .filter(|x| x.unsigned_abs() <= u128::from(u64::MAX))
+            .ok_or("quadratic coefficient magnitude exceeds 64 bits")?;
+        let v = g[2]
+            .to_u64()
+            .filter(|&x| x != 0)
+            .ok_or("invalid quadratic leading coefficient")? as i128;
+        let c = if g[0] == g[2] {
+            1
+        } else if g[0] == -&g[2] {
+            -1
+        } else {
+            return Err("unsupported quadratic constant".into());
+        };
+        let disc = &g[1] * &g[1] - BigInt::from(4) * &g[0] * &g[2];
+        let d = disc
+            .magnitude()
+            .to_u128()
+            .ok_or("quadratic discriminant exceeds 128 bits")?;
+        if gcd(u.unsigned_abs(), v as u128) != 1
+            || gcd(v as u128, d) != 1
+            || job.quadratic_denominator != denominator(g)
+        {
+            return Err("unproved quadratic denominator ideal".into());
+        }
+        // Bound all hot i128 operations: |u|,v<2^64, |a|,b<=10^6.
+        let order = crate::general::Group::for_curve(
+            CurveId::from_str(job.factor_base.polynomial().curve())
+                .ok_or("unknown relation curve")?,
+        )
+        .order();
+        if order <= job.factor_base.bound().into() {
+            return Err("factor-base primes must be below the subgroup order".into());
+        }
+        let entries = [job.factor_base.entries(0), job.factor_base.entries(1)];
+        let ideals = entries
+            .each_ref()
+            .map(|side| side.iter().copied().collect());
+        let maps = Evaluator::new(job.factor_base.polynomial())?;
+        Ok(Self {
+            fields,
+            u,
+            v,
+            c,
+            discriminant: d,
+            entries,
+            ideals,
+            maps,
+        })
+    }
+    fn admissible(&self, a: i32, b: u32) -> bool {
+        gcd(u128::from(a.unsigned_abs()), u128::from(b)) == 1
+            && gcd(u128::from(b), self.v as u128) == 1
+    }
+    fn forms(&self, a: i32, b: u32) -> [i128; 2] {
+        let (a, b) = (i128::from(a), i128::from(b));
+        [
+            a.pow(4) + b.pow(4),
+            self.v * a * a - self.u * a * b + self.c * self.v * b * b,
+        ]
+    }
+    fn ordinary_norm(&self, n: u128) -> bool {
+        gcd(n, self.v as u128) == 1 && gcd(n, self.discriminant) == 1
+    }
+    fn verify(&self, job: &Manifest, row: &Row) -> Result<()> {
+        if row.index >= job.total()
+            || job.pair(row.index) != (row.a, row.b)
+            || !self.admissible(row.a, row.b)
+            || row.quadratic_denominator_exponent != -1
+        {
+            return Err(
+                "invalid relation grid position, primitive pair or denominator exponent".into(),
+            );
+        }
+        let input = [BigInt::from(row.a), BigInt::from(row.b)];
+        let mut forms = Vec::new();
+        for field in &self.fields {
+            forms.push(polynomial::resultant(field, &input)?);
+        }
+        if row.forms != [forms[0].to_string(), forms[1].to_string()]
+            || forms.iter().any(Zero::is_zero)
+            || !self.ordinary_norm(
+                forms[1]
+                    .magnitude()
+                    .to_u128()
+                    .ok_or("relation norm overflow")?,
+            )
+        {
+            return Err("relation resultant or exceptional-prime exclusion mismatch".into());
+        }
+        let two = u32::from(row.a & 1 != 0 && row.b & 1 != 0);
+        if row.quartic_two_exponent != two {
+            return Err("incorrect ramified-two valuation".into());
+        }
+        for (side, norm) in forms.iter().enumerate() {
+            let mut product = if side == 0 {
+                BigInt::from(1u32 << two)
+            } else {
+                BigInt::one()
+            };
+            let mut previous = 0;
+            if row.powers[side].len() > 128 {
+                return Err("too many factors in relation".into());
+            }
+            for power in &row.powers[side] {
+                if power.prime <= previous
+                    || !(1..=128).contains(&power.exponent)
+                    || !self.ideals[side].contains(&(power.prime, power.root))
+                    || (i64::from(row.a) + i64::from(row.b) * i64::from(power.root))
+                        .rem_euclid(i64::from(power.prime))
+                        != 0
+                {
+                    return Err("invalid ordinary ideal, root, order or exponent".into());
+                }
+                previous = power.prime;
+                product *= BigInt::from(power.prime).pow(power.exponent);
+                if product.bits() > 128 {
+                    return Err("relation factor product exceeds norm bound".into());
+                }
+            }
+            if product.magnitude() != norm.magnitude() {
+                return Err("incomplete relation factorization".into());
+            }
+        }
+        if row.full_maps != self.maps.vectors(row.a, row.b)? {
+            return Err("relation Schirokauer vector mismatch".into());
+        }
+        Ok(())
+    }
+}
+
+struct Hit {
+    next: u32,
+    power: Power,
+}
+struct Sieve {
+    remaining: Vec<u128>,
+    heads: Vec<u32>,
+    hits: Vec<Hit>,
+}
+impl Sieve {
+    fn new(remaining: Vec<u128>) -> Self {
+        Self {
+            heads: vec![u32::MAX; remaining.len()],
+            remaining,
+            hits: Vec::new(),
+        }
+    }
+    fn divide(&mut self, lo: i32, b: u32, entries: &[(u32, u32)]) {
+        for &(prime, root) in entries {
+            if b.is_multiple_of(prime) {
+                continue;
+            }
+            let q = i64::from(prime);
+            let residue = (-(i64::from(b) * i64::from(root))).rem_euclid(q);
+            let first = (residue - i64::from(lo).rem_euclid(q)).rem_euclid(q) as usize;
+            for cell in (first..self.remaining.len()).step_by(prime as usize) {
+                let n = &mut self.remaining[cell];
+                if *n == 0 || !(*n).is_multiple_of(u128::from(prime)) {
+                    continue;
+                }
+                let mut exponent = 0;
+                while (*n).is_multiple_of(u128::from(prime)) {
+                    *n /= u128::from(prime);
+                    exponent += 1;
+                }
+                let next = self.heads[cell];
+                self.heads[cell] = self.hits.len() as u32;
+                self.hits.push(Hit {
+                    next,
+                    power: Power {
+                        prime,
+                        root,
+                        exponent,
+                    },
+                });
+            }
+        }
+    }
+    fn powers(&self, cell: usize) -> Vec<Power> {
+        let mut out = Vec::new();
+        let mut hit = self.heads[cell];
+        while hit != u32::MAX {
+            let h = &self.hits[hit as usize];
+            out.push(h.power.clone());
+            hit = h.next;
+        }
+        out.sort_unstable_by_key(|p| p.prime);
+        out
+    }
+}
+fn block(ctx: &Context, lo: i32, b: u32, len: usize) -> [Sieve; 2] {
+    let mut values: [Vec<u128>; 2] = std::array::from_fn(|_| Vec::with_capacity(len));
+    let denominator_unit = gcd(u128::from(b), ctx.v as u128) == 1;
+    for offset in 0..len {
+        let a = lo + offset as i32;
+        let forms = ctx.forms(a, b);
+        // Exceptional quadratic primes are absent from this side's sieve, so
+        // any such divisor survives in the remainder. Check again on acceptance.
+        let active = denominator_unit && gcd(u128::from(a.unsigned_abs()), u128::from(b)) == 1;
+        values[0].push(if active {
+            forms[0] as u128 >> u32::from(a & 1 != 0 && b & 1 != 0)
+        } else {
+            0
+        });
+        values[1].push(if active { forms[1].unsigned_abs() } else { 0 });
+    }
+    let mut sieves = values.map(Sieve::new);
+    for (side, sieve) in sieves.iter_mut().enumerate() {
+        sieve.divide(lo, b, &ctx.entries[side]);
+    }
+    sieves
+}
+fn load(directory: &Path) -> Result<Manifest> {
+    super::read(&directory.join("manifest.json"))
+}
+fn status(job: &Manifest, state: &journal::State, reason: &str) -> serde_json::Value {
+    serde_json::json!({"curve":job.factor_base.polynomial().curve(),"rows":state.rows,"next_index":state.cursor,"grid_points":job.total(),"grid_finished":state.cursor==job.total(),"journal_bytes":state.bytes,"stop_reason":reason,"complete_nfs_logarithm_system":false})
+}
+pub(super) fn collect(args: Args) -> Result<()> {
+    fs::create_dir_all(&args.directory)?;
+    let _lock = runtime::JobLock::acquire(&args.directory.join("collection.lock"))?;
+    let manifest_path = args.directory.join("manifest.json");
+    let job = if manifest_path.try_exists()? {
+        if args.factor_base.is_some() || args.radius.is_some() || args.b_max.is_some() {
+            return Err("resume uses the saved factor base and grid; omit creation options".into());
+        }
+        load(&args.directory)?
+    } else {
+        if args.directory.join("relations.bin").try_exists()? {
+            return Err("journal exists without a manifest; refusing replacement".into());
+        }
+        let factor_base = FactorBase::load(
+            args.factor_base
+                .as_deref()
+                .ok_or("new collection requires --factor-base")?,
+        )?;
+        let fields = factor_base.polynomial().polynomials()?;
+        let job = Manifest {
+            schema: SCHEMA.into(),
+            method: METHOD.into(),
+            radius: args.radius.unwrap_or(1024),
+            b_max: args.b_max.unwrap_or(1024),
+            quadratic_denominator: denominator(&fields[1]),
+            factor_base,
+        };
+        Context::new(&job)?;
+        crate::save_new(&manifest_path, &job)?;
+        job
+    };
+    let ctx = Context::new(&job)?;
+    let mut log = journal::Log::open(&args.directory.join("relations.bin"), &job, &ctx, true)?;
+    if log.state.bytes > args.max_bytes {
+        return Err(
+            "existing relation journal exceeds --max-bytes; raise the budget to resume".into(),
+        );
+    }
+    let initial = log.state.rows;
+    let stop = Arc::new(AtomicBool::new(false));
+    let signal = stop.clone();
+    ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;
+    let start = Instant::now();
+    let mut checkpoint = Instant::now();
+    let mut cursor = log.state.cursor;
+    let mut pending = Vec::new();
+    let mut reason = "grid_finished";
+    'outer: while cursor < job.total() {
+        let (lo, b) = job.pair(cursor);
+        let len = BLOCK.min((job.radius as i64 - i64::from(lo) + 1) as usize);
+        let sieves = block(&ctx, lo, b, len);
+        for cell in 0..len {
+            if stop.load(Ordering::Relaxed) {
+                reason = "interrupted";
+                break 'outer;
+            }
+            if start.elapsed() >= Duration::from_secs(args.seconds) {
+                reason = "time_budget";
+                break 'outer;
+            }
+            if sieves.iter().all(|s| s.remaining[cell] == 1) {
+                let a = lo + cell as i32;
+                let row = Row {
+                    index: cursor,
+                    a,
+                    b,
+                    forms: ctx.forms(a, b).map(|n| n.to_string()),
+                    powers: sieves.each_ref().map(|s| s.powers(cell)),
+                    quartic_two_exponent: u32::from(a & 1 != 0 && b & 1 != 0),
+                    quadratic_denominator_exponent: -1,
+                    full_maps: ctx.maps.vectors(a, b)?,
+                };
+                // An independent resultant/product check is required before durable publication.
+                ctx.verify(&job, &row)?;
+                pending.push(row);
+            }
+            cursor += 1;
+            let limit = log.state.rows - initial + pending.len() as u64 >= args.rows;
+            if pending.len() == FRAME_ROWS || limit {
+                log.append(cursor, &pending, args.max_bytes)?;
+                pending.clear();
+                checkpoint = Instant::now();
+            }
+            if limit {
+                reason = "row_budget";
+                break 'outer;
+            }
+        }
+        if checkpoint.elapsed() >= Duration::from_secs(5) {
+            log.append(cursor, &pending, args.max_bytes)?;
+            pending.clear();
+            checkpoint = Instant::now();
+        }
+    }
+    log.append(cursor, &pending, args.max_bytes)?;
+    println!("{}", status(&job, &log.state, reason));
+    Ok(())
+}
+pub(super) fn verify_file(directory: &Path) -> Result<()> {
+    let _lock = runtime::JobLock::acquire(&directory.join("collection.lock"))?;
+    let job = load(directory)?;
+    let ctx = Context::new(&job)?;
+    let log = journal::Log::open(&directory.join("relations.bin"), &job, &ctx, false)?;
+    println!("{}", status(&job, &log.state, "verified"));
+    Ok(())
+}
+#[cfg(test)]
+mod tests;

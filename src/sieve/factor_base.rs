@@ -32,7 +32,7 @@ struct Side {
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct FactorBase {
+pub(super) struct FactorBase {
     schema: String,
     coverage: String,
     polynomial_sha256: String,
@@ -214,7 +214,25 @@ fn expected_count(side: usize, poly: &[BigInt], disc: &BigInt, prime: u32) -> us
 }
 
 impl FactorBase {
-    fn construct(polynomial: Polynomial, bound: u32) -> Result<Self> {
+    pub(super) fn load(path: &Path) -> Result<Self> {
+        let base: Self = super::read(path)?;
+        base.verify()?;
+        Ok(base)
+    }
+    pub(super) fn polynomial(&self) -> &Polynomial {
+        &self.polynomial
+    }
+    pub(super) fn bound(&self) -> u32 {
+        self.bound
+    }
+    pub(super) fn entries(&self, side: usize) -> Vec<(u32, u32)> {
+        self.sides[side]
+            .ordinary
+            .iter()
+            .flat_map(|entry| entry.roots.iter().map(move |&root| (entry.prime, root)))
+            .collect()
+    }
+    pub(super) fn construct(polynomial: Polynomial, bound: u32) -> Result<Self> {
         let fields = polynomial.polynomials()?;
         let primes = primes(bound)?;
         let mut sides: [Side; 2] = std::array::from_fn(|_| Side {
@@ -244,7 +262,7 @@ impl FactorBase {
             sides,
         })
     }
-    fn verify(&self) -> Result<()> {
+    pub(super) fn verify(&self) -> Result<()> {
         if self.schema != SCHEMA || self.coverage != COVERAGE {
             return Err("factor-base schema, coverage or polynomial identity mismatch".into());
         }
