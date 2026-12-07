@@ -25,6 +25,30 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_conjugate_gradients_solve_tall_systems_and_single_attempt_keeps_wiedemann(self):
+        n = 32
+        known = [ORDER-i-2 for i in range(n)]
+        values = [[0 if i < n and j > i else ORDER-i-j-1
+                   for j in range(n)] for i in range(n+8)]
+        system = dict(schema="ecdlp-participant/sieve-linear-system/v2", curve="ss-128", columns=n,
+                      rows=[[[j, format(c, "x")] for j, c in enumerate(row)] for row in values],
+                      rhs=[format(sum(a*b for a, b in zip(row, known)) % ORDER, "x") for row in values])
+        self.system.write_text(json.dumps(system), encoding="utf-8")
+        result = self.linear()
+        self.assertIn("conjugate gradients verified", result.stderr)
+        self.assertEqual(self.independent(system), known)
+        self.call("sieve", "verify-linear", "--system", self.system, "--certificate", self.certificate)
+        self.certificate = self.root / "single-attempt.json"
+        result = self.linear("solve", "--attempts", "1")
+        self.assertNotIn("conjugate gradients", result.stderr)
+        self.assertEqual(self.independent(system), known)
+        # A normal-equation candidate cannot certify a contradictory extra row.
+        system["rhs"][-1] = format((int(system["rhs"][-1], 16)+1) % ORDER, "x")
+        self.system.write_text(json.dumps(system), encoding="utf-8")
+        self.certificate = self.root / "inconsistent-cg.json"
+        self.linear(ok=False)
+        self.assertFalse(self.certificate.exists())
+
     def unit_certificate(self, work="1000000", curve="ss-36", name="units.json"):
         polynomial, out = self.root / f"{name}-polynomial.json", self.root / name
         self.call("sieve", "select-fp2", "--curve", curve, "--out", polynomial)

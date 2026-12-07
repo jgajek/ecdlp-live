@@ -1,5 +1,6 @@
-//! Scalar Wiedemann with Berlekamp–Massey and O(rows+columns+nonzeros) storage.
+//! Exact conjugate gradients and scalar Wiedemann with linear sparse storage.
 //! Every randomized answer is checked; an exhausted search proves nothing about rank.
+mod conjugate;
 mod filter;
 use super::{Mode, System};
 use crate::{fixed::Field, Result};
@@ -365,6 +366,40 @@ fn execute<const L: usize>(
     })
 }
 fn solve_core<const L: usize>(
+    matrix: &Matrix<L>,
+    rhs: Option<Vec<Uint<L>>>,
+    modulus: &BigUint,
+    mode: Mode,
+    attempts: u32,
+    seed: u64,
+    control: &mut Control,
+) -> Result<Answer> {
+    // Reserve the rest of the attempt budget for the established Wiedemann
+    // route. A finite-field CG breakdown is not an inconsistency/rank proof.
+    if mode == Mode::Solve && attempts > 1 {
+        let right = rhs
+            .as_deref()
+            .ok_or("affine solve requires a right-hand side")?;
+        if let Some(answer) = conjugate::solve(matrix, right, modulus, seed, control)? {
+            eprintln!("Sparse search: conjugate gradients verified the original affine system");
+            return Ok(answer);
+        }
+        eprintln!("Sparse search: conjugate gradients did not certify a result; using Wiedemann");
+        let mut answer = wiedemann_core(
+            matrix,
+            rhs,
+            modulus,
+            mode,
+            attempts - 1,
+            seed ^ 0x7769_6564_656d_616e,
+            control,
+        )?;
+        answer.attempts += 1;
+        return Ok(answer);
+    }
+    wiedemann_core(matrix, rhs, modulus, mode, attempts, seed, control)
+}
+fn wiedemann_core<const L: usize>(
     matrix: &Matrix<L>,
     rhs: Option<Vec<Uint<L>>>,
     modulus: &BigUint,
