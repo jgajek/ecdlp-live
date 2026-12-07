@@ -2,7 +2,7 @@
 
 Use your computer to solve the public mathematics challenges at [ecdlp.live](https://ecdlp.live/how-it-works), check your answers, and submit proof of your work to its leaderboard.
 
-This program runs on your computer. It can use your CPU, and an optional development build can use an NVIDIA GPU. You do not need to understand elliptic-curve mathematics to take part.
+This program runs on your computer. It can use your CPU, and an optional CUDA build can use an NVIDIA GPU. You do not need to understand elliptic-curve mathematics to take part.
 
 This walkthrough explains the ideas and takes you through your first submission. The [technical guide](docs/technical.md) contains the algorithms, tuning options, checkpoint formats, test results, and release instructions.
 
@@ -45,13 +45,13 @@ There are three separate commands:
 
 Running `solve` does **not** submit anything. You choose when to publish your proof and handle by running `submit`.
 
-The development build also has an optional [daily runner](docs/daily.md): save your handle and resource preferences once, then let it attempt puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run.
+The optional [daily runner](docs/daily.md) remembers your handle and resource preferences, then attempts puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run.
 
 ## 1. Get the program
 
 The easiest route is a ready-made download from [GitHub Releases](https://github.com/jgajek/ecdlp-live/releases). Choose the archive for your operating system and processor, extract it, and open a terminal in the extracted folder. Windows downloads use `.zip`; Linux and macOS downloads use `.tar.gz`.
 
-New builds name the executable **`ecdlp`** (`ecdlp.exe` on Windows). Releases through v0.4.0 use `ecdlp-participant`; rename that extracted file to `ecdlp` (keeping `.exe` on Windows) to follow these examples.
+Starting with v0.5.0, the executable is **`ecdlp`** (`ecdlp.exe` on Windows). Releases through v0.4.0 use `ecdlp-participant`; rename that extracted file to `ecdlp` (keeping `.exe` on Windows) to follow these examples.
 
 The examples below use **PowerShell on Windows**. First check that the program starts:
 
@@ -176,7 +176,7 @@ Without that option, the program uses the CPU. A GPU error stops the CUDA attemp
 
 ## 7. Combine several GPUs or computers
 
-Password enrollment and automatic work assignment require the development client from `main`; the v0.4.0 release does not include them. Use the same version on the coordinator and every worker. Until a release includes these features, follow the [source build instructions](docs/technical.md#build), using `--features cuda` for workers.
+Password enrollment and automatic work assignment are included starting with v0.5.0. Download the same release on the coordinator and every worker: choose the CPU archive for the coordinator and the CUDA archive for GPU workers.
 
 A **cluster** lets several GPUs search the same puzzle together. One computer acts as the **coordinator**: it assigns work, collects useful points, looks for matching paths, and saves verified proofs. Other computers are **workers**. The coordinator can use the ordinary CPU build; workers need the CUDA build and NVIDIA setup described above.
 
@@ -216,4 +216,6 @@ For an older day's puzzle or a run without network access, see [offline and hist
 
 For implementation details, tuning, benchmarks, validation coverage, release maintenance, and source provenance, see the [technical guide](docs/technical.md). This tool builds on the project's [upstream cryptographic code](https://github.com/grittygrease/ecdlp.live), with its exact source revision recorded there.
 
-The [solver guide](docs/solvers.md) explains which search methods apply to each curve. All searches run natively. Larger curves have a new fixed-width CPU engine; supersingular curves also have an experimental method that moves the puzzle into another mathematical system. That reduction still uses a collision search. The more advanced NFS/TNFS algorithms for pairing curves are not implemented, and the largest challenges remain impractical on a workstation.
+The [solver guide](docs/solvers.md) explains which search methods apply to each curve. All searches run natively. Larger curves have a fixed-width CPU engine; supersingular curves also support a method that moves the puzzle into another mathematical system and uses a collision search there. An experimental [sieve pipeline](docs/sieve.md) can instead use certified precomputed field logarithms for small smooth targets. It has recovered a known SS-36 answer, but complete NFS/TNFS algorithms and practical solutions to the largest challenges remain unfinished.
+
+See the [v0.5.0 release notes](docs/releases/v0.5.0.md) for changes and validation limits.

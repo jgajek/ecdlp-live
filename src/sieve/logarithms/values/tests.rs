@@ -55,7 +55,7 @@ fn scalar_assembly_requires_both_unique_residuals_and_the_correct_actual_unit_lo
             method: super::super::METHOD.into(),
             source_sha256: "0".repeat(64),
             system_sha256: system.digest().unwrap(),
-            unit_maps: proof.clone(),
+            unit_maps: proof.clone().into(),
             field_generator: generator(proof.polynomial(), &order).unwrap(),
             columns: vec![Column::QuadraticUnit {}],
             source_rows: 1,

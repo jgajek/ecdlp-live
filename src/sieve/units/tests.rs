@@ -1,4 +1,43 @@
 use super::*;
+
+#[test]
+fn relation_normalization_preserves_legacy_bytes_and_the_same_unit_character() {
+    let pell: Certificate =
+        serde_json::from_str(include_str!("../../../fixtures/sieve-unit-maps-ss-36.json")).unwrap();
+    let encoded = serde_json::to_vec(&pell).unwrap();
+    let legacy = Witness::Pell(pell.clone());
+    assert_eq!(encoded, serde_json::to_vec(&legacy).unwrap());
+    let decoded: Witness = serde_json::from_slice(&encoded).unwrap();
+    assert_eq!(encoded, serde_json::to_vec(&decoded).unwrap());
+    let relation: Witness =
+        serde_json::from_str(include_str!("../../../fixtures/sieve-unit-class-ss36.json")).unwrap();
+    let group = crate::pairing::Supersingular::new(CurveId::Ss36).unwrap();
+    let raw =
+        super::super::number(&pell.quadratic.as_ref().unwrap().full_vector[1], &group.n).unwrap();
+    let maps = Evaluator::new(pell.polynomial()).unwrap();
+    let old = legacy.into_anti().unwrap();
+    let new = relation.into_anti().unwrap();
+    for (a, b) in [(1, 0), (0, 1), (1, 1), (2, 1), (-2, 3)] {
+        let input = [BigInt::from(a), BigInt::from(b)];
+        let full = [
+            maps.side_vector(0, &input).unwrap(),
+            maps.side_vector(1, &input).unwrap(),
+        ];
+        let x = old.project(&full).unwrap();
+        let y = new.project(&full).unwrap();
+        assert_eq!(x[0], y[0]);
+        assert_eq!(&x[1] * &raw % &group.n, y[1]);
+    }
+    assert_eq!(&old.alpha * &raw % &group.n, new.alpha);
+    let h = (&group.p * &group.p - 1u32) / &group.n;
+    assert_eq!(
+        new.proof.quadratic_field_image().unwrap().pow(&h, &group.p),
+        old.proof
+            .quadratic_field_image()
+            .unwrap()
+            .pow(&(&h * raw.modinv(&group.n).unwrap()), &group.p)
+    );
+}
 use num_traits::Zero;
 fn certificate(
     polynomial: Polynomial,

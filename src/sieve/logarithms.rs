@@ -33,7 +33,7 @@ struct Context {
     method: String,
     source_sha256: String,
     system_sha256: String,
-    unit_maps: units::Certificate,
+    unit_maps: units::Witness,
     field_generator: [String; 2],
     columns: Vec<Column>,
     source_rows: usize,
@@ -133,7 +133,8 @@ fn add(row: &mut BTreeMap<usize, BigUint>, column: usize, value: BigUint, p: &Bi
         row.insert(column, value);
     }
 }
-fn construct(source: &Snapshot, proof: units::Certificate) -> Result<(System, Context)> {
+fn construct(source: &Snapshot, proof: impl Into<units::Witness>) -> Result<(System, Context)> {
+    let proof = proof.into();
     let units = proof.into_anti()?;
     if source.manifest.polynomial().digest()? != units.proof.polynomial().digest()? {
         return Err("unit witness and relation polynomials differ".into());
@@ -274,8 +275,7 @@ pub(super) fn build(relations: &Path, unit_maps: &Path, directory: &Path) -> Res
     if directory.try_exists()? {
         return Err("logarithm output directory already exists; refusing overwrite".into());
     }
-    let proof: units::Certificate =
-        serde_json::from_str(&crate::protocol::read_bounded(unit_maps)?)?;
+    let proof: units::Witness = super::read(unit_maps)?;
     let source = relations::snapshot(relations)?;
     let (system, context) = construct(&source, proof)?;
     if let Some(parent) = directory.parent().filter(|p| !p.as_os_str().is_empty()) {

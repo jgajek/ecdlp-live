@@ -7,27 +7,36 @@ import json
 import math
 from pathlib import Path
 import sys
-from audit_log_system import audit as audit_equations, digest
+from audit_log_system import audit as audit_equations, digest, witness_polynomial
 from audit_rank import audit as audit_rank, prepare as prepare_system, read
 from audit_polynomial import FIELDS as POLYNOMIAL_FIELDS, hex_value, require
 from audit_relations import ordered
+from audit_unit_class import audit as audit_unit_class, canonical as canonical_unit_class
 
 
 def canonical_context(meta):
     context = ordered(meta, ('schema', 'method', 'source_sha256', 'system_sha256', 'unit_maps',
                              'field_generator', 'columns', 'source_rows', 'zero_rows', 'duplicate_rows',
                              'full_field_logs_certified'))
-    unit = ordered(meta['unit_maps'], ('schema', 'method', 'polynomial_sha256', 'polynomial', 'steps',
+    if meta['unit_maps'].get('schema')=='ecdlp-participant/sieve-unit-class/v1':
+        unit=canonical_unit_class(meta['unit_maps'])
+    else:
+        unit=canonical_pell(meta['unit_maps'])
+    context['unit_maps'] = unit
+    context['columns'] = [ordered(c, ('kind', 'side', 'prime', 'root')) if c['kind'] == 'ideal'
+                          else ordered(c, ('kind',)) for c in meta['columns']]
+    return context
+
+
+def canonical_pell(proof):
+    unit = ordered(proof, ('schema', 'method', 'polynomial_sha256', 'polynomial', 'steps',
                                      'state', 'period_complete', 'quadratic_norm', 'quadratic_residue_coefficients',
                                      'quartic', 'quadratic', 'complete', 'stop_reason'))
     unit['polynomial'] = ordered(unit['polynomial'], POLYNOMIAL_FIELDS)
     unit['state'] = ordered(unit['state'], ('m', 'd', 'a', 'convergents'))
     for key in ('quartic', 'quadratic'):
         unit[key] = ordered(unit[key], ('full_vector', 'projection', 'inverse_image'))
-    context['unit_maps'] = unit
-    context['columns'] = [ordered(c, ('kind', 'side', 'prime', 'root')) if c['kind'] == 'ideal'
-                          else ordered(c, ('kind',)) for c in meta['columns']]
-    return context
+    return unit
 
 
 def canonical_rank(proof):
@@ -39,6 +48,10 @@ def canonical_rank(proof):
 
 
 def unit_image(unit):
+    if unit.get('schema')=='ecdlp-participant/sieve-unit-class/v1':
+        audit_unit_class(unit)
+        p=int(witness_polynomial(unit)['characteristic'],16)
+        return [hex_value(v,p) for v in unit['quadratic_field_image']]
     poly = unit['polynomial']
     p = int(poly['characteristic'], 16)
     g = list(map(int, poly['g']))
@@ -79,7 +92,7 @@ def check_values(system, meta, solution, rank, record):
         require((sum(v*vector[c] for c, v in row.items())-int(b, 16)) % ell == 0, 'incorrect original affine residual')
     context = canonical_context(meta)
     rank = canonical_rank(rank)
-    p = int(meta['unit_maps']['polynomial']['characteristic'], 16)
+    p = int(witness_polynomial(meta['unit_maps'])['characteristic'], 16)
     unit = unit_image(meta['unit_maps'])
     kappa = vector[meta['columns'].index(dict(kind='quadratic-unit'))]
     G = [hex_value(v, p) for v in meta['field_generator']]

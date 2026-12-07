@@ -6,14 +6,40 @@ import hashlib
 import json
 from pathlib import Path
 import sys
-from audit_polynomial import require
+from audit_polynomial import require, FIELDS as POLYNOMIAL_FIELDS, resultant
 from audit_relations import prepare as prepare_relations, audit_row, canonical_manifest, ordered
 from audit_units import prepare as prepare_units
 from audit_schirokauer import full_map
+from audit_unit_class import audit as audit_unit_class
 
 
 def digest(value):
     return hashlib.sha256(json.dumps(value, separators=(",", ":")).encode()).hexdigest()
+
+
+def witness_polynomial(unit):
+    require(isinstance(unit,dict),'expected a unit witness object')
+    if unit.get('schema')=='ecdlp-participant/sieve-unit-maps/v1':
+        return unit['polynomial']
+    require(unit.get('schema')=='ecdlp-participant/sieve-unit-class/v1','unsupported unit witness')
+    return unit['source']['manifest']['factor_base']['polynomial']
+
+
+def prepare_witness(unit):
+    require(isinstance(unit,dict),'expected a unit witness object')
+    if unit.get('schema')=='ecdlp-participant/sieve-unit-maps/v1':
+        ell,fields,degrees,maps=prepare_units(unit)
+        require(unit['complete'],'missing unit-map rank witness')
+        vectors=[list(map(lambda v:int(v,16),m['full_vector'])) for m in maps]
+    else:
+        audit_unit_class(unit)
+        plan=prepare_relations(unit['source']['manifest'])
+        fields,ell,degrees=plan[3],plan[4],plan[6]
+        epsilon=[1,1,0,-1]
+        require(resultant(fields[0],epsilon)==1,'unproved quartic unit')
+        vectors=[full_map(epsilon,fields[0],ell,ell**degrees[0]-1),
+                 [int(v,16) for v in unit['quadratic_full_vector']]]
+    return ell,fields,degrees,witness_polynomial(unit),vectors
 
 
 def generator(polynomial, ell):
@@ -63,9 +89,8 @@ def audit(directory):
             "unsupported log-system method")
     require(meta["full_field_logs_certified"] is False, "unproved field logarithm claim")
     relation_plan = prepare_relations(source["manifest"])
-    ell, polynomials, degrees, _ = prepare_units(meta["unit_maps"])
-    require(meta["unit_maps"]["complete"], "missing unit-map rank witness")
-    require(meta["unit_maps"]["polynomial_sha256"] == source["manifest"]["factor_base"]["polynomial_sha256"], "different polynomial identities")
+    ell, polynomials, degrees, polynomial, unit_vectors = prepare_witness(meta["unit_maps"])
+    require(digest(ordered(polynomial,POLYNOMIAL_FIELDS)) == source["manifest"]["factor_base"]["polynomial_sha256"], "different polynomial identities")
     require(isinstance(source["rows"], list) and 0 < len(source["rows"]) <= 100000, "wrong snapshot dimensions")
     require(sum(len(side) for r in source["rows"] for side in r["powers"])+2*len(source["rows"]) <= 1000000,
             "snapshot exceeds term limit")
@@ -95,8 +120,7 @@ def audit(directory):
     require(meta["columns"] == columns and len(columns) <= 100000, "wrong ideal orbit columns")
     indices = {name: i for i, name in enumerate(names)}
     unit_column = len(names)
-    unit_f = list(map(lambda s: int(s, 16), meta["unit_maps"]["quartic"]["full_vector"]))
-    unit_g = list(map(lambda s: int(s, 16), meta["unit_maps"]["quadratic"]["full_vector"]))
+    unit_f,unit_g = unit_vectors
     inverse_f, inverse_g = pow((unit_f[1]-unit_f[3]) % ell, -1, ell), pow(unit_g[1], -1, ell)
     alpha = full_map([0, 1], polynomials[1], ell, ell**degrees[1]-1)[1]*inverse_g % ell
     alpha_half, eighth = alpha*pow(2, -1, ell) % ell, pow(8, -1, ell)
@@ -129,13 +153,13 @@ def audit(directory):
         seen.add(key)
         rows.append(equation)
         right.append(b)
-    expected = dict(schema="ecdlp-participant/sieve-linear-system/v2", curve=meta["unit_maps"]["polynomial"]["curve"],
+    expected = dict(schema="ecdlp-participant/sieve-linear-system/v2", curve=polynomial["curve"],
                     columns=len(columns), rows=rows, rhs=right)
     ordered(system, ("schema", "curve", "columns", "rows", "rhs"))
     require(type(system["columns"]) is int and isinstance(system["rows"], list), "invalid system dimensions")
     require(all(type(i) is int and isinstance(c, str) for row in system["rows"] for i, c in row), "invalid modular entry types")
     require(system == expected and meta["system_sha256"] == digest(expected), "incorrect logarithm equations")
-    require(meta["field_generator"] == generator(meta["unit_maps"]["polynomial"], ell), "wrong generator or scale")
+    require(meta["field_generator"] == generator(polynomial, ell), "wrong generator or scale")
     require(all(type(meta[k]) is int for k in ("source_rows", "zero_rows", "duplicate_rows")), "invalid statistics type")
     require((meta["source_rows"], meta["zero_rows"], meta["duplicate_rows"]) == (len(source["rows"]), zero, duplicates), "incorrect row accounting")
     return dict(valid=True, curve=expected["curve"], equations=len(rows), columns=len(columns), duplicate_rows=duplicates,

@@ -7,9 +7,23 @@ This does not claim an explicit fundamental unit or a complete NFS solve.
 import json
 from pathlib import Path
 import sys
-from audit_relations import ordered, prepare, audit_row
+from audit_relations import ordered, prepare, audit_row, canonical_manifest
 from audit_polynomial import hex_value, require
 from audit_schirokauer import class_bound
+
+
+def canonical(proof):
+    value=ordered(proof,('schema','method','source','coefficients','quadratic_full_vector',
+                         'quadratic_field_image','unit_rank_certified','complete_nfs'))
+    rows=[]
+    for row in proof['source']['rows']:
+        row=ordered(row,('index','a','b','forms','powers','quartic_two_exponent',
+                         'quadratic_denominator_exponent','full_maps'))
+        row['powers']=[[ordered(p,('prime','root','exponent')) for p in side] for side in row['powers']]
+        rows.append(row)
+    ordered(proof['source'],('manifest','rows'))
+    value['source']=dict(manifest=json.loads(canonical_manifest(proof['source']['manifest'])),rows=rows)
+    return value
 
 
 def audit(proof):

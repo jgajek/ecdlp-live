@@ -83,6 +83,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/daily.md": (root / "docs/daily.md").read_bytes(),
         "docs/cluster.md": (root / "docs/cluster.md").read_bytes(),
         "docs/sieve.md": (root / "docs/sieve.md").read_bytes(),
+        "docs/development-plan.md": (root / "docs/development-plan.md").read_bytes(),
         "docs/validation-native.json": (root / "docs/validation-native.json").read_bytes(),
         "docs/validation-gpu-resources.json": (root / "docs/validation-gpu-resources.json").read_bytes(),
         "docs/validation.json": (root / "docs/validation.json").read_bytes(),
@@ -124,6 +125,9 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "scripts/test-cuda.ps1": (root / "scripts/test-cuda.ps1").read_bytes(),
         "SOURCE.txt": f"Tag: {tag}\nCommit: {commit}\nTarget: {target}\nVariant: {variant}\nSource: https://github.com/jgajek/ecdlp-live/tree/{commit}\n".encode(),
     }
+    notes = root / "docs" / "releases" / f"{tag}.md"
+    if notes.is_file():
+        files[f"docs/releases/{tag}.md"] = notes.read_bytes()
     prefix = f"ecdlp-participant-{tag}-{target}"
     if variant == "cuda":
         prefix += "-cuda"

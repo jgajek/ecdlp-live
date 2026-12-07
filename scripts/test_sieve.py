@@ -30,6 +30,31 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_relation_unit_witness_integrates_without_changing_legacy_equation_semantics(self):
+        from audit_log_system import prepare_witness
+        base=self.relation_base()
+        relations=self.root/'relations'
+        self.collect(relations,'--factor-base',base,'--radius','32','--b-max','32')
+        witnesses=[ROOT/'fixtures/sieve-unit-maps-ss-36.json',ROOT/'fixtures/sieve-unit-class-ss36.json']
+        contexts=[]
+        for i,witness in enumerate(witnesses):
+            directory=self.root/('equations-'+str(i))
+            self.call('sieve','build-log-system','--relations',relations,'--unit-maps',witness,'--directory',directory)
+            self.call('sieve','verify-log-system',directory)
+            self.assertTrue(audit_log_system(directory)['valid'])
+            contexts.append(json.loads((directory/'log-context.json').read_text(encoding='utf-8')))
+        self.assertEqual(contexts[0]['columns'],contexts[1]['columns'])
+        self.assertEqual(contexts[0]['source_sha256'],contexts[1]['source_sha256'])
+        for witness in witnesses:
+            prepare_witness(json.loads(witness.read_text(encoding='utf-8')))
+        bad=json.loads(witnesses[1].read_text(encoding='utf-8'))
+        bad['quadratic_field_image']=['0','0']
+        self.certificate.write_text(json.dumps(bad),encoding='utf-8')
+        output=self.root/'invalid-equations'
+        self.call('sieve','build-log-system','--relations',relations,'--unit-maps',self.certificate,'--directory',output,ok=False)
+        self.assertFalse(output.exists())
+        with self.assertRaises(ValueError):prepare_witness(bad)
+
     def test_relation_unit_class_checks_complete_divisors_maps_and_actual_field_images(self):
         path=ROOT/'fixtures/sieve-unit-class-ss36.json'
         proof=json.loads(path.read_text(encoding='utf-8'))

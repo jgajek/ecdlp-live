@@ -1,8 +1,8 @@
 # Daily participation
 
-The development build includes a daily runner. It remembers your choices, runs the selected puzzles in order, and waits for the next **midnight UTC**. It verifies the signed daily random data before starting any search. Keep the computer awake and connected to the internet.
+Starting with v0.5.0, the client includes a daily runner. It remembers your choices, runs the selected puzzles in order, and waits for the next **midnight UTC**. It verifies the signed daily random data before starting any search. Keep the computer awake and connected to the internet.
 
-These commands are in the source build after v0.4.0. Build with `cargo build --release --locked`; use `target/release/ecdlp.exe` on Windows or `target/release/ecdlp` on Linux/macOS. The examples assume you have put that executable in the current folder.
+Download v0.5.0 or newer, or build with `cargo build --release --locked`. The source-build executable is `target/release/ecdlp.exe` on Windows or `target/release/ecdlp` on Linux/macOS. The examples assume you have extracted or copied the executable into the current folder.
 
 ## Set up once
 

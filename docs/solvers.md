@@ -1,6 +1,6 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes v0.4.0; the earlier v0.3.0 binaries do not contain these new engines.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes v0.5.0; earlier releases do not contain every component described here.
 
 ## Choosing a method
 
@@ -54,7 +54,7 @@ The reduction preserves the subgroup order, so finite-field rho still has square
 
 A complete solver needs compatible polynomial selection, relation collection and cofactorization, filtering, sparse linear algebra modulo the subgroup order, logarithm reconstruction and individual descent for both G and Q. Each stage must be validated before results become eligible for signing. Extension-field algorithms need additional constructions; [CADO-NFS's own DLP documentation](https://raw.githubusercontent.com/cado-nfs/cado-nfs/master/README.dlp) describes the extra polynomial/descent requirements and its limited integrated Fp2 route.
 
-The development build now includes a [native sparse linear-algebra component](sieve.md), with independent residual certificates, a scalar Wiedemann baseline, opt-in degree-one/two filtering with full reconstruction, and certified SS Fp2 conjugation polynomials with a verified pairing-field isomorphism. Ordinary degree-one factor-base roots are now built and verified natively; exceptional primes are classified but their ideal arithmetic remains missing. Full Schirokauer coefficient vectors and conservative class-number coprimality bounds are implemented; an independent unit basis and relation integration remain incomplete. It is not yet integrated with relation generation or logarithm reconstruction. The remaining stages are not present here. BN254 and BLS12-381 also need suitable extension-field pairing arithmetic and tower-NFS variants. Returning an ordinary rho solver under an NFS name would misrepresent both performance and coverage. The catalog therefore keeps `pairing_nfs: false`.
+The [experimental native sieve pipeline](sieve.md) includes certified SS Fp2 conjugation polynomials, ordinary degree-one factor bases, relation collection and cofactorization, Schirokauer maps, Pell or relation-derived quadratic unit witnesses, filtering, sparse modular linear algebra and certified virtual ideal logarithms. Small smooth-lift targets can use those logarithms to recover and verify the original curve scalar; the ordinary `solve --field-logs` command can then produce a participant proof. Independent Python auditors accompany the certificates. A real SS-36 workload validates this integration, but general recursive descent, scalable SS-128 collection and unit infrastructure, exceptional ideal arithmetic and representative performance comparisons remain unfinished. BN254 and BLS12-381 also need extension-field pairing arithmetic and tower-NFS variants. The catalog therefore keeps `pairing_nfs: false`; these components do not establish a complete NFS/TNFS solver or state-of-the-art throughput.
 
 ## CUDA change
 

@@ -17,7 +17,7 @@ const SCHEMA: &str = "ecdlp-participant/sieve-unit-class/v1";
 const METHOD: &str = "quadratic-full-divisor-mod-ell/v1";
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Certificate {
+pub(in crate::sieve) struct Certificate {
     schema: String,
     method: String,
     source: Snapshot,
@@ -26,6 +26,32 @@ struct Certificate {
     quadratic_field_image: [String; 2],
     unit_rank_certified: bool,
     complete_nfs: bool,
+}
+impl Certificate {
+    pub(super) fn polynomial(&self) -> &Polynomial {
+        self.source.manifest.polynomial()
+    }
+    pub(super) fn full_vector(&self) -> &[String; 2] {
+        &self.quadratic_full_vector
+    }
+    pub(super) fn verify_for_use(&self) -> Result<()> {
+        let control = linear::Control::new(
+            Instant::now() + Duration::from_secs(86400),
+            Arc::new(AtomicBool::new(false)),
+        );
+        verify(self, &control)
+    }
+    pub(super) fn field_image(&self) -> Result<Fp2> {
+        self.verify_for_use()?;
+        let p = Supersingular::new(
+            CurveId::from_str(self.polynomial().curve()).ok_or("unknown unit class field")?,
+        )?
+        .p;
+        Ok(Fp2 {
+            re: crate::sieve::number(&self.quadratic_field_image[0], &p)?,
+            im: crate::sieve::number(&self.quadratic_field_image[1], &p)?,
+        })
+    }
 }
 fn system(source: &Snapshot, order: &BigUint) -> Result<System> {
     let mut ideals = BTreeMap::new();

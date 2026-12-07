@@ -104,10 +104,53 @@ pub(super) struct Certificate {
     complete: bool,
     stop_reason: String,
 }
+/// Untagged serialization preserves every byte of legacy Pell witness objects.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub(super) enum Witness {
+    Pell(Certificate),
+    Relation(relation::Certificate),
+}
+impl From<Certificate> for Witness {
+    fn from(proof: Certificate) -> Self {
+        Self::Pell(proof)
+    }
+}
+impl Witness {
+    pub(super) fn polynomial(&self) -> &Polynomial {
+        match self {
+            Self::Pell(p) => p.polynomial(),
+            Self::Relation(p) => p.polynomial(),
+        }
+    }
+    pub(super) fn into_anti(self) -> Result<AntiUnits> {
+        match self {
+            Self::Pell(p) => p.into_anti(),
+            Self::Relation(p) => {
+                p.verify_for_use()?;
+                let polynomial = p.polynomial();
+                let fields = polynomial.polynomials()?;
+                let epsilon = [1.into(), 1.into(), 0.into(), (-1).into()];
+                if polynomial::resultant(&fields[0], &epsilon)? != BigInt::one() {
+                    return Err("quartic normalization element is not a unit".into());
+                }
+                let quartic = Evaluator::new(polynomial)?.side_vector(0, &epsilon)?;
+                let quadratic = p.full_vector().to_vec();
+                anti(Self::Relation(p), [quartic, quadratic])
+            }
+        }
+    }
+    pub(super) fn quadratic_field_image(&self) -> Result<crate::pairing::Fp2> {
+        match self {
+            Self::Pell(p) => p.quadratic_field_image(),
+            Self::Relation(p) => p.field_image(),
+        }
+    }
+}
 /// A separate Frobenius eigenprojection derived from the certified full unit
 /// images. The legacy first-coordinate projections are not silently changed.
 pub(super) struct AntiUnits {
-    pub proof: Certificate,
+    pub proof: Witness,
     pub order: BigUint,
     inverse: [BigUint; 2],
     pub alpha: BigUint,
@@ -151,39 +194,47 @@ impl Certificate {
         Ok(image)
     }
     pub(super) fn into_anti(self) -> Result<AntiUnits> {
-        let plan = self.verify()?;
+        self.verify()?;
         if !self.complete {
             return Err("logarithm equations require both certified unit maps".into());
         }
         let full = [
-            &self.quartic.full_vector,
-            &self
-                .quadratic
+            self.quartic.full_vector.clone(),
+            self.quadratic
                 .as_ref()
                 .ok_or("missing quadratic unit")?
-                .full_vector,
+                .full_vector
+                .clone(),
         ];
-        let raw = AntiUnits::raw(full, &plan.order)?;
-        let inverse = [
-            raw[0]
-                .modinv(&plan.order)
-                .ok_or("zero quartic Frobenius unit image")?,
-            raw[1]
-                .modinv(&plan.order)
-                .ok_or("zero quadratic Frobenius unit image")?,
-        ];
-        let alpha_full = plan.maps.side_vector(1, &[0.into(), 1.into()])?;
-        let alpha = super::number(&alpha_full[1], &plan.order)? * &inverse[1] % &plan.order;
-        Ok(AntiUnits {
-            proof: self,
-            order: plan.order,
-            inverse,
-            alpha,
-        })
+        anti(Witness::Pell(self), full)
     }
     pub(super) fn polynomial(&self) -> &Polynomial {
         &self.polynomial
     }
+}
+fn anti(proof: Witness, full: [Vec<String>; 2]) -> Result<AntiUnits> {
+    let polynomial = proof.polynomial();
+    let order =
+        Group::for_curve(CurveId::from_str(polynomial.curve()).ok_or("unknown unit field")?)
+            .order();
+    let maps = Evaluator::new(polynomial)?;
+    let raw = AntiUnits::raw(full.each_ref(), &order)?;
+    let inverse = [
+        raw[0]
+            .modinv(&order)
+            .ok_or("zero quartic Frobenius unit image")?,
+        raw[1]
+            .modinv(&order)
+            .ok_or("zero quadratic Frobenius unit image")?,
+    ];
+    let alpha_full = maps.side_vector(1, &[0.into(), 1.into()])?;
+    let alpha = super::number(&alpha_full[1], &order)? * &inverse[1] % &order;
+    Ok(AntiUnits {
+        proof,
+        order,
+        inverse,
+        alpha,
+    })
 }
 impl AntiUnits {
     pub(super) fn project_side(&self, side: usize, vector: &[String]) -> Result<BigUint> {
