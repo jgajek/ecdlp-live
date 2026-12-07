@@ -12,6 +12,7 @@ import time
 import unittest
 from audit_polynomial import audit as audit_polynomial
 from audit_factor_base import audit as audit_factor_base
+from audit_schirokauer import audit as audit_schirokauer
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -335,6 +336,50 @@ class SieveTests(unittest.TestCase):
         report = audit_factor_base(json.loads(path.read_text(encoding="utf-8")))
         self.assertEqual(status["ordinary_ideals"], report["ordinary_ideals"])
         self.call("sieve", "verify-factor-base", path)
+
+    def test_native_schirokauer_maps_are_independently_verified_for_every_ss_curve(self):
+        fixture = ROOT / "fixtures/sieve-schirokauer-ss128.json"
+        self.call("sieve", "verify-schirokauer", fixture)
+        self.assertTrue(audit_schirokauer(json.loads(fixture.read_text(encoding="utf-8")))["valid"])
+        for curve in ("ss-36", "ss-52", "ss-128"):
+            polynomial = self.root / (curve+"-polynomial.json")
+            path = self.root / (curve+"-maps.json")
+            self.call("sieve", "select-fp2", "--curve", curve, "--out", polynomial)
+            self.call("sieve", "schirokauer", "--polynomial", polynomial, "--coefficients=1,-2", "--out", path)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            report = audit_schirokauer(data)
+            self.assertEqual(report["full_vector_dimensions"], [4, 2])
+            self.assertFalse(report["unit_basis_certified"])
+            self.call("sieve", "verify-schirokauer", path)
+            original = path.read_bytes()
+            self.call("sieve", "schirokauer", "--polynomial", polynomial, "--coefficients=1,-2", "--out", path, ok=False)
+            self.assertEqual(path.read_bytes(), original)
+            self.call("verify", path, ok=False)
+
+    def test_schirokauer_nonunits_and_malformed_vectors_fail_without_saving(self):
+        polynomial = self.root / "polynomial.json"
+        path = self.root / "maps.json"
+        self.call("sieve", "select-fp2", "--out", polynomial)
+        order = int(json.loads(polynomial.read_text(encoding="utf-8"))["subgroup_order"], 16)
+        for coefficients in ("0", str(order), "00", "1,1,1,1,1,1,1,1"):
+            self.call("sieve", "schirokauer", "--polynomial", polynomial, "--coefficients="+coefficients, "--out", path, ok=False)
+            self.assertFalse(path.exists())
+        self.call("sieve", "schirokauer", "--polynomial", polynomial, "--coefficients=1,-2", "--out", path)
+        original = json.loads(path.read_text(encoding="utf-8"))
+        for mutate in [lambda p: p.update(method="unverified"), lambda p: p.update(polynomial_sha256="00"),
+                       lambda p: p["sides"][0].update(full_vector=["00"]*4),
+                       lambda p: p["sides"][0].update(exponent="1"),
+                       lambda p: p["sides"][1].update(class_number_upper_bound="1"),
+                       lambda p: p["sides"][1].update(unit_rank=0),
+                       lambda p: p["sides"][1].update(unit_rank=True),
+                       lambda p: p["sides"][0].update(degree=4.0), lambda p: p.update(coefficients=["0"]),
+                       lambda p: p.update(unknown=True)]:
+            changed = json.loads(json.dumps(original))
+            mutate(changed)
+            path.write_text(json.dumps(changed), encoding="utf-8")
+            self.call("sieve", "verify-schirokauer", path, ok=False)
+            with self.assertRaises(ValueError):
+                audit_schirokauer(changed)
 
 
 if __name__ == "__main__":

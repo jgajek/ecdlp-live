@@ -52,7 +52,7 @@ fn residue(x: &BigInt, p: &BigUint) -> BigUint {
     let value = (x % &modulus + &modulus) % &modulus;
     value.to_biguint().unwrap()
 }
-fn integer(s: &str) -> Result<BigInt> {
+pub(super) fn integer(s: &str) -> Result<BigInt> {
     if s.is_empty() || s.len() > 79 {
         return Err("polynomial integers must be canonical decimal with at most 256 bits".into());
     }

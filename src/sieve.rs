@@ -2,6 +2,7 @@
 mod factor_base;
 mod linear;
 mod polynomial;
+mod schirokauer;
 use crate::{general::Group, Result};
 use clap::{Subcommand, ValueEnum};
 use ecdlp_core::curves::CurveId;
@@ -23,6 +24,23 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Compute exact full Schirokauer vectors for an NFS algebraic element
+    Schirokauer {
+        #[arg(long)]
+        polynomial: PathBuf,
+        /// Ascending signed decimal coefficients; use --coefficients=1,-2
+        #[arg(
+            long,
+            value_delimiter = ',',
+            allow_hyphen_values = true,
+            required = true
+        )]
+        coefficients: Vec<String>,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Recompute a saved Schirokauer vector certificate
+    VerifySchirokauer { certificate: PathBuf },
     /// Build ordinary simple degree-one prime ideals for certified SS polynomials
     BuildFactorBase {
         #[arg(long)]
@@ -195,6 +213,12 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::Schirokauer {
+            polynomial,
+            coefficients,
+            out,
+        } => schirokauer::compute(&polynomial, coefficients, &out)?,
+        Command::VerifySchirokauer { certificate } => schirokauer::verify_file(&certificate)?,
         Command::BuildFactorBase {
             polynomial,
             bound,
