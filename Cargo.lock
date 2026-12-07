@@ -351,14 +351,19 @@ dependencies = [
 
 [[package]]
 name = "ecdlp-participant"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bls12_381",
  "chrono",
  "clap",
+ "curve25519-dalek",
  "ecdlp-core",
  "hex",
+ "k256",
  "num-bigint",
+ "num-traits",
+ "p256",
+ "p384",
  "serde",
  "serde_json",
  "sha2",

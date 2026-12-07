@@ -1,0 +1,211 @@
+use super::*;
+
+fn fixture_randomness() -> [u8; 32] {
+    hex::decode("d4d4d8ddd26e605073576945d3d7601fe0fd1030a640502b3d7f777345f6bfe1")
+        .unwrap()
+        .try_into()
+        .unwrap()
+}
+
+#[test]
+fn all_18_groups_validate_generators_live_targets_and_projective_arithmetic() {
+    assert_eq!(ALL_CURVES.len(), 18);
+    for spec in ALL_CURVES {
+        let group = Group::for_curve(spec.id);
+        let g = group.generator();
+        group.validate(&g).unwrap();
+        let a = group.scale(&g, &17u32.into());
+        let b = group.scale(&g, &29u32.into());
+        assert_eq!(
+            group.plus(&a, &b),
+            group.scale(&g, &46u32.into()),
+            "{}",
+            spec.id.as_str()
+        );
+        assert_eq!(group.decode(&group.key(&a)).unwrap(), a);
+        if let (Group::Big(c), Point::Big(q)) = (&group, &a) {
+            assert_eq!(
+                *q,
+                c.scalar_mul_raw(&c.generator(), &17u32.into()),
+                "{}",
+                spec.id.as_str()
+            );
+        }
+        let pk = ecdlp_core::derive_public_key(spec.id, 34570612, &fixture_randomness()).unwrap();
+        let target = group.target(&pk).unwrap();
+        assert_eq!(hex::encode(group.key(&target)), pk.compressed_hex);
+        let mut rng = SplitMix64::new(42);
+        let n = group.order();
+        let table: Vec<_> = (0..BRANCHES)
+            .map(|_| seed(&group, &target, &n, &mut rng))
+            .collect();
+        let mut walks: Vec<_> = (0..4)
+            .map(|_| seed(&group, &target, &n, &mut rng))
+            .collect();
+        let constant = vec![table[0].clone(); BRANCHES];
+        walks[0] = table[0].clone();
+        batch(&group, &target, &n, &constant, &mut walks, &mut rng);
+        for _ in 0..3 {
+            batch(&group, &target, &n, &table, &mut walks, &mut rng);
+        }
+        for w in walks {
+            assert_eq!(
+                w.q,
+                group.plus(&group.scale(&g, &w.a), &group.scale(&target, &w.b)),
+                "{} batch invariant",
+                spec.id.as_str()
+            );
+        }
+    }
+}
+
+#[test]
+fn standard_curve_parameters_match_independent_native_implementations() {
+    use k256::elliptic_curve::sec1::ToEncodedPoint;
+    for (id, bytes) in [
+        (
+            CurveId::Secp256k1,
+            (k256::ProjectivePoint::GENERATOR * k256::Scalar::from(17u64))
+                .to_affine()
+                .to_encoded_point(true)
+                .as_bytes()
+                .to_vec(),
+        ),
+        (
+            CurveId::P256,
+            (p256::ProjectivePoint::GENERATOR * p256::Scalar::from(17u64))
+                .to_affine()
+                .to_encoded_point(true)
+                .as_bytes()
+                .to_vec(),
+        ),
+        (
+            CurveId::P384,
+            (p384::ProjectivePoint::GENERATOR * p384::Scalar::from(17u64))
+                .to_affine()
+                .to_encoded_point(true)
+                .as_bytes()
+                .to_vec(),
+        ),
+    ] {
+        let group = Group::for_curve(id);
+        assert_eq!(
+            group.key(&group.scale(&group.generator(), &17u32.into())),
+            bytes
+        );
+    }
+    let group = Group::for_curve(CurveId::Bls12381);
+    let Point::Big(BigPoint::Affine(x, y)) = group.scale(&group.generator(), &17u32.into()) else {
+        panic!()
+    };
+    let native = bls12_381::G1Affine::from(
+        bls12_381::G1Projective::generator() * bls12_381::Scalar::from(17u64),
+    )
+    .to_uncompressed();
+    assert_eq!(x, BigUint::from_bytes_be(&native[..48]));
+    assert_eq!(y, BigUint::from_bytes_be(&native[48..]));
+}
+
+#[test]
+fn every_group_recovers_a_known_scalar_from_a_nontrivial_collision() {
+    for spec in ALL_CURVES {
+        let group = Group::for_curve(spec.id);
+        let n = group.order();
+        let d = BigUint::from(987654321u64);
+        let target = group.scale(&group.generator(), &d);
+        let a = BigUint::from(13u32);
+        let b = BigUint::from(17u32);
+        let old_b = BigUint::from(29u32);
+        let old_a = sub(&add(&a, &mul(&b, &d, &n), &n), &mul(&old_b, &d, &n), &n);
+        assert_eq!(
+            group.plus(
+                &group.scale(&group.generator(), &a),
+                &group.scale(&target, &b)
+            ),
+            group.plus(
+                &group.scale(&group.generator(), &old_a),
+                &group.scale(&target, &old_b)
+            )
+        );
+        assert_eq!(
+            collision(&group, &target, &n, &a, &b, &(old_a, old_b)),
+            Some(d)
+        );
+        assert_eq!(
+            collision(&group, &target, &n, &a, &b, &(a.clone(), b.clone())),
+            None
+        );
+    }
+}
+
+#[test]
+fn cofactor_torsion_and_noncanonical_points_are_rejected() {
+    let ed = Group::Ed;
+    let mut order_two = [255u8; 32];
+    order_two[0] = 0xec;
+    order_two[31] = 0x7f;
+    let q = ed.decode(&order_two).unwrap();
+    assert!(ed.validate(&q).is_err());
+    assert!(ed.validate(&ed.identity()).is_err());
+    assert!(ed.decode(&[255; 32]).is_err());
+    let bls = Group::for_curve(CurveId::Bls12381);
+    assert!(bls
+        .validate(&Point::Big(BigPoint::Affine(0u32.into(), 2u32.into())))
+        .is_err());
+    assert!(bls
+        .validate(&Point::Big(BigPoint::Affine(1u32.into(), 2u32.into())))
+        .is_err());
+}
+
+#[test]
+fn generic_rho_completes_a_real_36_bit_known_answer() {
+    let id = CurveId::Ecdlp36;
+    let group = Group::for_curve(id);
+    let secret = BigUint::from(0x123456789u64);
+    let target = group.scale(&group.generator(), &secret);
+    let stats = solve(
+        id,
+        &target,
+        Options {
+            threads: 2,
+            dp_bits: 6,
+            seed: 42,
+            seconds: 30,
+            max_points: 100000,
+            checkpoint: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(stats.scalar, Some(secret));
+    assert_eq!(stats.reason, "solved");
+}
+
+#[test]
+fn point_limit_checkpoint_resume_and_corruption_detection() {
+    let id = CurveId::P256;
+    let group = Group::for_curve(id);
+    let target = group.scale(&group.generator(), &12345u32.into());
+    let path = std::env::temp_dir().join(format!("generic-rho-test-{}.json", std::process::id()));
+    let options = |limit| Options {
+        threads: 1,
+        dp_bits: 1,
+        seed: 42,
+        seconds: 10,
+        max_points: limit,
+        checkpoint: Some(path.as_path()),
+    };
+    let first = solve(id, &target, options(4)).unwrap();
+    assert_eq!(first.reason, "point limit");
+    assert_eq!(first.dps, 4);
+    let second = solve(id, &target, options(8)).unwrap();
+    assert_eq!(second.dps, 8);
+    assert!(second.ops >= first.ops);
+    assert!(second.compute_ms >= first.compute_ms);
+    let wrong = group.scale(&group.generator(), &12346u32.into());
+    assert!(solve(id, &wrong, options(8)).is_err());
+    let mut envelope: Envelope = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    envelope.snapshot.ops += 1;
+    fs::write(&path, serde_json::to_vec(&envelope).unwrap()).unwrap();
+    assert!(solve(id, &target, options(8)).is_err());
+    fs::remove_file(path).unwrap();
+}

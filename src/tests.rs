@@ -94,7 +94,7 @@ fn file_overwrite_is_rejected_and_oversized_inputs_fail() {
 fn cli_rejects_zero_workers_unsupported_curves_and_bad_handles() {
     for args in [
         vec!["tool", "solve", "--handle", "example", "--threads", "0"],
-        vec!["tool", "solve", "--handle", "example", "--curve", "p256"],
+        vec!["tool", "solve", "--handle", "example", "--curve", "unknown"],
         vec!["tool", "solve", "--handle", "@bad"],
         vec!["tool", "bench", "--dp-bits", "31"],
     ] {

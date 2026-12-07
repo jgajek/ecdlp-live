@@ -1,7 +1,11 @@
 mod protocol;
+#[macro_use]
+mod word_backend;
+mod general;
 mod wide;
+mod wide96;
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use ecdlp_core::{
     curves::{canonical_message, validate_handle, CurveId},
     keygen::derive_public_key,
@@ -34,6 +38,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// List every supported challenge and its automatic backend
+    Curves,
     /// Solve and save a proof locally. Does not submit.
     Solve(SolveArgs),
     /// Verify a saved participant proof, including its drand beacon
@@ -60,6 +66,21 @@ enum Command {
         #[arg(long, value_parser = clap::value_parser!(u16).range(1..=1024))]
         threads: Option<u16>,
     },
+    /// Bounded native-kernel benchmark for any challenge (no full-solve claim)
+    BenchKernel {
+        #[arg(long, value_parser = parse_curve)]
+        curve: String,
+        #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..))]
+        seconds: u64,
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..=1024))]
+        threads: Option<u16>,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Backend {
+    Auto,
+    Generic,
 }
 
 #[derive(clap::Args)]
@@ -83,21 +104,24 @@ struct SolveArgs {
     /// Never overwrites an existing proof
     #[arg(long)]
     out: Option<PathBuf>,
-    /// 80-bit solve budget per invocation; checkpoint survives budget expiration
+    /// Generic and 80/96-bit solve budget per invocation
     #[arg(long, default_value_t = 86400, value_parser = clap::value_parser!(u64).range(1..))]
     max_seconds: u64,
-    /// 80-bit distinguished-point checkpoint (saved every five minutes)
+    /// Generic or 80/96-bit distinguished-point checkpoint (every five minutes)
     #[arg(long)]
     checkpoint: Option<PathBuf>,
+    /// Override automatic optimized selection with the generic reference backend
+    #[arg(long, value_enum, default_value = "auto")]
+    backend: Backend,
+    /// Generic backend's distinguished-point storage cap
+    #[arg(long, default_value_t = 1000000, value_parser = clap::value_parser!(u32).range(1..=1000000))]
+    max_points: u32,
 }
 
 fn parse_curve(s: &str) -> std::result::Result<String, String> {
-    match s {
-        "ecdlp-36" | "ecdlp-52" | "ecdlp-64" | "ecdlp-80" | "ss-36" | "ss-52" => Ok(s.into()),
-        _ => {
-            Err("supported CPU curves: ecdlp-36, ecdlp-52, ecdlp-64, ecdlp-80, ss-36, ss-52".into())
-        }
-    }
+    CurveId::from_str(s)
+        .map(|_| s.into())
+        .ok_or_else(|| "unknown challenge; use `curves` to list supported IDs".into())
 }
 fn parse_handle(s: &str) -> std::result::Result<String, String> {
     if validate_handle(s) {
@@ -191,6 +215,8 @@ fn solve(args: SolveArgs) -> Result<()> {
         out,
         max_seconds,
         checkpoint,
+        backend,
+        max_points,
     } = args;
     let curve = curve.as_str();
     let round = daily_round(date.as_deref())?;
@@ -219,7 +245,73 @@ fn solve(args: SolveArgs) -> Result<()> {
         "Verified beacon. Solving {curve}, round {round}, handle {handle}, {threads} threads."
     );
     let start = Instant::now();
-    let (scalar_hex, total_ops, compute_ms) = if cid == CurveId::Ecdlp80 {
+    let use_generic = matches!(backend, Backend::Generic)
+        || (get_small_curve(cid).is_none() && !matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96));
+    let (scalar_hex, total_ops, compute_ms) = if use_generic {
+        let group = general::Group::for_curve(cid);
+        let target = group.target(&pk)?;
+        let checkpoint = checkpoint
+            .unwrap_or_else(|| PathBuf::from(format!("checkpoints/{curve}-{round}-generic.json")));
+        let stats = general::solve(
+            cid,
+            &target,
+            general::Options {
+                threads,
+                dp_bits: dp_bits.unwrap_or(18),
+                seed: round,
+                seconds: max_seconds,
+                max_points: max_points as usize,
+                checkpoint: Some(&checkpoint),
+            },
+        )?;
+        let d = stats.scalar.ok_or_else(|| {
+            format!(
+                "generic solver stopped: {}; {} ops, {} DPs; checkpoint {}",
+                stats.reason,
+                stats.ops,
+                stats.dps,
+                checkpoint.display()
+            )
+        })?;
+        if group.scale(&group.generator(), &d) != target {
+            return Err("recovered scalar failed d*G == Q".into());
+        }
+        let width = cid.spec().sig_bytes / 2;
+        (
+            format!("{:0>width$}", d.to_str_radix(16), width = width * 2),
+            stats.ops,
+            stats.compute_ms,
+        )
+    } else if cid == CurveId::Ecdlp96 {
+        let q = wide96::Point::Affine(
+            u128::from_str_radix(&pk.x_hex, 16)?,
+            u128::from_str_radix(pk.y_hex.as_ref().ok_or("missing y")?, 16)?,
+        );
+        let checkpoint =
+            checkpoint.unwrap_or_else(|| PathBuf::from(format!("checkpoints/{curve}-{round}.bin")));
+        let stats = wide96::solve(
+            q,
+            wide96::Options {
+                threads,
+                dp_bits: dp_bits.unwrap_or(26),
+                seed: round,
+                seconds: max_seconds,
+                checkpoint: Some(&checkpoint),
+            },
+        )?;
+        let d = stats.scalar.ok_or_else(|| {
+            format!(
+                "solve budget expired; {} ops, {} DPs saved in {}",
+                stats.ops,
+                stats.dps,
+                checkpoint.display()
+            )
+        })?;
+        if wide96::point_mul(wide96::G, d) != q {
+            return Err("96-bit scalar failed d*G == Q".into());
+        }
+        (format!("{d:024x}"), stats.ops, stats.compute_ms)
+    } else if cid == CurveId::Ecdlp80 {
         let q = wide::Point::Affine(
             u128::from_str_radix(&pk.x_hex, 16)?,
             u128::from_str_radix(pk.y_hex.as_ref().ok_or("missing y")?, 16)?,
@@ -250,7 +342,9 @@ fn solve(args: SolveArgs) -> Result<()> {
         (format!("{d:020x}"), stats.ops, stats.compute_ms)
     } else {
         if checkpoint.is_some() {
-            return Err("--checkpoint is supported only for ecdlp-80".into());
+            return Err(
+                "optimized small-curve backend has no checkpoints; use --backend generic".into(),
+            );
         }
         let sc = get_small_curve(cid).ok_or("unsupported CPU curve")?;
         let qx = sc.decode_coord(&hex::decode(&pk.x_hex)?)?;
@@ -297,8 +391,10 @@ fn solve(args: SolveArgs) -> Result<()> {
         compute_ms,
         total_ops,
         threads,
-        engine_revision: if cid == CurveId::Ecdlp80 {
-            format!("{ENGINE_REVISION}+participant-wide-v1")
+        engine_revision: if use_generic {
+            format!("{ENGINE_REVISION}+generic-rho-v1")
+        } else if matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96) {
+            format!("{ENGINE_REVISION}+crandall-word-v2")
         } else {
             ENGINE_REVISION.into()
         },
@@ -322,7 +418,8 @@ fn bench(
     seed: u64,
 ) -> Result<()> {
     let cid = CurveId::from_str(curve).ok_or("unknown curve")?;
-    let sc = get_small_curve(cid).ok_or("unsupported CPU curve")?;
+    let sc =
+        get_small_curve(cid).ok_or("use bench-kernel for bounded benchmarks of larger curves")?;
     let threads = thread_count(threads);
     let mut reports = Vec::new();
     for trial in 0..trials {
@@ -380,6 +477,10 @@ fn submit(proof: &Proof) -> Result<()> {
 
 fn run() -> Result<()> {
     match Cli::parse().command {
+        Command::Curves => {
+            println!("{}", serde_json::to_string_pretty(&general::catalog())?);
+            Ok(())
+        }
         Command::Solve(args) => solve(args),
         Command::Verify { proof } => {
             verify(&read_proof(&proof)?)?;
@@ -419,7 +520,74 @@ fn run() -> Result<()> {
             );
             Ok(())
         }
+        Command::BenchKernel {
+            curve,
+            seconds,
+            threads,
+        } => bench_kernel(&curve, seconds, thread_count(threads)),
     }
+}
+
+fn bench_kernel(curve: &str, seconds: u64, threads: usize) -> Result<()> {
+    let cid = CurveId::from_str(curve).ok_or("unknown curve")?;
+    let (ops, compute_ms, dps, backend) = match cid {
+        CurveId::Ecdlp80 => {
+            let q = wide::point_mul(wide::G, 0x123456789abcdef01234);
+            let stats = wide::solve(
+                q,
+                wide::Options {
+                    threads,
+                    dp_bits: 22,
+                    seed: 42,
+                    seconds,
+                    checkpoint: None,
+                },
+            )?;
+            (stats.ops, stats.compute_ms, stats.dps, "crandall-80")
+        }
+        CurveId::Ecdlp96 => {
+            let q = wide96::point_mul(wide96::G, 0x123456789abcdef01234);
+            let stats = wide96::solve(
+                q,
+                wide96::Options {
+                    threads,
+                    dp_bits: 26,
+                    seed: 42,
+                    seconds,
+                    checkpoint: None,
+                },
+            )?;
+            (stats.ops, stats.compute_ms, stats.dps, "crandall-96")
+        }
+        _ => {
+            let group = general::Group::for_curve(cid);
+            let secret = num_bigint::BigUint::from(0x123456789abcdefu64) % group.order();
+            let target = group.scale(&group.generator(), &secret);
+            let stats = general::solve(
+                cid,
+                &target,
+                general::Options {
+                    threads,
+                    dp_bits: 14,
+                    seed: 42,
+                    seconds,
+                    max_points: 1000000,
+                    checkpoint: None,
+                },
+            )?;
+            if let Some(d) = stats.scalar {
+                if d != secret {
+                    return Err("known-answer kernel benchmark failed".into());
+                }
+            }
+            (stats.ops, stats.compute_ms, stats.dps as u64, "generic-rho")
+        }
+    };
+    println!(
+        "{}",
+        serde_json::json!({"curve":curve,"backend":backend,"threads":threads,"ops":ops,"compute_ms":compute_ms,"ops_per_second":ops as f64/(compute_ms as f64/1000.).max(1e-6),"dps":dps,"kernel_only":true})
+    );
+    Ok(())
 }
 fn main() {
     if let Err(err) = run() {

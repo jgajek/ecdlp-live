@@ -1,0 +1,188 @@
+{
+  "version": "0.2.0",
+  "rust_tests_passed": 21,
+  "release_helper_tests_passed": 5,
+  "clippy_warnings": 0,
+  "all_curves": [
+    {
+      "curve": "ecdlp-36",
+      "target": "030a32fd4c1f",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 125,
+      "matches_live_key": true
+    },
+    {
+      "curve": "ecdlp-52",
+      "target": "03049e5818f05084",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 141,
+      "matches_live_key": true
+    },
+    {
+      "curve": "ecdlp-64",
+      "target": "026175189a0e2e7f81",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 151,
+      "matches_live_key": true
+    },
+    {
+      "curve": "ecdlp-80",
+      "target": "02e68f86163ce53be70ee5",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 280,
+      "matches_live_key": true
+    },
+    {
+      "curve": "ecdlp-96",
+      "target": "03e7c721a92ff58061e4561b4f",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 343,
+      "matches_live_key": true
+    },
+    {
+      "curve": "secp112r1",
+      "target": "02aea9108c4b18a0d8d3d2692cd66e",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 296,
+      "matches_live_key": true
+    },
+    {
+      "curve": "p160",
+      "target": "03cec26378d34ae7e13069c4e722639b00d903e4a1",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 597,
+      "matches_live_key": true
+    },
+    {
+      "curve": "p192",
+      "target": "0213ade3e410ab13e5e57294dce8854d836f32536f978a8553",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 432,
+      "matches_live_key": true
+    },
+    {
+      "curve": "ed25519",
+      "target": "386556ab2f65021fcdd0c237250e973e455336541d52ff6687f13803021472cf",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 113,
+      "matches_live_key": true
+    },
+    {
+      "curve": "secp256k1",
+      "target": "0273073badb995935996bf649fc2995db1d744d205752a109eb8f708c97d324013",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 633,
+      "matches_live_key": true
+    },
+    {
+      "curve": "p256",
+      "target": "026574c074f382f9bc43d7cb67ab1bd88bbe65bc274b9a662a4066749324a59fb1",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 675,
+      "matches_live_key": true
+    },
+    {
+      "curve": "p384",
+      "target": "02f3d967ef686954cabec760adb57e56d3ca687bb52299b19791e2128680f74861e243d0af21c4aea54be4e9b03cc1421a",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 973,
+      "matches_live_key": true
+    },
+    {
+      "curve": "ss-36",
+      "target": "031e97988e31",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 116,
+      "matches_live_key": true
+    },
+    {
+      "curve": "ss-52",
+      "target": "020c0f7e20ed8b56",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 142,
+      "matches_live_key": true
+    },
+    {
+      "curve": "ss-128",
+      "target": "025609d992800186b54fdad23703477ec3",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 320,
+      "matches_live_key": true
+    },
+    {
+      "curve": "bn-128",
+      "target": "036739101483259b911649f9cbb3149a18",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 276,
+      "matches_live_key": true
+    },
+    {
+      "curve": "bn254",
+      "target": "0311cd872ddb4999ef616aa06d35f8b2dfbf113f08a3726c665c4919fac1921264",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 774,
+      "matches_live_key": true
+    },
+    {
+      "curve": "bls12-381",
+      "target": "0216b7cee86a6c3c2fdbbbcbd9cd3fa4951731495daee9fbd14286ccff57e50a190fb2606aeaeccda2085bc5652c2e88b6",
+      "point_limit_verified": true,
+      "ops": 64,
+      "compute_ms": 743,
+      "matches_live_key": true
+    }
+  ],
+  "word_80_checkpoint_compatibility": "v0.1.0 checkpoint loaded and continued from copied file",
+  "benchmarks": {
+    "crandall96": {
+      "backend": "crandall-96",
+      "compute_ms": 5017,
+      "curve": "ecdlp-96",
+      "dps": 5,
+      "kernel_only": true,
+      "ops": 306593792,
+      "ops_per_second": 61110981.0643811,
+      "threads": 22
+    },
+    "p384": {
+      "backend": "generic-rho",
+      "compute_ms": 3109,
+      "curve": "p384",
+      "dps": 27,
+      "kernel_only": true,
+      "ops": 497408,
+      "ops_per_second": 159989.70730138308,
+      "threads": 2
+    },
+    "ed25519": {
+      "backend": "generic-rho",
+      "compute_ms": 3052,
+      "curve": "ed25519",
+      "dps": 21,
+      "kernel_only": true,
+      "ops": 258944,
+      "ops_per_second": 84844.0366972477,
+      "threads": 2
+    }
+  },
+  "measurement_context": "Another 22-thread ECDLP-80 solve was running concurrently; rates are not isolated measurements",
+  "large_curve_full_solve_claim": false,
+  "pairing_mov_nfs_implemented": false
+}

@@ -1,6 +1,6 @@
 # ecdlp-live
 
-A native Rust CPU participant for [ecdlp.live](https://ecdlp.live/how-it-works), with verified challenge derivation, multicore Pollard rho, saved signature proofs, and an experimental checkpoint-enabled ECDLP-80 backend.
+A native Rust CPU participant for [ecdlp.live](https://ecdlp.live/how-it-works), with verified challenge derivation, multicore Pollard rho, saved signature proofs, and checkpoint-enabled recovery backends for all 18 project challenges.
 
 Every solve requires an explicit `--handle`. There is no default competitor identity.
 
@@ -28,9 +28,13 @@ The release scripts can be tested with `python -m unittest discover -s scripts -
 | --- | --- | --- |
 | ECDLP-36, ECDLP-52, ECDLP-64 | Pinned upstream batched negation-map rho | No |
 | SS-36, SS-52 | Pinned upstream elliptic-curve rho | No |
-| ECDLP-80 | Local 80-bit batched r-adding rho | Yes |
+| ECDLP-80, ECDLP-96 | Specialized fixed-width Crandall rho | Yes |
+| secp112r1, P-160, P-192 | Generic batched Weierstrass rho | Yes |
+| secp256k1, P-256, P-384 | Generic batched Weierstrass rho | Yes |
+| Ed25519 | Generic rho with native curve25519-dalek operations | Yes |
+| SS-128, BN-128, BN254, BLS12-381 | Generic batched Weierstrass rho | Yes |
 
-The SS curves currently use rho rather than a pairing/MOV solver. Larger challenges are not supported. The 80-bit backend has passed arithmetic and invariant tests and a kernel benchmark; it has not yet completed a full 80-bit challenge solve.
+All 18 challenges support derivation, recovery attempts, signing, verification and submission. This does not make the larger challenges practical to solve. The pairing curves currently use rho in their elliptic-curve subgroup; MOV/NFS, GPU and distributed-cluster backends are not implemented. In particular, the project's SS-128 finite-field estimate does not describe this rho implementation. `curves` reports the actual selected backend and a separate rho work estimate. Large-curve full solves remain unvalidated; tests use algebraic invariants, known collisions, and a complete 36-bit solve.
 
 ## Build
 
@@ -77,6 +81,23 @@ A complete signed beacon is required; unauthenticated randomness is not accepted
 
 The date must match the signed beacon's daily anchor round.
 
+## All-curve backends
+
+```powershell
+./target/release/ecdlp-participant.exe curves
+./target/release/ecdlp-participant.exe solve --curve ecdlp-96 --handle YOUR_HANDLE --max-seconds 60
+./target/release/ecdlp-participant.exe solve --curve p256 --handle YOUR_HANDLE --threads 2 --max-seconds 60 --max-points 100000
+./target/release/ecdlp-participant.exe bench-kernel --curve ed25519 --seconds 10 --threads 2
+```
+
+Automatic selection preserves the fast upstream small-curve kernels and uses specialized half-width-limb Crandall arithmetic for 80 and 96 bits. Their common implementation lives in `src/word_backend.rs`; the 80-bit instance preserves the v0.1.0 checkpoint format and transition function. The 96-bit curve uses `p = 2^96 - 17` and its own checkpoint magic. Neither path uses arbitrary-precision arithmetic in its walk kernel.
+
+The generic backend uses 64 affine walks per batch and one modular inversion per Weierstrass batch. Projective scalar multiplication accelerates setup and candidate validation. Ed25519 retains native Edwards arithmetic rather than converting curve models. Coefficients are sampled across the full subgroup order; recovered scalars are checked against the target before signing. Use `--backend generic` to exercise this backend on any challenge, including the small curves.
+
+Generic solves default to 24 hours and one million stored distinguished points. `--max-seconds` and `--max-points` stop the attempt and preserve a checkpoint when reached. The time limit is cooperative and can be exceeded by setup, an in-flight batch or checkpoint I/O. Point limits count records, not bytes. Generic checkpoints include a SHA-256 corruption check and bind the engine, curve, target, seed and DP configuration. They are separate from the specialized binary checkpoints and are not interchangeable. Repeating the same command resumes; interrupted workers restart their active walks. Never run two processes against one checkpoint file.
+
+`bench-kernel` measures a bounded kernel run for every curve; it is not a claim of a full large-curve solve. For 80/96 bits it selects the specialized kernel; for the other curves it measures the generic reference backend. The older `bench` command retains complete known-answer small-curve trials.
+
 ## ECDLP-80
 
 ```powershell
@@ -87,7 +108,7 @@ The engine uses exact 40-bit limb products reduced modulo `p = 2^80 - 65`, 128 a
 
 The default budget is **24 hours per invocation**. Distinguished points are saved every five minutes and at budget expiration to `checkpoints/ecdlp-80-ROUND.bin`. Repeat the command with the same date, checkpoint and `--dp-bits` to resume. Use an explicit date for a historical run or a resume across UTC midnight. The checkpoint binds the public-key target, branch seed and distinguished-point setting. Cumulative operation counts and compute time survive resume; active walks restart. Abrupt interruption can lose up to five minutes of newly collected points.
 
-Use `--checkpoint PATH` for a custom checkpoint. Do not run multiple solvers against the same checkpoint file. Budget expiration saves the checkpoint and exits with a nonzero status. Small-curve runs do not implement checkpointing or a time limit. There is no hard memory limit. The computer must remain awake for work to progress.
+Use `--checkpoint PATH` for a custom checkpoint. Do not run multiple solvers against the same checkpoint file. Budget expiration saves the checkpoint and exits with a nonzero status. The optimized small-curve runs do not implement checkpointing or a time limit; select `--backend generic` for a bounded, checkpointed small-curve attempt. There is no hard memory limit. The computer must remain awake for work to progress.
 
 The optional PowerShell runner is bound to the included historical fixture:
 
@@ -110,9 +131,9 @@ python scripts/audit_ecdsa.py proofs/PROOF_FILE.json
 
 The small-curve benchmark uses seeded synthetic targets and checks every recovered scalar against the known answer. The 80-bit benchmark measures the actual walk kernel for a bounded duration; it is not a completed discrete-log solve. Multithread scheduling makes trajectories nondeterministic even with a fixed target and branch seed. `--dp-bits` accepts 1–30; change defaults only after measuring.
 
-Tests cover a published live proof, tampered signatures/messages/keys/handles/beacons, invalid dates and rounds, file overwrite protection, bounded inputs, and the required handle. The 80-bit field and scalar arithmetic are checked against `num-bigint`, point multiplication against upstream's BigUint implementation, and batched walk coefficients against the curve equation. Additional checks cover exceptional additions, both collision signs, and checkpoint round trips. The full participant suite currently contains 11 tests.
+Tests cover a published live proof, tampered signatures/messages/keys/handles/beacons, invalid dates and rounds, file overwrite protection, bounded inputs, and the required handle. The 80-bit field and scalar arithmetic are checked against `num-bigint`, point multiplication against upstream's BigUint implementation, and batched walk coefficients against the curve equation. Additional checks cover exceptional additions, both collision signs, and checkpoint round trips. The participant suite also covers all 18 generators and daily targets, native RustCrypto/BLS parameter comparisons, unreduced subgroup checks, generic collision recovery across every group, an end-to-end generic 36-bit solve, and checkpoint limits, resume and corruption rejection.
 
-The Python audit independently checks low-s P1363 ECDSA and curve/subgroup membership using Python integer arithmetic. It does **not** verify BLS or rederive the public key with hash-to-curve; use it alongside the Rust verifier.
+The Python audit covers the 36/52/64/80-bit prime curves and SS-36/SS-52, independently checking low-s P1363 ECDSA and curve/subgroup membership using Python integer arithmetic. It does **not** verify BLS or rederive the public key with hash-to-curve; use it alongside the Rust verifier.
 
 Measurements on an Intel Core Ultra 7 155H (16 cores, 22 logical processors):
 
@@ -124,7 +145,7 @@ Measurements on an Intel Core Ultra 7 155H (16 cores, 22 logical processors):
 | ECDLP-64 daily challenge | 16 | 19.619 seconds |
 | ECDLP-80 kernel, 30-second benchmark | 22 | 140.7 million ops/s |
 
-These are short measurements, not thermal steady-state guarantees. At the measured 80-bit throughput, the random-walk expected-work estimate `sqrt(pi*n/2)` gives about 2.7 hours. This estimate does not guarantee completion; sustained performance and collision timing vary. Five small-curve proofs passed the live site's stateless verifier and were accepted on its leaderboard. See [initial validation](docs/validation.json) and [80-bit validation](docs/validation-80.json).
+These are short measurements, not thermal steady-state guarantees. At the measured 80-bit throughput, the random-walk expected-work estimate `sqrt(pi*n/2)` gives about 2.7 hours. This estimate does not guarantee completion; sustained performance and collision timing vary. Five small-curve proofs passed the live site's stateless verifier and were accepted on its leaderboard. See [initial validation](docs/validation.json) [80-bit validation](docs/validation-80.json), and [all-curve validation](docs/validation-all-curves.json).
 
 ## Upstream and provenance
 
@@ -132,7 +153,8 @@ This is a separate participation tool built on [grittygrease/ecdlp.live](https:/
 
 - Upstream `ecdlp-core` supplies small-curve solving, challenge derivation, deterministic signing, and signature verification.
 - `src/protocol.rs` adapts beacon verification from that revision's native solver CLI.
-- `src/wide.rs` implements the local 80-bit arithmetic and walk backend.
+- `src/word_backend.rs`, instantiated by `src/wide.rs` and `src/wide96.rs`, implements the specialized 80/96-bit arithmetic and walk engines.
+- `src/general.rs` supplies the all-curve generic backend and native Edwards adapter.
 
 Release builds use optimization level 3, thin LTO, and one codegen unit. The upstream repository had no LICENSE file at the inspected revision; this repository does not assert a license grant for upstream code.
 
