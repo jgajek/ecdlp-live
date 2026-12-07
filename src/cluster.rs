@@ -20,7 +20,7 @@ const SCHEMA: &str = "ecdlp-participant/cluster-job/v1";
 
 #[derive(Subcommand)]
 pub enum Command {
-    /// Create a shared job and ready-to-copy worker folders in one step
+    /// Create a coordinator, shared job, and password for workers to join
     Init(profile::Init),
     /// Start or resume a coordinator/worker using its saved profile
     Start(profile::Start),

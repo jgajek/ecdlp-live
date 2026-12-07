@@ -195,7 +195,7 @@ Each worker downloads and extracts the CUDA client, opens a terminal there, and 
 ./ecdlp.exe cluster join --connect 192.168.1.10:7639
 ```
 
-Enter the password at the prompt. Joining saves a private worker identity locally and immediately starts checking in for work. There are no credential folders or job IDs to copy. For two GPUs, add `--devices 0,1`. After a stop or restart, run `cluster start` from the same folder to resume. The worker does not save the join password.
+Enter the password at the hidden prompt. Joining saves a private worker identity locally and immediately starts checking in for work, normally every two seconds. Workers make outbound connections to the coordinator; they need no inbound firewall ports. There are no credential folders or job IDs to copy. For two GPUs, add `--devices 0,1`. After a stop or restart, run `cluster start` from the same folder to resume. The worker does not save the join password.
 
 Workers keep checking in after a solve and pick up a new assignment automatically. On the coordinator, use these commands to choose today's puzzle or pause new computation:
 
