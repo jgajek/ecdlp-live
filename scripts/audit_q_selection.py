@@ -1,0 +1,103 @@
+"""Independently check the first ordinary ideals selected from a prime interval.
+
+Uses Python integers and a separate square-root implementation. Quartic roots
+use two successive square roots, rather than the native primitive-root method.
+Checks the saved polynomial/base, prime/root order, lattice and geometry; does
+not certify collector effort, matrix rank or a complete NFS solution.
+"""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from audit_cofactor import prime64
+from audit_ecdsa import modular_sqrt
+from audit_relations import prepare, ordered, uint, canonical_manifest
+from audit_polynomial import require
+
+
+def roots(poly, side, q):
+    if poly[-1] % q == 0:
+        return []
+    if side == 0:
+        require(poly == [1,0,0,0,1], 'unsupported quartic')
+        if q % 8 != 1:
+            return []
+        i = modular_sqrt(q-1, q)
+        a, b = modular_sqrt(i, q), modular_sqrt(-i, q)
+        return sorted([a, -a % q, b, -b % q])
+    a,b,c = poly[2],poly[1],poly[0]
+    d = (b*b-4*a*c) % q
+    if not d or pow(d, (q-1)//2, q) != 1:
+        return []
+    square = modular_sqrt(d, q)
+    inv = pow(2*a, -1, q)
+    return sorted([(-b+square)*inv % q, (-b-square)*inv % q])
+
+
+def audit(directory, minimum, maximum, limit):
+    require(type(minimum) is int and type(maximum) is int and 3 <= minimum <= maximum <= 10**12 and
+            maximum-minimum < 1000000 and type(limit) is int and 1 <= limit <= 4096, 'invalid bounded selection request')
+    with (Path(directory)/'batch.json').open('rb') as stream:
+        raw = stream.read(64*1024*1024+1)
+    require(len(raw) <= 64*1024*1024, 'batch plan exceeds 64 MiB')
+    plan = ordered(json.loads(raw), ('schema','template','ideals'))
+    require(plan['schema']=='ecdlp-participant/sieve-batch/v1', 'unsupported batch schema')
+    context = prepare(plan['template'])
+    _, radius, b_max, fields, _, small_ideals, _, large, bound, quadratic_only, special = context
+    require(not quadratic_only and special is None, 'expected two-sided batch template')
+    require(isinstance(plan['ideals'],list) and 0 < len(plan['ideals']) <= limit, 'wrong selected ideal count')
+    side = uint(plan['ideals'][0]['side'],0,1)
+    chosen = []
+    canonical_ideals = []
+    for ideal in plan['ideals']:
+        canonical_ideals.append(ordered(ideal, ('side','prime','root','basis')))
+        require(uint(ideal['side'],0,1)==side, 'selection changes polynomial side')
+        q = uint(ideal['prime'],minimum,maximum)
+        r = uint(ideal['root'],1,q-1)
+        require(prime64(q), 'selected q is composite')
+        if q <= bound:
+            require((q,r) in small_ideals[side], 'q is absent from the ordinary factor base')
+        else:
+            require(large is not None and q <= large['bound'], 'q exceeds its large-prime allowance')
+        poly = fields[side]
+        require(sum(c*pow(r,i,q) for i,c in enumerate(poly)) % q == 0 and
+                sum(i*c*pow(r,i-1,q) for i,c in enumerate(poly) if i) % q != 0, 'not a simple polynomial root')
+        basis = ideal['basis']
+        require(isinstance(basis,list) and len(basis)==2 and all(isinstance(v,list) and len(v)==2 for v in basis), 'wrong lattice dimension')
+        for v in basis:
+            for x in v: uint(x,-q,q)
+            require((v[0]+r*v[1]) % q == 0, 'basis misses the ideal')
+        x,y = basis
+        xx,yy,xy = sum(v*v for v in x),sum(v*v for v in y),sum(a*b for a,b in zip(x,y))
+        require(abs(x[0]*y[1]-x[1]*y[0])==q and 0 < xx <= yy and 2*abs(xy)<=xx, 'incorrect reduced lattice')
+        require(all(abs(x[k])*radius+abs(y[k])*b_max <= 1000000 for k in range(2)), 'transformed coordinates exceed the limit')
+        chosen.append((q,r))
+    expected = []
+    for q in range(minimum, maximum+1):
+        if not prime64(q):
+            continue
+        for r in roots(fields[side],side,q):
+            expected.append((q,r))
+            if len(expected)==limit:
+                break
+        if len(expected)==limit:
+            break
+    require(chosen==expected, 'generated ideals differ from the complete ordered prefix')
+    canonical = dict(schema=plan['schema'], template=json.loads(canonical_manifest(plan['template'])), ideals=canonical_ideals)
+    return dict(valid=True, curve=canonical['template']['factor_base']['polynomial']['curve'], side=side,
+        minimum=minimum, maximum=maximum, maximum_ideals=limit, selected_ideals=len(chosen),
+        plan_sha256=hashlib.sha256(json.dumps(canonical,separators=(',',':')).encode()).hexdigest(),
+        complete_nfs=False, scope='Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.')
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('directory',type=Path)
+    parser.add_argument('--q-min',type=int,required=True)
+    parser.add_argument('--q-max',type=int,required=True)
+    parser.add_argument('--jobs',type=int,default=32)
+    args=parser.parse_args()
+    try:
+        print(json.dumps(audit(args.directory,args.q_min,args.q_max,args.jobs),indent=2))
+    except (ValueError,TypeError,KeyError,OSError,IndexError) as error:
+        parser.exit(1,f'Invalid q selection: {error}\n')

@@ -24,6 +24,7 @@ from audit_field_target import audit as audit_field_target
 from audit_curve_target import audit as audit_curve_target
 from audit_unit_class import audit as audit_unit_class
 from audit_mnt4_pairing import audit as audit_mnt4
+from audit_q_selection import audit as audit_q_selection
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -967,6 +968,64 @@ class SieveTests(unittest.TestCase):
         self.call('sieve','collect-batch','--directory',bad,'--factor-base',base,
             '--q-factor-base',expanded,'--q-min','10001','--jobs','1','--large-primes','0',ok=False)
         self.assertFalse((bad/'batch.json').exists())
+
+    def test_generated_q_batches_match_catalog_plans_and_independent_ordered_roots(self):
+        base=self.relation_base()
+        folders=[]
+        for generated in (False,True):
+            folder=self.root/('generated' if generated else 'catalog')
+            result=self.call('sieve','collect-batch','--directory',folder,'--factor-base',base,
+                '--side','quartic','--q-min','3','--q-max','1000','--jobs','4','--radius','32','--b-max','32',
+                '--large-primes','0','--workers','2',*(['--generate-q'] if generated else []))
+            status=json.loads(result.stdout)
+            self.assertEqual(status['finished_jobs'],4)
+            checked=audit_q_selection(folder,3,1000,4)
+            self.assertEqual(checked['plan_sha256'],status['plan_sha256'])
+            folders.append(folder)
+        self.assertEqual((folders[0]/'batch.json').read_bytes(),(folders[1]/'batch.json').read_bytes())
+        for i in range(4):
+            rows=lambda folder:[r for f in relation_frames(folder/'jobs'/f'{i:06}') for r in f['rows']]
+            self.assertEqual(rows(folders[0]),rows(folders[1]))
+        plan=folders[1]/'batch.json';before=plan.read_bytes()
+        for duplicate in (False,True):
+            changed=json.loads(before)
+            if duplicate:changed['ideals'][1]=changed['ideals'][0]
+            else:changed['ideals'][0]['root']=0
+            plan.write_text(json.dumps(changed),encoding='utf-8')
+            self.call('sieve','batch-status',folders[1],ok=False)
+            with self.assertRaises(ValueError):audit_q_selection(folders[1],3,1000,4)
+        plan.write_bytes(before)
+        self.call('sieve','collect-batch','--directory',folders[1],'--generate-q','--q-min','3','--q-max','1000',ok=False)
+
+    def test_generated_q_above_32_bits_has_independent_prime_root_and_lattice_replay(self):
+        base=self.relation_base()
+        lo,hi=34359738460,34359739460
+        for side,jobs in [('quartic',4),('quadratic',2)]:
+            directory=self.root/('wide-generated-'+side)
+            result=self.call('sieve','collect-batch','--directory',directory,'--factor-base',base,
+                '--generate-q','--q-min',str(lo),'--q-max',str(hi),'--side',side,'--jobs',str(jobs),
+                '--radius','1','--b-max','1','--large-primes','2','--large-prime-bound','50000000000',
+                '--cofactor-work','1000','--workers','2')
+            status=json.loads(result.stdout);self.assertEqual(status['finished_jobs'],jobs)
+            checked=audit_q_selection(directory,lo,hi,jobs)
+            self.assertEqual(checked['plan_sha256'],status['plan_sha256'])
+            for child in (directory/'jobs').iterdir(): audit_relations(child)
+            moved=self.root/('moved-wide-'+side);directory.rename(moved)
+            self.call('sieve','collect-batch','--directory',moved,'--workers','2')
+            self.assertTrue(json.loads(self.call('sieve','batch-status',moved).stdout)['journals_verified'])
+
+    def test_generated_q_limits_and_explicit_selection_refuse_before_publication(self):
+        base=self.relation_base()
+        cases=[['--generate-q','--q-min','3'],
+               ['--generate-q','--q-min','3','--q-max','1000003'],
+               ['--generate-q','--q-min','3','--q-max','3'],
+               ['--generate-q','--q-min','100000001','--q-max','100001000'],
+               ['--generate-q','--q-min','3','--q-max','100','--q-factor-base',str(base)],
+               ['--generate-q','--q-min','1000000000000','--q-max','1000000000001']]
+        for index,extra in enumerate(cases):
+            output=self.root/f'bad-generated-{index}'
+            self.call('sieve','collect-batch','--directory',output,'--factor-base',base,*extra,ok=False)
+            self.assertFalse((output/'batch.json').exists())
 
     def relation_base(self):
         polynomial, base = self.root / "polynomial.json", self.root / "base.json"

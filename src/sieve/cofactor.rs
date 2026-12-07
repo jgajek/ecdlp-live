@@ -30,7 +30,7 @@ pub enum Method {
 }
 
 const SCHEMA: &str = "ecdlp-participant/sieve-cofactor/v1";
-const MR64: [u64; 7] = [2, 325, 9375, 28178, 450775, 9780504, 1795265022];
+pub(super) const MR64: [u64; 7] = [2, 325, 9375, 28178, 450775, 9780504, 1795265022];
 const SCREEN: [u64; 12] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37];
 const MAX_PROOFS: usize = 1024;
 const MAX_SPLITS: usize = 1024;

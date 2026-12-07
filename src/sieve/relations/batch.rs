@@ -1,6 +1,7 @@
 //! Parallel native special-q jobs. Child journals, not a summary cache, certify work.
 use super::*;
 use std::sync::{atomic::AtomicUsize, Mutex};
+mod generate;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-batch/v1";
 const STATUS: &str = "ecdlp-participant/sieve-batch-status/v1";
@@ -16,12 +17,15 @@ pub struct Args {
     /// Creation only; optional larger verified factor base supplying special-q roots
     #[arg(long)]
     q_factor_base: Option<PathBuf>,
+    /// Creation only; generate ordinary roots natively in an explicit prime interval
+    #[arg(long, conflicts_with="q_factor_base", requires_all=["q_min","q_max"])]
+    generate_q: bool,
     #[arg(long, value_enum)]
     side: Option<FirstSide>,
-    #[arg(long,value_parser=clap::value_parser!(u32).range(3..=1000000))]
-    q_min: Option<u32>,
-    #[arg(long,value_parser=clap::value_parser!(u32).range(3..=1000000))]
-    q_max: Option<u32>,
+    #[arg(long,value_parser=clap::value_parser!(u64).range(3..=1000000000000))]
+    q_min: Option<u64>,
+    #[arg(long,value_parser=clap::value_parser!(u64).range(3..=1000000000000))]
+    q_max: Option<u64>,
     /// Creation only; maximum selected ordinary ideals (default 32)
     #[arg(long,value_parser=clap::value_parser!(u32).range(1..=4096))]
     jobs: Option<u32>,
@@ -120,26 +124,41 @@ fn new_plan(args: &Args) -> Result<Plan> {
         rows: args.rows,
         max_bytes: args.max_bytes,
     })?;
-    let roots = match &args.q_factor_base {
-        Some(path) => FactorBase::load(path)?,
-        None => template.factor_base.clone(),
-    };
-    if roots.polynomial().digest()? != template.polynomial().digest()? {
-        return Err("special-q roots and active factor base use different polynomials".into());
-    }
-    let lo = args.q_min.unwrap_or(3);
-    let hi = args.q_max.unwrap_or(roots.bound());
-    if lo > hi || hi > roots.bound() {
-        return Err("special-q interval is empty or exceeds its verified root catalog".into());
-    }
     let side = args.side.unwrap_or(FirstSide::Quadratic).index();
-    let ideals = roots
-        .entries(side)
-        .into_iter()
-        .filter(|&(q, _)| q >= lo && q <= hi)
-        .take(args.jobs.unwrap_or(32) as usize)
-        .map(|(q, r)| lattice::Plan::new(side, u64::from(q), u64::from(r)))
-        .collect::<Result<Vec<_>>>()?;
+    let limit = args.jobs.unwrap_or(32) as usize;
+    let ideals = if args.generate_q {
+        Context::new(&template)?;
+        generate::select(
+            &template,
+            side,
+            args.q_min.ok_or("generated q requires --q-min")?,
+            args.q_max.ok_or("generated q requires --q-max")?,
+            limit,
+        )?
+    } else {
+        let roots = match &args.q_factor_base {
+            Some(path) => FactorBase::load(path)?,
+            None => template.factor_base.clone(),
+        };
+        if roots.polynomial().digest()? != template.polynomial().digest()? {
+            return Err("special-q roots and active factor base use different polynomials".into());
+        }
+        let lo = args.q_min.unwrap_or(3);
+        let hi = args.q_max.unwrap_or(u64::from(roots.bound()));
+        if lo > hi || hi > u64::from(roots.bound()) {
+            return Err("special-q interval is empty or exceeds its verified root catalog".into());
+        }
+        roots
+            .entries(side)
+            .into_iter()
+            .filter(|&(q, _)| u64::from(q) >= lo && u64::from(q) <= hi)
+            .take(limit)
+            .map(|(q, r)| lattice::Plan::new(side, u64::from(q), u64::from(r)))
+            .collect::<Result<Vec<_>>>()?
+    };
+    if ideals.is_empty() {
+        return Err("no ordinary special-q ideals in the selected interval".into());
+    }
     let plan = Plan {
         schema: SCHEMA.into(),
         template,
@@ -163,7 +182,8 @@ fn summary(
     )
 }
 fn creation_options(args: &Args) -> bool {
-    args.factor_base.is_some()
+    args.generate_q
+        || args.factor_base.is_some()
         || args.q_factor_base.is_some()
         || args.side.is_some()
         || args.q_min.is_some()
