@@ -137,7 +137,7 @@ fn source_replay_binds_dependencies_values_and_base_and_deduplicates_exact_equat
         complete_nfs: false,
     };
     let base = Verified { context, record };
-    let result = derive(&base, &[source.clone(), source.clone()], &control()).unwrap();
+    let result = derive(&base, &[source.clone(), source.clone()], false, &control()).unwrap();
     assert_eq!(result.steps.len(), 1);
     assert_eq!(result.steps[0].column, unknown);
     assert_eq!(result.duplicates, 1);
@@ -147,14 +147,19 @@ fn source_replay_binds_dependencies_values_and_base_and_deduplicates_exact_equat
         polynomial_sha256: base.context.unit_maps.polynomial().digest().unwrap(),
         sources: vec![source.clone(), source],
         steps: result.steps,
+        blocks: Vec::new(),
     };
     assert!(replay(&base, &proof, &control()).is_ok());
     proof.steps[0].logarithm.push('0');
     assert!(replay(&base, &proof, &control()).is_err());
-    proof.steps = derive(&base, &proof.sources, &control()).unwrap().steps;
+    proof.steps = derive(&base, &proof.sources, false, &control())
+        .unwrap()
+        .steps;
     proof.steps[0].equation = 1;
     assert!(replay(&base, &proof, &control()).is_err());
-    proof.steps = derive(&base, &proof.sources, &control()).unwrap().steps;
+    proof.steps = derive(&base, &proof.sources, false, &control())
+        .unwrap()
+        .steps;
     proof.base_record_sha256 = "0".repeat(64);
     assert!(replay(&base, &proof, &control()).is_err());
     proof.base_record_sha256 = digest(&base.record).unwrap();

@@ -93,6 +93,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-special-q.json": (root / "docs/validation-special-q.json").read_bytes(),
         "docs/validation-large-special-q.json": (root / "docs/validation-large-special-q.json").read_bytes(),
         "docs/validation-log-extension.json": (root / "docs/validation-log-extension.json").read_bytes(),
+        "docs/validation-log-cycles.json": (root / "docs/validation-log-cycles.json").read_bytes(),
         "scripts/audit_log_extension.py": (root / "scripts/audit_log_extension.py").read_bytes(),
         "scripts/benchmark_selective.py": (root / "scripts/benchmark_selective.py").read_bytes(),
         "docs/validation.json": (root / "docs/validation.json").read_bytes(),

@@ -1,9 +1,11 @@
 //! Certified relation-graph descent from an already verified logarithm basis.
-//! Only single-unknown implications are accepted; unresolved cycles prove nothing.
+//! Single-unknown implications and bounded full-rank components are certified.
 use super::*;
 use std::collections::VecDeque;
+mod cycle;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-log-extension/v1";
+const CYCLE_SCHEMA: &str = "ecdlp-participant/sieve-log-extension/v2";
 const MAX_SOURCES: usize = 64;
 const MAX_ROWS: usize = 100000;
 const MAX_TERMS: usize = 1000000;
@@ -23,6 +25,8 @@ struct Proof {
     polynomial_sha256: String,
     sources: Vec<Snapshot>,
     steps: Vec<Step>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    blocks: Vec<cycle::Block>,
 }
 struct Equation {
     source: usize,
@@ -35,6 +39,7 @@ struct Outcome {
     logs: BTreeMap<Column, BigUint>,
     unresolved: usize,
     duplicates: usize,
+    blocks: Vec<cycle::Block>,
 }
 fn peel(
     equations: &[Equation],
@@ -124,9 +129,15 @@ fn peel(
         logs,
         unresolved,
         duplicates: 0,
+        blocks: Vec::new(),
     })
 }
-fn derive(base: &Verified, sources: &[Snapshot], control: &linear::Control) -> Result<Outcome> {
+fn derive(
+    base: &Verified,
+    sources: &[Snapshot],
+    cycles: bool,
+    control: &linear::Control,
+) -> Result<Outcome> {
     if sources.is_empty() || sources.len() > MAX_SOURCES {
         return Err("descent requires 1–64 relation sources".into());
     }
@@ -208,35 +219,43 @@ fn derive(base: &Verified, sources: &[Snapshot], control: &linear::Control) -> R
         }
     }
     let mut outcome = peel(&equations, known, &modulus, control)?;
+    if cycles {
+        cycle::finish(&equations, &mut outcome, &modulus, control)?;
+    }
     outcome.duplicates = duplicates;
     Ok(outcome)
 }
 fn replay(base: &Verified, proof: &Proof, control: &linear::Control) -> Result<Outcome> {
-    if proof.schema != SCHEMA
+    if !((proof.schema == SCHEMA && proof.blocks.is_empty())
+        || (proof.schema == CYCLE_SCHEMA && !proof.blocks.is_empty()))
         || proof.base_record_sha256 != digest(&base.record)?
         || proof.polynomial_sha256 != base.context.unit_maps.polynomial().digest()?
-        || proof.steps.is_empty()
-        || proof.steps.len() > MAX_ROWS
+        || proof.steps.len() + proof.blocks.iter().map(|b| b.columns.len()).sum::<usize>() == 0
+        || proof.steps.len() + proof.blocks.iter().map(|b| b.columns.len()).sum::<usize>()
+            > MAX_ROWS
     {
         return Err("invalid descent extension schema, base binding or step count".into());
     }
-    let result = derive(base, &proof.sources, control)?;
-    if proof.steps != result.steps {
+    let result = derive(base, &proof.sources, proof.schema == CYCLE_SCHEMA, control)?;
+    if proof.steps != result.steps || proof.blocks != result.blocks {
         return Err("descent dependency, ideal or logarithm replay mismatch".into());
     }
     control.check()?;
     Ok(result)
 }
 fn status(result: &Outcome) -> serde_json::Value {
-    serde_json::json!({"verified":true,"new_ideal_logs":result.steps.len(),"unresolved_ideals":result.unresolved,"duplicate_equations":result.duplicates,"complete_nfs":false})
+    serde_json::json!({"verified":true,"new_ideal_logs":result.steps.len()+result.blocks.iter().map(|b|b.columns.len()).sum::<usize>(),"cyclic_blocks":result.blocks.len(),"unresolved_ideals":result.unresolved,"duplicate_equations":result.duplicates,"complete_nfs":false})
 }
 #[derive(clap::Args)]
 pub struct Args {
     #[arg(long)]
     logs: std::path::PathBuf,
     /// One or more stopped relation journals, including special-q jobs
-    #[arg(long, required=true, num_args=1..)]
+    #[arg(long, required_unless_present="snapshots", num_args=1..)]
     relations: Vec<std::path::PathBuf>,
+    /// Portable source.json snapshots; every supplied row is mathematically replayed
+    #[arg(long, required_unless_present="relations", num_args=1..)]
+    snapshots: Vec<std::path::PathBuf>,
     #[arg(long)]
     out: std::path::PathBuf,
     #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
@@ -246,7 +265,9 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     if args.out.try_exists()? {
         return Err("descent extension already exists; refusing overwrite".into());
     }
-    if args.relations.is_empty() || args.relations.len() > MAX_SOURCES {
+    if args.relations.len() + args.snapshots.len() == 0
+        || args.relations.len() + args.snapshots.len() > MAX_SOURCES
+    {
         return Err("descent requires 1–64 relation journals".into());
     }
     let mut control = control(args.seconds)?;
@@ -262,18 +283,33 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         }
         sources.push(source);
     }
-    let result = derive(&base, &sources, &control)?;
-    if result.steps.is_empty() {
+    for path in args.snapshots {
+        control.check()?;
+        let source: Snapshot = crate::sieve::read(&path)?;
+        bytes += serde_json::to_vec(&source)?.len();
+        if bytes as u64 > crate::sieve::MAX_BYTES {
+            return Err("descent source payload exceeds 64 MiB".into());
+        }
+        sources.push(source);
+    }
+    let result = derive(&base, &sources, true, &control)?;
+    if result.steps.is_empty() && result.blocks.is_empty() {
         return Err(
-            "no single-unknown descent implications; unresolved cycles supply no logarithms".into(),
+            "no certified descent implications; unresolved components supply no logarithms".into(),
         );
     }
     let proof = Proof {
-        schema: SCHEMA.into(),
+        schema: if result.blocks.is_empty() {
+            SCHEMA
+        } else {
+            CYCLE_SCHEMA
+        }
+        .into(),
         base_record_sha256: digest(&base.record)?,
         polynomial_sha256: base.context.unit_maps.polynomial().digest()?,
         sources,
         steps: result.steps.clone(),
+        blocks: result.blocks.clone(),
     };
     control.check()?;
     if serde_json::to_vec_pretty(&proof)?.len() as u64 + 1 > crate::sieve::MAX_BYTES {
@@ -301,19 +337,21 @@ pub(super) fn additions(
     let additions = proof
         .steps
         .iter()
-        .map(|s| {
+        .map(|s| &s.column)
+        .chain(proof.blocks.iter().flat_map(|b| b.columns.iter()))
+        .map(|column| {
             Ok((
-                s.column.clone(),
+                column.clone(),
                 result
                     .logs
-                    .remove(&s.column)
+                    .remove(column)
                     .ok_or("missing reconstructed logarithm")?,
             ))
         })
         .collect::<Result<_>>()?;
     eprintln!(
         "Field-log extension: {}",
-        serde_json::json!({"sha256":digest(&proof)?,"new_ideal_logs":proof.steps.len()})
+        serde_json::json!({"sha256":digest(&proof)?,"new_ideal_logs":proof.steps.len()+proof.blocks.iter().map(|b|b.columns.len()).sum::<usize>(),"cyclic_blocks":proof.blocks.len()})
     );
     Ok(additions)
 }

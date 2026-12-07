@@ -1,0 +1,114 @@
+{
+  "schema": "ecdlp-participant/validation-log-cycles/v1",
+  "binary_sha256": "ebddb595d0e65fe44f33d622db41269df31564081c87551f82bcd0c42a70af38",
+  "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+  "source": {
+    "file_sha256": "c98746fb1372fed45735253c6cb5d68765f8710f9879c9bf2f643147cf3e9c9d",
+    "rows": 2,
+    "pairs": [
+      [
+        -735748,
+        409987
+      ],
+      [
+        882677,
+        772171
+      ]
+    ],
+    "construction": "independent exact CRT-targeted sampling, trial factorization and Schirokauer maps; snapshot certifies mathematical rows, no collector effort or grid coverage claim"
+  },
+  "extension": {
+    "complete_nfs": false,
+    "cyclic_blocks": 1,
+    "duplicate_equations": 0,
+    "new_ideal_logs": 2,
+    "unresolved_ideals": 0,
+    "verified": true
+  },
+  "proof_schema": "ecdlp-participant/sieve-log-extension/v2",
+  "single_unknown_steps": 0,
+  "blocks": [
+    {
+      "columns": [
+        {
+          "kind": "ideal",
+          "side": 0,
+          "prime": 100169,
+          "root": 14269
+        },
+        {
+          "kind": "ideal",
+          "side": 1,
+          "prime": 122147,
+          "root": 43627
+        }
+      ],
+      "logarithms": [
+        "8e255a005",
+        "de89b038b"
+      ],
+      "pivots": [
+        {
+          "source": 0,
+          "equation": 0
+        },
+        {
+          "source": 0,
+          "equation": 1
+        }
+      ]
+    }
+  ],
+  "independent_audit": {
+    "valid": true,
+    "curve": "ss-36",
+    "new_ideal_logs": 2,
+    "cyclic_blocks": 1,
+    "cycle_ideal_logs": 2,
+    "unresolved_ideals": 0,
+    "duplicate_equations": 0,
+    "maximum_dependency_depth": 1,
+    "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+    "base_rank_replayed": false,
+    "trusted_base_record_pinned": true,
+    "complete_nfs": false
+  },
+  "lift": {
+    "coefficients": [
+      -735748,
+      409987
+    ],
+    "missing_without_extension": true,
+    "independent_audit": {
+      "valid": true,
+      "curve": "ss-36",
+      "logarithm": "cf767778",
+      "complete_nfs": false
+    }
+  },
+  "rank_deficient_pivot_witness_rejected_native_and_python": true,
+  "legacy_v1_replay": true,
+  "scope": "real SS-36 basis; native commands replay full base rank, independent block audit pins the exact previously independently audited base; no automatic recursive collection or complete NFS claim",
+  "validation": {
+    "native_tests_passed": 141,
+    "optional_cuda_tests_ignored": 2,
+    "sieve_process_tests_passed": 56,
+    "focused_extension_tests_passed": 6,
+    "clippy_cuda_all_targets_warnings_denied": true,
+    "nvidia_hardware_exercised": false
+  },
+  "reduced_matrix": {
+    "modulus": "68719475933",
+    "coefficients": [
+      [
+        "-1",
+        "-1"
+      ],
+      [
+        "-1",
+        "1"
+      ]
+    ],
+    "determinant_mod_modulus": "68719475931"
+  }
+}

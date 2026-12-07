@@ -95,8 +95,12 @@ def audit(base, certificate, trusted_record=None):
     depths={c:0 for c in logs}
     require(len(logs)==len(record['values']),'duplicate base columns')
     proof=read(certificate)
-    ordered(proof,('schema','base_record_sha256','polynomial_sha256','sources','steps'))
-    require(proof['schema']=='ecdlp-participant/sieve-log-extension/v1' and
+    ordered(proof,('schema','base_record_sha256','polynomial_sha256','sources','steps')+
+            (('blocks',) if 'blocks' in proof else ()))
+    blocks=proof.get('blocks',[])
+    require(isinstance(blocks,list),'invalid cycle blocks')
+    require(((proof['schema']=='ecdlp-participant/sieve-log-extension/v1' and not blocks) or
+             (proof['schema']=='ecdlp-participant/sieve-log-extension/v2' and blocks)) and
             proof['base_record_sha256']==record_hash and
             proof['polynomial_sha256']==digest(ordered(witness_polynomial(unit),FIELDS)),
             'descent schema or base binding mismatch')
@@ -116,7 +120,8 @@ def audit(base, certificate, trusted_record=None):
             else:
                 signatures.add(signature)
                 equations[source_index,row_index]=(terms,rhs)
-    require(isinstance(proof['steps'],list) and 0<len(proof['steps'])<=100000,'invalid step count')
+    require(isinstance(proof['steps'],list) and
+            0<len(proof['steps'])+sum(len(b['columns']) for b in blocks)<=100000,'invalid step count')
     for step in proof['steps']:
         ordered(step,('source','equation','column','logarithm'))
         require(type(step['source']) is int and type(step['equation']) is int,'invalid dependency encoding')
@@ -131,6 +136,64 @@ def audit(base, certificate, trusted_record=None):
         require(hex_value(step['logarithm'],ell)==value,'wrong descended logarithm')
         depths[column]=1+max((depths[c] for c in terms if c!=column),default=0)
         logs[column]=value
+    # Components are discovered with a separate graph traversal. Only a whole
+    # bounded component is eligible for the native full-rank block format.
+    neighbors={}
+    for terms,rhs in equations.values():
+        unknown=[c for c in terms if c not in logs]
+        require(len(unknown)!=1,'incomplete peeling closure')
+        if unknown:
+            first=unknown[0]
+            for c in unknown:
+                neighbors.setdefault(first,set()).add(c)
+                neighbors.setdefault(c,set()).add(first)
+    components={}
+    remaining=set(neighbors)
+    while remaining:
+        start=min(remaining);component=set();pending=[start]
+        while pending:
+            c=pending.pop()
+            if c in component:continue
+            component.add(c);pending.extend(neighbors[c]-component)
+        for c in component:components[c]=component
+        remaining-=component
+    cycle_logs=0
+    for block in blocks:
+        ordered(block,('columns','logarithms','pivots'))
+        require(isinstance(block['columns'],list) and 1<=len(block['columns'])<=128,'invalid local cycle dimension')
+        columns=[key(c) for c in block['columns']]
+        require(columns==sorted(set(columns)) and all(c not in logs and c!=UNIT for c in columns),
+                'duplicate, known or invalid cycle ideal')
+        require(set(columns)==components.get(columns[0]),'cycle block is not a complete component')
+        require(isinstance(block['logarithms'],list) and len(block['logarithms'])==len(columns) and
+                isinstance(block['pivots'],list) and len(block['pivots'])==len(columns),'invalid cycle witness dimension')
+        matrix=[];references=set();depth=0
+        for reference in block['pivots']:
+            ordered(reference,('source','equation'))
+            require(type(reference['source']) is int and type(reference['equation']) is int,'invalid pivot reference')
+            pair=reference['source'],reference['equation']
+            require(pair in equations and pair not in references,'missing or repeated pivot equation')
+            references.add(pair)
+            terms,_=equations[pair]
+            require(all(c in logs or c in columns for c in terms),'pivot depends on an outside unknown')
+            matrix.append([terms.get(c,0) for c in columns])
+            depth=max(depth,max((depths[c] for c in terms if c in logs),default=0))
+        # Independently establish full rank by dense row reduction of the
+        # original selected coefficients, not the native elimination trace.
+        rank=0
+        for col in range(len(columns)):
+            pivot=next((i for i in range(rank,len(matrix)) if matrix[i][col]),None)
+            require(pivot is not None,'cycle pivot rows are rank deficient')
+            matrix[rank],matrix[pivot]=matrix[pivot],matrix[rank]
+            inverse=pow(matrix[rank][col],-1,ell)
+            matrix[rank]=[v*inverse%ell for v in matrix[rank]]
+            for i in range(rank+1,len(matrix)):
+                multiple=matrix[i][col]
+                matrix[i]=[(x-multiple*y)%ell for x,y in zip(matrix[i],matrix[rank])]
+            rank+=1
+        for c,value in zip(columns,block['logarithms']):
+            logs[c]=hex_value(value,ell);depths[c]=depth+1
+        cycle_logs+=len(columns)
     unresolved=set()
     for terms,rhs in equations.values():
         unknown={c for c in terms if c not in logs}
@@ -138,7 +201,8 @@ def audit(base, certificate, trusted_record=None):
         if not unknown:
             require(sum(v*logs[c] for c,v in terms.items())%ell==rhs,'contradictory descended residual')
         unresolved.update(unknown)
-    return dict(valid=True,curve=record['curve'],new_ideal_logs=len(proof['steps']),
+    return dict(valid=True,curve=record['curve'],new_ideal_logs=len(proof['steps'])+cycle_logs,
+                cyclic_blocks=len(blocks),cycle_ideal_logs=cycle_logs,
                 unresolved_ideals=len(unresolved),duplicate_equations=duplicates,
                 maximum_dependency_depth=max(depths.values()),
                 base_record_sha256=record_hash,base_rank_replayed=trusted_record is None,

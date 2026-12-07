@@ -37,6 +37,8 @@ class SieveTests(unittest.TestCase):
         self.call('sieve','extend-field-logs','--logs',missing,'--relations',self.root/'missing-relations','--out',output,ok=False)
         self.assertFalse(output.exists())
         self.call('sieve','verify-log-extension','--logs',missing,'--certificate',output,ok=False)
+        self.call('sieve','extend-field-logs','--logs',missing,'--snapshots',self.root/'missing-source.json','--out',output,ok=False)
+        self.assertFalse(output.exists())
         output.write_bytes(b'keep')
         self.call('sieve','extend-field-logs','--logs',missing,'--relations',self.root/'missing-relations','--out',output,ok=False)
         self.assertEqual(output.read_bytes(),b'keep')
