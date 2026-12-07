@@ -1,6 +1,6 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes development after v0.3.0; the published v0.3.0 binaries do not contain these new engines.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes v0.4.0; the earlier v0.3.0 binaries do not contain these new engines.
 
 ## Choosing a method
 

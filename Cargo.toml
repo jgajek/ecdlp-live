@@ -1,6 +1,6 @@
 [package]
 name = "ecdlp-participant"
-version = "0.4.0-dev"
+version = "0.4.0"
 edition = "2021"
 description = "Verified, proof-preserving CPU and NVIDIA CUDA participant for ecdlp.live"
 publish = false
