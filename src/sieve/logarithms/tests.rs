@@ -67,6 +67,7 @@ fn certified_eigenprojections_negate_under_both_number_field_automorphisms() {
 }
 #[test]
 fn ordinary_ideal_orbits_are_signed_involutions_and_actual_relations_build_a_v2_system() {
+    assert!(serde_json::from_str::<Column>(r#"{"kind":"quadratic-unit","unknown":true}"#).is_err());
     for side in 0..2 {
         let base = crate::sieve::factor_base::FactorBase::construct(
             Polynomial::for_curve("ss-36").unwrap(),

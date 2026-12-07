@@ -1,5 +1,6 @@
-//! Actual NFS logarithm equations, not yet certified factor-base logarithms.
+//! Verified NFS equations and uniquely reconstructed virtual ideal logarithms.
 //! Frobenius eigenprojections permit signed ideal orbits and remove J/ramified2.
+pub(super) mod values;
 use super::{
     relations::{self, Snapshot},
     units, Coefficient, System, MODULAR_SYSTEM,
@@ -23,7 +24,7 @@ const METHOD: &str = "phi8-frobenius-anti-log/v1";
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 enum Column {
     Ideal { side: usize, prime: u64, root: u64 },
-    QuadraticUnit,
+    QuadraticUnit {},
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -138,7 +139,7 @@ fn construct(source: &Snapshot, proof: units::Certificate) -> Result<(System, Co
         return Err("unit witness and relation polynomials differ".into());
     }
     let generator = generator(units.proof.polynomial(), &units.order)?;
-    let mut names = BTreeSet::from([Column::QuadraticUnit]);
+    let mut names = BTreeSet::from([Column::QuadraticUnit {}]);
     for row in &source.rows {
         for (side, powers) in row.powers.iter().enumerate() {
             for p in powers {
@@ -156,7 +157,7 @@ fn construct(source: &Snapshot, proof: units::Certificate) -> Result<(System, Co
         .enumerate()
         .map(|(i, c)| (c, i))
         .collect();
-    let unit_column = indices[&Column::QuadraticUnit];
+    let unit_column = indices[&Column::QuadraticUnit {}];
     let p = &units.order;
     let inverse_two = BigUint::from(2u32).modinv(p).ok_or("even subgroup order")?;
     let inverse_eight = BigUint::from(8u32)
@@ -289,6 +290,11 @@ pub(super) fn build(relations: &Path, unit_maps: &Path, directory: &Path) -> Res
     Ok(())
 }
 pub(super) fn verify_file(directory: &Path) -> Result<()> {
+    let (_, system, context) = load_verified(directory)?;
+    println!("{}", status(&system, &context));
+    Ok(())
+}
+fn load_verified(directory: &Path) -> Result<(Snapshot, System, Context)> {
     let source: Snapshot = super::read(&directory.join("source.json"))?;
     source.verify()?;
     let system: System = super::read(&directory.join("system.json"))?;
@@ -300,8 +306,7 @@ pub(super) fn verify_file(directory: &Path) -> Result<()> {
     {
         return Err("logarithm equation, normalization, source or column metadata mismatch".into());
     }
-    println!("{}", status(&system, &context));
-    Ok(())
+    Ok((source, system, context))
 }
 #[cfg(test)]
 mod tests;

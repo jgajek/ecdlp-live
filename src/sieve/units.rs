@@ -112,6 +112,43 @@ pub(super) struct AntiUnits {
     pub alpha: BigUint,
 }
 impl Certificate {
+    pub(super) fn quadratic_field_image(&self) -> Result<crate::pairing::Fp2> {
+        let mut plan = self.verify()?;
+        if !self.complete {
+            return Err("field image requires a complete unit witness".into());
+        }
+        let group = crate::pairing::Supersingular::new(
+            CurveId::from_str(self.polynomial.curve()).ok_or("unknown unit field")?,
+        )?;
+        // Replay the global witness modulo p. Its saved residues modulo ell^2
+        // are insufficient to evaluate the unit in the finite field.
+        plan.modulus = group.p.clone();
+        let (state, steps, complete) = walk(&plan, &plan.initial(), 0, self.steps, None)?;
+        if !complete || steps != self.steps {
+            return Err("incomplete field-unit replay".into());
+        }
+        let x = super::number(&state.convergents[0], &group.p)?;
+        let y = super::number(&state.convergents[2], &group.p)?;
+        let m = BigInt::from(group.p.clone());
+        let reduce = |v: BigInt| ((v % &m + &m) % &m).to_biguint().unwrap();
+        let constant = reduce(BigInt::from(x) + &plan.u * BigInt::from(y.clone()));
+        let linear = reduce(BigInt::from(2) * &plan.v * BigInt::from(y));
+        let alpha = self.polynomial.pairing_root()?;
+        let image = crate::pairing::Fp2 {
+            re: (constant + &linear * &alpha.re) % &group.p,
+            im: linear * &alpha.im % &group.p,
+        };
+        let norm = (&image.re * &image.re + &image.im * &image.im) % &group.p;
+        let expected = if self.quadratic_norm == Some(1) {
+            BigUint::one()
+        } else {
+            &group.p - 1u32
+        };
+        if norm != expected {
+            return Err("quadratic unit field norm mismatch".into());
+        }
+        Ok(image)
+    }
     pub(super) fn into_anti(self) -> Result<AntiUnits> {
         let plan = self.verify()?;
         if !self.complete {

@@ -18,6 +18,7 @@ from audit_relations import audit as audit_relations, frames as relation_frames
 from audit_units import audit as audit_units
 from audit_log_system import audit as audit_log_system
 from audit_rank import audit as audit_rank, ORDERS as RANK_ORDERS
+from audit_field_logs import unit_image as audit_unit_image
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -26,6 +27,34 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_field_logs_refuse_mismatched_or_incomplete_mathematical_evidence(self):
+        base=self.relation_base()
+        relations=self.root/"relations"
+        self.collect(relations,"--factor-base",base,"--radius","32","--b-max","32")
+        bundle=self.root/"equations"
+        self.call("sieve","build-log-system","--relations",relations,"--unit-maps",
+                  ROOT/"fixtures/sieve-unit-maps-ss-36.json","--directory",bundle)
+        self.system=bundle/"system.json"
+        self.linear("solve","--filter")
+        output=self.root/"field-logs"
+        wrong_rank=ROOT/"fixtures/sieve-rank-ss128.json"
+        self.call("sieve","certify-field-logs","--directory",bundle,"--solution",self.certificate,
+                  "--rank",wrong_rank,"--out",output,ok=False)
+        self.assertFalse(output.exists())
+        original=json.loads(self.certificate.read_text(encoding="utf-8"))
+        original['mode']='kernel'
+        self.certificate.write_text(json.dumps(original),encoding="utf-8")
+        self.call("sieve","certify-field-logs","--directory",bundle,"--solution",self.certificate,
+                  "--rank",wrong_rank,"--out",output,ok=False)
+        self.assertFalse(output.exists())
+        output.mkdir()
+        marker=output/"keep.txt"
+        marker.write_text("existing",encoding="utf-8")
+        self.call("sieve","certify-field-logs","--directory",bundle,"--solution",self.certificate,
+                  "--rank",wrong_rank,"--out",output,ok=False)
+        self.assertEqual(marker.read_text(encoding="utf-8"),"existing")
+        self.call("sieve","verify-field-logs",output,ok=False)
+
     def rank(self, *extra, ok=True):
         return self.call("sieve", "rank", "--system", self.system,
                          "--out", self.certificate, *extra, ok=ok)
@@ -212,6 +241,9 @@ class SieveTests(unittest.TestCase):
             self.assertEqual(certificate["steps"], steps)
             self.assertEqual(certificate["quadratic_norm"], norm)
             self.assertTrue(audit_units(certificate)["unit_maps_certified"])
+            expected_image = ([0x200b1f8b0,0x4bcbe4747] if curve=="ss-36" else
+                              [0x12d9605bab3d4b,0x21d3fe0269d99f])
+            self.assertEqual(audit_unit_image(certificate),expected_image)
             self.call("sieve", "verify-unit-maps", path)
             out = self.root / f"{curve}-projected.json"
             self.call("sieve", "project-maps", "--unit-maps", path, "--coefficients=2,3", "--out", out)

@@ -1,6 +1,6 @@
 # Native sieve development
 
-The development executable contains certified Fp2 conjugation polynomial selection, ordinary degree-one factor-base construction, proved-prime cofactorization, a resumable collector with bounded large-prime relations, full Schirokauer vectors, compact unit-map witnesses and unit-corrected logarithm equations for the smaller SS fields, and sparse modular linear-algebra components for the future native NFS/TNFS pipeline. It does **not** yet recover factor-base logarithms or perform individual descent. `solve --backend mov` still uses finite-field rho; `pairing_nfs` remains false. These artifacts are not participant proofs and cannot be submitted to ecdlp.live.
+The development executable contains certified Fp2 conjugation polynomial selection, ordinary degree-one factor-base construction, proved-prime cofactorization, a resumable collector with bounded large-prime relations, full Schirokauer vectors, compact unit-map witnesses and unit-corrected logarithm equations and certified virtual ideal logs for the smaller SS fields, and sparse modular linear-algebra components for the future native NFS/TNFS pipeline. It does **not** yet perform individual target descent. `solve --backend mov` still uses finite-field rho; `pairing_nfs` remains false. These artifacts are not participant proofs and cannot be submitted to ecdlp.live.
 
 ## Fp2 polynomial selection for supersingular curves
 
@@ -191,7 +191,7 @@ The native implementation uses allocation-free fixed arrays in the multiplicatio
 
 The certificate also gives conservative upper bounds for the **maximal-order number-field class numbers**, and checks that each is smaller than the known prime ell. These are not exact class numbers. [Minkowski's bound](https://www.mit.edu/~anser/files/18_785.pdf) gives an integral ideal representative of norm at most `M=ceil(sqrt(abs(D)))` in each class for these signatures, since the signature-dependent constant is below one and the field discriminant divides the polynomial discriminant. A degree-`k` field has at most `d_k(m)` ideals of norm `m`; summing gives the integer upper bound `M*(1+bit_length(M))^(k-1)`. This uses no floating-point estimate and establishes coprimality to ell for all three published SS fields. It does not resolve conductor or bad-prime valuations.
 
-The `unit_rank` field is the number field's Dirichlet unit rank, **not a certificate that the returned coordinates form a unit basis**. Tests exhibit a nonzero map for the explicit quartic unit `1+X-X^3` on every supported SS curve. Separate compact certificates below now establish rank-one unit projections for SS-36 and SS-52; the full-vector artifact alone does not establish them. A scalable SS-128 unit witness and full-rank logarithm reconstruction remain missing. These vector files cannot be submitted as participant proofs or used as complete NFS relations.
+The `unit_rank` field is the number field's Dirichlet unit rank, **not a certificate that the returned coordinates form a unit basis**. Tests exhibit a nonzero map for the explicit quartic unit `1+X-X^3` on every supported SS curve. Separate compact certificates below now establish rank-one unit projections for SS-36 and SS-52; the full-vector artifact alone does not establish them. A scalable SS-128 unit witness and SS-128 logarithm reconstruction remain missing. These vector files cannot be submitted as participant proofs or used as complete NFS relations.
 
 ## Certified unit-map projections
 
@@ -299,7 +299,29 @@ Schema `ecdlp-participant/sieve-rank-certificate/v1` and method `filtered-normal
 
 The Python auditor independently combines original coefficients, repeats deterministic sparse filtering and uses ordinary integer products and modular inverses for the entire recurrence. For cores through 32 columns, it also explicitly checks every cross-Gram entry. A large audit can take substantially longer than native replay. Native tests compare accepted claims against independent dense elimination over exhaustive small rectangular fields, cover all published subgroup widths, check replay across limb widths, and reject malformed or changed witnesses. These certificates do not by themselves certify field logarithms, individual descent or a participant proof.
 
-The real SS-36 sample described below now also has a generated and natively replayed full-column-rank certificate: 582 pivots plus an 8,964-column conjugate core establish rank 9,546 for its 26,757-equation system. The certificate is 835,593 bytes. Its system hash matches the independently checked affine solution, so that solution is unique. The combined field-log artifact and individual descent remain separate development work; the ordinary rank command continues to report `field_logs_certified:false`.
+The real SS-36 sample described below now also has a generated, natively replayed and independently Python-audited full-column-rank certificate: 582 pivots plus an 8,964-column conjugate core establish rank 9,546 for its 26,757-equation system. The certificate is 835,593 bytes. Its system hash matches the independently checked affine solution, so that solution is unique. The ordinary rank command continues to report `field_logs_certified:false`; the combined artifact below performs the additional reconstruction checks.
+
+## Certified virtual ideal logarithms
+
+The development client can now combine the verified equations, full-rank proof and affine solution into a self-contained directory of certified virtual ideal logarithms. It requires complete unit witnesses and applies to the current SS-36/52 setup; an unfinished SS-128 unit witness is still insufficient.
+
+```powershell
+./ecdlp.exe sieve certify-field-logs --directory ss36-log-system --solution affine-model.json --rank rank.json --out ss36-field-logs
+./ecdlp.exe sieve verify-field-logs ss36-field-logs
+python scripts/audit_field_logs.py ss36-field-logs
+```
+
+The certification command rebuilds every saved relation and equation, independently checks the affine residual, and fully replays the rank proof. It does not trust a boolean or reported iteration count from another program. Rank plus consistency makes this vector the unique solution of the verified unit-corrected equations. The class-number, unit-rank and Frobenius conditions checked during setup identify it with the virtual ideal logarithms for the exact columns in `log-context.json`. These are logarithms attached to ideals with unit corrections, rather than logarithms of rational prime integers or elliptic-curve points. Missing ideals are not silently assigned zero.
+
+Write `psi` for the ell-primary field logarithm normalized by `psi(G)=1`. On the quartic side an element obeys `psi(gamma)=sum(e*L_f)+lambda_f(gamma)/8`. The quadratic side additionally accounts for the denominator ideal, as in the equation construction above. The artifact stores one value per original column, the quartic unit logarithm `1/8`, and the reconstructed quadratic unit logarithm. Values retain the signed Frobenius-orbit convention used in the equation bundle.
+
+An additional exact check evaluates the compact quadratic unit witness in the actual finite field. The continued fraction is replayed modulo the characteristic p to obtain that image U; its saved residues modulo ell squared cannot substitute for this replay. With `h=(p^2-1)/ell`, the command checks `G^(h*kappa_g)=U^h` and the unit's norm sign. This check does not expand the enormous integer unit or run a discrete-log search. Native tests compare both supported unit images with independent Python residues, including norm signs +1 and -1, and reject a unique but incorrect unit-log coordinate.
+
+The output contains `source.json`, `system.json`, `log-context.json`, `solution.json`, `rank.json` and `field-logs.json`. The last file binds the canonical source/context, residual and rank witnesses, normalization, values and actual unit image; it is published last. The equation context is preserved with its original flags. The combined artifact reports `factor_base_logs_certified:true` and `complete_nfs:false`. Verification needs only these six files and performs all mathematical checks again. The Python auditor independently rebuilds the equations, rank recurrence, original residuals, hashes and unit image; a large audit can take much longer than native verification.
+
+Each input/output file is limited to 64 MiB, with the existing snapshot and matrix bounds. An existing output directory is refused. Validation happens before creating it; a disk failure during output can leave a partial directory, which does not verify as a complete bundle. Preserve that directory for inspection and choose a fresh output for a retry. `--seconds` defaults to 600, with the same 1–86,400 range as rank replay. Parsing, bounded source/unit-witness verification and final synchronization can extend wall time; deadline/cancellation checks surround stages and run within sparse rank replay. Computation checkpoints are not implemented for this command.
+
+This is logarithm reconstruction for the stored ideal set. Individual target descent, pairing/participant-solver integration, scalable SS-128 unit infrastructure and a complete optimized NFS/TNFS route remain outstanding.
 
 ## Optional sparse filtering and reconstruction
 

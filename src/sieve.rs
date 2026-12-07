@@ -29,6 +29,25 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Reconstruct certified virtual ideal logs from equations, rank and residual
+    CertifyFieldLogs {
+        #[arg(long)]
+        directory: PathBuf,
+        #[arg(long)]
+        solution: PathBuf,
+        #[arg(long)]
+        rank: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
+        seconds: u64,
+    },
+    /// Rebuild field-log witnesses, rank proof, normalization and every residual
+    VerifyFieldLogs {
+        directory: PathBuf,
+        #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
+        seconds: u64,
+    },
     /// Prove full column rank by exact elimination and nondegenerate CG replay
     Rank {
         #[arg(long)]
@@ -276,6 +295,24 @@ struct Certificate {
     matrix_applications: u64,
     elapsed_ms: u64,
 }
+impl Certificate {
+    fn verified_vector(&self, system: &System, modulus: &BigUint) -> Result<Vec<BigUint>> {
+        if self.schema != CERTIFICATE
+            || self.system_sha256 != system.digest()?
+            || self.curve != system.curve
+            || self.vector.len() != system.columns
+        {
+            return Err("linear certificate schema, identity or dimensions mismatch".into());
+        }
+        let vector = self
+            .vector
+            .iter()
+            .map(|s| number(s, modulus))
+            .collect::<Result<Vec<_>>>()?;
+        system.verify(modulus, self.mode, &vector)?;
+        Ok(vector)
+    }
+}
 
 fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     let mut raw = Vec::new();
@@ -388,6 +425,16 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::CertifyFieldLogs {
+            directory,
+            solution,
+            rank,
+            out,
+            seconds,
+        } => logarithms::values::certify(&directory, &solution, &rank, &out, seconds)?,
+        Command::VerifyFieldLogs { directory, seconds } => {
+            logarithms::values::verify_file(&directory, seconds)?
+        }
         Command::Rank {
             system,
             out,
@@ -566,21 +613,7 @@ pub fn run(command: Command) -> Result<()> {
             let system: System = read(&system)?;
             let modulus = system.validate()?;
             let certificate: Certificate = read(&certificate)?;
-            if certificate.schema != CERTIFICATE
-                || certificate.system_sha256 != system.digest()?
-                || certificate.curve != system.curve
-            {
-                return Err("linear certificate schema or system identity mismatch".into());
-            }
-            if certificate.vector.len() != system.columns {
-                return Err("linear certificate vector dimension mismatch".into());
-            }
-            let vector: Vec<_> = certificate
-                .vector
-                .iter()
-                .map(|s| number(s, &modulus))
-                .collect::<Result<_>>()?;
-            system.verify(&modulus, certificate.mode, &vector)?;
+            certificate.verified_vector(&system, &modulus)?;
             println!(
                 "Valid native linear certificate: all original equations verified independently."
             );

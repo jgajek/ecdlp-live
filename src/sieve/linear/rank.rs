@@ -303,12 +303,24 @@ pub(in crate::sieve) fn create_file(
 }
 pub(in crate::sieve) fn verify_file(system: &Path, certificate: &Path, seconds: u64) -> Result<()> {
     let system: System = crate::sieve::read(system)?;
-    let modulus = system.validate()?;
     let proof: Certificate = crate::sieve::read(certificate)?;
     let mut control = control(seconds)?;
+    verify_certificate(&system, &proof, &mut control)?;
+    println!(
+        "{}",
+        serde_json::json!({"full_column_rank":true,"rank":system.columns,"core_columns":proof.core_columns,"pivots":proof.pivots,"field_logs_certified":false})
+    );
+    Ok(())
+}
+pub(in crate::sieve) fn verify_certificate(
+    system: &System,
+    proof: &Certificate,
+    control: &mut Control,
+) -> Result<()> {
+    let modulus = system.validate()?;
     macro_rules! replay {
         ($limbs:literal) => {
-            verify::<$limbs>(&system, &modulus, &proof, &mut control)?
+            verify::<$limbs>(system, &modulus, proof, control)?
         };
     }
     match modulus
@@ -322,10 +334,6 @@ pub(in crate::sieve) fn verify_file(system: &Path, certificate: &Path, seconds: 
         6 => replay!(6),
         _ => return Err("unsupported native rank modulus width".into()),
     }
-    println!(
-        "{}",
-        serde_json::json!({"full_column_rank":true,"rank":system.columns,"core_columns":proof.core_columns,"pivots":proof.pivots,"field_logs_certified":false})
-    );
     Ok(())
 }
 

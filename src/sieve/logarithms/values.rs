@@ -1,0 +1,156 @@
+//! Uniquely reconstructed virtual ideal logarithms, with all source witnesses.
+use super::*;
+use crate::sieve::{
+    linear::{self, rank},
+    Certificate as Solution, Mode,
+};
+use sha2::{Digest, Sha256};
+use std::{
+    sync::{atomic::AtomicBool, Arc},
+    time::{Duration, Instant},
+};
+
+const SCHEMA: &str = "ecdlp-participant/sieve-field-logs/v1";
+const METHOD: &str = "unique-phi8-frobenius-virtual-logs/v1";
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Record {
+    schema: String,
+    method: String,
+    curve: String,
+    source_sha256: String,
+    system_sha256: String,
+    context_sha256: String,
+    solution_sha256: String,
+    rank_sha256: String,
+    field_generator: [String; 2],
+    values: Vec<String>,
+    quartic_unit_log: String,
+    quadratic_unit_log: String,
+    quadratic_unit_image: [String; 2],
+    factor_base_logs_certified: bool,
+    complete_nfs: bool,
+}
+fn digest(value: &impl Serialize) -> Result<String> {
+    Ok(hex::encode(Sha256::digest(serde_json::to_vec(value)?)))
+}
+fn assemble(
+    system: &System,
+    context: &Context,
+    solution: &Solution,
+    rank: &rank::Certificate,
+    control: &mut linear::Control,
+) -> Result<Record> {
+    let modulus = system.validate()?;
+    if solution.mode != Mode::Solve {
+        return Err("field logarithms require an affine solution".into());
+    }
+    let values = solution.verified_vector(system, &modulus)?;
+    if context.system_sha256 != system.digest()?
+        || context.columns.len() != values.len()
+        || context.unit_maps.polynomial().curve() != system.curve
+    {
+        return Err("field-log context and system identity mismatch".into());
+    }
+    rank::verify_certificate(system, rank, control)?;
+    control.check()?;
+    let group =
+        Supersingular::new(CurveId::from_str(&system.curve).ok_or("unknown field-log curve")?)?;
+    let unit_column = context
+        .columns
+        .iter()
+        .position(|c| *c == Column::QuadraticUnit {})
+        .ok_or("missing quadratic unit column")?;
+    let kappa = &values[unit_column];
+    let unit = context.unit_maps.quadratic_field_image()?;
+    let generator = Fp2 {
+        re: crate::sieve::number(&context.field_generator[0], &group.p)?,
+        im: crate::sieve::number(&context.field_generator[1], &group.p)?,
+    };
+    let cofactor = (&group.p * &group.p - 1u32) / &modulus;
+    if cofactor.modinv(&modulus).is_none()
+        || generator.pow(&(&cofactor * kappa), &group.p) != unit.pow(&cofactor, &group.p)
+    {
+        return Err(
+            "reconstructed quadratic unit logarithm fails its actual finite-field image".into(),
+        );
+    }
+    control.check()?;
+    Ok(Record {
+        schema: SCHEMA.into(),
+        method: METHOD.into(),
+        curve: system.curve.clone(),
+        source_sha256: context.source_sha256.clone(),
+        system_sha256: system.digest()?,
+        context_sha256: digest(context)?,
+        solution_sha256: digest(solution)?,
+        rank_sha256: digest(rank)?,
+        field_generator: context.field_generator.clone(),
+        values: values.iter().map(|v| v.to_str_radix(16)).collect(),
+        quartic_unit_log: BigUint::from(8u32)
+            .modinv(&modulus)
+            .ok_or("noninvertible quartic normalization")?
+            .to_str_radix(16),
+        quadratic_unit_log: kappa.to_str_radix(16),
+        quadratic_unit_image: [unit.re.to_str_radix(16), unit.im.to_str_radix(16)],
+        factor_base_logs_certified: true,
+        complete_nfs: false,
+    })
+}
+fn control(seconds: u64) -> Result<linear::Control> {
+    let stop = Arc::new(AtomicBool::new(false));
+    let signal = stop.clone();
+    ctrlc::set_handler(move || signal.store(true, std::sync::atomic::Ordering::Relaxed))?;
+    Ok(linear::Control::new(
+        Instant::now() + Duration::from_secs(seconds),
+        stop,
+    ))
+}
+fn status(record: &Record, columns: &[Column]) -> serde_json::Value {
+    serde_json::json!({"curve":record.curve,"virtual_ideal_logs":columns.iter().filter(|c| matches!(c,Column::Ideal{..})).count(),"factor_base_logs_certified":true,"complete_nfs":false})
+}
+pub(in crate::sieve) fn certify(
+    directory: &Path,
+    solution: &Path,
+    rank: &Path,
+    out: &Path,
+    seconds: u64,
+) -> Result<()> {
+    if out.try_exists()? {
+        return Err("field-log output directory already exists; refusing overwrite".into());
+    }
+    let mut control = control(seconds)?;
+    let (source, system, context) = load_verified(directory)?;
+    let solution: Solution = crate::sieve::read(solution)?;
+    let rank: rank::Certificate = crate::sieve::read(rank)?;
+    let record = assemble(&system, &context, &solution, &rank, &mut control)?;
+    if let Some(parent) = out.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    fs::create_dir(out)?;
+    save(&out.join("source.json"), &source)?;
+    save(&out.join("system.json"), &system)?;
+    save(&out.join("log-context.json"), &context)?;
+    save(&out.join("solution.json"), &solution)?;
+    save(&out.join("rank.json"), &rank)?;
+    // Publish last; a partial directory never verifies as a complete log bundle.
+    save(&out.join("field-logs.json"), &record)?;
+    println!("{}", status(&record, &context.columns));
+    Ok(())
+}
+pub(in crate::sieve) fn verify_file(directory: &Path, seconds: u64) -> Result<()> {
+    let mut control = control(seconds)?;
+    let (_, system, context) = load_verified(directory)?;
+    let solution: Solution = crate::sieve::read(&directory.join("solution.json"))?;
+    let rank: rank::Certificate = crate::sieve::read(&directory.join("rank.json"))?;
+    let record: Record = crate::sieve::read(&directory.join("field-logs.json"))?;
+    let expected = assemble(&system, &context, &solution, &rank, &mut control)?;
+    if serde_json::to_value(&record)? != serde_json::to_value(&expected)? {
+        return Err("field-log values, witnesses, bindings or normalization mismatch".into());
+    }
+    println!("{}", status(&record, &context.columns));
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;
