@@ -36,3 +36,28 @@ jobs:
         run: |
           VERSION=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
           python scripts/release.py check --tag "v$VERSION"
+
+  cuda:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install stable Rust and NVIDIA runtime compiler
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          python -m pip install nvidia-cuda-nvrtc-cu12==12.9.86
+          python scripts/nvrtc_ci.py
+      - run: cargo test --release --locked --features cuda
+      - run: cargo clippy --release --locked --features cuda --all-targets -- -D warnings
+      - name: Compile actual CUDA kernels without GPU hardware
+        run: cargo test --release --locked --features cuda cuda::tests::nvrtc_compiles_device_kernels -- --ignored --exact

@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import io
+import json
 import os
 import re
 import subprocess
@@ -55,7 +56,14 @@ def checksums(directory: Path):
     (directory / "SHA256SUMS").write_text("".join(lines), encoding="utf-8", newline="\n")
 
 
-def package(root: Path, tag: str, output: Path):
+def check_variant(catalog, variant: str):
+    if variant not in ("cpu", "cuda"):
+        raise ValueError("unknown binary variant")
+    if not catalog or any(row.get("cuda_compiled") is not (variant == "cuda") for row in catalog):
+        raise ValueError(f"built binary does not match requested {variant} variant")
+
+
+def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
     version = check_version(root, tag)
     rust = subprocess.check_output(["rustc", "-vV"], text=True)
     target = next(line.removeprefix("host: ") for line in rust.splitlines() if line.startswith("host: "))
@@ -65,15 +73,19 @@ def package(root: Path, tag: str, output: Path):
     reported = subprocess.check_output([str(binary.resolve()), "--version"], text=True).strip()
     if reported != f"ecdlp-participant {version}":
         raise ValueError(f"built binary version mismatch: {reported}")
+    check_variant(json.loads(subprocess.check_output([str(binary.resolve()), "curves"], text=True)), variant)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
     files = {
         binary_name: binary.read_bytes(),
         "README.md": (root / "README.md").read_bytes(),
         "scripts/audit_ecdsa.py": (root / "scripts/audit_ecdsa.py").read_bytes(),
         "fixtures/beacon-2026-12-06.json": (root / "fixtures/beacon-2026-12-06.json").read_bytes(),
-        "SOURCE.txt": f"Tag: {tag}\nCommit: {commit}\nTarget: {target}\nSource: https://github.com/jgajek/ecdlp-live/tree/{commit}\n".encode(),
+        "scripts/test-cuda.ps1": (root / "scripts/test-cuda.ps1").read_bytes(),
+        "SOURCE.txt": f"Tag: {tag}\nCommit: {commit}\nTarget: {target}\nVariant: {variant}\nSource: https://github.com/jgajek/ecdlp-live/tree/{commit}\n".encode(),
     }
     prefix = f"ecdlp-participant-{tag}-{target}"
+    if variant == "cuda":
+        prefix += "-cuda"
     destination = output / (prefix + (".zip" if windows else ".tar.gz"))
     archive(destination, prefix, files, windows)
     print(destination)
@@ -87,6 +99,7 @@ def main():
         command.add_argument("--tag", required=True)
         if name == "package":
             command.add_argument("--out", type=Path, default=Path("dist"))
+            command.add_argument("--variant", choices=("cpu", "cuda"), default="cpu")
     command = commands.add_parser("checksums")
     command.add_argument("directory", type=Path)
     args = parser.parse_args()
@@ -95,7 +108,7 @@ def main():
         if args.command == "check":
             print(check_version(root, args.tag))
         elif args.command == "package":
-            package(root, args.tag, args.out)
+            package(root, args.tag, args.out, args.variant)
         else:
             checksums(args.directory)
     except (ValueError, OSError, subprocess.CalledProcessError) as error:

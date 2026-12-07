@@ -1,6 +1,6 @@
 # ecdlp-live
 
-A native Rust CPU participant for [ecdlp.live](https://ecdlp.live/how-it-works), with verified challenge derivation, multicore Pollard rho, saved signature proofs, and checkpoint-enabled recovery backends for all 18 project challenges.
+A native Rust participant for [ecdlp.live](https://ecdlp.live/how-it-works), with verified challenge derivation, multicore Pollard rho, saved signature proofs, CPU backends for all 18 challenges, and optional NVIDIA CUDA support for seven challenges.
 
 Every solve requires an explicit `--handle`. There is no default competitor identity.
 
@@ -8,7 +8,7 @@ Every solve requires an explicit `--handle`. There is no default competitor iden
 
 Version tags such as `v0.1.0` trigger the [tagged release workflow](.github/workflows/release.yml). A tag must exactly match the package version in both `Cargo.toml` and `Cargo.lock`. Stable and prerelease tags such as `v0.2.0-rc.1` are supported; build metadata in tags is not supported.
 
-The workflow tests and builds on Linux, Windows and macOS. It packages each native host binary with the README, public beacon fixture, independent ECDSA audit and source commit information. Archive names include the tag and Rust target triple; Windows uses ZIP and the other platforms use tar.gz. A combined `SHA256SUMS` file accompanies the downloads. Extract an archive and run `./ecdlp-participant --version` (or `./ecdlp-participant.exe --version` on Windows); replace `./target/release/` in the examples below with `./` when using a release binary.
+The workflow tests and builds CPU binaries on Linux, Windows and macOS, plus separate CUDA variants on Linux and Windows. It packages each native host binary with the README, public beacon fixture, independent ECDSA audit and source commit information. Archive names include the tag and Rust target triple; CUDA archives also end in `-cuda`. Packaging checks the compiled feature so variants cannot be mislabeled. Windows uses ZIP and the other platforms use tar.gz. A combined `SHA256SUMS` file accompanies the downloads. Extract an archive and run `./ecdlp-participant --version` (or `./ecdlp-participant.exe --version` on Windows); replace `./target/release/` in the examples below with `./` when using a release binary. Published v0.2.0 archives contain only the CPU backend; CUDA is new development code.
 
 Publication starts only after every platform passes. Assets are uploaded to a draft, then the complete release is published with generated notes. Prerelease tags produce GitHub prereleases. Rerunning a failed publish can finish an existing draft; an already published release is never overwritten. The workflow uses the repository's built-in `GITHUB_TOKEN`; no personal token is required. CI runs the same test and static checks on pushes to `main` and pull requests.
 
@@ -34,7 +34,7 @@ The release scripts can be tested with `python -m unittest discover -s scripts -
 | Ed25519 | Generic rho with native curve25519-dalek operations | Yes |
 | SS-128, BN-128, BN254, BLS12-381 | Generic batched Weierstrass rho | Yes |
 
-All 18 challenges support derivation, recovery attempts, signing, verification and submission. This does not make the larger challenges practical to solve. The pairing curves currently use rho in their elliptic-curve subgroup; MOV/NFS, GPU and distributed-cluster backends are not implemented. In particular, the project's SS-128 finite-field estimate does not describe this rho implementation. `curves` reports the actual selected backend and a separate rho work estimate. Large-curve full solves remain unvalidated; tests use algebraic invariants, known collisions, and a complete 36-bit solve.
+All 18 challenges support derivation, recovery attempts, signing, verification and submission. This does not make the larger challenges practical to solve. The pairing curves currently use rho in their elliptic-curve subgroup; MOV/NFS and distributed-cluster backends are not implemented. CUDA currently covers ECDLP-36/52/64/80/96 and SS-36/52. In particular, the project's SS-128 finite-field estimate does not describe this rho implementation. `curves` reports the automatic CPU backend, CUDA support/build availability, and a separate rho work estimate. Large-curve full solves remain unvalidated; tests use algebraic invariants, known collisions, and a complete 36-bit solve.
 
 ## Build
 
@@ -47,6 +47,39 @@ cargo build --release --locked
 ```
 
 The binary is `target/release/ecdlp-participant` on Linux/macOS and `target/release/ecdlp-participant.exe` on Windows. Examples below use PowerShell; omit `.exe` on other platforms.
+
+## NVIDIA CUDA (development)
+
+Build the optional native backend on Windows x64 or Linux x86-64:
+
+```powershell
+cargo build --release --locked --features cuda
+./target/release/ecdlp-participant.exe cuda-check --device 0
+./target/release/ecdlp-participant.exe bench-cuda --curve ecdlp-80 --seconds 30 --device 0
+./target/release/ecdlp-participant.exe solve --backend cuda --curve ecdlp-80 --handle YOUR_HANDLE --device 0 --max-seconds 86400
+```
+
+Use a Turing-or-newer NVIDIA GPU (compute capability 7.5+), the NVIDIA driver, and [CUDA Toolkit 12.x](https://developer.nvidia.com/cuda-toolkit-archive). The driver must support the installed toolkit's PTX version. On Windows put the toolkit's `bin` directory on `PATH`, including NVRTC and its matching builtins DLL; on Linux expose the toolkit's `lib64` directory through `LD_LIBRARY_PATH`. An RTX 4090 is a supported target architecture. No CUDA toolkit is needed to compile the Rust binary: it loads the driver/NVRTC dynamically and embeds its kernel source. NVRTC compiles that source at startup. The ordinary CPU build has no CUDA runtime dependency. `--backend auto` continues to select CPU; CUDA is an explicit choice and failures never silently fall back.
+
+The CUDA engine uses exact three-limb, 32-bit Montgomery arithmetic, 64 r-adding branches and eight affine walks per CUDA thread, sharing one inversion per batch. `--gpu-threads 32768` (the default) means 262,144 simultaneous walks and is independent of CPU `--threads`. State arrays are coalesced across neighboring CUDA threads. Launches start at one iteration and adapt to short batches, capped at 32 iterations to reduce Windows display-driver timeout risk. The host collects bounded distinguished-point buffers and retains a map capped by `--max-points`. Buffer overflow stops with a diagnostic and checkpoint; increase `--dp-bits` before starting a **new** checkpoint. Exceptionally long walks are periodically reseeded to escape cycles. This backend retains full points and does not use the upstream small engine's negation map; it may be slower than CPU on small challenges. Measure before choosing a backend.
+
+Every CUDA solve first compares device arithmetic, exceptional additions, the production walk kernel, state layout, and atomic output records against CPU reference results. CPU code checks distinguished points' curve membership and validates recovered scalars with `d*G == Q`, then uses the existing signing and proof-verification path. Proofs keep their existing schema; the engine revision identifies CUDA and the `threads` diagnostic records CUDA threads.
+
+CUDA checkpoints are saved every five minutes and on a normal budget/storage stop to `checkpoints/CURVE-ROUND-cuda.json`. They bind the engine, curve, target, seed and DP configuration and include a SHA-256 corruption check. Active walks restart with fresh seeds when resuming; previously stored distinguished points remain useful. CUDA checkpoints are separate from CPU checkpoints and cannot be interchanged. Repeat the same command with an explicit `--date` across midnight. A time budget includes setup and is cooperative: in-flight kernels and checkpoint I/O can exceed it. GPU/driver failures can lose work since the last periodic checkpoint. Keep the workstation awake and use one process per checkpoint. Single-device operation is implemented; multi-GPU operation is not.
+
+Validation so far covers the shared C++ kernel on CPU against arbitrary-precision arithmetic for all seven curves, a complete 36-bit known-answer recovery, and actual NVIDIA NVRTC compilation. **GPU execution and RTX 4090 throughput still require hardware validation.** No GPU speedup or daily solution is claimed from those CPU/compiler checks. On the workstation, collect hardware results with:
+
+```powershell
+./scripts/test-cuda.ps1 -Binary ./target/release/ecdlp-participant.exe -Seconds 30
+```
+
+This runs all seven device self-tests and bounded synthetic benchmarks, requires complete recovery of the two 36-bit known answers, then solves and verifies a historical 36-bit daily challenge using the included signed fixture and an explicit test handle. It saves device information, JSON results, the verified historical proof and logs under `benchmarks/cuda-workstation`. It never submits. In an extracted archive the default binary path works. From source, the additional ignored integration test exercises a GPU known-answer solve:
+
+```powershell
+cargo test --release --locked --features cuda cuda::tests::hardware_self_test_and_small_known_answer -- --ignored --exact
+```
+
+CI compiles and tests CUDA-feature builds on Windows/Linux without a GPU, including NVRTC compilation. CUDA-feature tests compile the same arithmetic as ordinary C++ for CPU differential checks, so a C++ compiler is needed for that build. Hardware tests are explicitly ignored in hosted CI.
 
 ## Solve, verify and submit
 
@@ -155,6 +188,7 @@ This is a separate participation tool built on [grittygrease/ecdlp.live](https:/
 - `src/protocol.rs` adapts beacon verification from that revision's native solver CLI.
 - `src/word_backend.rs`, instantiated by `src/wide.rs` and `src/wide96.rs`, implements the specialized 80/96-bit arithmetic and walk engines.
 - `src/general.rs` supplies the all-curve generic backend and native Edwards adapter.
+- `src/cuda.rs` and `src/cuda_kernel.cu` supply the optional NVIDIA backend, with the shared C++ arithmetic tested through `src/cuda_host_test.cpp`.
 
 Release builds use optimization level 3, thin LTO, and one codegen unit. The upstream repository had no LICENSE file at the inspected revision; this repository does not assert a license grant for upstream code.
 

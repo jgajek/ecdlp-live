@@ -1,0 +1,284 @@
+use super::*;
+
+extern "C" {
+    fn host_arithmetic(a: *const U, b: *const U, out: *mut U, params: *const Params, n: u32);
+    fn host_batch(w: *mut Walk, table: *const Walk, params: *const Params);
+    fn host_walk(
+        states: *mut u32,
+        table: *const Walk,
+        params: *const Params,
+        output: *mut Walk,
+        count: *mut u32,
+        overflow: *mut u32,
+        capacity: u32,
+        threads: u32,
+        iterations: u32,
+        mask: u32,
+    );
+}
+fn batch(r: &Reference, w: &mut [Walk], table: &[Walk]) {
+    assert_eq!(w.len(), BATCH);
+    assert_eq!(table.len(), 64);
+    // SAFETY: fixed-size repr(C) buffers match the shared C++ kernel ABI.
+    unsafe { host_batch(w.as_mut_ptr(), table.as_ptr(), &r.params) }
+}
+#[test]
+fn layouts_match_cuda_abi() {
+    assert_eq!(std::mem::size_of::<U>(), 12);
+    assert_eq!(std::mem::size_of::<Walk>(), 48);
+    assert_eq!(std::mem::size_of::<Params>(), 52);
+    assert_eq!(std::mem::align_of::<Walk>(), 4);
+}
+#[test]
+fn shared_device_arithmetic_matches_big_integers_all_seven_curves() {
+    for id in CURVES {
+        let r = Reference::new(id).unwrap();
+        let (a, b, expected) = arithmetic_vectors(&r, 2048);
+        let mut out = vec![U::default(); expected.len()];
+        // SAFETY: matching arrays of n inputs and 4*n output records.
+        unsafe {
+            host_arithmetic(
+                a.as_ptr(),
+                b.as_ptr(),
+                out.as_mut_ptr(),
+                &r.params,
+                a.len() as u32,
+            )
+        }
+        assert_eq!(out, expected, "{}", id.as_str());
+    }
+}
+#[test]
+fn shared_device_batch_matches_reference_including_exceptional_points() {
+    for id in CURVES {
+        let r = Reference::new(id).unwrap();
+        let target = r
+            .group
+            .scale(&r.group.generator(), &BigUint::from(1234567u32));
+        let (mut states, table, expected) = batch_vectors(&r, &target);
+        batch(&r, &mut states, &table);
+        assert_eq!(states, expected, "{}", id.as_str());
+        let table = r.table(&target, 123);
+        for _ in 0..64 {
+            batch(&r, &mut states, &table);
+        }
+        for s in states {
+            assert_eq!(r.point(s), r.expected(s, &target), "{}", id.as_str());
+        }
+    }
+}
+#[test]
+fn collision_recovery_checks_the_target() {
+    for id in CURVES {
+        let r = Reference::new(id).unwrap();
+        let secret = BigUint::from(1234567u32);
+        let q = r.group.scale(&r.group.generator(), &secret);
+        let left = r.encode(q.clone(), secret.clone(), BigUint::zero());
+        let right = r.encode(q.clone(), BigUint::zero(), BigUint::one());
+        assert_eq!(r.recover(&q, left, right), Some(secret));
+        assert_eq!(r.recover(&q, left, left), None);
+        let wrong = r.group.plus(&q, &r.group.generator());
+        assert_eq!(r.recover(&wrong, left, right), None);
+    }
+}
+#[test]
+fn state_layout_is_coalesced_and_lossless() {
+    let states: Vec<_> = (0..BATCH * 128)
+        .map(|i| Walk {
+            x: U([i as u32, 1, 2]),
+            y: U([3, 4, 5]),
+            a: U([6, 7, 8]),
+            b: U([9, 10, 11]),
+        })
+        .collect();
+    let words = soa(&states, 128);
+    for (i, w) in states.iter().enumerate() {
+        let original = [w.x.0, w.y.0, w.a.0, w.b.0].concat();
+        for j in 0..12 {
+            assert_eq!(words[((i / 128) * 12 + j) * 128 + i % 128], original[j]);
+        }
+    }
+}
+#[test]
+fn production_kernel_state_output_and_overflow_match_reference() {
+    let r = Reference::new(CurveId::Ecdlp80).unwrap();
+    let target = r
+        .group
+        .scale(&r.group.generator(), &BigUint::from(1234567u32));
+    let mut states = r.states(&target, 44, 128 * BATCH);
+    let input = soa(&states, 128);
+    let table = r.table(&target, 45);
+    let mut expected = Vec::new();
+    for _ in 0..2 {
+        for w in &mut states {
+            let t = table[selector(*w)];
+            *w = r.encode(
+                r.group.plus(&r.point(*w), &r.point(t)),
+                (integer(w.a) + integer(t.a)) % &r.c.n,
+                (integer(w.b) + integer(t.b)) % &r.c.n,
+            );
+            if w.x != U::default() || w.y != U::default() {
+                expected.push(*w);
+            }
+        }
+    }
+    expected.sort_unstable();
+    for capacity in [2048usize, 8] {
+        let mut device_states = input.clone();
+        let guard = Walk {
+            x: U([123, 456, 789]),
+            ..Walk::default()
+        };
+        let mut output = vec![guard; capacity + 1];
+        let mut count = 0u32;
+        let mut overflow = 0u32;
+        // SAFETY: host launch emulator executes sequentially on buffers sized
+        // for 128*8 states and capacity records, followed by an untouched guard.
+        unsafe {
+            host_walk(
+                device_states.as_mut_ptr(),
+                table.as_ptr(),
+                &r.params,
+                output.as_mut_ptr(),
+                &mut count,
+                &mut overflow,
+                capacity as u32,
+                128,
+                2,
+                0,
+            );
+        }
+        assert_eq!(device_states, soa(&states, 128));
+        assert_eq!(count as usize, expected.len());
+        assert_eq!(output[capacity], guard);
+        if capacity == 2048 {
+            assert_eq!(overflow, 0);
+            output.truncate(count as usize);
+            output.sort_unstable();
+            assert_eq!(output, expected);
+        } else {
+            assert_eq!(overflow, 1);
+        }
+    }
+}
+#[test]
+fn checkpoint_round_trip_binding_corruption_and_storage_limit() {
+    let r = Reference::new(CurveId::Ecdlp36).unwrap();
+    let target = r
+        .group
+        .scale(&r.group.generator(), &BigUint::from(1234567u32));
+    let o = Options {
+        device: 0,
+        gpu_threads: 128,
+        dp_bits: 1,
+        seed: 42,
+        seconds: 1,
+        max_points: 10,
+        checkpoint: None,
+    };
+    let w = r
+        .states(&target, 42, 100)
+        .into_iter()
+        .find(|w| w.x.0[0] & 1 == 0)
+        .unwrap();
+    let path =
+        std::env::temp_dir().join(format!("ecdlp-cuda-checkpoint-{}.json", std::process::id()));
+    let s = || Snapshot {
+        schema: SCHEMA.into(),
+        curve: "ecdlp-36".into(),
+        target: hex::encode(r.group.key(&target)),
+        seed: 42,
+        dp_bits: 1,
+        ops: 1234,
+        compute_ms: 56,
+        entries: vec![w],
+    };
+    save(&path, s()).unwrap();
+    let (map, ops, ms) = load(&path, CurveId::Ecdlp36, &r, &target, &o).unwrap();
+    assert_eq!(ops, 1234);
+    assert_eq!(ms, 56);
+    assert_eq!(map[&(w.x, w.y)], w);
+    // Replacing an existing checkpoint is required for periodic persistence.
+    save(&path, s()).unwrap();
+    let other = r.group.plus(&target, &r.group.generator());
+    assert!(load(&path, CurveId::Ecdlp36, &r, &other, &o).is_err());
+    let limit = Options { max_points: 0, ..o };
+    assert!(load(&path, CurveId::Ecdlp36, &r, &target, &limit).is_err());
+    let mut bad = s();
+    bad.entries[0].a = r.params.n;
+    save(&path, bad).unwrap();
+    assert!(load(&path, CurveId::Ecdlp36, &r, &target, &o).is_err());
+    let mut bad = s();
+    bad.entries.push(w);
+    save(&path, bad).unwrap();
+    assert!(load(&path, CurveId::Ecdlp36, &r, &target, &o).is_err());
+    save(&path, s()).unwrap();
+    let mut text = fs::read_to_string(&path).unwrap();
+    text = text.replace("1234", "1235");
+    fs::write(&path, text).unwrap();
+    assert!(load(&path, CurveId::Ecdlp36, &r, &target, &o).is_err());
+    fs::remove_file(path).unwrap();
+}
+#[test]
+fn shared_kernel_recovers_a_nontrivial_36_bit_known_answer() {
+    let r = Reference::new(CurveId::Ecdlp36).unwrap();
+    let secret = BigUint::from(0x123456789u64);
+    let target = r.group.scale(&r.group.generator(), &secret);
+    let table = r.table(&target, 42);
+    let mut states = r.states(&target, 13, BATCH);
+    let mut points = Points::new();
+    for _ in 0..1000000 {
+        batch(&r, &mut states, &table);
+        for &w in &states {
+            if w.x.0[0] & 255 != 0 {
+                continue;
+            }
+            if let Some(&old) = points.get(&(w.x, w.y)) {
+                if let Some(d) = r.recover(&target, w, old) {
+                    assert_eq!(d, secret);
+                    return;
+                }
+            } else {
+                points.insert((w.x, w.y), w);
+            }
+        }
+    }
+    panic!("known-answer collision not recovered within 8 million operations");
+}
+#[test]
+#[ignore = "requires NVIDIA NVRTC on PATH, but does not require an NVIDIA GPU"]
+fn nvrtc_compiles_device_kernels() {
+    let ptx = compile_ptx_with_opts(
+        SOURCE,
+        CompileOptions {
+            arch: Some("compute_75"),
+            options: vec!["--std=c++14".into()],
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(ptx.to_src().contains(".entry walk"));
+}
+#[test]
+#[ignore = "requires an NVIDIA GPU and CUDA Toolkit; run cuda-check on the target workstation"]
+fn hardware_self_test_and_small_known_answer() {
+    diagnose(0).unwrap();
+    let r = Reference::new(CurveId::Ecdlp36).unwrap();
+    let secret = BigUint::from(0x123456789u64);
+    let target = r.group.scale(&r.group.generator(), &secret);
+    let s = solve(
+        CurveId::Ecdlp36,
+        &target,
+        Options {
+            device: 0,
+            gpu_threads: 32768,
+            dp_bits: 10,
+            seed: 42,
+            seconds: 120,
+            max_points: 1000000,
+            checkpoint: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(s.scalar, Some(secret));
+}

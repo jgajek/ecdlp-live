@@ -1,0 +1,710 @@
+//! Optional native CUDA rho. GPU results are untrusted until CPU verification.
+use crate::{
+    general::{Group, Point},
+    Result,
+};
+use cudarc::{
+    driver::{
+        CudaContext, CudaFunction, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
+        ValidAsZeroBits,
+    },
+    nvrtc::{compile_ptx_with_opts, CompileOptions},
+};
+use ecdlp_core::{
+    big_weierstrass::{BigPoint, BigWeierstrassCurve},
+    curves::CurveId,
+    rho::SplitMix64,
+};
+use num_bigint::BigUint;
+use num_traits::{One, Zero};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::HashMap,
+    fs::{self, File},
+    io::{BufReader, Write},
+    path::Path,
+    sync::Arc,
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+
+const SOURCE: &str = include_str!("cuda_kernel.cu");
+const BATCH: usize = 8;
+const CAPACITY: usize = 65536;
+const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
+pub const CURVES: [CurveId; 7] = [
+    CurveId::Ecdlp36,
+    CurveId::Ecdlp52,
+    CurveId::Ecdlp64,
+    CurveId::Ecdlp80,
+    CurveId::Ecdlp96,
+    CurveId::Ss36,
+    CurveId::Ss52,
+];
+pub fn default_dp(id: CurveId) -> u32 {
+    match id {
+        CurveId::Ecdlp36 | CurveId::Ss36 => 4,
+        CurveId::Ecdlp52 | CurveId::Ss52 => 10,
+        CurveId::Ecdlp64 => 16,
+        CurveId::Ecdlp80 => 22,
+        _ => 30,
+    }
+}
+
+#[repr(C)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+struct U([u32; 3]);
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+struct Walk {
+    x: U,
+    y: U,
+    a: U,
+    b: U,
+}
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+struct Params {
+    p: U,
+    n: U,
+    one: U,
+    curve_a: U,
+    n0: u32,
+}
+// SAFETY: repr(C), only initialized u32 fields, no padding; layouts match CUDA.
+unsafe impl DeviceRepr for U {}
+unsafe impl DeviceRepr for Walk {}
+unsafe impl DeviceRepr for Params {}
+// SAFETY: all-zero bit patterns are valid initialized u32 fields.
+unsafe impl ValidAsZeroBits for U {}
+unsafe impl ValidAsZeroBits for Walk {}
+
+fn limbs(n: &BigUint) -> U {
+    assert!(n.bits() <= 96);
+    let v = n.to_u32_digits();
+    U(std::array::from_fn(|i| v.get(i).copied().unwrap_or(0)))
+}
+fn integer(n: U) -> BigUint {
+    BigUint::new(n.0.to_vec())
+}
+struct Reference {
+    group: Group,
+    c: BigWeierstrassCurve,
+    r: BigUint,
+    rinv: BigUint,
+    params: Params,
+}
+impl Reference {
+    fn new(id: CurveId) -> Result<Self> {
+        if !CURVES.contains(&id) {
+            return Err("CUDA supports ecdlp-36/52/64/80/96 and ss-36/52; select a CPU backend for this curve".into());
+        }
+        let group = Group::for_curve(id);
+        let Group::Big(c) = &group else {
+            unreachable!()
+        };
+        let c = (**c).clone();
+        let r = (BigUint::one() << 96usize) % &c.p;
+        let rinv = r.modinv(&c.p).ok_or("invalid Montgomery radix")?;
+        let p0 = limbs(&c.p).0[0];
+        let mut inverse = 1u32;
+        for _ in 0..5 {
+            inverse = inverse.wrapping_mul(2u32.wrapping_sub(p0.wrapping_mul(inverse)));
+        }
+        let params = Params {
+            p: limbs(&c.p),
+            n: limbs(&c.n),
+            one: limbs(&r),
+            curve_a: limbs(&(&c.a * &r % &c.p)),
+            n0: inverse.wrapping_neg(),
+        };
+        Ok(Self {
+            group,
+            c,
+            r,
+            rinv,
+            params,
+        })
+    }
+    fn mont(&self, n: &BigUint) -> U {
+        limbs(&(n * &self.r % &self.c.p))
+    }
+    fn normal(&self, n: U) -> BigUint {
+        integer(n) * &self.rinv % &self.c.p
+    }
+    fn point(&self, w: Walk) -> Point {
+        if w.x == U::default() && w.y == U::default() {
+            Point::Big(BigPoint::Inf)
+        } else {
+            Point::Big(BigPoint::Affine(self.normal(w.x), self.normal(w.y)))
+        }
+    }
+    fn encode(&self, q: Point, a: BigUint, b: BigUint) -> Walk {
+        let (x, y) = match q {
+            Point::Big(BigPoint::Affine(x, y)) => (self.mont(&x), self.mont(&y)),
+            Point::Big(BigPoint::Inf) => (U::default(), U::default()),
+            _ => unreachable!(),
+        };
+        Walk {
+            x,
+            y,
+            a: limbs(&a),
+            b: limbs(&b),
+        }
+    }
+    #[cfg(test)]
+    fn expected(&self, w: Walk, target: &Point) -> Point {
+        self.group.plus(
+            &self.group.scale(&self.group.generator(), &integer(w.a)),
+            &self.group.scale(target, &integer(w.b)),
+        )
+    }
+    fn valid(&self, w: Walk) -> bool {
+        integer(w.x) < self.c.p
+            && integer(w.y) < self.c.p
+            && integer(w.a) < self.c.n
+            && integer(w.b) < self.c.n
+            && match self.point(w) {
+                Point::Big(BigPoint::Affine(x, y)) => {
+                    (&y * &y) % &self.c.p
+                        == ((&x * &x % &self.c.p) * &x + &self.c.a * &x + &self.c.b) % &self.c.p
+                }
+                _ => false,
+            }
+    }
+    fn table(&self, target: &Point, seed: u64) -> Vec<Walk> {
+        let mut rng = SplitMix64::new(seed);
+        (0..64)
+            .map(|_| loop {
+                let a = random(&mut rng) % &self.c.n;
+                let b = random(&mut rng) % &self.c.n;
+                let q = self.group.plus(
+                    &self.group.scale(&self.group.generator(), &a),
+                    &self.group.scale(target, &b),
+                );
+                if matches!(q, Point::Big(BigPoint::Affine(_, _))) {
+                    break self.encode(q, a, b);
+                }
+            })
+            .collect()
+    }
+    fn states(&self, target: &Point, seed: u64, n: usize) -> Vec<Walk> {
+        let mut rng = SplitMix64::new(seed);
+        let mut a = random(&mut rng) % &self.c.n;
+        let b = random(&mut rng) % &self.c.n;
+        let mut q = self.group.plus(
+            &self.group.scale(&self.group.generator(), &a),
+            &self.group.scale(target, &b),
+        );
+        (0..n)
+            .map(|_| {
+                let w = self.encode(q.clone(), a.clone(), b.clone());
+                a = (&a + BigUint::one()) % &self.c.n;
+                q = self.group.plus(&q, &self.group.generator());
+                w
+            })
+            .collect()
+    }
+    fn recover(&self, target: &Point, left: Walk, right: Walk) -> Option<BigUint> {
+        let n = &self.c.n;
+        let num = (integer(right.a) + n - integer(left.a)) % n;
+        let den = (integer(left.b) + n - integer(right.b)) % n;
+        let d = num * den.modinv(n)? % n;
+        (!d.is_zero() && self.group.scale(&self.group.generator(), &d) == *target).then_some(d)
+    }
+}
+fn random(rng: &mut SplitMix64) -> BigUint {
+    (BigUint::from(rng.next_u64()) << 64) + rng.next_u64()
+}
+
+struct Device {
+    context: Arc<CudaContext>,
+    stream: Arc<CudaStream>,
+    walk: CudaFunction,
+    arithmetic: CudaFunction,
+    batch_test: CudaFunction,
+}
+impl Device {
+    fn new(index: usize) -> Result<Self> {
+        // SAFETY: these only probe library availability; CUDA retains its own handles.
+        if !unsafe { cudarc::driver::sys::is_culib_present() } {
+            return Err(
+                "NVIDIA CUDA driver unavailable; install the NVIDIA driver on the GPU machine"
+                    .into(),
+            );
+        }
+        if !unsafe { cudarc::nvrtc::sys::is_culib_present() } {
+            return Err("NVRTC unavailable; install CUDA Toolkit 12.x and add its bin directory to PATH (lib64 on Linux)".into());
+        }
+        let context = CudaContext::new(index)?;
+        use cudarc::driver::sys::CUdevice_attribute::{
+            CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR,
+            CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR,
+        };
+        let major = context.attribute(CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR)?;
+        let minor = context.attribute(CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR)?;
+        if major * 10 + minor < 75 {
+            return Err("CUDA backend requires compute capability 7.5 or newer".into());
+        }
+        let stream = context.default_stream();
+        let ptx = compile_ptx_with_opts(
+            SOURCE,
+            CompileOptions {
+                arch: Some("compute_75"),
+                options: vec!["--std=c++14".into()],
+                ..Default::default()
+            },
+        )?;
+        let module = context.load_module(ptx)?;
+        Ok(Self {
+            context,
+            stream,
+            walk: module.load_function("walk")?,
+            arithmetic: module.load_function("arithmetic")?,
+            batch_test: module.load_function("batch_test")?,
+        })
+    }
+    fn check(&self, r: &Reference, target: &Point) -> Result<()> {
+        let (a, b, expected) = arithmetic_vectors(r, 128);
+        let da = self.stream.clone_htod(&a)?;
+        let db = self.stream.clone_htod(&b)?;
+        let params = self.stream.clone_htod(&[r.params])?;
+        let mut out = self.stream.alloc_zeros::<U>(expected.len())?;
+        // SAFETY: buffers/types match arithmetic's ABI; output is 4*n elements.
+        unsafe {
+            self.stream
+                .launch_builder(&self.arithmetic)
+                .arg(&da)
+                .arg(&db)
+                .arg(&mut out)
+                .arg(&params)
+                .arg(&(a.len() as u32))
+                .launch(LaunchConfig::for_num_elems(a.len() as u32))?;
+        }
+        if self.stream.clone_dtoh(&out)? != expected {
+            return Err("CUDA arithmetic self-test failed".into());
+        }
+        let (states, table, expected) = batch_vectors(r, target);
+        let mut w = self.stream.clone_htod(&states)?;
+        let dt = self.stream.clone_htod(&table)?;
+        // SAFETY: exactly eight states and 64 table entries; one thread executes.
+        unsafe {
+            self.stream
+                .launch_builder(&self.batch_test)
+                .arg(&mut w)
+                .arg(&dt)
+                .arg(&params)
+                .launch(LaunchConfig::for_num_elems(1))?;
+        }
+        if self.stream.clone_dtoh(&w)? != expected {
+            return Err("CUDA batch self-test failed".into());
+        }
+        // Exercise the production launch, SoA state layout and atomic DP buffer.
+        // mask=0 deliberately emits every nonidentity point for comparison.
+        let mut states = r.states(target, 44, 128 * BATCH);
+        let input = soa(&states, 128);
+        let table = r.table(target, 45);
+        let mut expected_records = Vec::new();
+        for _ in 0..2 {
+            for w in &mut states {
+                let t = table[selector(*w)];
+                *w = r.encode(
+                    r.group.plus(&r.point(*w), &r.point(t)),
+                    (integer(w.a) + integer(t.a)) % &r.c.n,
+                    (integer(w.b) + integer(t.b)) % &r.c.n,
+                );
+                if w.x != U::default() || w.y != U::default() {
+                    expected_records.push(*w);
+                }
+            }
+        }
+        let mut device_states = self.stream.clone_htod(&input)?;
+        let device_table = self.stream.clone_htod(&table)?;
+        let mut records = self.stream.alloc_zeros::<Walk>(2048)?;
+        let mut count = self.stream.alloc_zeros::<u32>(1)?;
+        let mut overflow = self.stream.alloc_zeros::<u32>(1)?;
+        // SAFETY: 128 threads * 8 walks * 2 iterations fit 2048 output records;
+        // state and parameter layouts are identical to the production launch.
+        unsafe {
+            self.stream
+                .launch_builder(&self.walk)
+                .arg(&mut device_states)
+                .arg(&device_table)
+                .arg(&params)
+                .arg(&mut records)
+                .arg(&mut count)
+                .arg(&mut overflow)
+                .arg(&2048u32)
+                .arg(&128u32)
+                .arg(&2u32)
+                .arg(&0u32)
+                .launch(LaunchConfig::for_num_elems(128))?;
+        }
+        let n = self.stream.clone_dtoh(&count)?[0] as usize;
+        if n != expected_records.len()
+            || self.stream.clone_dtoh(&overflow)?[0] != 0
+            || self.stream.clone_dtoh(&device_states)? != soa(&states, 128)
+        {
+            return Err("CUDA production walk/state/buffer self-test failed".into());
+        }
+        let mut actual_records = self.stream.clone_dtoh(&records.slice(..n))?;
+        actual_records.sort_unstable();
+        expected_records.sort_unstable();
+        if actual_records != expected_records {
+            return Err("CUDA distinguished-point buffer self-test failed".into());
+        }
+        Ok(())
+    }
+}
+
+fn arithmetic_vectors(r: &Reference, n: usize) -> (Vec<U>, Vec<U>, Vec<U>) {
+    let mut rng = SplitMix64::new(0x4090);
+    let mut values = vec![
+        BigUint::zero(),
+        BigUint::one(),
+        BigUint::from(2u32),
+        &r.c.p - 1u32,
+        &r.c.p - 2u32,
+        &r.c.p / 2u32,
+    ];
+    values.extend((0..n).map(|_| random(&mut rng) % &r.c.p));
+    let mut a = Vec::new();
+    let mut b = Vec::new();
+    let mut expected = Vec::new();
+    for (i, x) in values.iter().enumerate() {
+        for y in [&values[(i * 7 + 3) % values.len()], &values[3]] {
+            a.push(r.mont(x));
+            b.push(r.mont(y));
+            expected.extend([
+                r.mont(&(x * y % &r.c.p)),
+                r.mont(&((x + y) % &r.c.p)),
+                r.mont(&((x + &r.c.p - y) % &r.c.p)),
+                r.mont(&x.modinv(&r.c.p).unwrap_or_default()),
+            ]);
+        }
+    }
+    (a, b, expected)
+}
+fn selector(w: Walk) -> usize {
+    let x = u64::from(w.x.0[0]) | (u64::from(w.x.0[1]) << 32);
+    let y = u64::from(w.y.0[0]) | (u64::from(w.y.0[1]) << 32);
+    ((x ^ (u64::from(w.x.0[2]) << 17) ^ y.rotate_left(31)).wrapping_mul(0x9e3779b97f4a7c15) >> 58)
+        as usize
+}
+fn batch_vectors(r: &Reference, target: &Point) -> (Vec<Walk>, Vec<Walk>, Vec<Walk>) {
+    let mut table = r.table(target, 42);
+    let mut w = r.states(target, 43, BATCH);
+    // Force doubling, inverse-point cancellation, and identity-input handling.
+    w[0] = table[0];
+    table[selector(w[0])] = w[0];
+    let neg = r.encode(
+        r.group.scale(&r.point(w[0]), &(&r.c.n - 1u32)),
+        (&r.c.n - integer(w[0].a)) % &r.c.n,
+        (&r.c.n - integer(w[0].b)) % &r.c.n,
+    );
+    w[1] = neg;
+    w[2] = Walk::default();
+    // Use one repeated entry: all branches exercise the same complete addition.
+    table.fill(w[0]);
+    let expected = w
+        .iter()
+        .map(|&s| {
+            let t = table[selector(s)];
+            r.encode(
+                r.group.plus(&r.point(s), &r.point(t)),
+                (integer(s.a) + integer(t.a)) % &r.c.n,
+                (integer(s.b) + integer(t.b)) % &r.c.n,
+            )
+        })
+        .collect();
+    (w, table, expected)
+}
+
+pub fn diagnose(device: usize) -> Result<()> {
+    let d = Device::new(device)?;
+    println!(
+        "{}",
+        serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v1","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
+    );
+    for id in CURVES {
+        let r = Reference::new(id)?;
+        let target = r
+            .group
+            .scale(&r.group.generator(), &BigUint::from(1234567u32));
+        d.check(&r, &target)?;
+        eprintln!(
+            "{}: hardware arithmetic and batch self-test passed",
+            id.as_str()
+        );
+    }
+    Ok(())
+}
+
+pub struct Options<'a> {
+    pub device: usize,
+    pub gpu_threads: u32,
+    pub dp_bits: u32,
+    pub seed: u64,
+    pub seconds: u64,
+    pub max_points: usize,
+    pub checkpoint: Option<&'a Path>,
+}
+pub struct Stats {
+    pub scalar: Option<BigUint>,
+    pub ops: u64,
+    pub dps: usize,
+    pub compute_ms: u64,
+    pub reason: &'static str,
+}
+#[derive(Serialize, Deserialize)]
+struct Snapshot {
+    schema: String,
+    curve: String,
+    target: String,
+    seed: u64,
+    dp_bits: u32,
+    ops: u64,
+    compute_ms: u64,
+    entries: Vec<Walk>,
+}
+#[derive(Serialize, Deserialize)]
+struct Envelope {
+    snapshot: Snapshot,
+    sha256: String,
+}
+type Points = HashMap<(U, U), Walk>;
+
+fn save(path: &Path, snapshot: Snapshot) -> Result<()> {
+    let sha256 = hex::encode(Sha256::digest(serde_json::to_vec(&snapshot)?));
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    let tmp = path.with_extension("cuda.tmp");
+    let mut file = File::create(&tmp)?;
+    serde_json::to_writer(&mut file, &Envelope { snapshot, sha256 })?;
+    file.flush()?;
+    file.sync_all()?;
+    drop(file);
+    fs::rename(tmp, path)?;
+    Ok(())
+}
+fn load(
+    path: &Path,
+    id: CurveId,
+    r: &Reference,
+    target: &Point,
+    o: &Options<'_>,
+) -> Result<(Points, u64, u64)> {
+    if fs::metadata(path)?.len() > 512 * 1024 * 1024 {
+        return Err("CUDA checkpoint exceeds 512 MiB".into());
+    }
+    let e: Envelope = serde_json::from_reader(BufReader::new(File::open(path)?))?;
+    let s = e.snapshot;
+    if e.sha256 != hex::encode(Sha256::digest(serde_json::to_vec(&s)?)) {
+        return Err("CUDA checkpoint checksum mismatch".into());
+    }
+    if s.schema != SCHEMA
+        || s.curve != id.as_str()
+        || s.target != hex::encode(r.group.key(target))
+        || s.seed != o.seed
+        || s.dp_bits != o.dp_bits
+    {
+        return Err("CUDA checkpoint engine, target, seed or dp-bits mismatch".into());
+    }
+    if s.entries.len() > o.max_points {
+        return Err("CUDA checkpoint exceeds --max-points".into());
+    }
+    let mut map = Points::new();
+    let mask = (1u32 << o.dp_bits) - 1;
+    for w in s.entries {
+        if !r.valid(w) || w.x.0[0] & mask != 0 || map.insert((w.x, w.y), w).is_some() {
+            return Err("invalid or duplicate CUDA checkpoint record".into());
+        }
+    }
+    Ok((map, s.ops, s.compute_ms))
+}
+fn soa(w: &[Walk], threads: usize) -> Vec<u32> {
+    assert_eq!(w.len(), threads * BATCH);
+    let mut out = vec![0; w.len() * 12];
+    for (i, s) in w.iter().enumerate() {
+        let words = [s.x.0, s.y.0, s.a.0, s.b.0].concat();
+        for j in 0..12 {
+            out[((i / threads) * 12 + j) * threads + i % threads] = words[j];
+        }
+    }
+    out
+}
+
+pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
+    if !(128..=65536).contains(&o.gpu_threads)
+        || !(1..=30).contains(&o.dp_bits)
+        || o.max_points == 0
+        || o.max_points > 1000000
+        || o.seconds == 0
+    {
+        return Err("invalid CUDA solve limits".into());
+    }
+    let start = Instant::now();
+    let r = Reference::new(id)?;
+    // Strict target validation is performed by Group::target in solve and CPU
+    // scalar multiplication here, before any untrusted device work.
+    r.group.validate(target)?;
+    let (mut points, previous_ops, previous_ms) = match o.checkpoint.filter(|p| p.exists()) {
+        Some(p) => load(p, id, &r, target, &o)?,
+        None => (Points::new(), 0, 0),
+    };
+    let d = Device::new(o.device)?;
+    d.check(&r, target)?;
+    eprintln!(
+        "CUDA device {}: {}; CPU/device self-test passed",
+        o.device,
+        d.context.name()?
+    );
+    let table = d.stream.clone_htod(&r.table(target, o.seed))?;
+    let params = d.stream.clone_htod(&[r.params])?;
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos() as u64;
+    let mut states = d.stream.clone_htod(&soa(
+        &r.states(target, nonce, o.gpu_threads as usize * BATCH),
+        o.gpu_threads as usize,
+    ))?;
+    let mut output = d.stream.alloc_zeros::<Walk>(CAPACITY)?;
+    let mut count = d.stream.alloc_zeros::<u32>(1)?;
+    let mut overflow = d.stream.alloc_zeros::<u32>(1)?;
+    let mut ops = previous_ops;
+    let mut scalar = None;
+    let mut reason = "time budget";
+    let mut iterations = 1u32;
+    // Bound expected output to a quarter of capacity, including small-curve
+    // runs whose optimal DP spacing is much shorter than on CPU.
+    let iteration_cap = ((CAPACITY as u64 * (1u64 << o.dp_bits))
+        / (u64::from(o.gpu_threads) * BATCH as u64 * 4))
+        .clamp(1, 32) as u32;
+    let mut age = 0u64;
+    let mut reseeds = 0u64;
+    let mut reported = Instant::now();
+    let mut checkpointed = Instant::now();
+    let header = |points: &Points, ops: u64| Snapshot {
+        schema: SCHEMA.into(),
+        curve: id.as_str().into(),
+        target: hex::encode(r.group.key(target)),
+        seed: o.seed,
+        dp_bits: o.dp_bits,
+        ops,
+        compute_ms: previous_ms + start.elapsed().as_millis() as u64,
+        entries: points.values().copied().collect(),
+    };
+    while start.elapsed() < Duration::from_secs(o.seconds) && points.len() < o.max_points {
+        let launched = Instant::now();
+        d.stream.memcpy_htod(&[0u32], &mut count)?;
+        d.stream.memcpy_htod(&[0u32], &mut overflow)?;
+        let cfg = LaunchConfig {
+            grid_dim: (o.gpu_threads.div_ceil(128), 1, 1),
+            block_dim: (128, 1, 1),
+            shared_mem_bytes: 0,
+        };
+        // SAFETY: SoA states contain threads*8*12 words; table has 64 Walks;
+        // output is capacity Walks, atomic count/overflow each have one u32.
+        unsafe {
+            d.stream
+                .launch_builder(&d.walk)
+                .arg(&mut states)
+                .arg(&table)
+                .arg(&params)
+                .arg(&mut output)
+                .arg(&mut count)
+                .arg(&mut overflow)
+                .arg(&(CAPACITY as u32))
+                .arg(&o.gpu_threads)
+                .arg(&iterations)
+                .arg(&((1u32 << o.dp_bits) - 1))
+                .launch(cfg)?;
+        }
+        let n = d.stream.clone_dtoh(&count)?[0] as usize;
+        if d.stream.clone_dtoh(&overflow)?[0] != 0 || n > CAPACITY {
+            reason = "GPU distinguished-point buffer overflow; increase --dp-bits";
+            break;
+        }
+        ops = ops
+            .checked_add(u64::from(o.gpu_threads) * BATCH as u64 * u64::from(iterations))
+            .ok_or("CUDA operation count overflow")?;
+        age += u64::from(iterations);
+        if n > 0 {
+            let records = d.stream.clone_dtoh(&output.slice(..n))?;
+            for w in records {
+                if !r.valid(w) || w.x.0[0] & ((1u32 << o.dp_bits) - 1) != 0 {
+                    return Err("CUDA emitted invalid distinguished point; stopping".into());
+                }
+                if let Some(&old) = points.get(&(w.x, w.y)) {
+                    if let Some(secret) = r.recover(target, w, old) {
+                        scalar = Some(secret);
+                        break;
+                    }
+                } else if points.len() < o.max_points {
+                    points.insert((w.x, w.y), w);
+                }
+            }
+        }
+        if scalar.is_some() {
+            reason = "solved";
+            break;
+        }
+        // Keep launches short for Windows display-driver watchdogs. The first
+        // launch is one batch step; adaptation never exceeds 32 steps.
+        if launched.elapsed() < Duration::from_millis(40) {
+            iterations = (iterations * 2).min(iteration_cap);
+        } else if launched.elapsed() > Duration::from_millis(100) {
+            iterations = (iterations / 2).max(1);
+        }
+        if age > 32 * (1u64 << o.dp_bits) {
+            reseeds += 1;
+            age = 0;
+            let fresh = soa(
+                &r.states(
+                    target,
+                    nonce.wrapping_add(reseeds),
+                    o.gpu_threads as usize * BATCH,
+                ),
+                o.gpu_threads as usize,
+            );
+            d.stream.memcpy_htod(&fresh, &mut states)?;
+        }
+        if reported.elapsed() >= Duration::from_secs(10) {
+            eprintln!(
+                "[cuda] {:.1}s | {:.2} M ops/s | {} DPs",
+                start.elapsed().as_secs_f64(),
+                (ops - previous_ops) as f64 / start.elapsed().as_secs_f64() / 1e6,
+                points.len()
+            );
+            reported = Instant::now();
+        }
+        if checkpointed.elapsed() >= Duration::from_secs(300) {
+            if let Some(p) = o.checkpoint {
+                save(p, header(&points, ops))?;
+            }
+            checkpointed = Instant::now();
+        }
+    }
+    if points.len() >= o.max_points && scalar.is_none() {
+        reason = "distinguished-point storage cap";
+    }
+    if let Some(path) = o.checkpoint {
+        if let Err(error) = save(path, header(&points, ops)) {
+            if scalar.is_none() {
+                return Err(error);
+            }
+            eprintln!("Final CUDA checkpoint failed; preserving recovered scalar for the verified proof: {error}");
+        }
+    }
+    Ok(Stats {
+        scalar,
+        ops,
+        dps: points.len(),
+        compute_ms: previous_ms + start.elapsed().as_millis() as u64,
+        reason,
+    })
+}
+
+#[cfg(test)]
+mod tests;

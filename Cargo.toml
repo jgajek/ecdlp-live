@@ -1,8 +1,8 @@
 [package]
 name = "ecdlp-participant"
-version = "0.2.0"
+version = "0.3.0-dev"
 edition = "2021"
-description = "Verified, proof-preserving CPU participant for ecdlp.live"
+description = "Verified, proof-preserving CPU and NVIDIA CUDA participant for ecdlp.live"
 publish = false
 
 [dependencies]
@@ -18,6 +18,14 @@ ureq = { version = "2", features = ["json"] }
 num-bigint = "0.4"
 num-traits = "0.2"
 curve25519-dalek = "4"
+cudarc = { version = "=0.19.10", optional = true, default-features = false, features = ["std", "driver", "nvrtc", "dynamic-loading", "cuda-12000"] }
+
+[features]
+default = []
+cuda = ["dep:cudarc"]
+
+[build-dependencies]
+cc = "1"
 
 [dev-dependencies]
 k256 = { version = "0.13", default-features = false, features = ["arithmetic"] }

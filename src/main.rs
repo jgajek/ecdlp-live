@@ -1,6 +1,8 @@
 mod protocol;
 #[macro_use]
 mod word_backend;
+#[cfg(feature = "cuda")]
+mod cuda;
 mod general;
 mod wide;
 mod wide96;
@@ -30,7 +32,10 @@ type Result<T, E = Box<dyn std::error::Error>> = std::result::Result<T, E>;
 const SCHEMA: &str = "ecdlp-participant/proof/v1";
 
 #[derive(Parser)]
-#[command(version, about = "Verified CPU participation in ecdlp.live")]
+#[command(
+    version,
+    about = "Verified CPU and optional NVIDIA CUDA participation in ecdlp.live"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -40,6 +45,22 @@ struct Cli {
 enum Command {
     /// List every supported challenge and its automatic backend
     Curves,
+    /// Diagnose an NVIDIA device and run hardware arithmetic and batch self-tests
+    CudaCheck {
+        #[arg(long, default_value_t = 0)]
+        device: usize,
+    },
+    /// Bounded CUDA known-answer benchmark; includes CPU/device self-tests
+    BenchCuda {
+        #[arg(long, default_value = "ecdlp-80", value_parser = parse_curve)]
+        curve: String,
+        #[arg(long, default_value_t = 10, value_parser = clap::value_parser!(u64).range(1..))]
+        seconds: u64,
+        #[arg(long, default_value_t = 0)]
+        device: usize,
+        #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=65536))]
+        gpu_threads: u32,
+    },
     /// Solve and save a proof locally. Does not submit.
     Solve(SolveArgs),
     /// Verify a saved participant proof, including its drand beacon
@@ -81,6 +102,7 @@ enum Command {
 enum Backend {
     Auto,
     Generic,
+    Cuda,
 }
 
 #[derive(clap::Args)]
@@ -110,10 +132,16 @@ struct SolveArgs {
     /// Generic or 80/96-bit distinguished-point checkpoint (every five minutes)
     #[arg(long)]
     checkpoint: Option<PathBuf>,
-    /// Override automatic optimized selection with the generic reference backend
+    /// Select the CPU reference or explicit NVIDIA CUDA backend (auto uses CPU)
     #[arg(long, value_enum, default_value = "auto")]
     backend: Backend,
-    /// Generic backend's distinguished-point storage cap
+    /// NVIDIA device index, used with --backend cuda
+    #[arg(long, default_value_t = 0)]
+    device: usize,
+    /// CUDA threads, each carrying eight walks (independent of CPU --threads)
+    #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=65536))]
+    gpu_threads: u32,
+    /// Generic/CUDA backend's distinguished-point storage cap
     #[arg(long, default_value_t = 1000000, value_parser = clap::value_parser!(u32).range(1..=1000000))]
     max_points: u32,
 }
@@ -217,7 +245,12 @@ fn solve(args: SolveArgs) -> Result<()> {
         checkpoint,
         backend,
         max_points,
+        device,
+        gpu_threads,
     } = args;
+    if matches!(backend, Backend::Cuda) {
+        require_cuda()?;
+    }
     let curve = curve.as_str();
     let round = daily_round(date.as_deref())?;
     let beacon: Beacon = match beacon_path {
@@ -241,13 +274,32 @@ fn solve(args: SolveArgs) -> Result<()> {
         )
         .into());
     }
-    eprintln!(
-        "Verified beacon. Solving {curve}, round {round}, handle {handle}, {threads} threads."
-    );
+    if matches!(backend, Backend::Cuda) {
+        eprintln!("Verified beacon. Solving {curve}, round {round}, handle {handle}, CUDA device {device}, {gpu_threads} GPU threads.");
+    } else {
+        eprintln!("Verified beacon. Solving {curve}, round {round}, handle {handle}, {threads} CPU threads.");
+    }
     let start = Instant::now();
-    let use_generic = matches!(backend, Backend::Generic)
-        || (get_small_curve(cid).is_none() && !matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96));
-    let (scalar_hex, total_ops, compute_ms) = if use_generic {
+    let use_cuda = matches!(backend, Backend::Cuda);
+    let use_generic = !use_cuda
+        && (matches!(backend, Backend::Generic)
+            || (get_small_curve(cid).is_none()
+                && !matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96)));
+    let (scalar_hex, total_ops, compute_ms) = if use_cuda {
+        solve_cuda(
+            cid,
+            &pk,
+            CudaSettings {
+                device,
+                gpu_threads,
+                dp_bits,
+                seed: round,
+                seconds: max_seconds,
+                max_points,
+                checkpoint,
+            },
+        )?
+    } else if use_generic {
         let group = general::Group::for_curve(cid);
         let target = group.target(&pk)?;
         let checkpoint = checkpoint
@@ -390,8 +442,14 @@ fn solve(args: SolveArgs) -> Result<()> {
         signature_hex: signature,
         compute_ms,
         total_ops,
-        threads,
-        engine_revision: if use_generic {
+        threads: if use_cuda {
+            gpu_threads as usize
+        } else {
+            threads
+        },
+        engine_revision: if use_cuda {
+            format!("{ENGINE_REVISION}+cuda-mont96-v1")
+        } else if use_generic {
             format!("{ENGINE_REVISION}+generic-rho-v1")
         } else if matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96) {
             format!("{ENGINE_REVISION}+crandall-word-v2")
@@ -475,10 +533,176 @@ fn submit(proof: &Proof) -> Result<()> {
     Ok(())
 }
 
+fn require_cuda() -> Result<()> {
+    if cfg!(feature = "cuda") {
+        Ok(())
+    } else {
+        Err("this binary has no CUDA backend; build with `cargo build --release --features cuda --locked`".into())
+    }
+}
+
+struct CudaSettings {
+    device: usize,
+    gpu_threads: u32,
+    dp_bits: Option<u32>,
+    seed: u64,
+    seconds: u64,
+    max_points: u32,
+    checkpoint: Option<PathBuf>,
+}
+fn solve_cuda(
+    cid: CurveId,
+    pk: &ecdlp_core::keygen::DerivedPublicKey,
+    settings: CudaSettings,
+) -> Result<(String, u64, u64)> {
+    #[cfg(feature = "cuda")]
+    {
+        let r = general::Group::for_curve(cid);
+        let target = r.target(pk)?;
+        let path = settings.checkpoint.unwrap_or_else(|| {
+            PathBuf::from(format!(
+                "checkpoints/{}-{}-cuda.json",
+                cid.as_str(),
+                settings.seed
+            ))
+        });
+        let stats = cuda::solve(
+            cid,
+            &target,
+            cuda::Options {
+                device: settings.device,
+                gpu_threads: settings.gpu_threads,
+                dp_bits: settings.dp_bits.unwrap_or_else(|| cuda::default_dp(cid)),
+                seed: settings.seed,
+                seconds: settings.seconds,
+                max_points: settings.max_points as usize,
+                checkpoint: Some(&path),
+            },
+        )?;
+        let d = stats.scalar.ok_or_else(|| {
+            format!(
+                "CUDA solver stopped: {}; {} ops, {} DPs; checkpoint {}",
+                stats.reason,
+                stats.ops,
+                stats.dps,
+                path.display()
+            )
+        })?;
+        if r.scale(&r.generator(), &d) != target {
+            return Err("CUDA scalar failed CPU d*G == Q verification".into());
+        }
+        let width = cid.spec().sig_bytes;
+        Ok((
+            format!("{:0>width$}", d.to_str_radix(16)),
+            stats.ops,
+            stats.compute_ms,
+        ))
+    }
+    #[cfg(not(feature = "cuda"))]
+    {
+        let CudaSettings {
+            device,
+            gpu_threads,
+            dp_bits,
+            seed,
+            seconds,
+            max_points,
+            checkpoint,
+        } = settings;
+        let _ = (
+            cid,
+            pk,
+            device,
+            gpu_threads,
+            dp_bits,
+            seed,
+            seconds,
+            max_points,
+            checkpoint,
+        );
+        require_cuda()?;
+        unreachable!()
+    }
+}
+fn cuda_check(device: usize) -> Result<()> {
+    require_cuda()?;
+    #[cfg(feature = "cuda")]
+    {
+        cuda::diagnose(device)
+    }
+    #[cfg(not(feature = "cuda"))]
+    {
+        let _ = device;
+        unreachable!()
+    }
+}
+fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Result<()> {
+    require_cuda()?;
+    #[cfg(feature = "cuda")]
+    {
+        let cid = CurveId::from_str(curve).ok_or("unknown curve")?;
+        let group = general::Group::for_curve(cid);
+        let secret = num_bigint::BigUint::from(0x123456789abcdefu64) % group.order();
+        let target = group.scale(&group.generator(), &secret);
+        let stats = cuda::solve(
+            cid,
+            &target,
+            cuda::Options {
+                device,
+                gpu_threads,
+                dp_bits: cuda::default_dp(cid),
+                seed: 42,
+                seconds,
+                max_points: 1000000,
+                checkpoint: None,
+            },
+        )?;
+        if let Some(ref d) = stats.scalar {
+            if d != &secret {
+                return Err("CUDA known-answer recovery failed".into());
+            }
+        }
+        println!(
+            "{}",
+            serde_json::json!({"curve":curve,"backend":"cuda-mont96-v1","device":device,"gpu_threads":gpu_threads,"walks":gpu_threads*8,"ops":stats.ops,"compute_ms":stats.compute_ms,"ops_per_second":stats.ops as f64/(stats.compute_ms as f64/1000.).max(1e-6),"dps":stats.dps,"recovered":stats.scalar.is_some(),"reason":stats.reason,"kernel_only":true})
+        );
+        Ok(())
+    }
+    #[cfg(not(feature = "cuda"))]
+    {
+        let _ = (curve, seconds, device, gpu_threads);
+        unreachable!()
+    }
+}
+
 fn run() -> Result<()> {
     match Cli::parse().command {
+        Command::CudaCheck { device } => cuda_check(device),
+        Command::BenchCuda {
+            curve,
+            seconds,
+            device,
+            gpu_threads,
+        } => bench_cuda(&curve, seconds, device, gpu_threads),
         Command::Curves => {
-            println!("{}", serde_json::to_string_pretty(&general::catalog())?);
+            let mut catalog = general::catalog();
+            for row in catalog.as_array_mut().expect("catalog array") {
+                let supported = matches!(
+                    row["curve"].as_str(),
+                    Some(
+                        "ecdlp-36"
+                            | "ecdlp-52"
+                            | "ecdlp-64"
+                            | "ecdlp-80"
+                            | "ecdlp-96"
+                            | "ss-36"
+                            | "ss-52"
+                    )
+                );
+                row["cuda_compiled"] = serde_json::json!(cfg!(feature = "cuda"));
+                row["cuda_supported"] = serde_json::json!(supported);
+            }
+            println!("{}", serde_json::to_string_pretty(&catalog)?);
             Ok(())
         }
         Command::Solve(args) => solve(args),

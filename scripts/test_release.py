@@ -5,10 +5,17 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from release import archive, check_version, checksums
+from release import archive, check_version, check_variant, checksums
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_cpu_and_cuda_variants_cannot_be_mislabeled(self):
+        check_variant([{"cuda_compiled": False}], "cpu")
+        check_variant([{"cuda_compiled": True}], "cuda")
+        for catalog, variant in (([], "cpu"), ([{}], "cpu"), ([{"cuda_compiled": False}], "cuda"), ([{"cuda_compiled": True}], "cpu")):
+            with self.assertRaises(ValueError):
+                check_variant(catalog, variant)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)

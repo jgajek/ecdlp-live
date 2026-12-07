@@ -1,0 +1,29 @@
+{
+  "version": "0.3.0-dev",
+  "backend": "cuda-mont96-v1",
+  "curves": ["ecdlp-36", "ecdlp-52", "ecdlp-64", "ecdlp-80", "ecdlp-96", "ss-36", "ss-52"],
+  "host": "Windows x64; Intel CPU/Arc GPU; no NVIDIA device",
+  "checks": {
+    "cpu_regression_tests": {"passed": 21, "failed": 0},
+    "cuda_feature_tests": {"passed": 29, "failed": 0, "ignored": 2},
+    "nvidia_nvrtc_compilation": {"version": "12.9.86", "target": "compute_75", "passed": true, "gpu_required": false},
+    "release_helper_tests": {"passed": 6, "failed": 0},
+    "clippy": "warnings denied; CPU and CUDA features",
+    "shared_cpp_arithmetic": "2048 randomized values plus boundary values per curve; Montgomery multiplication, addition, subtraction and inversion checked against num-bigint",
+    "shared_cpp_walks": "all seven curves; doubling, inverse points, identity input, coefficient invariants",
+    "production_kernel_emulation": "exact CUDA kernel compiled as C++; coalesced states, emitted records and guarded buffer overflow checked on CPU; does not validate GPU concurrency",
+    "known_answer": "complete 36-bit rho recovery through the shared kernel",
+    "checkpoints": "round trip, replacement, target binding, limits, duplicate/invalid records and corruption",
+    "missing_driver": "CUDA binary exits with an explicit unavailable-driver error"
+  },
+  "hardware_validation": {
+    "status": "pending",
+    "target": "Windows 11 x64 / NVIDIA RTX 4090",
+    "runner": "scripts/test-cuda.ps1",
+    "requires": "NVIDIA driver and CUDA Toolkit 12.x NVRTC/builtins on PATH",
+    "coverage": "device arithmetic, exceptional additions, production walk and atomic DP buffer for every supported curve; bounded benchmarks; complete 36-bit synthetic recoveries; historical signed daily challenge solve and proof verification"
+  },
+  "gpu_throughput": null,
+  "gpu_speedup_claimed": false,
+  "limitations": ["single NVIDIA device", "seven CUDA curves; other challenges use CPU", "no GPU execution performed during this validation", "no CPU/CUDA checkpoint interchange", "no pairing NFS"]
+}
