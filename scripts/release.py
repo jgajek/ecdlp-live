@@ -78,6 +78,11 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
     files = {
         binary_name: binary.read_bytes(),
         "README.md": (root / "README.md").read_bytes(),
+        "docs/technical.md": (root / "docs/technical.md").read_bytes(),
+        "docs/validation.json": (root / "docs/validation.json").read_bytes(),
+        "docs/validation-80.json": (root / "docs/validation-80.json").read_bytes(),
+        "docs/validation-all-curves.json": (root / "docs/validation-all-curves.json").read_bytes(),
+        "docs/validation-cuda.json": (root / "docs/validation-cuda.json").read_bytes(),
         "scripts/audit_ecdsa.py": (root / "scripts/audit_ecdsa.py").read_bytes(),
         "fixtures/beacon-2026-12-06.json": (root / "fixtures/beacon-2026-12-06.json").read_bytes(),
         "scripts/test-cuda.ps1": (root / "scripts/test-cuda.ps1").read_bytes(),
