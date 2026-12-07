@@ -35,6 +35,24 @@ const CHECKPOINT_VERSION: &str = "ecdlp-participant/generic-rho/v1";
 type Entry = (BigUint, BigUint);
 type Shard = Mutex<HashMap<Vec<u8>, Entry>>;
 
+fn reserve_point(count: &AtomicUsize, limit: usize) -> bool {
+    let mut current = count.load(Ordering::Relaxed);
+    loop {
+        if current >= limit {
+            return false;
+        }
+        match count.compare_exchange_weak(
+            current,
+            current + 1,
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        ) {
+            Ok(_) => return true,
+            Err(observed) => current = observed,
+        }
+    }
+}
+
 fn hexnum(s: &str) -> BigUint {
     BigUint::parse_bytes(s.as_bytes(), 16).expect("static curve parameter")
 }
@@ -703,12 +721,7 @@ pub fn solve(id: CurveId, target: &Point, options: Options<'_>) -> crate::Result
                                     break;
                                 }
                                 *w = seed(group, target, n, &mut rng);
-                            } else if count
-                                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| {
-                                    (v < options.max_points).then_some(v + 1)
-                                })
-                                .is_ok()
-                            {
+                            } else if reserve_point(count, options.max_points) {
                                 map.insert(key, (w.a.clone(), w.b.clone()));
                             } else {
                                 memory_limit.store(true, Ordering::Relaxed);
