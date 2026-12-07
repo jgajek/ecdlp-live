@@ -41,6 +41,14 @@ pub enum Command {
         trial_bound: u32,
         #[arg(long, default_value_t = 42)]
         seed: u64,
+        #[arg(long, value_enum, default_value = "auto")]
+        method: cofactor::Method,
+        #[arg(long,default_value_t=2000,value_parser=clap::value_parser!(u32).range(2..=1000000))]
+        ecm_b1: u32,
+        #[arg(long,default_value_t=20000,value_parser=clap::value_parser!(u32).range(2..=1000000))]
+        ecm_b2: u32,
+        #[arg(long,default_value_t=64,value_parser=clap::value_parser!(u32).range(1..=4096))]
+        ecm_curves: u32,
     },
     /// Independently check prime proofs and the exact factor/remainder product
     VerifyCofactor { certificate: PathBuf },
@@ -241,6 +249,10 @@ pub fn run(command: Command) -> Result<()> {
             seconds,
             trial_bound,
             seed,
+            method,
+            ecm_b1,
+            ecm_b2,
+            ecm_curves,
         } => cofactor::run(cofactor::Args {
             number,
             resume,
@@ -249,6 +261,10 @@ pub fn run(command: Command) -> Result<()> {
             seconds,
             trial_bound,
             seed,
+            method,
+            ecm_b1,
+            ecm_b2,
+            ecm_curves,
         })?,
         Command::VerifyCofactor { certificate } => cofactor::verify_file(&certificate)?,
         Command::Schirokauer {

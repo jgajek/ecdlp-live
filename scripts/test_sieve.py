@@ -452,12 +452,50 @@ class SieveTests(unittest.TestCase):
         # Both factors are large primes; a one-second rho run must remain partial.
         number = (2**127-1)*(2**89-1)
         started = time.monotonic()
-        self.call("sieve", "cofactor", "--number", number, "--seconds", "1", "--work", "1000000000", "--out", self.certificate)
+        self.call("sieve", "cofactor", "--number", number, "--method", "rho", "--seconds", "1", "--work", "1000000000", "--out", self.certificate)
         self.assertLess(time.monotonic()-started, 10)
         certificate = json.loads(self.certificate.read_text(encoding="utf-8"))
         self.assertFalse(audit_cofactor(certificate)["complete"])
         self.assertEqual(certificate["stop_reason"], "time-limit")
         self.call("sieve", "verify-cofactor", self.certificate)
+
+    def test_ecm_stage_two_is_required_and_resume_can_change_factor_methods(self):
+        # This seed's first SplitMix64 output is 4, selecting Suyama sigma=10.
+        # After stage one the independent affine test proves orders 419 and 821.
+        # Neither small-prime continuation nor B2=200 can find the factor;
+        # B2=500 must use the baby/giant difference for 419=2*210-1.
+        number = 10007*10009
+        previous = None
+        for bound, complete in ((200, False), (500, True)):
+            path = self.root / f"ecm-{bound}.json"
+            self.call("sieve", "cofactor", "--number", number, "--method", "ecm", "--trial-bound", "2",
+                      "--ecm-b1", "10", "--ecm-b2", bound, "--ecm-curves", "1",
+                      "--seed", "13510664003579583317", "--work", "100000", "--out", path)
+            certificate = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(audit_cofactor(certificate)["complete"], complete)
+            self.call("sieve", "verify-cofactor", path)
+            if complete:
+                self.assertEqual([(int(f["prime"]), f["exponent"]) for f in certificate["factors"]], [(10007, 1), (10009, 1)])
+            else:
+                self.assertEqual(certificate["unresolved"], [str(number)])
+                previous = path
+        before = previous.read_bytes()
+        path = self.root / "resumed-with-rho.json"
+        self.call("sieve", "cofactor", "--resume", previous, "--method", "rho", "--work", "100000", "--out", path)
+        self.assertTrue(audit_cofactor(json.loads(path.read_text(encoding="utf-8")))["complete"])
+        self.assertEqual(previous.read_bytes(), before)
+
+    def test_ecm_limits_reject_invalid_plans_and_keep_budgeted_progress(self):
+        for extra in [("--ecm-b1", "1"), ("--ecm-b1", "100", "--ecm-b2", "99"),
+                      ("--ecm-b2", "1000001"), ("--ecm-curves", "0"), ("--ecm-curves", "4097"), ("--method", "unknown")]:
+            self.call("sieve", "cofactor", "--number", "100160063", "--out", self.certificate, *extra, ok=False)
+            self.assertFalse(self.certificate.exists())
+        self.call("sieve", "cofactor", "--number", "100160063", "--method", "ecm", "--trial-bound", "2",
+                  "--work", "32", "--out", self.certificate)
+        certificate = json.loads(self.certificate.read_text(encoding="utf-8"))
+        self.assertFalse(audit_cofactor(certificate)["complete"])
+        self.assertLessEqual(certificate["work_used"], 32)
+        self.assertEqual(certificate["stop_reason"], "work-limit")
 
 
 if __name__ == "__main__":

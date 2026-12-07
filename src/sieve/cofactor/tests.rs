@@ -7,6 +7,8 @@ fn engine(work: u64) -> Engine {
         small: super::super::factor_base::primes(1000).unwrap(),
         proofs: BTreeMap::new(),
         splits: BTreeMap::new(),
+        method: Method::Auto,
+        ecm: ecm::Plan::new(2000, 20000, 64).unwrap(),
     }
 }
 fn compute(n: &BigUint, work: u64) -> Certificate {
@@ -122,6 +124,26 @@ fn native_brent_splits_semiprimes_and_exact_squares_without_accepting_a_composit
     let two = compute(&(BigUint::one() << 255usize), 1000);
     assert!(two.complete);
     assert_eq!(factors(&two), vec![(BigUint::from(2u32), 255)]);
+}
+
+#[test]
+fn forced_ecm_finds_a_medium_factor_and_proves_both_resulting_primes() {
+    let p = BigUint::from(140737488355333u64);
+    let q = (BigUint::one() << 89usize) - 1u32;
+    let n = &p * &q;
+    let mut e = engine(10000000);
+    e.method = Method::Ecm;
+    let certificate = calculate(n.clone(), BTreeMap::new(), vec![n], e).unwrap();
+    assert!(certificate.complete);
+    assert_eq!(factors(&certificate), vec![(p, 1), (q, 1)]);
+    certificate.verify().unwrap();
+    let prime = BigUint::from(10007u32);
+    let n = prime.pow(3);
+    let mut e = engine(1000000);
+    e.method = Method::Ecm;
+    let certificate = calculate(n.clone(), BTreeMap::new(), vec![n], e).unwrap();
+    assert!(certificate.complete);
+    assert_eq!(factors(&certificate), vec![(prime, 3)]);
 }
 
 #[test]

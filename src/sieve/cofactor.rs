@@ -20,6 +20,14 @@ use std::{
     },
     time::{Duration, Instant},
 };
+mod ecm;
+
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub enum Method {
+    Auto,
+    Rho,
+    Ecm,
+}
 
 const SCHEMA: &str = "ecdlp-participant/sieve-cofactor/v1";
 const MR64: [u64; 7] = [2, 325, 9375, 28178, 450775, 9780504, 1795265022];
@@ -36,6 +44,10 @@ pub(super) struct Args {
     pub seconds: u64,
     pub trial_bound: u32,
     pub seed: u64,
+    pub method: Method,
+    pub ecm_b1: u32,
+    pub ecm_b2: u32,
+    pub ecm_curves: u32,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -223,6 +235,10 @@ impl<const L: usize> Arithmetic<L> {
         Some((g.is_one(), false))
     }
     fn rho(&self, rng: &mut SplitMix64, work: &mut Work) -> Option<BigUint> {
+        self.rho_limit(rng, work, u64::MAX)
+    }
+    fn rho_limit(&self, rng: &mut SplitMix64, work: &mut Work, allowance: u64) -> Option<BigUint> {
+        let ceiling = work.used.saturating_add(allowance);
         let f = self.field;
         let random = |rng: &mut SplitMix64| {
             let bytes: Vec<_> = (0..self.n.bits().div_ceil(64))
@@ -240,6 +256,9 @@ impl<const L: usize> Arithmetic<L> {
             while g.is_one() {
                 x = y;
                 for _ in 0..r {
+                    if work.used >= ceiling {
+                        return None;
+                    }
                     if !work.take(2) {
                         return None;
                     }
@@ -250,6 +269,9 @@ impl<const L: usize> Arithmetic<L> {
                     saved = y;
                     let mut product = f.one;
                     for _ in 0..128u64.min(r - k) {
+                        if work.used >= ceiling {
+                            return None;
+                        }
                         if !work.take(4) {
                             return None;
                         }
@@ -266,6 +288,9 @@ impl<const L: usize> Arithmetic<L> {
             }
             if g == self.n {
                 for _ in 0..128 {
+                    if work.used >= ceiling {
+                        return None;
+                    }
                     if !work.take(3) {
                         return None;
                     }
@@ -281,6 +306,30 @@ impl<const L: usize> Arithmetic<L> {
             }
         }
         None
+    }
+    fn find_factor(
+        &self,
+        method: Method,
+        plan: &ecm::Plan,
+        rng: &mut SplitMix64,
+        work: &mut Work,
+    ) -> Option<BigUint> {
+        match method {
+            Method::Rho => self.rho(rng, work),
+            Method::Ecm => self.ecm(plan, rng, work),
+            Method::Auto => {
+                if self.n.bits() <= 64 {
+                    return self.rho(rng, work);
+                }
+                if let Some(factor) = self.rho_limit(rng, work, 65536) {
+                    return Some(factor);
+                }
+                if let Some(factor) = self.ecm(plan, rng, work) {
+                    return Some(factor);
+                }
+                self.rho(rng, work)
+            }
+        }
     }
 }
 macro_rules! arithmetic {
@@ -336,6 +385,8 @@ struct Engine {
     small: Vec<u32>,
     proofs: BTreeMap<BigUint, Proof>,
     splits: BTreeMap<BigUint, BigUint>,
+    method: Method,
+    ecm: ecm::Plan,
 }
 impl Engine {
     fn certify(&mut self, n: &BigUint, depth: u32) -> Verdict {
@@ -488,7 +539,14 @@ impl Engine {
                 Verdict::Prime => result.record(&n),
                 Verdict::Unknown => deferred.push(n),
                 Verdict::Composite => {
-                    if let Some(divisor) = arithmetic!(&n, rho, &mut self.rng, &mut self.work) {
+                    if let Some(divisor) = arithmetic!(
+                        &n,
+                        find_factor,
+                        self.method,
+                        &self.ecm,
+                        &mut self.rng,
+                        &mut self.work
+                    ) {
                         if divisor > BigUint::one() && divisor < n && (&n % &divisor).is_zero() {
                             if self.splits.len() >= MAX_SPLITS {
                                 self.work.reason = Some("split-limit");
@@ -683,6 +741,7 @@ fn read(path: &Path) -> Result<Certificate> {
     Ok(serde_json::from_slice(&bytes)?)
 }
 pub(super) fn run(args: Args) -> Result<()> {
+    let ecm = ecm::Plan::new(args.ecm_b1, args.ecm_b2, args.ecm_curves)?;
     if args.out.try_exists()? {
         return Err("cofactor certificate already exists; refusing overwrite".into());
     }
@@ -735,6 +794,8 @@ pub(super) fn run(args: Args) -> Result<()> {
         small: super::factor_base::primes(args.trial_bound)?,
         proofs,
         splits,
+        method: args.method,
+        ecm,
     };
     let certificate = calculate(number, accumulated, pending, engine)?;
     crate::save_new(&args.out, &certificate)?;
