@@ -29,6 +29,30 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Prove full column rank by exact elimination and nondegenerate CG replay
+    Rank {
+        #[arg(long)]
+        system: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long)]
+        filter: bool,
+        #[arg(long,default_value_t=8,value_parser=clap::value_parser!(u32).range(1..=64))]
+        attempts: u32,
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+        #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
+        seconds: u64,
+    },
+    /// Replay every rank-witness operation; residual-only proofs are insufficient
+    VerifyRank {
+        #[arg(long)]
+        system: PathBuf,
+        #[arg(long)]
+        certificate: PathBuf,
+        #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
+        seconds: u64,
+    },
     /// Build self-contained, Frobenius-reduced NFS logarithm equations
     BuildLogSystem {
         #[arg(long)]
@@ -364,6 +388,19 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::Rank {
+            system,
+            out,
+            filter,
+            attempts,
+            seed,
+            seconds,
+        } => linear::rank::create_file(&system, &out, filter, attempts, seed, seconds)?,
+        Command::VerifyRank {
+            system,
+            certificate,
+            seconds,
+        } => linear::rank::verify_file(&system, &certificate, seconds)?,
         Command::BuildLogSystem {
             relations,
             unit_maps,

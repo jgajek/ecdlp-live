@@ -17,6 +17,7 @@ from audit_cofactor import audit as audit_cofactor
 from audit_relations import audit as audit_relations, frames as relation_frames
 from audit_units import audit as audit_units
 from audit_log_system import audit as audit_log_system
+from audit_rank import audit as audit_rank, ORDERS as RANK_ORDERS
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -25,6 +26,88 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def rank(self, *extra, ok=True):
+        return self.call("sieve", "rank", "--system", self.system,
+                         "--out", self.certificate, *extra, ok=ok)
+
+    def test_rank_proofs_cover_every_subgroup_and_independent_cross_gram_checks(self):
+        fixture_system = ROOT / "fixtures/sieve-linear-ss128.json"
+        fixture_proof = ROOT / "fixtures/sieve-rank-ss128.json"
+        self.call("sieve", "verify-rank", "--system", fixture_system, "--certificate", fixture_proof)
+        self.assertTrue(audit_rank(json.loads(fixture_system.read_text(encoding="utf-8")),
+                                   json.loads(fixture_proof.read_text(encoding="utf-8")))["full_column_rank"])
+        self.assertEqual(len(RANK_ORDERS), 18)
+        for curve, ell in RANK_ORDERS.items():
+            values = [[ell-1, 2, 3], [0, ell-2, 4], [0, 0, ell-3], [2, 1, 3]]
+            system = dict(schema="ecdlp-participant/sieve-linear-system/v2", curve=curve, columns=3,
+                          rows=[[[i,format(v,"x")] for i,v in enumerate(row)] for row in values], rhs=None)
+            self.system.write_text(json.dumps(system), encoding="utf-8")
+            self.certificate = self.root / f"rank-{curve}.json"
+            self.rank()
+            proof = json.loads(self.certificate.read_text(encoding="utf-8"))
+            self.assertEqual(proof["witness"]["kind"], "conjugate")
+            self.assertTrue(audit_rank(system, proof)["full_column_rank"])
+            self.call("sieve", "verify-rank", "--system", self.system, "--certificate", self.certificate)
+
+    def test_rank_filter_replay_binds_pivots_coefficients_and_all_witness_metadata(self):
+        rows = [[(0,1),(1,2)], [(4,2),(1,1),(2,1)], [(4,3),(2,1),(3,2)],
+                [(1,1),(2,2),(3,3)], [(1,2),(2,1),(3,1)], [(1,3),(2,1),(3,2)], [(1,1),(2,3),(3,2)]]
+        self.save(5, rows)
+        system = json.loads(self.system.read_text(encoding="utf-8"))
+        self.rank("--filter")
+        original = self.certificate.read_bytes()
+        proof = json.loads(original)
+        self.assertEqual(proof["pivots"], 2)
+        self.assertEqual(proof["core_columns"], 3)
+        self.assertTrue(audit_rank(system, proof)["full_column_rank"])
+        self.call("sieve", "verify-rank", "--system", self.system, "--certificate", self.certificate)
+        self.rank("--filter", ok=False)
+        self.assertEqual(self.certificate.read_bytes(), original)
+        for field, value in [("schema","future"),("method","future"),("system_sha256","0"*64),
+                             ("pivots",3),("core_columns",2),("core_sha256","0"*64),
+                             ("filter",False),("witness/gram/0","0"),("witness/diagonal/0","0"),
+                             ("witness/start/0","00"),("witness/gram",[]),("unknown",True)]:
+            changed = json.loads(original)
+            parts=field.split("/")
+            target=changed
+            for key in parts[:-1]:
+                target=target[int(key)] if isinstance(target,list) else target[key]
+            target[int(parts[-1]) if isinstance(target,list) else parts[-1]]=value
+            self.certificate.write_text(json.dumps(changed),encoding="utf-8")
+            self.call("sieve", "verify-rank", "--system", self.system, "--certificate", self.certificate, ok=False)
+            with self.assertRaises(ValueError):
+                audit_rank(system,changed)
+        self.certificate.write_bytes(original)
+        self.system.write_text(json.dumps(dict(system,rows=[[[0,1]]])),encoding="utf-8")
+        self.call("sieve", "verify-rank", "--system", self.system, "--certificate", self.certificate, ok=False)
+
+    def test_rank_failure_or_early_convergence_never_writes_a_false_certificate(self):
+        for rows in ([[[0,1],[1,2]],[[0,2],[1,4]]], [[[0,1]]]):
+            self.save(2, rows)
+            for extra in ([], ["--filter"]):
+                self.rank(*extra, ok=False)
+                self.assertFalse(self.certificate.exists())
+        self.save(2, [[(0,1)],[(1,1)]], ["1","2"])
+        system = json.loads(self.system.read_text(encoding="utf-8"))
+        self.rank("--filter")
+        proof=json.loads(self.certificate.read_text(encoding="utf-8"))
+        self.assertEqual(proof["witness"], {"kind":"elimination"})
+        self.assertTrue(audit_rank(system,proof)["full_column_rank"])
+        self.call("sieve","verify-rank","--system",self.system,"--certificate",self.certificate)
+        unknown = dict(proof, witness={"kind":"elimination", "unexpected":True})
+        self.certificate.write_text(json.dumps(unknown),encoding="utf-8")
+        self.call("sieve","verify-rank","--system",self.system,"--certificate",self.certificate,ok=False)
+        with self.assertRaises(ValueError):
+            audit_rank(system,unknown)
+        self.certificate = self.root / "inconsistent-but-full-rank.json"
+        self.save(1, [[(0,1)],[(0,1)]], ["1","2"])
+        system = json.loads(self.system.read_text(encoding="utf-8"))
+        self.rank("--filter")
+        proof = json.loads(self.certificate.read_text(encoding="utf-8"))
+        result = audit_rank(system,proof)
+        self.assertTrue(result["full_column_rank"])
+        self.assertFalse(result["consistency_certified"])
+
     def test_conjugate_gradients_solve_tall_systems_and_single_attempt_keeps_wiedemann(self):
         n = 32
         known = [ORDER-i-2 for i in range(n)]

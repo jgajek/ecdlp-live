@@ -2,6 +2,7 @@
 //! Every randomized answer is checked; an exhausted search proves nothing about rank.
 mod conjugate;
 mod filter;
+pub(super) mod rank;
 use super::{Mode, System};
 use crate::{fixed::Field, Result};
 use crypto_bigint::{Limb, Uint};

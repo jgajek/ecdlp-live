@@ -271,6 +271,9 @@ fn reduce_with_limits<const L: usize>(
 }
 
 impl<const L: usize> Reduced<L> {
+    pub fn rank_pivots(&self) -> usize {
+        self.pivots.len()
+    }
     pub fn free_column(&self) -> Option<usize> {
         self.free.first().copied()
     }

@@ -277,11 +277,33 @@ Its unique answer is `[2, 3, 5, 7]`. This is a constructed linear system, not an
 
 Input JSON has a schema, curve ID, `columns`, `rows`, and an optional `rhs`. Each row is a list of `[zero_based_column, coefficient]` pairs. Schema `ecdlp-participant/sieve-linear-system/v1` accepts signed 64-bit JSON integers only and preserves existing certificate hashes. Schema `ecdlp-participant/sieve-linear-system/v2` also accepts reduced lowercase hexadecimal strings for full-width coefficients. Repeated columns are combined modulo the subgroup order, including cancellations. Hexadecimal coefficients, right-hand-side values and certificate vector entries have no `0x`, leading zeros or sign; zero is `"0"`. Values at or above the modulus are rejected. `solve` requires one RHS value per row. `kernel` requires an absent/null RHS. An empty row is valid; zero-dimensional matrices are rejected.
 
-Inputs are limited to 64 MiB, 100,000 rows, 100,000 columns and one million supplied coefficient entries. Matrix storage is compressed sparse row form, with no dense matrix or saved Krylov basis. Working storage grows linearly with the dimensions and coefficient count; these are structural limits, not a byte-accurate RAM quota. Each attempt performs a linear number of sparse matrix products and quadratic recurrence work in the column dimension; a product also visits the row offsets. Runtime can be large even for inputs within the limits.
+Inputs are limited to 64 MiB, 100,000 rows, 100,000 columns and one million supplied coefficient entries. Matrix storage is compressed sparse row form, with no dense matrix or saved Krylov basis. Working storage grows linearly with the dimensions and coefficient count; these are structural limits, not a byte-accurate RAM quota. Scalar attempts perform a linear number of sparse matrix products; Wiedemann additionally needs quadratic recurrence work in the column dimension. A product also visits the row offsets. Runtime can be large even for inputs within the limits.
+
+## Replayable full-column-rank certificates
+
+A residual certificate proves that a vector satisfies the equations. It does not show whether another vector also satisfies them. The separate rank command can now prove that the coefficient matrix has full column rank. Together, a valid affine residual and a valid full-column-rank certificate establish a unique solution of that particular system. Rank alone does not prove consistency; an inconsistent system can still have full column rank.
+
+```powershell
+./ecdlp.exe sieve rank --system fixtures/sieve-linear-ss128.json --out rank.json
+./ecdlp.exe sieve verify-rank --system fixtures/sieve-linear-ss128.json --certificate rank.json
+python scripts/audit_rank.py fixtures/sieve-linear-ss128.json rank.json
+```
+
+The included `fixtures/sieve-rank-ss128.json` is a fixed example. These commands work with both sparse input schemas and all 18 published subgroup moduli. Add `--filter` when building a rank certificate to replay degree-one/two elimination first. No certificate is written if the core has a free column, fewer rows than columns, a stopped computation, or an exhausted witness search. Search exhaustion or early convergence does not prove rank deficiency. Some full-rank matrices may not yield this particular kind of witness within the chosen attempts.
+
+For a core with n columns, the witness stores a nonzero row diagonal `D`, a starting vector and n nonzero Gram entries. The verifier independently reconstructs `B=Aᵀ D A` through sparse applications and repeats the exact conjugate-gradient recurrence. It requires every intermediate residual norm and direction denominator to be nonzero, rejects convergence before n directions, checks every saved Gram entry, and requires a zero residual at the end. The exact recurrence makes the directions mutually B-conjugate. Their Gram matrix is therefore diagonal with n nonzero entries, proving those directions independent and B nonsingular. Since `rank(B) <= rank(A) <= n`, the core has full column rank. This argument uses no probabilistic acceptance threshold or floating-point tolerance; random choices only help find a witness.
+
+When filtering is enabled, every nonzero elimination pivot adds one to the core rank. The verifier recomputes the complete reduction and requires no free columns and `pivots + core_columns == original_columns`. A fully eliminated core uses an explicit elimination witness. The certificate binds the canonical original system, curve, filter choice, pivot count, core dimensions and a streamed core hash. Witness values use the same canonical reduced hexadecimal format as linear vectors. Core hashes use decoded residues, so replay does not depend on native limb width. Unknown fields and unsupported schema/method versions are rejected.
+
+Schema `ecdlp-participant/sieve-rank-certificate/v1` and method `filtered-normal-cg-replay/v1` require the original system file for verification. They do not alter existing residual certificates. Rank generation accepts the same `--attempts`, `--seed` and `--seconds` bounds as the linear command; verification accepts `--seconds` and performs a full replay, rather than a quick checksum check. Ctrl+C requests a cooperative stop. Parsing, an individual operation and final synchronized output can extend wall time. Outputs never overwrite files. Input bounds match the linear component; native work and witness storage remain linear in sparse size and dimensions. Rank computation is not checkpointed.
+
+The Python auditor independently combines original coefficients, repeats deterministic sparse filtering and uses ordinary integer products and modular inverses for the entire recurrence. For cores through 32 columns, it also explicitly checks every cross-Gram entry. A large audit can take substantially longer than native replay. Native tests compare accepted claims against independent dense elimination over exhaustive small rectangular fields, cover all published subgroup widths, check replay across limb widths, and reject malformed or changed witnesses. These certificates do not by themselves certify field logarithms, individual descent or a participant proof.
+
+The real SS-36 sample described below now also has a generated and natively replayed full-column-rank certificate: 582 pivots plus an 8,964-column conjugate core establish rank 9,546 for its 26,757-equation system. The certificate is 835,593 bytes. Its system hash matches the independently checked affine solution, so that solution is unique. The combined field-log artifact and individual descent remain separate development work; the ordinary rank command continues to report `field_logs_certified:false`.
 
 ## Optional sparse filtering and reconstruction
 
-Add `--filter` to remove degree-one and degree-two columns before the Wiedemann search:
+Add `--filter` to remove degree-one and degree-two columns before the sparse search:
 
 ```powershell
 ./ecdlp.exe sieve linear --system fixtures/sieve-linear-ss128.json --mode solve --filter --out filtered-certificate.json
