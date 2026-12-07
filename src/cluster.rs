@@ -9,6 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 mod network;
+mod profile;
 mod store;
 mod tls;
 mod worker;
@@ -18,6 +19,12 @@ const SCHEMA: &str = "ecdlp-participant/cluster-job/v1";
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Create a shared job and ready-to-copy worker folders in one step
+    Init(profile::Init),
+    /// Start or resume a coordinator/worker using its saved profile
+    Start(profile::Start),
+    /// Read live authenticated progress using a saved profile
+    Check(profile::Check),
     /// Generate a private cluster CA, server identity and named worker identities
     TlsInit {
         #[arg(long, default_value = "cluster-tls")]
@@ -168,8 +175,72 @@ impl Context {
     }
 }
 
+struct Preparation {
+    curve: String,
+    handle: String,
+    date: Option<String>,
+    beacon: Option<PathBuf>,
+    dp_bits: u32,
+    max_points: u64,
+    max_journal_bytes: u64,
+}
+fn prepare(request: Preparation) -> Result<Context> {
+    let Preparation {
+        curve,
+        handle,
+        date,
+        beacon,
+        dp_bits,
+        max_points,
+        max_journal_bytes,
+    } = request;
+    let round = daily_round(date.as_deref())?;
+    let beacon: Beacon = match beacon {
+        Some(path) => serde_json::from_str(&read_bounded(&path)?)?,
+        None => fetch_beacon(round)?,
+    };
+    if beacon.round != round {
+        return Err("beacon belongs to a different daily round".into());
+    }
+    verify_beacon(&beacon)?;
+    let curve_id = CurveId::from_str(&curve).ok_or("unknown cluster curve")?;
+    let reference = Reference::new(curve_id)?;
+    let key = derive_public_key(curve_id, round, &randomness_bytes(&beacon.randomness)?)?;
+    let target = reference.group.target(&key)?;
+    let job = Job {
+        schema: SCHEMA.into(),
+        created_utc: chrono::Utc::now().to_rfc3339(),
+        engine: ENGINE.into(),
+        engine_sha256: engine_hash(),
+        curve,
+        handle,
+        beacon,
+        seed: round,
+        dp_bits,
+        public_key: key.compressed_hex,
+        table_sha256: table_hash(&reference, &target, round),
+    };
+    Context::from_manifest(Manifest {
+        job_id: hex::encode(job_id(&job)?),
+        job,
+        max_points,
+        max_journal_bytes,
+    })
+}
+fn initialize(directory: &Path, context: &Context) -> Result<()> {
+    fs::create_dir_all(directory)?;
+    let _lock = runtime::JobLock::acquire(&directory.join("coordinator.lock"))?;
+    crate::save_new(&directory.join("job.json"), &context.manifest)?;
+    let journal = store::Store::open(&directory.join("points.log"), context)?;
+    println!("{}", journal.status());
+    Ok(())
+}
+
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::Init(args) => profile::init(args)?,
+        Command::Start(args) => profile::start(args)?,
+        Command::Check(args) => profile::check(args)?,
         Command::TlsInit {
             directory,
             server_name,
@@ -188,44 +259,16 @@ pub fn run(command: Command) -> Result<()> {
             max_points,
             max_journal_bytes,
         } => {
-            let round = daily_round(date.as_deref())?;
-            let beacon: Beacon = match beacon {
-                Some(path) => serde_json::from_str(&read_bounded(&path)?)?,
-                None => fetch_beacon(round)?,
-            };
-            if beacon.round != round {
-                return Err("beacon belongs to a different daily round".into());
-            }
-            verify_beacon(&beacon)?;
-            let curve_id = CurveId::from_str(&curve).ok_or("unknown cluster curve")?;
-            let reference = Reference::new(curve_id)?;
-            let key = derive_public_key(curve_id, round, &randomness_bytes(&beacon.randomness)?)?;
-            let target = reference.group.target(&key)?;
-            let job = Job {
-                schema: SCHEMA.into(),
-                created_utc: chrono::Utc::now().to_rfc3339(),
-                engine: ENGINE.into(),
-                engine_sha256: engine_hash(),
+            let context = prepare(Preparation {
                 curve,
                 handle,
+                date,
                 beacon,
-                seed: round,
                 dp_bits,
-                public_key: key.compressed_hex,
-                table_sha256: table_hash(&reference, &target, round),
-            };
-            fs::create_dir_all(&directory)?;
-            let _lock = runtime::JobLock::acquire(&directory.join("coordinator.lock"))?;
-            let manifest = Manifest {
-                job_id: hex::encode(job_id(&job)?),
-                job,
                 max_points,
                 max_journal_bytes,
-            };
-            crate::save_new(&directory.join("job.json"), &manifest)?;
-            let context = Context::from_manifest(manifest)?;
-            let journal = store::Store::open(&directory.join("points.log"), &context)?;
-            println!("{}", journal.status());
+            })?;
+            initialize(&directory, &context)?;
         }
         Command::Status { directory } => {
             let _lock = runtime::JobLock::acquire(&directory.join("coordinator.lock"))?;

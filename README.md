@@ -47,8 +47,6 @@ Running `solve` does **not** submit anything. You choose when to publish your pr
 
 The development build also has an optional [daily runner](docs/daily.md): save your handle and resource preferences once, then let it attempt puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run.
 
-For several NVIDIA GPUs or machines, the development [cluster guide](docs/cluster.md) explains how workers contribute to one shared search through an authenticated coordinator. It includes a CPU diagnostic mode for trying the network workflow before using GPU time.
-
 ## 1. Get the program
 
 The easiest route is a ready-made download from [GitHub Releases](https://github.com/jgajek/ecdlp-live/releases). Choose the archive for your operating system and processor, extract it, and open a terminal in the extracted folder. Windows downloads use `.zip`; Linux and macOS downloads use `.tar.gz`.
@@ -175,6 +173,33 @@ To select the GPU for an actual search, add `--backend cuda`:
 ```
 
 Without that option, the program uses the CPU. A GPU error stops the CUDA attempt rather than silently switching to CPU. Any recovered answer still goes through CPU verification before a proof is saved. Submission remains a separate `submit` command.
+
+## 7. Combine several GPUs or computers
+
+A **cluster** lets several GPUs search the same puzzle together. One computer acts as the **coordinator**: it collects useful points, looks for matching paths, and saves the verified proof. Other computers are **workers**: they do the calculations and send results to it. The coordinator can use an ordinary CPU build; GPU workers need the CUDA build and NVIDIA setup described above. You can also run a worker on the coordinator's machine.
+
+In the development build, setup creates a saved configuration and a separate folder for each worker. On the coordinator, replace the example IP address with its address on your network:
+
+```powershell
+./ecdlp.exe cluster init --handle YOUR_HANDLE --host 192.168.1.10 --workers workstation1,workstation2
+./ecdlp.exe cluster start --config cluster/cluster.json
+```
+
+This chooses today's UTC `ecdlp-80` puzzle. Add `--curve ecdlp-36` to practice with a smaller one. Workers need network access to the coordinator's TCP port **7638**; allow that port on your trusted network if your firewall requires it.
+
+Copy `cluster/workers/workstation1/` to the first worker and `cluster/workers/workstation2/` to the second. Put the CUDA executable in each copied folder, open a terminal there, and run:
+
+```powershell
+./ecdlp.exe cluster start
+```
+
+Each folder already contains its connection settings, exact puzzle identity and private credentials. For two GPUs on one machine, use `cluster start --devices 0,1`. Keep the coordinator's `cluster/tls/` folder private; give each worker only its own folder.
+
+Use `cluster check` from a worker folder, or `cluster check --config cluster/cluster.json` on the coordinator, to see progress. Stop with Ctrl+C and resume with the same start command. Workers reconnect after temporary connection failures, and saved batches can be retried without counting them twice. Keep the job, credentials and worker state when resuming. Some unfinished calculations can be lost after an abrupt stop.
+
+A solution appears at `cluster/job/proof.json` on the coordinator. Run `verify` and `submit` explicitly when ready; cluster commands never submit automatically. A saved cluster stays on its original puzzle across midnight: create a new directory with `--directory` for a new day's job.
+
+Cluster support currently covers the same seven curves as the CUDA backend. Local process tests cover shared solves and crash recovery; real NVIDIA and multi-machine performance still need validation. See the [cluster guide](docs/cluster.md) for a CPU-only practice run, saved settings, recovery and advanced operations.
 
 ## Where to go from here
 

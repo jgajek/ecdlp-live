@@ -15,21 +15,22 @@ use std::{
 };
 
 const WIRE: &str = "ecdlp-participant/cluster-wire/v1";
-#[derive(ClapArgs)]
+#[derive(ClapArgs, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Args {
     #[arg(long)]
-    directory: PathBuf,
+    pub(super) directory: PathBuf,
     /// Directory containing ca.der, identity.der and identity.key
     #[arg(long)]
-    tls: PathBuf,
+    pub(super) tls: PathBuf,
     #[arg(long, default_value = "127.0.0.1:7638")]
-    listen: SocketAddr,
+    pub(super) listen: SocketAddr,
     #[arg(long,value_parser=clap::value_parser!(u64).range(1..))]
-    max_seconds: Option<u64>,
+    pub(super) max_seconds: Option<u64>,
     #[arg(long)]
-    stop_file: Option<PathBuf>,
+    pub(super) stop_file: Option<PathBuf>,
     #[arg(long,default_value_t=64,value_parser=clap::value_parser!(u16).range(1..=256))]
-    max_connections: u16,
+    pub(super) max_connections: u16,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,16 +39,17 @@ struct Hello {
     job_id: String,
     stream: String,
 }
-#[derive(ClapArgs)]
+#[derive(ClapArgs, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct InspectArgs {
     #[arg(long)]
-    connect: String,
+    pub(super) connect: String,
     #[arg(long)]
-    server_name: String,
+    pub(super) server_name: String,
     #[arg(long)]
-    tls: PathBuf,
+    pub(super) tls: PathBuf,
     #[arg(long)]
-    job_id: String,
+    pub(super) job_id: String,
 }
 pub fn inspect(args: InspectArgs) -> Result<()> {
     let job = hex::decode(&args.job_id)?
@@ -221,6 +223,9 @@ fn connection(
     Ok(())
 }
 pub fn run(args: Args) -> Result<()> {
+    if !(1..=256).contains(&args.max_connections) || args.max_seconds == Some(0) {
+        return Err("invalid coordinator connection or time limit".into());
+    }
     let _lock = runtime::JobLock::acquire(&args.directory.join("coordinator.lock"))?;
     let context = Context::load(&args.directory)?;
     let config = tls::server(&args.tls)?;

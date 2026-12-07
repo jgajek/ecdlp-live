@@ -4,7 +4,66 @@ A cluster lets several GPUs work on the same puzzle. **Workers** do the calculat
 
 The development build includes native TLS authentication, multiple device streams per worker process, durable batch replay and persistent per-job GPU contexts. The network workflow is tested with the production GPU arithmetic running on CPUs; real NVIDIA execution, multi-machine measurements and large-cluster capacity remain to be verified. It currently supports seven curves, not all eighteen. Daily rollover/prewarming across different jobs, journal compaction and native sieve algorithms are still development work.
 
-## Prepare a job
+## Quick setup: one saved profile per machine
+
+Use the same development version on every machine. The coordinator needs the ordinary CPU executable; GPU workers need the CUDA executable, compatible NVIDIA drivers and CUDA Toolkit 12.x. Run `cuda-check --device 0` on each GPU machine first. No Python, OpenSSL command line, certificate service or additional runtime is required for normal cluster operations.
+
+On the coordinator, use the IP address or DNS name that workers can reach. Do not include a protocol, port or brackets in `--host`; IPv6 addresses are supplied bare. The generated server certificate pins this host. Setup does not open a firewall, provision machines or start background services.
+
+```powershell
+./ecdlp.exe cluster init --handle YOUR_HANDLE --host 192.168.1.10 --workers workstation1,workstation2
+./ecdlp.exe cluster start --config cluster/cluster.json
+```
+
+`init` selects today's UTC `ecdlp-80` job by default, verifies the signed beacon, chooses the curve's recommended distinguished-point spacing, and creates everything needed:
+
+| Location | Contents |
+| --- | --- |
+| `cluster/cluster.json` | Coordinator launch settings and authenticated status settings. |
+| `cluster/job/` | Exact puzzle manifest, durable point journal, and eventual `proof.json`. |
+| `cluster/tls/` | Private authority and server identity; keep on the coordinator. |
+| `cluster/workers/NAME/` | Only that worker's credentials and its ready-to-run `cluster.json`. |
+
+Copy each worker's own folder to its machine, place the CUDA executable alongside its `cluster.json`, and open a terminal there:
+
+```powershell
+./ecdlp.exe cluster start
+./ecdlp.exe cluster check
+```
+
+Run `check` in another terminal while the search runs. The coordinator can use `cluster check --config cluster/cluster.json`. Workers initiate outbound connections to TCP port 7638; allow the chosen port through the coordinator's firewall on the intended network. Setup explicitly configures the coordinator to listen on all IPv4 interfaces. Use `--listen-ip 127.0.0.1 --host localhost` for a local practice run; use `--listen-ip ::` when listening on IPv6. For another port, add `--port 9000` at setup: both roles receive that setting automatically.
+
+Use `cluster start --devices 0,1` for multiple GPUs in one worker process, `--seconds 3600` for a one-hour run, or `--replay-only` to retry saved pending work without starting a GPU. A coordinator's `--seconds` limits its own runtime. These overrides apply to that invocation; they do not rewrite the profile. To save device selection or tuning, edit the worker's JSON settings while it is stopped. Profiles include all worker limits and coordinator connection limits. Unknown fields, unsupported profile versions, invalid resource limits and inconsistent coordinator job identities are rejected. Treat profiles and credential files as trusted local configuration.
+
+Every relative path is resolved from the configuration file's own directory, independent of the terminal's current folder. `--config PATH` can select a profile from anywhere. Copying a fresh worker folder therefore preserves its TLS and job settings without copying job IDs into commands. Give every independently running machine a separate named worker folder; do not clone an active worker's saved state onto another machine. The coordinator keeps its original worker folders for its status credential, even after sending copies to workers.
+
+Repeat the same `start` command after a stop or crash. Do not run `init` again to resume: it refuses an existing output directory and never replaces keys or progress. Beacon acquisition and puzzle validation complete before creating output, so a network or beacon error can be retried with the same command. Setup writes the coordinator profile last; an interrupted setup may leave partial files, which must not be used as a completed bundle. Inspect/preserve those files and choose a fresh directory for another setup attempt. A failed setup never starts a coordinator.
+
+Jobs remain pinned to their original UTC day. For a new day or a different puzzle, choose a new directory, for example `--directory cluster-next --curve ecdlp-64`, then distribute its new worker folders. This explicit setup does not schedule daily cluster rollover. Profiles use the existing TLS, journal, locks and pending-batch recovery engines; they do not weaken their checks.
+
+## Practice locally without GPUs or live submissions
+
+From an extracted release or the repository, create a small historical job using the included signed beacon:
+
+```powershell
+./ecdlp.exe cluster init --directory cluster-practice --host localhost --listen-ip 127.0.0.1 --handle YOUR_HANDLE --curve ecdlp-36 --workers practice1,practice2 --date 2026-12-06 --beacon fixtures/beacon-2026-12-06.json
+./ecdlp.exe cluster start --config cluster-practice/cluster.json
+```
+
+In two other terminals, start these workers. `cpu-check` runs the production GPU arithmetic on the CPU for diagnostic purposes; it is not a competitive CPU solver.
+
+```powershell
+./ecdlp.exe cluster start --config cluster-practice/workers/practice1/cluster.json --backend cpu-check --seconds 30
+./ecdlp.exe cluster start --config cluster-practice/workers/practice2/cluster.json --backend cpu-check --seconds 30
+```
+
+Check with `cluster check --config cluster-practice/cluster.json`. When solved, verify `cluster-practice/job/proof.json`. Nothing in this workflow submits a proof. To inspect the journal while the coordinator is stopped, use `cluster status --directory cluster-practice/job`.
+
+## Advanced: separate job and TLS setup
+
+The following lower-level commands remain available for existing deployments and custom directory layouts. New setups can use the saved-profile workflow above.
+
+### Prepare a job
 
 ```powershell
 ./ecdlp.exe cluster prepare --curve ecdlp-80 --handle YOUR_HANDLE --dp-bits 22 --directory cluster-job
@@ -29,7 +88,7 @@ On the coordinator:
 ./ecdlp.exe cluster serve --directory cluster-job --tls cluster-tls/server --listen 0.0.0.0:7638
 ```
 
-`tls-init` creates a private certificate authority, a server identity, and one identity folder per named worker. It refuses to overwrite an existing directory. Copy **only** `cluster-tls/workstation1/` to the first worker and `cluster-tls/workstation2/` to the second. Keep the root `ca.key` and server identity on the coordinator. Worker names are unique ASCII letters, digits and underscores, up to 32 characters; `server` is reserved. Leaf certificates last one year; recreate identities and update the machines when rotating the authority. The tool does not provision cloud machines or change firewall rules.
+`tls-init` creates a private certificate authority, a server identity, and one identity folder per named worker. It refuses to overwrite an existing directory. Copy **only** `cluster-tls/workstation1/` to the first worker and `cluster-tls/workstation2/` to the second. Keep the root `ca.key` and server identity on the coordinator. Worker names use ASCII letters, digits and underscores, up to 32 characters, and must be unique ignoring case; `server` and Windows device names such as `CON` and `LPT1` are reserved. Leaf certificates last one year; recreate identities and update the machines when rotating the authority. The tool does not provision cloud machines or change firewall rules.
 
 For a certificate replacement within an unfinished job, drain pending batches with the old identity first, then use a new worker-state directory for the new certificate. Keep the coordinator's job and journal. Saved worker state deliberately rejects a different certificate rather than silently taking over its stream.
 
@@ -70,7 +129,7 @@ A worker flushes after reaching 256 endpoints or approximately 100 ms of search;
 
 The diagnostic `--backend cpu-check` runs the exact production GPU arithmetic on the CPU. It is intended for correctness and transport tests, not competitive CPU solving. A CPU build includes this diagnostic backend. For a quick offline test, prepare `ecdlp-36` with `--dp-bits 4 --date 2026-12-06 --beacon fixtures/beacon-2026-12-06.json`, use certificates for `localhost`, and bind the coordinator to `127.0.0.1:7638`. Start two worker processes with different identity folders/state directories and `--backend cpu-check --seconds 30`. They share the same point store and can produce a locally verified historical proof.
 
-`python scripts/test_cluster.py --binary PATH_TO_EXECUTABLE -v` automates this workflow without submitting anything. It also exercises certificate roles, wrong authorities, oversized frames, stream leases, hard coordinator crashes, an actual worker killed while an acknowledgement is withheld, exact pending-batch replay, multiple device streams and graceful shutdown of idle connections. Python's independent TLS and ECDSA implementations check interoperability and the resulting proof. No test installs a service or starts cloud resources.
+`python scripts/test_cluster.py --binary PATH_TO_EXECUTABLE -v` automates this workflow without submitting anything. It also tests copied worker profiles, starting/status/resuming without connection flags, strict configuration checks, certificate roles, wrong authorities, oversized frames, stream leases, hard coordinator crashes, an actual worker killed while an acknowledgement is withheld, exact pending-batch replay, multiple device streams and graceful shutdown of idle connections. Python's independent TLS and ECDSA implementations check interoperability and the resulting proof. No test installs a service or starts cloud resources.
 
 On the RTX workstation, use the CUDA executable and Python 3.10+ to exercise two actual GPU worker processes on device zero:
 

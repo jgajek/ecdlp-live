@@ -12,38 +12,40 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[derive(Clone, Copy, ValueEnum)]
-enum Backend {
+#[derive(Clone, Copy, ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum Backend {
     Cuda,
     CpuCheck,
 }
-#[derive(ClapArgs)]
+#[derive(ClapArgs, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Args {
     #[arg(long)]
-    connect: String,
+    pub(super) connect: String,
     #[arg(long)]
-    server_name: String,
+    pub(super) server_name: String,
     #[arg(long)]
-    tls: PathBuf,
+    pub(super) tls: PathBuf,
     #[arg(long)]
-    job_id: String,
+    pub(super) job_id: String,
     #[arg(long, default_value = "worker-state")]
-    state_dir: PathBuf,
+    pub(super) state_dir: PathBuf,
     #[arg(long, value_delimiter = ',', default_value = "0")]
-    devices: Vec<usize>,
+    pub(super) devices: Vec<usize>,
     /// cpu-check executes the GPU arithmetic on CPU for integration diagnostics
     #[arg(long, value_enum, default_value = "cuda")]
-    backend: Backend,
+    pub(super) backend: Backend,
     #[arg(long,default_value_t=32768,value_parser=clap::value_parser!(u32).range(128..=65536))]
-    gpu_threads: u32,
+    pub(super) gpu_threads: u32,
     #[arg(long,default_value_t=86400,value_parser=clap::value_parser!(u64).range(1..=86400))]
-    seconds: u64,
+    pub(super) seconds: u64,
     /// Aggregate endpoints between durable network batches
     #[arg(long,default_value_t=100,value_parser=clap::value_parser!(u64).range(1..=1000))]
-    flush_ms: u64,
+    pub(super) flush_ms: u64,
     /// Retry only a saved in-flight batch; never initialize a GPU or search
     #[arg(long)]
-    replay_only: bool,
+    pub(super) replay_only: bool,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -400,6 +402,14 @@ fn device(
     Ok(())
 }
 pub fn run(args: Args) -> Result<()> {
+    if !(128..=65536).contains(&args.gpu_threads)
+        || !(1..=86400).contains(&args.seconds)
+        || !(1..=1000).contains(&args.flush_ms)
+    {
+        return Err(
+            "invalid worker limits: gpu_threads 128–65536, seconds 1–86400, flush_ms 1–1000".into(),
+        );
+    }
     if matches!(args.backend, Backend::Cuda) && !args.replay_only {
         crate::require_cuda()?;
     }

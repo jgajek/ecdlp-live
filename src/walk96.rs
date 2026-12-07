@@ -20,7 +20,6 @@ pub const CURVES: [CurveId; 7] = [
     CurveId::Ss36,
     CurveId::Ss52,
 ];
-#[cfg(feature = "cuda")]
 pub fn default_dp(id: CurveId) -> u32 {
     match id {
         CurveId::Ecdlp36 | CurveId::Ss36 => 4,

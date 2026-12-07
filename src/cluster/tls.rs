@@ -42,7 +42,7 @@ fn private_file(path: &Path, bytes: &[u8]) -> Result<()> {
     runtime::sync_parent(path)?;
     Ok(())
 }
-fn private_dir(path: &Path) -> Result<()> {
+pub(super) fn private_dir(path: &Path) -> Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::DirBuilderExt;
@@ -75,26 +75,36 @@ fn params(name: &str, ca: bool) -> Result<CertificateParams> {
     };
     Ok(p)
 }
-pub fn init(directory: &Path, server_name: &str, workers: &[String]) -> Result<()> {
+pub(super) fn validate_names(server_name: &str, workers: &[String]) -> Result<()> {
     let _: ServerName<'static> = server_name.to_owned().try_into()?;
     let mut unique = std::collections::HashSet::new();
     if workers.is_empty() || workers.len() > 1024 {
         return Err("choose 1–1024 worker certificate names".into());
     }
     for worker in workers {
-        if worker == "server"
+        let name = worker.to_ascii_lowercase();
+        let device = matches!(name.as_str(), "con" | "prn" | "aux" | "nul")
+            || (name.len() == 4
+                && (name.starts_with("com") || name.starts_with("lpt"))
+                && matches!(name.as_bytes()[3], b'1'..=b'9'));
+        if name == "server"
+            || device
             || worker.is_empty()
             || worker.len() > 32
             || !worker
                 .bytes()
                 .all(|c| c.is_ascii_alphanumeric() || c == b'_')
-            || !unique.insert(worker)
+            || !unique.insert(name)
         {
             return Err(
-                "worker names must be unique, 1–32 ASCII letters/digits/underscores".into(),
+                "worker names must be unique ignoring ASCII case, 1–32 letters/digits/underscores; server and Windows device names are reserved".into(),
             );
         }
     }
+    Ok(())
+}
+pub fn init(directory: &Path, server_name: &str, workers: &[String]) -> Result<()> {
+    validate_names(server_name, workers)?;
     let ca_key = KeyPair::generate()?;
     let ca_params = params("ecdlp private cluster CA", true)?;
     let ca = ca_params.self_signed(&ca_key)?;
@@ -118,6 +128,9 @@ pub fn init(directory: &Path, server_name: &str, workers: &[String]) -> Result<(
     for worker in workers {
         let key = KeyPair::generate()?;
         let mut p = params(&format!("{worker}.ecdlp.invalid"), false)?;
+        // Worker identity is certificate-bound, not a DNS name. Labels may
+        // contain underscores and must not become invalid DNS SAN entries.
+        p.subject_alt_names.clear();
         p.extended_key_usages = vec![ExtendedKeyUsagePurpose::ClientAuth];
         let cert = p.signed_by(&key, &issuer)?;
         let folder = directory.join(worker);
@@ -256,6 +269,29 @@ impl Write for Socket {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn nonportable_worker_names_fail_before_creating_private_material() {
+        let path = std::env::temp_dir().join(format!(
+            "ecdlp-tls-names-{}-{}",
+            std::process::id(),
+            Utc::now().timestamp_nanos_opt().unwrap()
+        ));
+        for names in [
+            vec!["SERVER"],
+            vec!["Worker", "worker"],
+            vec!["CON"],
+            vec!["lpt1"],
+            vec!["../other"],
+        ] {
+            assert!(init(
+                &path,
+                "localhost",
+                &names.into_iter().map(str::to_owned).collect::<Vec<_>>()
+            )
+            .is_err());
+            assert!(!path.exists());
+        }
+    }
     #[test]
     fn operation_deadline_bounds_a_trickling_peer_and_stop_is_not_retried() {
         use std::net::TcpListener;

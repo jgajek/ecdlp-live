@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import queue
+import shutil
 from pathlib import Path
 import socket
 import ssl
@@ -43,19 +44,19 @@ class ClusterTests(unittest.TestCase):
         self.call("cluster", "tls-init", "--directory", self.identities,
                   "--server-name", "localhost", "--workers", "worker1,worker2")
 
-    def call(self, *args, ok=True, timeout=45):
+    def call(self, *args, ok=True, timeout=45, cwd=None):
         result = subprocess.run([str(BINARY), *map(str, args)], capture_output=True,
-                                text=True, encoding="utf-8", timeout=timeout)
+                                text=True, encoding="utf-8", timeout=timeout, cwd=cwd)
         if ok:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         else:
             self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
 
-    def spawn(self, *args):
+    def spawn(self, *args, cwd=None):
         log = (self.root / f"process-{len(self.children)}.log").open("wb")
         process = subprocess.Popen([str(BINARY), *map(str, args)], stdin=subprocess.DEVNULL,
-                                   stdout=log, stderr=log,
+                                   stdout=log, stderr=log, cwd=cwd,
                                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
         self.children.append((process, log))
         return process
@@ -364,6 +365,99 @@ class ClusterTests(unittest.TestCase):
             self.assertLess(time.monotonic()-started, 5)
         status = json.loads((self.directory / "server-status.json").read_text(encoding="utf-8"))
         self.assertEqual(status["reported_operations"], 0)
+
+    def setup_args(self, directory, *extra):
+        return ("cluster", "init", "--directory", directory, "--host", "localhost",
+                "--handle", "cluster_test", "--curve", "ecdlp-36", "--workers", "one,two",
+                "--date", "2026-12-06", "--beacon", ROOT / "fixtures/beacon-2026-12-06.json",
+                *extra)
+
+    def test_portable_profiles_start_check_and_resume_without_connection_flags(self):
+        bundle = self.root / "cluster bundle"
+        with socket.socket() as port:
+            port.bind(("127.0.0.1", 0))
+            number = port.getsockname()[1]
+        self.call(*self.setup_args(bundle, "--port", number, "--listen-ip", "127.0.0.1"))
+        config = bundle / "cluster.json"
+        saved = config.read_bytes()
+        self.call(*self.setup_args(bundle), ok=False)
+        self.assertEqual(config.read_bytes(), saved)
+        workers = []
+        for name in ("one", "two"):
+            source = bundle / "workers" / name
+            self.assertEqual({p.name for p in source.iterdir()},
+                             {"ca.der", "identity.der", "identity.key", "server-name.txt", "cluster.json"})
+            destination = self.root / ("copied worker ' " + name)
+            shutil.copytree(source, destination)
+            workers.append(destination)
+        self.directory = bundle / "job"
+        ready = self.directory / "server-ready.json"
+        server = self.spawn("cluster", "start", "--config", config, "--seconds",
+                            "180" if CUDA_DEVICE is not None else "60")
+        self.wait_for(ready.exists)
+        self.call("cluster", "check", "--config", config)
+        self.call("cluster", "check", cwd=workers[0])
+        backend = "cpu-check" if CUDA_DEVICE is None else "cuda"
+        for folder in workers:
+            # Small launches for the optional real-GPU historical test.
+            if CUDA_DEVICE is not None:
+                profile = json.loads((folder / "cluster.json").read_text(encoding="utf-8"))
+                profile["settings"]["worker"]["gpu_threads"] = 128
+                (folder / "cluster.json").write_text(json.dumps(profile), encoding="utf-8")
+        processes = [self.spawn("cluster", "start", "--backend", backend, "--seconds",
+                                "120" if CUDA_DEVICE is not None else "20",
+                                "--devices", str(CUDA_DEVICE or 0), cwd=folder) for folder in workers]
+        for process in processes:
+            self.wait_ok(process, 150 if CUDA_DEVICE is not None else 45)
+        proof = self.directory / "proof.json"
+        self.assertTrue(proof.exists())
+        self.call("verify", proof)
+        audit(json.loads(proof.read_text(encoding="utf-8")))
+        original = proof.read_bytes()
+        status = json.loads(self.call("cluster", "check", cwd=workers[1]).stdout)
+        self.assertTrue(status["solution_verified"])
+        # Re-run the default CUDA profile after completion: no GPU is initialized,
+        # and each relocated profile resumes exactly its own saved stream.
+        self.call("cluster", "start", "--replay-only", cwd=workers[0])
+        self.assertEqual(proof.read_bytes(), original)
+        self.assertTrue(list((workers[0] / "worker-state").rglob("state.json")))
+        # Restart the coordinator from its unchanged profile and replay its journal.
+        server.kill()
+        server.wait(timeout=10)
+        ready.unlink()
+        server = self.spawn("cluster", "start", "--config", config, "--seconds", "10")
+        self.wait_for(ready.exists)
+        self.assertTrue(json.loads(self.call("cluster", "check", "--config", config).stdout)["solution_verified"])
+        self.wait_ok(server)
+        self.assertEqual(proof.read_bytes(), original)
+
+    def test_setup_and_profiles_fail_closed_without_overwriting_keys(self):
+        bundle = self.root / "invalid setup"
+        for extra in [("--workers", "One,one"), ("--workers", "CON"),
+                      ("--host", "0.0.0.0"), ("--curve", "bls12-381"),
+                      ("--date", "2026-12-05")]:
+            args = list(self.setup_args(bundle))
+            args[args.index(extra[0])+1] = extra[1]
+            self.call(*args, ok=False)
+            self.assertFalse(bundle.exists())
+        self.call(*self.setup_args(bundle))
+        config = bundle / "workers/one/cluster.json"
+        original = json.loads(config.read_text(encoding="utf-8"))
+        for mutate in [lambda p: p.update(schema="future"),
+                       lambda p: p.update(typo=True),
+                       lambda p: p["settings"]["worker"].update(gpu_threads=0),
+                       lambda p: p["settings"]["worker"].update(seconds=0),
+                       lambda p: p["settings"]["worker"].update(flush_ms=0)]:
+            changed = json.loads(json.dumps(original))
+            mutate(changed)
+            config.write_text(json.dumps(changed), encoding="utf-8")
+            self.call("cluster", "start", "--config", config, "--backend", "cpu-check", ok=False)
+        self.assertFalse((config.parent / "worker-state").exists())
+        self.call("cluster", "start", "--config", bundle / "cluster.json", "--devices", "0", ok=False)
+        root_profile = json.loads((bundle / "cluster.json").read_text(encoding="utf-8"))
+        root_profile["settings"]["monitor"]["job_id"] = "00"*32
+        (bundle / "cluster.json").write_text(json.dumps(root_profile), encoding="utf-8")
+        self.call("cluster", "start", "--config", bundle / "cluster.json", ok=False)
 
 
 if __name__ == "__main__":
