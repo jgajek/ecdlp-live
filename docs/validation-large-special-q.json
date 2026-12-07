@@ -1,0 +1,133 @@
+{
+  "schema": "ecdlp-participant/validation-large-special-q/v1",
+  "host": "Windows 11 x64, Intel Core Ultra 7 155H",
+  "binary_sha256": "db220b19af1ecdc0245ca5150d49734d725cd0725e60f906e21dea0ad9e84c6d",
+  "factor_base_sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58",
+  "scope": "one bounded native collection per selected ideal above the active factor base; exact known-q stripping; independent post-timing audits; no speedup or complete NFS claim",
+  "runs": [
+    {
+      "side": "quartic",
+      "prime": 100049,
+      "root": 38411,
+      "wall_seconds": 0.10681609995663166,
+      "status": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-128",
+        "grid_finished": true,
+        "grid_points": 2080,
+        "journal_bytes": 16146,
+        "large_prime_bound": 1000000000000,
+        "large_primes_per_side": 2,
+        "next_index": 2080,
+        "quadratic_only": false,
+        "rows": 21,
+        "special_q": {
+          "basis": [
+            [
+              -75,
+              -112
+            ],
+            [
+              -602,
+              435
+            ]
+          ],
+          "prime": 100049,
+          "root": 38411,
+          "side": 0
+        },
+        "stop_reason": "grid_finished"
+      },
+      "independently_audited_rows": 21,
+      "rows_sha256": "7c4e6d399b918b792acbf8375ecf94ab882064830603beae9c7b428a493c85a0"
+    },
+    {
+      "side": "quadratic",
+      "prime": 100019,
+      "root": 67628,
+      "wall_seconds": 0.05920729995705187,
+      "status": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-128",
+        "grid_finished": true,
+        "grid_points": 2080,
+        "journal_bytes": 19286,
+        "large_prime_bound": 1000000000000,
+        "large_primes_per_side": 2,
+        "next_index": 2080,
+        "quadratic_only": false,
+        "rows": 25,
+        "special_q": {
+          "basis": [
+            [
+              -142,
+              -281
+            ],
+            [
+              267,
+              -176
+            ]
+          ],
+          "prime": 100019,
+          "root": 67628,
+          "side": 1
+        },
+        "stop_reason": "grid_finished"
+      },
+      "independently_audited_rows": 25,
+      "rows_sha256": "0e160318401ee3b086e381960182c414e4f0f76872c7a01beaeb05ba134e562d"
+    }
+  ],
+  "ss128_log_equations": {
+    "source": "quartic",
+    "native_status": {
+      "columns": 146,
+      "complete_nfs": false,
+      "curve": "ss-128",
+      "duplicate_rows": 0,
+      "equations": 21,
+      "full_field_logs_certified": false,
+      "source_rows": 21,
+      "zero_rows": 0
+    },
+    "independent_audit": {
+      "valid": true,
+      "curve": "ss-128",
+      "equations": 21,
+      "columns": 146,
+      "duplicate_rows": 0,
+      "full_field_logs_certified": false,
+      "complete_nfs": false
+    }
+  },
+  "sampling_plan": {
+    "radius": 32,
+    "b_max": 32,
+    "factor_base_bound": 100000,
+    "large_prime_bound": 1000000000000,
+    "max_large_factors_per_side": 2,
+    "cofactor_work_per_side": 20000,
+    "seconds_per_job": 30
+  },
+  "validation": {
+    "native_tests_passed": 135,
+    "optional_cuda_tests_ignored": 2,
+    "sieve_process_tests_passed": 55,
+    "clippy_cuda_all_targets": true,
+    "fmt": true,
+    "wide_metadata_probe": {
+      "curve": "ss-128",
+      "prime": 34359738467,
+      "root": 32025845577,
+      "grid_positions": 3,
+      "journal_and_manifest_independently_audited": true
+    }
+  },
+  "limits": [
+    "one sample per ideal, no matched throughput comparison",
+    "transformed coefficient bounds still one million",
+    "no recursive ideal descent or multi-q scheduler",
+    "no cross-job deduplication",
+    "21 equations with 146 columns do not establish full rank or field logarithms"
+  ]
+}

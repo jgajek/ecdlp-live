@@ -31,6 +31,70 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_large_special_q_exact_powers_resume_and_independent_audits(self):
+        for curve in ['ss-36','ss-52','ss-128']:
+            polynomial=self.root/(curve+'-poly.json')
+            self.call('sieve','select-fp2','--curve',curve,'--out',polynomial)
+            base,expanded=self.root/(curve+'-small.json'),self.root/(curve+'-expanded.json')
+            for output,bound in [(base,'1000'),(expanded,'2000')]:
+                self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound',bound,'--out',output)
+            larger=json.loads(expanded.read_text(encoding='utf-8'))
+            for side,name in enumerate(['quartic','quadratic']):
+                entry=next(e for e in larger['sides'][side]['ordinary'] if e['prime']>1000)
+                q,r=entry['prime'],entry['roots'][0]
+                options=['--factor-base',base,'--radius','12','--b-max','12','--large-primes','2',
+                         '--cofactor-work','10000','--special-q',str(q),'--special-q-root',str(r),'--special-q-side',name]
+                directory=self.root/(curve+'-'+name)
+                first=self.collect(directory,*options,'--rows','1')
+                if curve=='ss-36': self.assertEqual(first['rows'],1)
+                with (directory/'relations.bin').open('ab') as f:f.write(b'\x01')
+                self.call('sieve','verify-relations',directory,ok=False)
+                result=self.collect(directory,'--sieve-first',name)
+                self.assertTrue(result['grid_finished'])
+                self.assertEqual(audit_relations(directory)['rows'],result['rows'])
+                self.call('sieve','verify-relations',directory)
+                rows=[r for frame in relation_frames(directory) for r in frame['rows']]
+                for row in rows:
+                    forced=next(p for p in row['powers'][side] if p['prime']==q)
+                    self.assertEqual(forced['root'],r)
+                    self.assertGreaterEqual(forced['exponent'],1)
+                    for powers in row['powers']:
+                        self.assertLessEqual(sum(p['exponent'] for p in powers if p['prime']>1000),2)
+                if curve=='ss-36':
+                    comparison=self.root/(curve+'-'+name+'-comparison')
+                    self.collect(comparison,*options)
+                    other=[r for frame in relation_frames(comparison) for r in frame['rows']]
+                    self.assertEqual(rows,other)
+                    logs=self.root/(curve+'-'+name+'-logs')
+                    self.call('sieve','build-log-system','--relations',directory,'--unit-maps',
+                              ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',logs)
+                    self.assertTrue(audit_log_system(logs)['valid'])
+
+    def test_large_special_q_rejects_invalid_ideals_and_wide_prime_metadata_is_audited(self):
+        base=self.relation_base()
+        for name,q,r,extra in [('composite','10001','1',[]),('root','10009','0',[]),
+                               ('smooth','10009','1',['--large-primes','0']),
+                               ('outside','100003','1',['--large-prime-bound','10001'])]:
+            options=['--factor-base',base,'--radius','1','--b-max','1','--special-q-side','quartic',
+                     '--special-q',q,'--special-q-root',r,'--large-primes','2']
+            if extra:
+                if extra[0] in options:options[options.index(extra[0])+1]=extra[1]
+                else:options+=extra
+            invalid=self.root/name
+            self.collect(invalid,*options,ok=False)
+            self.assertFalse((invalid/'manifest.json').exists())
+        polynomial,wide_base=self.root/'wide-poly.json',self.root/'wide-base.json'
+        self.call('sieve','select-fp2','--curve','ss-128','--out',polynomial)
+        self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound','1000','--out',wide_base)
+        directory=self.root/'wide'
+        result=self.collect(directory,'--factor-base',wide_base,'--radius','1','--b-max','1',
+                            '--large-primes','2','--large-prime-bound','1000000000000','--cofactor-work','1000','--special-q-side','quadratic',
+                            '--special-q','34359738467','--special-q-root','32025845577')
+        self.assertTrue(result['grid_finished'])
+        self.assertEqual(result['special_q']['prime'],34359738467)
+        self.assertEqual(result['special_q']['root'],32025845577)
+        self.assertEqual(audit_relations(directory)['next_index'],3)
+
     def test_special_q_lattices_all_curves_resume_and_independent_audit(self):
         for curve in ['ss-36', 'ss-52', 'ss-128']:
             polynomial, base = self.root/(curve+'-poly.json'), self.root/(curve+'-base.json')

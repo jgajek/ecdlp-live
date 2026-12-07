@@ -83,9 +83,18 @@ def prepare(job):
     ideals = [{(e["prime"], r) for e in side["ordinary"] for r in e["roots"]} for side in base["sides"]]
     if special is not None:
         side = uint(special['side'], 0, 1)
-        q = uint(special['prime'], 2, base['bound'])
+        q = uint(special['prime'], 2, 10**12)
         r = uint(special['root'], 0, q-1)
-        require((q, r) in ideals[side], 'unrecognized special-q ideal')
+        if q <= base['bound']:
+            require((q, r) in ideals[side], 'unrecognized special-q ideal')
+        else:
+            require(plan is not None and q <= plan['bound'], 'special-q is outside the large-prime plan')
+            require(prime64(q), 'special-q is composite')
+            chosen = (f, g)[side]
+            require(chosen[-1] % q and sum(c*pow(r,i,q) for i,c in enumerate(chosen)) % q == 0 and
+                    sum(i*c*pow(r,i-1,q) for i,c in enumerate(chosen) if i) % q != 0,
+                    'special-q is not an ordinary simple root')
+            require(side == 0 or math.gcd(q,v*d) == 1, 'exceptional quadratic special-q')
         basis = special['basis']
         require(isinstance(basis, list) and len(basis) == 2 and
                 all(isinstance(v, list) and len(v) == 2 for v in basis), 'wrong lattice dimension')

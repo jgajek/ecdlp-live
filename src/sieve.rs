@@ -151,15 +151,15 @@ pub enum Command {
         /// Sieve this side first; factor sparse survivors on the other side with an exact prime-product tree
         #[arg(long, conflicts_with = "quadratic_only")]
         sieve_first: Option<relations::FirstSide>,
-        /// New collection: special-q ordinary factor-base prime
-        #[arg(long, requires_all=["special_q_side", "special_q_root"], conflicts_with="quadratic_only", value_parser=clap::value_parser!(u32).range(2..=1000000))]
-        special_q: Option<u32>,
+        /// New collection: ordinary special-q prime, within the factor base or large-prime plan
+        #[arg(long, requires_all=["special_q_side", "special_q_root"], conflicts_with="quadratic_only", value_parser=clap::value_parser!(u64).range(2..=1000000000000))]
+        special_q: Option<u64>,
         /// New collection: polynomial side of the special-q ideal
         #[arg(long, requires = "special_q")]
         special_q_side: Option<relations::FirstSide>,
         /// New collection: ordinary root of the special-q ideal
-        #[arg(long, requires="special_q", value_parser=clap::value_parser!(u32).range(0..1000000))]
-        special_q_root: Option<u32>,
+        #[arg(long, requires="special_q", value_parser=clap::value_parser!(u64).range(0..1000000000000))]
+        special_q_root: Option<u64>,
         /// New collection: inclusive a range [-radius, radius]
         #[arg(long, value_parser=clap::value_parser!(u32).range(1..=1000000))]
         radius: Option<u32>,

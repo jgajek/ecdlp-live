@@ -56,8 +56,8 @@ pub(super) struct Args {
     pub factor_base: Option<PathBuf>,
     pub quadratic_only: bool,
     pub sieve_first: Option<FirstSide>,
-    pub special_q: Option<u32>,
-    pub special_q_root: Option<u32>,
+    pub special_q: Option<u64>,
+    pub special_q_root: Option<u64>,
     pub special_q_side: Option<FirstSide>,
     pub radius: Option<u32>,
     pub b_max: Option<u32>,
@@ -252,7 +252,9 @@ struct Context {
     quadratic_only: bool,
     secondary: Option<(usize, secondary::ProductTree)>,
     lattice: Option<lattice::SievePlan>,
+    forced_special: bool,
     survivor_cap: u128,
+    large_plan: Option<(u64, u32)>,
     fields: [Vec<BigInt>; 2],
     u: i128,
     v: i128,
@@ -348,10 +350,15 @@ impl Context {
                 .collect()
         });
         let maps = Evaluator::new(job.factor_base.polynomial())?;
-        Ok(Self {
+        let ctx = Self {
             quadratic_only: job.quadratic_only(),
             secondary: None,
             lattice,
+            forced_special: job
+                .special_q
+                .as_ref()
+                .is_some_and(|p| p.prime > u64::from(job.factor_base.bound())),
+            large_plan: job.large_primes.as_ref().map(|p| (p.bound, p.max_per_side)),
             survivor_cap: job
                 .large_primes
                 .as_ref()
@@ -365,7 +372,23 @@ impl Context {
             ideals,
             prime_cache: RefCell::new(BTreeSet::new()),
             maps,
-        })
+        };
+        if let Some(plan) = &job.special_q {
+            if ctx.forced_special && !ctx.large_ideal(plan.side, plan.prime, plan.root) {
+                return Err("large special-q must be a proved prime with an ordinary simple polynomial root".into());
+            }
+        }
+        Ok(ctx)
+    }
+    fn residual_cap(&self, sieve: &Sieve, cell: usize) -> u128 {
+        let count = sieve.forced_count(cell);
+        if count == 0 {
+            return self.survivor_cap;
+        }
+        match self.large_plan {
+            Some((bound, max)) if count <= max => u128::from(bound).pow(max - count),
+            _ => 0,
+        }
     }
     fn admissible(&self, a: i32, b: u32) -> bool {
         b != 0
@@ -526,6 +549,7 @@ struct Sieve {
     remaining: Vec<u128>,
     heads: Vec<u32>,
     hits: Vec<Hit>,
+    special: Option<(u64, u64, Vec<u32>)>,
 }
 impl Sieve {
     fn new(remaining: Vec<u128>) -> Self {
@@ -533,7 +557,31 @@ impl Sieve {
             heads: vec![u32::MAX; remaining.len()],
             remaining,
             hits: Vec::new(),
+            special: None,
         }
+    }
+    fn strip_special(&mut self, prime: u64, root: u64) -> Result<()> {
+        let mut exponents = Vec::with_capacity(self.remaining.len());
+        for n in &mut self.remaining {
+            let mut exponent = 0;
+            if *n != 0 {
+                if !n.is_multiple_of(u128::from(prime)) {
+                    return Err("validated special-q does not divide an active norm".into());
+                }
+                while n.is_multiple_of(u128::from(prime)) {
+                    *n /= u128::from(prime);
+                    exponent += 1;
+                }
+            }
+            exponents.push(exponent);
+        }
+        self.special = Some((prime, root, exponents));
+        Ok(())
+    }
+    fn forced_count(&self, cell: usize) -> u32 {
+        self.special
+            .as_ref()
+            .map_or(0, |(_, _, exponents)| exponents[cell])
     }
     fn divide(&mut self, lo: i32, b: u32, entries: &[(u32, u32)]) {
         for &(prime, root) in entries {
@@ -576,6 +624,15 @@ impl Sieve {
     }
     fn powers(&self, cell: usize) -> Vec<Power> {
         let mut out = Vec::new();
+        if let Some((prime, root, exponents)) = &self.special {
+            if exponents[cell] != 0 {
+                out.push(Power {
+                    prime: *prime,
+                    root: *root,
+                    exponent: exponents[cell],
+                });
+            }
+        }
         let mut hit = self.heads[cell];
         while hit != u32::MAX {
             let h = &self.hits[hit as usize];
@@ -630,7 +687,7 @@ fn finish_sieves(
             .remaining
             .iter()
             .enumerate()
-            .filter_map(|(i, &n)| (n != 0 && n <= ctx.survivor_cap).then_some(i))
+            .filter_map(|(i, &n)| (n != 0 && n <= ctx.residual_cap(&sieves[first], i)).then_some(i))
             .collect();
         // Exact root sieving wins on dense blocks. Bound product-tree queries
         // and use them only when the first side has removed almost every cell.
@@ -691,11 +748,11 @@ fn candidate(
     cofactoring: Option<&Cofactoring<'_>>,
 ) -> Result<Candidate> {
     let residual = sieves.each_ref().map(|s| s.remaining[cell]);
-    let cap = job
-        .large_primes
-        .as_ref()
-        .map_or(1, |p| u128::from(p.bound).pow(p.max_per_side));
-    if residual.iter().any(|&n| n == 0 || n > cap) {
+    if residual
+        .iter()
+        .enumerate()
+        .any(|(s, &n)| n == 0 || n > ctx.residual_cap(&sieves[s], cell))
+    {
         return Ok(Candidate::Rejected);
     }
     let (a, b) = job.pair(index);
@@ -735,7 +792,7 @@ fn candidate(
             BatchResult::Unresolved => return Ok(Candidate::Rejected),
             BatchResult::Stopped => return Ok(Candidate::Stopped),
         };
-        let mut count = 0;
+        let mut count = sieves[side].forced_count(cell);
         for (prime, exponent) in factors {
             count += exponent;
             if prime <= u64::from(job.factor_base.bound())
@@ -886,7 +943,7 @@ pub(super) fn collect(args: Args) -> Result<()> {
         let (lo, b) = job.coordinates(cursor);
         let len = BLOCK.min((job.radius as i64 - i64::from(lo) + 1) as usize);
         let sieves = match &job.special_q {
-            Some(plan) => lattice::block(&ctx, plan, lo, b, len),
+            Some(plan) => lattice::block(&ctx, plan, lo, b, len)?,
             None => block(&ctx, lo, b, len),
         };
         for cell in 0..len {
