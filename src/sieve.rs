@@ -1,5 +1,6 @@
 //! Native sieve building blocks. No complete NFS or descent route exists yet.
 mod linear;
+mod polynomial;
 use crate::{general::Group, Result};
 use clap::{Subcommand, ValueEnum};
 use ecdlp_core::curves::CurveId;
@@ -21,6 +22,15 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Select and certify native conjugation polynomials for an SS Fp2 target
+    SelectFp2 {
+        #[arg(long, default_value = "ss-128", value_parser = crate::parse_curve)]
+        curve: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Check polynomial irreducibility, resultant, lattice and field isomorphism
+    VerifyFp2 { certificate: PathBuf },
     /// Solve a sparse modular system or find a verified nonzero kernel vector
     Linear {
         #[arg(long)]
@@ -173,6 +183,8 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::SelectFp2 { curve, out } => polynomial::select(&curve, &out)?,
+        Command::VerifyFp2 { certificate } => polynomial::verify_file(&certificate)?,
         Command::Linear {
             system,
             out,

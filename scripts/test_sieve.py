@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from audit_polynomial import audit as audit_polynomial
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -200,6 +201,51 @@ class SieveTests(unittest.TestCase):
         self.assertIn("stopped before a verified result", result.stderr)
         self.assertLess(time.monotonic()-start, 10)
         self.assertFalse(self.certificate.exists())
+
+    def test_native_polynomial_selection_is_independently_verified_for_every_ss_curve(self):
+        fixture = ROOT / "fixtures/sieve-fp2-ss128.json"
+        self.call("sieve", "verify-fp2", fixture)
+        self.assertTrue(audit_polynomial(json.loads(fixture.read_text(encoding="utf-8")))["valid"])
+        for curve in ("ss-36", "ss-52", "ss-128"):
+            path = self.root / (curve+".json")
+            self.call("sieve", "select-fp2", "--curve", curve, "--out", path)
+            certificate = json.loads(path.read_text(encoding="utf-8"))
+            report = audit_polynomial(certificate)
+            self.assertEqual(report["curve"], curve)
+            self.assertLessEqual(report["maximum_coefficient_bits"], (report["characteristic_bits"]+1)//2+1)
+            self.call("sieve", "verify-fp2", path)
+            original = path.read_bytes()
+            self.call("sieve", "select-fp2", "--curve", curve, "--out", path, ok=False)
+            self.assertEqual(path.read_bytes(), original)
+            self.call("verify", path, ok=False)
+
+    def test_polynomial_invariants_unknown_fields_and_unsupported_curves_fail_closed(self):
+        path = self.root / "polynomial.json"
+        self.call("sieve", "select-fp2", "--out", path)
+        original = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(original["curve"], "ss-128")
+        for pointer, value in [("schema", "future"), ("method", "future"), ("curve", "ss-52"),
+                               ("characteristic", "3"), ("subgroup_order", "1"),
+                               ("quadratic_constant", 1), ("sqrt_2c", "0"), ("resultant", "1"),
+                               ("f/0", "2"), ("g/1", "0"), ("common_factor/1", "1"),
+                               ("lattice_basis/0/1", "0"), ("root_in_pairing_field/1", "0"),
+                               ("unknown", "value")]:
+            changed = json.loads(json.dumps(original))
+            parts = pointer.split("/")
+            target = changed
+            for part in parts[:-1]:
+                target = target[int(part)] if isinstance(target, list) else target[part]
+            target[int(parts[-1]) if isinstance(target, list) else parts[-1]] = value
+            path.write_text(json.dumps(changed), encoding="utf-8")
+            self.call("sieve", "verify-fp2", path, ok=False)
+            with self.assertRaises(ValueError):
+                audit_polynomial(changed)
+        for curve in ("ecdlp-80", "bn254", "bls12-381"):
+            destination = self.root / (curve+".json")
+            self.call("sieve", "select-fp2", "--curve", curve, "--out", destination, ok=False)
+            self.assertFalse(destination.exists())
+        path.write_bytes(b" "*65537)
+        self.call("sieve", "verify-fp2", path, ok=False)
 
 
 if __name__ == "__main__":

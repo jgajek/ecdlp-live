@@ -1,6 +1,32 @@
 # Native sieve development
 
-The development executable contains a sparse modular linear-algebra component for the future native NFS/TNFS pipeline. It does **not** yet collect NFS relations, recover factor-base logarithms or perform individual descent. `solve --backend mov` still uses finite-field rho; `pairing_nfs` remains false. These component certificates are not participant proofs and cannot be submitted to ecdlp.live.
+The development executable contains certified Fp2 conjugation polynomial selection and sparse modular linear-algebra components for the future native NFS/TNFS pipeline. It does **not** yet collect NFS relations, recover factor-base logarithms or perform individual descent. `solve --backend mov` still uses finite-field rho; `pairing_nfs` remains false. These component certificates are not participant proofs and cannot be submitted to ecdlp.live.
+
+## Fp2 polynomial selection for supersingular curves
+
+NFS needs two integer polynomials that define number fields and share an irreducible factor modulo the target prime. The development build now selects a verified degree-four/degree-two pair for the three supersingular curves, including SS-128. This uses a fixed cyclotomic family of the [conjugation method of Barbulescu, Gaudry, Guillevic and Morain](https://razvanbarbulescu.pages.math.cnrs.fr/p2dd90.pdf). It is not a full polynomial quality search or a comparison with alternative NFS families.
+
+```powershell
+./ecdlp.exe sieve select-fp2 --curve ss-128 --out ss128-polynomial.json
+./ecdlp.exe sieve verify-fp2 ss128-polynomial.json
+python scripts/audit_polynomial.py ss128-polynomial.json
+```
+
+The default curve is `ss-128`; `ss-36` and `ss-52` are also accepted for scaled development. Other curves are rejected. No handle, daily beacon, GPU or external math program is needed for selection: these polynomials depend on the curve's field and can be reused across daily targets. Selection runs natively inside the executable. Python is an optional independent verifier. The included `fixtures/sieve-fp2-ss128.json` is a fixed example certificate that both verifiers can check.
+
+Write the characteristic as `p`, and choose `c=-1` for `p=3 mod 8`, or `c=1` for `p=7 mod 8`. The selector finds the canonical square root `s` of `2*c` modulo `p`. Exact two-dimensional Gauss reduction finds short integers `(u,v)` satisfying `u=s*v mod p`, with `v>0`. It then constructs:
+
+- `f(X) = X^4 + 1`;
+- `g(X) = v*X^2 + u*X + c*v`;
+- common factor `psi(X) = X^2 + s*X + c` over `Fp`.
+
+The certificate includes both lattice basis vectors. Verification checks lattice membership, determinant magnitude `p`, Gauss reduction inequalities, coefficient primitivity and a norm bound. It proves `psi` irreducible through its nonsquare discriminant. For `f`, the translated polynomial `f(X+1)` is Eisenstein at two. For primitive `g`, irreducibility of its same-degree reduction proves irreducibility over the rationals. A generic fraction-free Sylvester determinant must equal **exactly `p^2`**. A small coefficient size alone is insufficient. For this SS-128 example, the largest absolute coefficient of `g` has 64 bits; no sieving-time claim follows from that measurement.
+
+The existing Tate reduction represents pairing values as `a+b*i`, with `i^2=-1`. The selected root is `alpha=(-s+s*i)/2`. It satisfies `alpha^2=-c*i` and `psi(alpha)=0`. The explicit isomorphism sends `a+b*i` to `(a+b)+(c*s*b)*X` modulo `psi`. Native tests apply this map to actual SS pairing images and check known powers and subgroup order. Thus the new polynomial representation preserves the finite-field logarithm problem; it does not solve it.
+
+Integer coefficients and lattice entries are canonical signed decimal strings (at most 256 bits); field elements are canonical reduced lowercase hexadecimal strings. The polynomial schema is `ecdlp-participant/sieve-fp2-polynomial/v1`. Certificates are bounded to 64 KiB, reject unknown fields and bind both the characteristic and published subgroup order. Output files are never overwritten. Native verification uses BigInt/BigUint arithmetic and a Bareiss determinant. The optional Python verifier independently checks divisibility by polynomial long division, the resultant using rational Gaussian elimination, irreducibility evidence, lattice conditions and field arithmetic.
+
+The quadratic polynomial is generally **nonmonic**. Relation collection must account for its leading coefficient, denominator/index primes and units; treating it as a monic integral generator would be incorrect. Factor-base construction, bad-prime handling, unit/Schirokauer maps, sieving, relation reconstruction and individual descent remain missing. This fixed-family selector does not provide BN/BLS tower-NFS polynomial selection, Murphy-E/root-property ranking, or a complete NFS attack.
 
 ## Linear systems and certificates
 
@@ -54,6 +80,6 @@ For square kernel searches the operator is `A`, including singular and nilpotent
 python scripts/test_sieve.py --binary ./ecdlp.exe -v
 ```
 
-Tests check native sparse solves against independent dense BigUint elimination for all 18 subgroup moduli; signed and repeated exponents, transposes, nilpotent and rectangular kernels, isotropic finite-field cases, rejected zero vectors, inconsistent systems, cancellation and deadlines are included. Filtering also has independent rank and full kernel-basis checks on 900 generated matrices over three small prime fields, repeated with tiny trace/fill limits. Process tests compare filtered/unfiltered recovery of a unique 512-variable solution, reconstruct a modular kernel, exercise singular affine solves, inconsistent equations and rectangular-core fallback, and check independent Python residuals, certificate tampering, immutable outputs and actual bounded unfinished runs. These tests do not benchmark a real filtered NFS relation matrix.
+Polynomial tests also check small-field arithmetic and shortest-vector bounds by exhaustive enumeration, determinant edge cases, corrupt certificates, and actual pairing-image powers on all three SS curves. Process tests generate and independently audit each curve's certificate, reject changed invariants and oversized inputs, and check the fixed SS-128 fixture. Tests check native sparse solves against independent dense BigUint elimination for all 18 subgroup moduli; signed and repeated exponents, transposes, nilpotent and rectangular kernels, isotropic finite-field cases, rejected zero vectors, inconsistent systems, cancellation and deadlines are included. Filtering also has independent rank and full kernel-basis checks on 900 generated matrices over three small prime fields, repeated with tiny trace/fill limits. Process tests compare filtered/unfiltered recovery of a unique 512-variable solution, reconstruct a modular kernel, exercise singular affine solves, inconsistent equations and rectangular-core fallback, and check independent Python residuals, certificate tampering, immutable outputs and actual bounded unfinished runs. These tests do not benchmark a real filtered NFS relation matrix.
 
-This is a scalar baseline. Block Wiedemann, fast polynomial/approximant-basis algorithms, parallel sparse products, resumable Krylov sequences and measured large-matrix performance remain outstanding. The full native pipeline also still needs polynomial selection, relation sieving/cofactorization, general higher-degree/large-scale relation filtering, logarithm normalization, descent, suitable BN/BLS extension-field pairings and independent complete finite-field solves. No state-of-the-art NFS performance is claimed by this component alone.
+This is a scalar baseline. Block Wiedemann, fast polynomial/approximant-basis algorithms, parallel sparse products, resumable Krylov sequences and measured large-matrix performance remain outstanding. The full native pipeline also still needs polynomial quality comparisons and tower variants, ideal factor bases and unit maps, relation sieving/cofactorization, general higher-degree/large-scale relation filtering, logarithm normalization, descent, suitable BN/BLS extension-field pairings and independent complete finite-field solves. No state-of-the-art NFS performance is claimed by this component alone.
