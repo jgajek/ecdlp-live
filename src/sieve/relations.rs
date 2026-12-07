@@ -1,6 +1,7 @@
 //! Primitive linear-element relations, including the nonmonic denominator.
 //! Ordinary smooth rows are a subset, not a complete NFS logarithm system.
 mod journal;
+mod secondary;
 use super::{
     cofactor::{self, BatchResult},
     factor_base::FactorBase,
@@ -33,10 +34,25 @@ const QUADRATIC_LARGE_METHOD: &str = "primitive-large-prime-quadratic-unit/v1";
 const BLOCK: usize = 4096;
 const FRAME_ROWS: usize = 128;
 
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub(crate) enum FirstSide {
+    Quartic,
+    Quadratic,
+}
+impl FirstSide {
+    fn index(self) -> usize {
+        match self {
+            Self::Quartic => 0,
+            Self::Quadratic => 1,
+        }
+    }
+}
+
 pub(super) struct Args {
     pub directory: PathBuf,
     pub factor_base: Option<PathBuf>,
     pub quadratic_only: bool,
+    pub sieve_first: Option<FirstSide>,
     pub radius: Option<u32>,
     pub b_max: Option<u32>,
     pub large_primes: Option<u32>,
@@ -220,6 +236,8 @@ fn denominator(g: &[BigInt]) -> Denominator {
 }
 struct Context {
     quadratic_only: bool,
+    secondary: Option<(usize, secondary::ProductTree)>,
+    survivor_cap: u128,
     fields: [Vec<BigInt>; 2],
     u: i128,
     v: i128,
@@ -301,6 +319,11 @@ impl Context {
         let maps = Evaluator::new(job.factor_base.polynomial())?;
         Ok(Self {
             quadratic_only: job.quadratic_only(),
+            secondary: None,
+            survivor_cap: job
+                .large_primes
+                .as_ref()
+                .map_or(1, |p| u128::from(p.bound).pow(p.max_per_side)),
             fields,
             u,
             v,
@@ -508,6 +531,16 @@ impl Sieve {
             }
         }
     }
+    fn push(&mut self, cell: usize, prime: u32, root: u32, exponent: u32) {
+        let next = self.heads[cell];
+        self.heads[cell] = self.hits.len() as u32;
+        self.hits.push(Hit {
+            next,
+            prime,
+            root,
+            exponent,
+        });
+    }
     fn powers(&self, cell: usize) -> Vec<Power> {
         let mut out = Vec::new();
         let mut hit = self.heads[cell];
@@ -545,11 +578,39 @@ fn block(ctx: &Context, lo: i32, b: u32, len: usize) -> [Sieve; 2] {
         values[1].push(if active { forms[1].unsigned_abs() } else { 0 });
     }
     let mut sieves = values.map(Sieve::new);
-    for (side, sieve) in sieves.iter_mut().enumerate() {
-        if side != 0 || !ctx.quadratic_only {
-            sieve.divide(lo, b, &ctx.entries[side]);
+    if let Some((first, tree)) = &ctx.secondary {
+        let (first, second) = (*first, 1 - *first);
+        sieves[first].divide(lo, b, &ctx.entries[first]);
+        let survivors: Vec<_> = sieves[first]
+            .remaining
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &n)| (n != 0 && n <= ctx.survivor_cap).then_some(i))
+            .collect();
+        // Exact root sieving wins on dense blocks. Bound product-tree queries
+        // and use them only when the first side has removed almost every cell.
+        if survivors.len() <= 64 {
+            for cell in survivors {
+                let (remaining, factors) = tree.strip(sieves[second].remaining[cell]);
+                sieves[second].remaining[cell] = remaining;
+                let a = lo + cell as i32;
+                for (prime, exponent) in factors {
+                    let q = u64::from(prime);
+                    let negative = (-i64::from(a)).rem_euclid(i64::from(prime)) as u64;
+                    let inverse = power_mod(u64::from(b) % q, q - 2, q);
+                    let root = (negative * inverse % q) as u32;
+                    sieves[second].push(cell, prime, root, exponent);
+                }
+            }
+            return sieves;
         }
+        sieves[second].divide(lo, b, &ctx.entries[second]);
+        return sieves;
     }
+    if !ctx.quadratic_only {
+        sieves[0].divide(lo, b, &ctx.entries[0]);
+    }
+    sieves[1].divide(lo, b, &ctx.entries[1]);
     sieves
 }
 fn load(directory: &Path) -> Result<Manifest> {
@@ -725,7 +786,14 @@ pub(super) fn collect(args: Args) -> Result<()> {
         crate::save_new(&manifest_path, &job)?;
         job
     };
-    let ctx = Context::new(&job)?;
+    let mut ctx = Context::new(&job)?;
+    if let Some(first) = args.sieve_first {
+        if ctx.quadratic_only {
+            return Err("--sieve-first requires a two-sided relation collection".into());
+        }
+        let first = first.index();
+        ctx.secondary = Some((first, secondary::ProductTree::new(&ctx.entries[1 - first])));
+    }
     let mut log = journal::Log::open(&args.directory.join("relations.bin"), &job, &ctx, true)?;
     if log.state.bytes > args.max_bytes {
         return Err(
@@ -810,6 +878,12 @@ pub(super) fn collect(args: Args) -> Result<()> {
         }
     }
     log.append(cursor, &pending, args.max_bytes)?;
+    if let Some((first, tree)) = &ctx.secondary {
+        eprintln!(
+            "Selective-side collection: {}",
+            serde_json::json!({"first_side":if *first==0 {"quartic"} else {"quadratic"},"secondary":tree.statistics()})
+        );
+    }
     println!("{}", status(&job, &log.state, reason));
     Ok(())
 }

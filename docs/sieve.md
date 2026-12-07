@@ -90,6 +90,8 @@ Legacy fully smooth manifests remain readable with the same canonical identity. 
 
 The collector divides exact 128-bit norm remainders in blocks of at most 4,096 positions. Each ordinary root `(q,r)` visits only the progression `a=-b*r mod q`, dividing all powers at a hit. Linked hit lists retain ideal exponents without allocating a factor vector for every cell or trial-dividing every accepted norm by the whole base. Native verification independently computes generic BigInt Sylvester resultants, checks exact prime-power products and ideal roots, and recomputes full maps using cached fixed-width Montgomery contexts. The Python auditor streams the journal and uses rational Gaussian elimination for resultants and generic integer quotient-ring arithmetic for maps.
 
+The development build also offers `--sieve-first quartic` or `--sieve-first quadratic` for selective collection. It sieves that side first, uses exact prime-product queries for sparse survivors on the other side, and retains root sieving for dense blocks. Both norm factorizations are still required and verified. The flag can change between resumes without changing the saved relation identity; it conflicts with `--quadratic-only`. See the [CurveSmash integration notes](curvesmash.md) for the implementation, measurements and outstanding research methods.
+
 The nonmonic correction is explicit. With `theta=v*alpha`, the integral quadratic polynomial is `theta^2+u*theta+c*v^2`, its discriminant is `D=u^2-4*c*v^2`, and `J=(v,theta+u)` has norm `v`. Acceptance requires `gcd(a,b)=gcd(b,v)=gcd(Fg,v*D)=1`, where `Fg=v*a^2-u*a*b+c*v*b^2`. The quadratic ideal identity is
 
 ```text

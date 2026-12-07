@@ -148,6 +148,9 @@ pub enum Command {
         /// New collection: factor only quadratic norms for unit-class witnesses
         #[arg(long)]
         quadratic_only: bool,
+        /// Sieve this side first; factor sparse survivors on the other side with an exact prime-product tree
+        #[arg(long, conflicts_with = "quadratic_only")]
+        sieve_first: Option<relations::FirstSide>,
         /// New collection: inclusive a range [-radius, radius]
         #[arg(long, value_parser=clap::value_parser!(u32).range(1..=1000000))]
         radius: Option<u32>,
@@ -514,6 +517,7 @@ pub fn run(command: Command) -> Result<()> {
             directory,
             factor_base,
             quadratic_only,
+            sieve_first,
             radius,
             b_max,
             large_primes,
@@ -526,6 +530,7 @@ pub fn run(command: Command) -> Result<()> {
             directory,
             factor_base,
             quadratic_only,
+            sieve_first,
             radius,
             b_max,
             large_primes,

@@ -30,6 +30,27 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_selective_side_collection_preserves_rows_and_cross_strategy_resume(self):
+        base=self.relation_base()
+        normal=self.root/'normal'
+        full=self.collect(normal,'--factor-base',base,'--radius','32','--b-max','32')
+        saved=lambda p:[r for f in relation_frames(p) for r in f['rows']]
+        for side,other in [('quartic','quadratic'),('quadratic','quartic')]:
+            first=self.root/side
+            self.collect(first,'--factor-base',base,'--radius','32','--b-max','32','--sieve-first',side,'--rows','1')
+            resumed=self.collect(first,'--sieve-first',other)
+            self.assertEqual(full['rows'],resumed['rows'])
+            self.assertEqual((normal/'manifest.json').read_bytes(),(first/'manifest.json').read_bytes())
+            self.assertEqual(saved(normal),saved(first))
+            self.assertEqual(audit_relations(first)['rows'],full['rows'])
+        self.collect(self.root/'invalid','--factor-base',base,'--quadratic-only','--sieve-first','quartic',ok=False)
+        self.assertFalse((self.root/'invalid').exists())
+        quadratic=self.root/'quadratic-unit'
+        self.collect(quadratic,'--factor-base',base,'--quadratic-only','--radius','16','--b-max','16')
+        journal=(quadratic/'relations.bin').read_bytes()
+        self.collect(quadratic,'--sieve-first','quadratic',ok=False)
+        self.assertEqual((quadratic/'relations.bin').read_bytes(),journal)
+
     def test_real_ss128_quadratic_unit_word_has_independent_full_rank_and_image_audit(self):
         path=ROOT/'fixtures/sieve-unit-class-ss128.json'
         proof=json.loads(path.read_text(encoding='utf-8'))

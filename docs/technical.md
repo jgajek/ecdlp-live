@@ -12,6 +12,7 @@ A **backend** is the part of the program that performs the search. A **kernel** 
 - [CPU backends and limits](#all-curve-backends)
 - [80-bit engine and recovery](#ecdlp-80)
 - [Tests and measurements](#validation-and-benchmarks)
+- [CurveSmash methods and integration status](curvesmash.md)
 - [Release process](#releases)
 - [Source provenance](#upstream-and-provenance)
 

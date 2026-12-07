@@ -104,6 +104,65 @@ fn old_block_accepts(ctx: &Context, a: i32, b: u32) -> bool {
 }
 
 #[test]
+fn selective_side_product_queries_and_dense_fallback_preserve_every_surviving_factor() {
+    for curve in ["ss-36", "ss-52", "ss-128"] {
+        for large in [false, true] {
+            let mut job = job(curve, 10000);
+            if large {
+                job.method = LARGE_METHOD.into();
+                job.large_primes = Some(LargePrimePlan {
+                    bound: if curve == "ss-128" {
+                        1000000000000
+                    } else {
+                        1000000000
+                    },
+                    max_per_side: 2,
+                    cofactor_work: 100000,
+                });
+            }
+            let reference = Context::new(&job).unwrap();
+            for side in 0..2 {
+                let mut first = Context::new(&job).unwrap();
+                first.secondary =
+                    Some((side, secondary::ProductTree::new(&first.entries[1 - side])));
+                let (mut sparse, mut dense) = (false, false);
+                for b in 1..=32 {
+                    let full = block(&reference, -32, b, 65);
+                    let filtered = block(&first, -32, b, 65);
+                    let count = full[side]
+                        .remaining
+                        .iter()
+                        .filter(|&&n| n != 0 && n <= first.survivor_cap)
+                        .count();
+                    sparse |= count <= 64;
+                    dense |= count > 64;
+                    assert_eq!(full[side].remaining, filtered[side].remaining);
+                    for cell in 0..65 {
+                        if full[side].remaining[cell] != 0
+                            && full[side].remaining[cell] <= first.survivor_cap
+                        {
+                            assert_eq!(
+                                full[1 - side].remaining[cell],
+                                filtered[1 - side].remaining[cell],
+                                "{curve} b={b} cell={cell} first={side}"
+                            );
+                            assert_eq!(
+                                full[1 - side].powers(cell),
+                                filtered[1 - side].powers(cell)
+                            );
+                        }
+                    }
+                }
+                assert!(sparse);
+                if large {
+                    assert!(dense);
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn quadratic_large_prime_acceptance_ignores_quartic_cofactors_but_replays_quadratic_factors() {
     let mut job = job("ss-36", 100);
     job.method = QUADRATIC_LARGE_METHOD.into();
