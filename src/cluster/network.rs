@@ -18,6 +18,10 @@ const WIRE: &str = "ecdlp-participant/cluster-wire/v1";
 #[derive(ClapArgs, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Args {
+    /// Optional password enrollment and assignment catalog
+    #[arg(long)]
+    #[serde(default)]
+    pub(super) dispatch: Option<PathBuf>,
     #[arg(long)]
     pub(super) directory: PathBuf,
     /// Directory containing ca.der, identity.der and identity.key
@@ -34,10 +38,10 @@ pub struct Args {
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Hello {
-    schema: String,
-    job_id: String,
-    stream: String,
+pub(super) struct Hello {
+    pub(super) schema: String,
+    pub(super) job_id: String,
+    pub(super) stream: String,
 }
 #[derive(ClapArgs, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -95,7 +99,7 @@ pub fn write_frame(io: &mut impl Write, bytes: &[u8]) -> Result<()> {
     io.flush()?;
     Ok(())
 }
-fn write_json(io: &mut impl Write, value: &impl Serialize) -> Result<()> {
+pub(super) fn write_json(io: &mut impl Write, value: &impl Serialize) -> Result<()> {
     write_frame(io, &serde_json::to_vec(value)?)
 }
 pub fn worker_id(certificate: &[u8], stream: &[u8; 16]) -> [u8; 16] {
@@ -133,11 +137,31 @@ fn connection(
     socket: TcpStream,
     config: Arc<rustls::ServerConfig>,
     context: &Context,
-    store: &Mutex<store::Store<'_>>,
+    store: &Mutex<store::Store>,
     leases: &Mutex<HashSet<[u8; 16]>>,
     directory: &Path,
     stop: Arc<AtomicBool>,
 ) -> Result<()> {
+    let (mut wire, certificate) = accept(socket, config, stop.clone())?;
+    wire.sock.arm(10);
+    let hello: Hello = serde_json::from_slice(&read_frame(&mut wire, 4096)?)?;
+    session(
+        wire,
+        certificate,
+        hello,
+        context,
+        store,
+        leases,
+        directory,
+        stop,
+    )
+}
+
+pub(super) fn accept(
+    socket: TcpStream,
+    config: Arc<rustls::ServerConfig>,
+    stop: Arc<AtomicBool>,
+) -> Result<(StreamOwned<ServerConnection, tls::Socket>, Vec<u8>)> {
     let mut conn = ServerConnection::new(config)?;
     conn.set_buffer_limit(Some(65536));
     let mut io = tls::Socket::new(socket, stop.clone())?;
@@ -153,9 +177,20 @@ fn connection(
         .ok_or("worker certificate missing")?
         .as_ref()
         .to_vec();
-    let mut wire = StreamOwned::new(conn, io);
-    wire.sock.arm(10);
-    let hello: Hello = serde_json::from_slice(&read_frame(&mut wire, 4096)?)?;
+    Ok((StreamOwned::new(conn, io), certificate))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn session(
+    mut wire: StreamOwned<ServerConnection, tls::Socket>,
+    certificate: Vec<u8>,
+    hello: Hello,
+    context: &Context,
+    store: &Mutex<store::Store>,
+    leases: &Mutex<HashSet<[u8; 16]>>,
+    directory: &Path,
+    stop: Arc<AtomicBool>,
+) -> Result<()> {
     if hello.schema != WIRE || hello.job_id != hex::encode(context.id) {
         write_json(
             &mut wire,
@@ -223,6 +258,9 @@ fn connection(
     Ok(())
 }
 pub fn run(args: Args) -> Result<()> {
+    if args.dispatch.is_some() {
+        return super::hub::run(args);
+    }
     if !(1..=256).contains(&args.max_connections) || args.max_seconds == Some(0) {
         return Err("invalid coordinator connection or time limit".into());
     }

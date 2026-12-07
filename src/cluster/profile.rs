@@ -21,6 +21,12 @@ pub struct Init {
     directory: PathBuf,
     #[arg(long, default_value_t = 7638, value_parser = clap::value_parser!(u16).range(1..))]
     port: u16,
+    /// Password enrollment port; defaults to the work port plus one
+    #[arg(long, value_parser=clap::value_parser!(u16).range(1..))]
+    join_port: Option<u16>,
+    /// Use this password file; otherwise generate a strong random password
+    #[arg(long)]
+    password_file: Option<PathBuf>,
     #[arg(long, default_value = "0.0.0.0")]
     listen_ip: IpAddr,
     #[arg(long)]
@@ -38,8 +44,9 @@ pub struct Init {
 
 #[derive(Args)]
 pub struct Start {
-    #[arg(long, default_value = "cluster.json")]
-    config: PathBuf,
+    /// Saved profile; otherwise find cluster.json, cluster/cluster.json or worker/cluster.json
+    #[arg(long)]
+    config: Option<PathBuf>,
     /// Override a worker's GPU selection for this run
     #[arg(long, value_delimiter = ',')]
     devices: Option<Vec<usize>>,
@@ -56,8 +63,12 @@ pub struct Start {
 
 #[derive(Args)]
 pub struct Check {
-    #[arg(long, default_value = "cluster.json")]
-    config: PathBuf,
+    /// Saved profile; otherwise find cluster.json, cluster/cluster.json or worker/cluster.json
+    #[arg(long)]
+    config: Option<PathBuf>,
+    /// Coordinator only: inspect/recover its journal while it is stopped
+    #[arg(long)]
+    offline: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -76,6 +87,22 @@ enum Settings {
     Worker {
         worker: worker::Args,
     },
+    Agent {
+        agent: hub::Agent,
+    },
+}
+
+pub(super) fn write_agent(path: &Path, agent: hub::Agent) -> Result<()> {
+    write(path, Settings::Agent { agent })
+}
+
+pub(super) fn catalog_path(config: Option<PathBuf>) -> Result<PathBuf> {
+    match load(&config_path(config)?)? {
+        Settings::Coordinator { server, .. } => server.dispatch.ok_or_else(|| {
+            "this coordinator has no password/assignment catalog; create a new cluster".into()
+        }),
+        _ => Err("assign requires a coordinator profile".into()),
+    }
 }
 
 fn write(path: &Path, settings: Settings) -> Result<()> {
@@ -94,6 +121,39 @@ fn resolve(base: &Path, path: &mut PathBuf) {
     }
 }
 
+fn config_path(explicit: Option<PathBuf>) -> Result<PathBuf> {
+    if let Some(path) = explicit {
+        return Ok(path);
+    }
+    let mut found = Vec::new();
+    for name in [
+        "cluster.json",
+        "cluster/cluster.json",
+        "worker/cluster.json",
+    ] {
+        let path = PathBuf::from(name);
+        if path.try_exists()? {
+            found.push(path);
+        }
+    }
+    match found.len() {
+        0=>Err("No cluster profile found. Create a coordinator with cluster init, join as a worker with cluster join --connect HOST:7639, or use --config PATH".into()),
+        1=>Ok(found.remove(0)),
+        _=>Err("Multiple cluster profiles found; select the intended cluster with --config PATH".into()),
+    }
+}
+
+fn instructions(path: &Path, text: &str) -> Result<()> {
+    use std::io::Write;
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
+    file.write_all(text.as_bytes())?;
+    file.sync_all()?;
+    runtime::sync_parent(path)
+}
+
 fn load(path: &Path) -> Result<Settings> {
     let path = path.canonicalize()?;
     let base = path.parent().ok_or("profile has no parent directory")?;
@@ -106,6 +166,9 @@ fn load(path: &Path) -> Result<Settings> {
         Settings::Coordinator { server, monitor } => {
             resolve(base, &mut server.directory);
             resolve(base, &mut server.tls);
+            if let Some(path) = &mut server.dispatch {
+                resolve(base, path);
+            }
             if let Some(path) = &mut server.stop_file {
                 resolve(base, path);
             }
@@ -119,11 +182,25 @@ fn load(path: &Path) -> Result<Settings> {
             resolve(base, &mut worker.tls);
             resolve(base, &mut worker.state_dir);
         }
+        Settings::Agent { agent } => {
+            resolve(base, &mut agent.tls);
+            resolve(base, &mut agent.state_dir);
+        }
     }
     Ok(settings)
 }
 
 pub fn init(args: Init) -> Result<()> {
+    if let Some(path) = &args.password_file {
+        hub::validate_password_file(path)?;
+    }
+    let join_port = args
+        .join_port
+        .or_else(|| args.port.checked_add(1))
+        .ok_or("set --join-port when the work port is 65535")?;
+    if join_port == args.port {
+        return Err("work and enrollment ports must differ".into());
+    }
     tls::validate_names(&args.host, &args.workers)?;
     if args
         .host
@@ -154,6 +231,17 @@ pub fn init(args: Init) -> Result<()> {
     let result = (|| -> Result<()> {
         initialize(&args.directory.join("job"), &context)?;
         tls::init(&args.directory.join("tls"), &args.host, &args.workers)?;
+        hub::initialize(
+            &args.directory,
+            &context,
+            match args.host.parse::<IpAddr>() {
+                Ok(ip) => SocketAddr::new(ip, args.port).to_string(),
+                Err(_) => format!("{}:{}", args.host, args.port),
+            },
+            args.host.clone(),
+            SocketAddr::new(args.listen_ip, join_port),
+            args.password_file.as_deref(),
+        )?;
         tls::private_dir(&args.directory.join("workers"))?;
         let connect = match args.host.parse::<IpAddr>() {
             Ok(ip) => SocketAddr::new(ip, args.port).to_string(),
@@ -181,12 +269,68 @@ pub fn init(args: Init) -> Result<()> {
                     },
                 },
             )?;
+            instructions(
+                &folder.join("START-HERE.txt"),
+                r#"WORKER
+
+Use the same development version as the coordinator. Put the CUDA-enabled
+ecdlp executable in this folder and open a terminal here.
+
+Windows PowerShell:
+  ./ecdlp.exe cuda-check --device 0
+  ./ecdlp.exe cluster start
+
+Linux: use ./ecdlp instead. For multiple GPUs add --devices 0,1.
+In another terminal: ./ecdlp.exe cluster check
+
+Stop with Ctrl+C. Resume with the same start command. Temporary network
+failures reconnect automatically. Keep cluster.json, credentials and worker-state/
+together. Do not copy an active worker's state to another running machine.
+To resend only saved pending work: ./ecdlp.exe cluster start --replay-only
+
+This folder contains private credentials: give it only to its assigned worker.
+The coordinator must be running and reachable before starting workers.
+Nothing is submitted automatically. Full guide: https://github.com/jgajek/ecdlp-live/blob/main/docs/cluster.md
+"#,
+            )?;
         }
+        instructions(
+            &args.directory.join("START-HERE.txt"),
+            r#"COORDINATOR
+
+Put ecdlp in this folder (a CPU build is sufficient) and open a terminal here.
+Windows PowerShell: ./ecdlp.exe cluster start
+Linux/macOS: ./ecdlp cluster start
+You can also run from the parent of the default cluster/ folder.
+
+Workers download the CUDA client and run cluster join --connect HOST:7639
+(substitute your reachable host and chosen enrollment port). Share the password
+in join-password.txt privately; the client prompts for it. Workers then keep
+checking in for assignments. Allow the work and enrollment TCP ports (7638 and
+7639 by default) on the intended network. Keep tls/ and join-password.txt private.
+The workers/NAME folders are optional manual profiles pinned to the initial job.
+
+In another terminal: ./ecdlp.exe cluster check
+Stop with Ctrl+C; resume with the same start command, without running init again.
+When stopped: ./ecdlp.exe cluster check --offline
+Offline inspection holds the job lock and can repair an incomplete final append;
+it refuses access while the coordinator is running. Keep job/ with its journal.
+
+A verified initial solution is saved as job/proof.json. Later proofs are saved
+under jobs/JOB_ID/. Verify and submit explicitly. To assign today's new puzzle:
+  ./ecdlp.exe cluster assign --curve ecdlp-64
+To pause assignments: ./ecdlp.exe cluster assign --pause
+To resume an existing job: ./ecdlp.exe cluster assign --job PATH
+Each job stays on its original UTC day; assignments change only when requested.
+Full guide: https://github.com/jgajek/ecdlp-live/blob/main/docs/cluster.md
+"#,
+        )?;
         // Publish the coordinator launch profile last: incomplete setup is not runnable.
         write(
             &args.directory.join("cluster.json"),
             Settings::Coordinator {
                 server: network::Args {
+                    dispatch: Some("catalog.json".into()),
                     directory: "job".into(),
                     tls: "tls/server".into(),
                     listen: SocketAddr::new(args.listen_ip, args.port),
@@ -208,7 +352,7 @@ pub fn init(args: Init) -> Result<()> {
                         args.port,
                     )
                     .to_string(),
-                    server_name: args.host,
+                    server_name: args.host.clone(),
                     tls: PathBuf::from("workers").join(&args.workers[0]),
                     job_id: context.manifest.job_id,
                 },
@@ -224,6 +368,14 @@ pub fn init(args: Init) -> Result<()> {
         args.directory.join("cluster.json").display()
     );
     println!(
+        "Workers can instead download the CUDA client and run: ecdlp cluster join --connect {}",
+        match args.host.parse::<IpAddr>() {
+            Ok(ip) => SocketAddr::new(ip, join_port).to_string(),
+            Err(_) => format!("{}:{}", args.host, join_port),
+        }
+    );
+    println!("Share the password stored in {} privately. Joined workers automatically check in for new assignments.",args.directory.join("join-password.txt").display());
+    println!(
         "Copy each folder in {} to its own worker machine. In that folder run: ecdlp cluster start",
         args.directory.join("workers").display()
     );
@@ -232,7 +384,7 @@ pub fn init(args: Init) -> Result<()> {
 }
 
 pub fn start(args: Start) -> Result<()> {
-    match load(&args.config)? {
+    match load(&config_path(args.config)?)? {
         Settings::Coordinator { mut server, .. } => {
             if args.devices.is_some() || args.backend.is_some() || args.replay_only {
                 return Err(
@@ -257,18 +409,56 @@ pub fn start(args: Start) -> Result<()> {
             worker.replay_only |= args.replay_only;
             worker::run(worker)
         }
+        Settings::Agent { mut agent } => {
+            if let Some(devices) = args.devices {
+                agent.devices = devices;
+            }
+            if let Some(seconds) = args.seconds {
+                agent.seconds = Some(seconds);
+            }
+            if let Some(backend) = args.backend {
+                agent.backend = backend;
+            }
+            hub::run_agent(agent, args.replay_only)
+        }
     }
 }
 
 pub fn check(args: Check) -> Result<()> {
-    let inspect = match load(&args.config)? {
-        Settings::Coordinator { monitor, .. } => monitor,
-        Settings::Worker { worker } => network::InspectArgs {
-            connect: worker.connect,
-            server_name: worker.server_name,
-            tls: worker.tls,
-            job_id: worker.job_id,
-        },
+    let inspect = match load(&config_path(args.config)?)? {
+        Settings::Coordinator { server, monitor } => {
+            if args.offline {
+                if let Some(path) = &server.dispatch {
+                    return hub::offline(path);
+                }
+                let _lock = runtime::JobLock::acquire(&server.directory.join("coordinator.lock"))?;
+                let context = Context::load(&server.directory)?;
+                let journal = store::Store::open(&server.directory.join("points.log"), &context)?;
+                println!("{}", journal.status());
+                return Ok(());
+            }
+            if server.dispatch.is_some() {
+                return hub::check_monitor(monitor);
+            }
+            monitor
+        }
+        Settings::Worker { worker } => {
+            if args.offline {
+                return Err("--offline requires a coordinator profile; a worker does not hold the shared journal".into());
+            }
+            network::InspectArgs {
+                connect: worker.connect,
+                server_name: worker.server_name,
+                tls: worker.tls,
+                job_id: worker.job_id,
+            }
+        }
+        Settings::Agent { agent } => {
+            if args.offline {
+                return Err("--offline requires a coordinator profile".into());
+            }
+            return hub::check(&agent);
+        }
     };
     network::inspect(inspect)
 }

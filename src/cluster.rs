@@ -8,6 +8,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+mod hub;
 mod network;
 mod profile;
 mod store;
@@ -25,6 +26,10 @@ pub enum Command {
     Start(profile::Start),
     /// Read live authenticated progress using a saved profile
     Check(profile::Check),
+    /// Join with a password, save a worker identity, and check in for work
+    Join(hub::Join),
+    /// Choose a prepared job for all enrolled workers, or pause assignments
+    Assign(hub::Assign),
     /// Generate a private cluster CA, server identity and named worker identities
     TlsInit {
         #[arg(long, default_value = "cluster-tls")]
@@ -241,6 +246,8 @@ pub fn run(command: Command) -> Result<()> {
         Command::Init(args) => profile::init(args)?,
         Command::Start(args) => profile::start(args)?,
         Command::Check(args) => profile::check(args)?,
+        Command::Join(args) => hub::join(args)?,
+        Command::Assign(args) => hub::assign(args)?,
         Command::TlsInit {
             directory,
             server_name,

@@ -15,4 +15,10 @@ __pycache__/
 /cluster-job/
 /cluster-tls/
 /worker-state/
+/worker/
+/practice-worker1/
+/practice-worker2/
+identity.key
+ca.key
+join-password.txt
 /cluster/

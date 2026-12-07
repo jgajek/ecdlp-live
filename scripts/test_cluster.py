@@ -374,10 +374,12 @@ class ClusterTests(unittest.TestCase):
 
     def test_portable_profiles_start_check_and_resume_without_connection_flags(self):
         bundle = self.root / "cluster bundle"
-        with socket.socket() as port:
+        with socket.socket() as port, socket.socket() as join:
             port.bind(("127.0.0.1", 0))
+            join.bind(("127.0.0.1", 0))
             number = port.getsockname()[1]
-        self.call(*self.setup_args(bundle, "--port", number, "--listen-ip", "127.0.0.1"))
+            join_number = join.getsockname()[1]
+        self.call(*self.setup_args(bundle, "--port", number, "--join-port", join_number, "--listen-ip", "127.0.0.1"))
         config = bundle / "cluster.json"
         saved = config.read_bytes()
         self.call(*self.setup_args(bundle), ok=False)
@@ -386,17 +388,20 @@ class ClusterTests(unittest.TestCase):
         for name in ("one", "two"):
             source = bundle / "workers" / name
             self.assertEqual({p.name for p in source.iterdir()},
-                             {"ca.der", "identity.der", "identity.key", "server-name.txt", "cluster.json"})
+                             {"ca.der", "identity.der", "identity.key", "server-name.txt", "cluster.json", "START-HERE.txt"})
             destination = self.root / ("copied worker ' " + name)
             shutil.copytree(source, destination)
             workers.append(destination)
         self.directory = bundle / "job"
         ready = self.directory / "server-ready.json"
-        server = self.spawn("cluster", "start", "--config", config, "--seconds",
-                            "180" if CUDA_DEVICE is not None else "60")
+        self.assertIn("cluster check --offline", (bundle / "START-HERE.txt").read_text(encoding="utf-8"))
+        server = self.spawn("cluster", "start", "--seconds",
+                            "180" if CUDA_DEVICE is not None else "60", cwd=bundle)
         self.wait_for(ready.exists)
         self.call("cluster", "check", "--config", config)
+        self.call("cluster", "check", "--offline", cwd=bundle, ok=False)
         self.call("cluster", "check", cwd=workers[0])
+        self.call("cluster", "check", "--offline", cwd=workers[0], ok=False)
         backend = "cpu-check" if CUDA_DEVICE is None else "cuda"
         for folder in workers:
             # Small launches for the optional real-GPU historical test.
@@ -424,12 +429,27 @@ class ClusterTests(unittest.TestCase):
         # Restart the coordinator from its unchanged profile and replay its journal.
         server.kill()
         server.wait(timeout=10)
+        self.assertTrue(json.loads(self.call("cluster", "check", "--offline", cwd=bundle).stdout)["solution_verified"])
         ready.unlink()
         server = self.spawn("cluster", "start", "--config", config, "--seconds", "10")
         self.wait_for(ready.exists)
         self.assertTrue(json.loads(self.call("cluster", "check", "--config", config).stdout)["solution_verified"])
         self.wait_ok(server)
         self.assertEqual(proof.read_bytes(), original)
+
+    def test_default_profile_discovery_is_explicit_when_ambiguous(self):
+        missing = self.call("cluster", "start", cwd=self.root, ok=False)
+        self.assertIn("No cluster profile found", missing.stderr)
+        bundle = self.root / "cluster"
+        self.call(*self.setup_args(bundle))
+        status = json.loads(self.call("cluster", "check", "--offline", cwd=self.root).stdout)
+        self.assertEqual(status["reported_operations"], 0)
+        # Two plausible profiles must never silently select the wrong daily job.
+        shutil.copyfile(bundle / "cluster.json", self.root / "cluster.json")
+        for command in ("start", "check"):
+            result = self.call("cluster", command, cwd=self.root, ok=False)
+            self.assertIn("Multiple cluster profiles found", result.stderr)
+        self.call("cluster", "check", "--offline", "--config", bundle / "cluster.json", cwd=self.root)
 
     def test_setup_and_profiles_fail_closed_without_overwriting_keys(self):
         bundle = self.root / "invalid setup"
@@ -458,6 +478,216 @@ class ClusterTests(unittest.TestCase):
         root_profile["settings"]["monitor"]["job_id"] = "00"*32
         (bundle / "cluster.json").write_text(json.dumps(root_profile), encoding="utf-8")
         self.call("cluster", "start", "--config", bundle / "cluster.json", ok=False)
+
+    def start_password_cluster(self, directory=None):
+        self.bundle = directory or self.root / "password cluster"
+        # Reserve two ports together so the join listener cannot collide with
+        # the work listener even when CI runs other network tests concurrently.
+        with socket.socket() as work, socket.socket() as join:
+            work.bind(("127.0.0.1", 0))
+            join.bind(("127.0.0.1", 0))
+            self.work_port, self.join_port = work.getsockname()[1], join.getsockname()[1]
+        self.call(*self.setup_args(self.bundle, "--port", self.work_port,
+                                  "--join-port", self.join_port, "--listen-ip", "127.0.0.1"))
+        self.password_path = self.bundle / "join-password.txt"
+        self.enrollment = f"localhost:{self.join_port}"
+        self.directory = self.bundle / "job"
+        self.config = self.bundle / "cluster.json"
+        self.resume_password_cluster()
+
+    def resume_password_cluster(self):
+        ready = self.directory / "server-ready.json"
+        ready.unlink(missing_ok=True)
+        self.server = self.spawn("cluster", "start", "--config", self.config, "--seconds", "150")
+        self.wait_for(ready.exists)
+
+    def enroll(self, folder, *extra, ok=True):
+        values = {"--connect": self.enrollment, "--password-file": self.password_path, "--directory": folder}
+        self.assertEqual(len(extra) % 2, 0)
+        values.update(zip(extra[::2], extra[1::2]))
+        args = [value for pair in values.items() for value in pair]
+        return self.call("cluster", "join", *args, "--no-start", ok=ok)
+
+    def assign(self, *extra):
+        return self.call("cluster", "assign", "--config", self.config, *extra)
+
+    def test_password_join_rejects_wrong_password_and_does_not_store_it(self):
+        self.start_password_cluster()
+        wrong = self.root / "wrong-password.txt"
+        wrong.write_text("incorrect-password", encoding="utf-8")
+        failed = self.root / "rejected-worker"
+        result = self.enroll(failed, "--password-file", wrong, ok=False)
+        self.assertIn("authentication failed", result.stderr)
+        self.assertFalse(failed.exists())
+        time.sleep(1.1)  # Enrollment is globally limited to one attempt per second.
+        worker = self.root / "joined worker"
+        self.enroll(worker)
+        profile = json.loads((worker / "cluster.json").read_text(encoding="utf-8"))
+        self.assertEqual(profile["settings"]["role"], "agent")
+        password = self.password_path.read_bytes()
+        for path in worker.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(password, path.read_bytes())
+        original_key = (worker / "identity.key").read_bytes()
+        self.enroll(worker, ok=False)
+        self.assertEqual((worker / "identity.key").read_bytes(), original_key)
+        # Password rotation affects new joins; the enrolled identity keeps working.
+        self.password_path.write_text("replacement-password", encoding="utf-8")
+        self.assertIsNotNone(json.loads(self.call("cluster", "check", cwd=worker).stdout)["job_id"])
+        self.assign("--pause")
+        automatic = self.root / "worker"
+        result = self.call("cluster", "join", "--connect", self.enrollment, "--password-file",
+                           self.password_path, "--directory", automatic, "--backend", "cpu-check", "--seconds", "1")
+        self.assertIn("Worker stopped", result.stdout)  # join starts the agent by default.
+        self.assertTrue((automatic / "START-HERE.txt").exists())
+        self.call("cluster", "start", "--replay-only", cwd=self.root)  # Finds worker/cluster.json.
+
+    def test_joined_agent_polls_pauses_switches_jobs_and_survives_coordinator_restart(self):
+        self.start_password_cluster()
+        self.assign("--pause")
+        worker = self.root / "agent"
+        self.enroll(worker, "--backend", "cpu-check")
+        agent = self.spawn("cluster", "start", "--config", worker / "cluster.json", "--seconds", "45")
+        time.sleep(0.5)
+        self.assertFalse((self.directory / "proof.json").exists())
+        self.assign("--job", self.directory)
+        self.wait_for(lambda: (self.directory / "proof.json").exists(), seconds=25)
+        first = (self.directory / "proof.json").read_bytes()
+        audit(json.loads(first))
+        self.assign("--pause")
+        self.wait_for(lambda: json.loads(self.call("cluster", "check", cwd=worker).stdout)["job_id"] is None)
+        self.server.kill()
+        self.server.wait(timeout=10)
+        self.resume_password_cluster()
+        self.assign("--curve", "ss-36", "--date", "2026-12-06", "--beacon",
+                    ROOT / "fixtures/beacon-2026-12-06.json", "--dp-bits", "4")
+        catalog = json.loads((self.bundle / "catalog.json").read_text(encoding="utf-8"))
+        next_id = catalog["active"]
+        next_job = self.bundle / catalog["jobs"][next_id]
+        self.wait_for(lambda: (next_job / "proof.json").exists(), seconds=25)
+        audit(json.loads((next_job / "proof.json").read_text(encoding="utf-8")))
+        self.call("verify", next_job / "proof.json")
+        self.assertEqual((self.directory / "proof.json").read_bytes(), first)
+        self.wait_ok(agent, timeout=60)
+        jobs = [p for p in (worker / "worker-state").iterdir() if p.is_dir()]
+        self.assertEqual(len(jobs), 2)
+        self.assertTrue(json.loads(self.call("cluster", "check", "--config", self.config).stdout)["solution_verified"])
+
+    def test_enrolled_worker_replays_old_job_after_assignment_changes(self):
+        self.start_password_cluster()
+        worker = self.root / "replay agent"
+        self.enroll(worker)
+        old = json.loads((self.directory / "job.json").read_text(encoding="utf-8"))["job_id"]
+        certificate = (worker / "identity.der").read_bytes()
+        stream = bytes([0x31])*16
+        worker_id = hashlib.sha256(b"ecdlp-worker/v1"+certificate+stream).digest()[:16]
+        raw = bytes.fromhex(old)+worker_id+struct.pack("<QQI", 1, 321, 0)
+        state_dir = worker / "worker-state" / old / "device-0"
+        state_dir.mkdir(parents=True)
+        state = {"schema": "ecdlp-participant/worker-state/v1", "job_id": old,
+                 "certificate_sha256": hashlib.sha256(certificate).hexdigest(), "stream": stream.hex(),
+                 "next_sequence": 1, "pending_hex": raw.hex(),
+                 "pending_sha256": hashlib.sha256(bytes.fromhex(old)+raw).hexdigest()}
+        state_file = state_dir / "state.json"
+        state_file.write_text(json.dumps(state), encoding="utf-8")
+        self.assign("--curve", "ecdlp-52", "--date", "2026-12-06", "--beacon",
+                    ROOT / "fixtures/beacon-2026-12-06.json")
+        self.call("cluster", "check", cwd=worker)  # Loads the new assignment.
+        self.server.kill()
+        self.server.wait(timeout=10)
+        relocated = self.root / "relocated coordinator"
+        shutil.move(str(self.bundle), relocated)
+        self.bundle = relocated
+        self.directory = relocated / "job"
+        self.config = relocated / "cluster.json"
+        self.resume_password_cluster()
+        self.call("cluster", "start", "--replay-only", "--devices", "1", cwd=worker)
+        saved = json.loads(state_file.read_text(encoding="utf-8"))
+        self.assertIsNone(saved["pending_hex"])
+        self.assertEqual(saved["next_sequence"], 2)
+        first = (self.directory / "points.log").read_bytes()
+        self.call("cluster", "start", "--replay-only", cwd=worker)
+        self.assertEqual((self.directory / "points.log").read_bytes(), first)
+        status = json.loads(self.call("cluster", "remote-status", "--connect", f"localhost:{self.work_port}",
+                                    "--server-name", "localhost", "--tls", worker, "--job-id", old).stdout)
+        self.assertEqual(status["reported_operations"], 321)
+
+    def test_enrollment_credentials_tampering_cannot_publish_a_worker(self):
+        self.start_password_cluster()
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        listener.settimeout(10)
+        address = f"localhost:{listener.getsockname()[1]}"
+        errors = []
+        def corrupt():
+            try:
+                with listener, listener.accept()[0] as client, socket.create_connection(("localhost", self.join_port), timeout=5) as server:
+                    client.settimeout(10)
+                    self.send(server, self.receive_raw(client))
+                    self.send(client, self.receive_raw(server))  # SPAKE2 response
+                    self.send(client, self.receive_raw(server))  # Server confirmation
+                    self.send(server, self.receive_raw(client))  # Client confirmation
+                    payload = bytearray(self.receive_raw(server))
+                    payload[-2] ^= 1
+                    self.send(client, payload)
+                    self.send(client, self.receive_raw(server))  # Unmodified MAC must fail.
+            except Exception as error:
+                errors.append(error)
+        thread = threading.Thread(target=corrupt)
+        thread.start()
+        output = self.root / "tampered enrollment"
+        try:
+            result = self.enroll(output, "--connect", address, ok=False)
+            self.assertIn("authentication failed", result.stderr)
+            self.assertFalse(output.exists())
+        finally:
+            thread.join(timeout=15)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(errors, [])
+
+    def test_enrollment_retries_busy_coordinator_with_a_fresh_exchange(self):
+        self.start_password_cluster()
+        listener = socket.socket()
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(2)
+        listener.settimeout(15)
+        address = f"localhost:{listener.getsockname()[1]}"
+        greetings, errors = [], []
+        def busy_then_enroll():
+            try:
+                with listener:
+                    with listener.accept()[0] as client:
+                        client.settimeout(10)
+                        greetings.append(json.loads(self.receive_raw(client)))
+                        self.send(client, b"enrollment-busy/v1")
+                    with listener.accept()[0] as client, socket.create_connection(("localhost", self.join_port), timeout=5) as server:
+                        client.settimeout(10)
+                        raw = self.receive_raw(client)
+                        greetings.append(json.loads(raw))
+                        self.send(server, raw)
+                        self.send(client, self.receive_raw(server))
+                        self.send(client, self.receive_raw(server))
+                        self.send(server, self.receive_raw(client))
+                        self.send(client, self.receive_raw(server))
+                        self.send(client, self.receive_raw(server))
+            except Exception as error:
+                errors.append(error)
+        thread = threading.Thread(target=busy_then_enroll)
+        thread.start()
+        worker = self.root / "retried enrollment"
+        try:
+            result = self.enroll(worker, "--connect", address)
+            self.assertIn("retrying", result.stderr)
+            self.assertTrue((worker / "cluster.json").exists())
+            self.assertIsNotNone(json.loads(self.call("cluster", "check", cwd=worker).stdout)["job_id"])
+        finally:
+            thread.join(timeout=15)
+        self.assertFalse(thread.is_alive())
+        self.assertEqual(errors, [])
+        self.assertEqual(len(greetings), 2)
+        self.assertEqual(greetings[0]["public_key"], greetings[1]["public_key"])
+        self.assertNotEqual(greetings[0]["exchange"], greetings[1]["exchange"])
 
 
 if __name__ == "__main__":

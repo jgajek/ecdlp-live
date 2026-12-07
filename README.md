@@ -176,30 +176,37 @@ Without that option, the program uses the CPU. A GPU error stops the CUDA attemp
 
 ## 7. Combine several GPUs or computers
 
-A **cluster** lets several GPUs search the same puzzle together. One computer acts as the **coordinator**: it collects useful points, looks for matching paths, and saves the verified proof. Other computers are **workers**: they do the calculations and send results to it. The coordinator can use an ordinary CPU build; GPU workers need the CUDA build and NVIDIA setup described above. You can also run a worker on the coordinator's machine.
+A **cluster** lets several GPUs search the same puzzle together. One computer acts as the **coordinator**: it assigns work, collects useful points, looks for matching paths, and saves verified proofs. Other computers are **workers**. The coordinator can use the ordinary CPU build; workers need the CUDA build and NVIDIA setup described above.
 
-In the development build, setup creates a saved configuration and a separate folder for each worker. On the coordinator, replace the example IP address with its address on your network:
-
-```powershell
-./ecdlp.exe cluster init --handle YOUR_HANDLE --host 192.168.1.10 --workers workstation1,workstation2
-./ecdlp.exe cluster start --config cluster/cluster.json
-```
-
-This chooses today's UTC `ecdlp-80` puzzle. Add `--curve ecdlp-36` to practice with a smaller one. Workers need network access to the coordinator's TCP port **7638**; allow that port on your trusted network if your firewall requires it.
-
-Copy `cluster/workers/workstation1/` to the first worker and `cluster/workers/workstation2/` to the second. Put the CUDA executable in each copied folder, open a terminal there, and run:
+On the coordinator, use an address that workers can reach:
 
 ```powershell
+./ecdlp.exe cluster init --handle YOUR_HANDLE --host 192.168.1.10
 ./ecdlp.exe cluster start
 ```
 
-Each folder already contains its connection settings, exact puzzle identity and private credentials. For two GPUs on one machine, use `cluster start --devices 0,1`. Keep the coordinator's `cluster/tls/` folder private; give each worker only its own folder.
+Setup chooses today's UTC `ecdlp-80` puzzle and generates a password in `cluster/join-password.txt`. Share that password privately with your workers. Allow TCP ports **7638** (authenticated work) and **7639** (password enrollment) through the coordinator's firewall on your intended network.
 
-Use `cluster check` from a worker folder, or `cluster check --config cluster/cluster.json` on the coordinator, to see progress. Stop with Ctrl+C and resume with the same start command. Workers reconnect after temporary connection failures, and saved batches can be retried without counting them twice. Keep the job, credentials and worker state when resuming. Some unfinished calculations can be lost after an abrupt stop.
+Each worker downloads and extracts the CUDA client, opens a terminal there, and runs:
 
-A solution appears at `cluster/job/proof.json` on the coordinator. Run `verify` and `submit` explicitly when ready; cluster commands never submit automatically. A saved cluster stays on its original puzzle across midnight: create a new directory with `--directory` for a new day's job.
+```powershell
+./ecdlp.exe cluster join --connect 192.168.1.10:7639
+```
 
-Cluster support currently covers the same seven curves as the CUDA backend. Local process tests cover shared solves and crash recovery; real NVIDIA and multi-machine performance still need validation. See the [cluster guide](docs/cluster.md) for a CPU-only practice run, saved settings, recovery and advanced operations.
+Enter the password at the prompt. Joining saves a private worker identity locally and immediately starts checking in for work. There are no credential folders or job IDs to copy. For two GPUs, add `--devices 0,1`. After a stop or restart, run `cluster start` from the same folder to resume. The worker does not save the join password.
+
+Workers keep checking in after a solve and pick up a new assignment automatically. On the coordinator, use these commands to choose today's puzzle or pause new computation:
+
+```powershell
+./ecdlp.exe cluster assign --curve ecdlp-64
+./ecdlp.exe cluster assign --pause
+```
+
+`cluster check` shows the current assignment and progress. Stop with Ctrl+C. Workers reconnect after temporary connection failures, and saved batches can be retried without counting them twice. The coordinator retains previous jobs so a worker can still deliver pending results after the assignment changes. Keep the coordinator's cluster directory and each worker's saved identity and state. Some unfinished calculations can be lost after an abrupt stop.
+
+The first proof appears at `cluster/job/proof.json`; later assignments save proofs under `cluster/jobs/JOB_ID/`. Run `verify` and `submit` explicitly when ready. Cluster commands never submit automatically. New assignments inherit the handle chosen at setup.
+
+Cluster support currently covers the same seven curves as the CUDA backend. Process tests exercise enrollment, shared solves, assignment changes and crash recovery using the CPU diagnostic backend; real NVIDIA and multi-machine performance still need validation. The [cluster guide](docs/cluster.md) covers passwords, offline practice, recovery, saved settings and manual deployment.
 
 ## Where to go from here
 

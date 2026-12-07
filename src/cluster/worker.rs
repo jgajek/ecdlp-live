@@ -234,7 +234,7 @@ impl Generator {
         }
     }
 }
-fn transient(error: &(dyn std::error::Error + 'static)) -> bool {
+pub(super) fn transient(error: &(dyn std::error::Error + 'static)) -> bool {
     error.downcast_ref::<std::io::Error>().is_some_and(|e| {
         matches!(
             e.kind(),
@@ -402,6 +402,9 @@ fn device(
     Ok(())
 }
 pub fn run(args: Args) -> Result<()> {
+    run_with_stop(args, network::stop_flag()?)
+}
+pub(super) fn run_with_stop(args: Args, stop: Arc<AtomicBool>) -> Result<()> {
     if !(128..=65536).contains(&args.gpu_threads)
         || !(1..=86400).contains(&args.seconds)
         || !(1..=1000).contains(&args.flush_ms)
@@ -425,7 +428,6 @@ pub fn run(args: Args) -> Result<()> {
         .map_err(|_| "job ID must be 32-byte hex")?;
     let certificate = tls::read_file(&args.tls.join("identity.der"))?;
     let config = tls::client(&args.tls)?;
-    let stop = network::stop_flag()?;
     let results = thread::scope(|scope| {
         let mut handles = Vec::new();
         for &index in &args.devices {

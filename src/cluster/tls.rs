@@ -28,7 +28,7 @@ pub fn read_file(path: &Path) -> Result<Vec<u8>> {
     }
     Ok(out)
 }
-fn private_file(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(super) fn private_file(path: &Path, bytes: &[u8]) -> Result<()> {
     let mut options = fs::OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
@@ -74,6 +74,36 @@ fn params(name: &str, ca: bool) -> Result<CertificateParams> {
         vec![KeyUsagePurpose::DigitalSignature]
     };
     Ok(p)
+}
+
+/// Issue only a client-auth Ed25519 identity; enrollment never receives its private key.
+pub(super) fn enroll(directory: &Path, public: &[u8]) -> Result<Vec<u8>> {
+    use rcgen::{PublicKeyData, SignatureAlgorithm, PKCS_ED25519};
+    struct Public<'a>(&'a [u8]);
+    impl PublicKeyData for Public<'_> {
+        fn der_bytes(&self) -> &[u8] {
+            self.0
+        }
+        fn algorithm(&self) -> &'static SignatureAlgorithm {
+            &PKCS_ED25519
+        }
+    }
+    let bytes: [u8; 32] = public
+        .try_into()
+        .map_err(|_| "invalid enrollment public key")?;
+    let point = curve25519_dalek::edwards::CompressedEdwardsY(bytes)
+        .decompress()
+        .ok_or("invalid enrollment public key")?;
+    if !point.is_torsion_free() || point.is_small_order() {
+        return Err("invalid enrollment public key".into());
+    }
+    let key = KeyPair::try_from(read_file(&directory.join("ca.key"))?)?;
+    let ca = params("ecdlp private cluster CA", true)?;
+    let issuer = Issuer::from_params(&ca, key);
+    let mut leaf = params("enrolled worker", false)?;
+    leaf.subject_alt_names.clear();
+    leaf.extended_key_usages = vec![ExtendedKeyUsagePurpose::ClientAuth];
+    Ok(leaf.signed_by(&Public(public), &issuer)?.der().to_vec())
 }
 pub(super) fn validate_names(server_name: &str, workers: &[String]) -> Result<()> {
     let _: ServerName<'static> = server_name.to_owned().try_into()?;
@@ -178,11 +208,26 @@ pub fn server(directory: &Path) -> Result<Arc<ServerConfig>> {
     Ok(Arc::new(config))
 }
 pub fn client(directory: &Path) -> Result<Arc<ClientConfig>> {
-    let (cert, key) = identity(directory)?;
+    client_material(
+        read_file(&directory.join("ca.der"))?,
+        read_file(&directory.join("identity.der"))?,
+        read_file(&directory.join("identity.key"))?,
+    )
+}
+pub(super) fn client_material(
+    ca: Vec<u8>,
+    certificate: Vec<u8>,
+    key: Vec<u8>,
+) -> Result<Arc<ClientConfig>> {
+    let mut roots = RootCertStore::empty();
+    roots.add(CertificateDer::from(ca))?;
     let mut config = ClientConfig::builder_with_provider(provider())
         .with_protocol_versions(&[&rustls::version::TLS13])?
-        .with_root_certificates(roots(directory)?)
-        .with_client_auth_cert(cert, key)?;
+        .with_root_certificates(roots)
+        .with_client_auth_cert(
+            vec![CertificateDer::from(certificate)],
+            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(key)),
+        )?;
     config.alpn_protocols = vec![ALPN.to_vec()];
     Ok(Arc::new(config))
 }

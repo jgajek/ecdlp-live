@@ -2,44 +2,74 @@
 
 A cluster lets several GPUs work on the same puzzle. **Workers** do the calculations. A **coordinator** remembers selected points from every worker, checks when paths meet, and saves the final verified proof. Workers make outbound connections, so they need to reach only the coordinator.
 
-The development build includes native TLS authentication, multiple device streams per worker process, durable batch replay and persistent per-job GPU contexts. The network workflow is tested with the production GPU arithmetic running on CPUs; real NVIDIA execution, multi-machine measurements and large-cluster capacity remain to be verified. It currently supports seven curves, not all eighteen. Daily rollover/prewarming across different jobs, journal compaction and native sieve algorithms are still development work.
+The development build includes native TLS authentication, multiple device streams per worker process, durable batch replay and persistent per-job GPU contexts. The network workflow is tested with the production GPU arithmetic running on CPUs; real NVIDIA execution, multi-machine measurements and large-cluster capacity remain to be verified. It currently supports seven curves, not all eighteen. Automatic daily assignment scheduling, GPU prewarming across different jobs, journal compaction and native sieve algorithms are still development work.
 
-## Quick setup: one saved profile per machine
+## Quick setup: download, join, and keep checking in
 
-Use the same development version on every machine. The coordinator needs the ordinary CPU executable; GPU workers need the CUDA executable, compatible NVIDIA drivers and CUDA Toolkit 12.x. Run `cuda-check --device 0` on each GPU machine first. No Python, OpenSSL command line, certificate service or additional runtime is required for normal cluster operations.
+Use the same development version on every machine. The coordinator needs the ordinary CPU executable. Workers need the CUDA executable, compatible NVIDIA drivers and CUDA Toolkit 12.x; run `cuda-check --device 0` on each GPU machine first. Normal cluster operations require no Python, OpenSSL command line or external certificate service.
 
-On the coordinator, use the IP address or DNS name that workers can reach. Do not include a protocol, port or brackets in `--host`; IPv6 addresses are supplied bare. The generated server certificate pins this host. Setup does not open a firewall, provision machines or start background services.
+On the coordinator, use an IP address or DNS name that workers can reach. Do not include a protocol, port or brackets in `--host`; supply IPv6 addresses bare.
 
 ```powershell
-./ecdlp.exe cluster init --handle YOUR_HANDLE --host 192.168.1.10 --workers workstation1,workstation2
-./ecdlp.exe cluster start --config cluster/cluster.json
+./ecdlp.exe cluster init --handle YOUR_HANDLE --host 192.168.1.10
+./ecdlp.exe cluster start
 ```
 
-`init` selects today's UTC `ecdlp-80` job by default, verifies the signed beacon, chooses the curve's recommended distinguished-point spacing, and creates everything needed:
+Setup verifies the signed daily beacon and creates today's UTC `ecdlp-80` job. It generates a strong random password in `cluster/join-password.txt`. Read that file and share the password privately with your workers. To choose your own password, supply `--password-file PATH` during setup. Passwords must be 8–128 UTF-8 bytes, without embedded newlines or NUL. Do not use a password from another service.
+
+Workers download and extract the CUDA client, open a terminal in that folder and run:
+
+```powershell
+./ecdlp.exe cluster join --connect 192.168.1.10:7639
+```
+
+Enter the password at the hidden prompt. The worker authenticates the coordinator, creates a local private key, receives a client certificate and saves `worker/cluster.json`. It immediately starts checking in for assignments. The password is never sent directly over the network or saved on the worker. For automation, use `--password-file PATH`; keep that input file private and remove it yourself when no longer needed. `--no-start` enrolls without starting computation.
+
+Use `--devices 0,1` to select multiple GPUs when joining. Use `cluster start --devices 0,1` for a temporary override later. `--seconds 3600` bounds the worker agent's runtime; without it, an enrolled agent keeps checking in until stopped with Ctrl+C. It waits after a solve or while assignments are paused, then takes the next available assignment. Check-ins normally occur every two seconds. A GPU context persists while the same job is running; switching jobs creates a new context.
+
+Workers initiate outbound connections to TCP **7639** for enrollment and **7638** for authenticated work and check-ins. Allow both through the coordinator's firewall on the intended network. Setup does not change firewall rules, provision machines or install background services. `--port 9000` changes the work port and defaults enrollment to 9001; `--join-port N` chooses enrollment separately. Setup listens on all IPv4 interfaces unless you use `--listen-ip 127.0.0.1` for local practice or `--listen-ip ::` for IPv6.
+
+After a stop, run `cluster start` from the original terminal folder or the generated worker folder. Both `start` and `check` discover `cluster.json`, `cluster/cluster.json` or `worker/cluster.json`. If several exist, they require `--config PATH` rather than guessing. All relative paths inside a profile resolve from that profile's own directory. Keep each worker's identity and `worker-state/` together; do not clone an active worker's state onto another machine.
+
+## Assign new work without rejoining
+
+On the coordinator, choose today's puzzle with one command:
+
+```powershell
+./ecdlp.exe cluster assign --curve ecdlp-64
+```
+
+This verifies the beacon, prepares a new job using the original setup handle and resource limits, and publishes its identity atomically. Enrolled workers detect the assignment, stop the previous search, replay saved pending work and start the new job. They retain independent state for each job. Nothing is submitted automatically.
+
+To pause computation, run `cluster assign --pause`. To resume an existing job, run `cluster assign --job PATH_TO_JOB_DIRECTORY`. Preparing a fresh assignment of the same puzzle starts a separate job; use `--job` to preserve and continue the original search. A historical assignment accepts `--date`, `--beacon` and optional `--dp-bits` alongside `--curve`. Merely crossing UTC midnight does not change the active assignment: this command does not install a daily schedule.
+
+Run `cluster check` for current assignment progress. While the coordinator is stopped, use `cluster check --offline` to inspect the active job's journal; it holds exclusive locks and refuses concurrent coordinator access. A paused catalog reports that it is paused. Use lower-level `cluster status --directory PATH` to inspect a particular retained job while stopped.
 
 | Location | Contents |
 | --- | --- |
-| `cluster/cluster.json` | Coordinator launch settings and authenticated status settings. |
-| `cluster/job/` | Exact puzzle manifest, durable point journal, and eventual `proof.json`. |
+| `cluster/cluster.json` | Coordinator launch and status settings. |
+| `cluster/catalog.json` | Active assignment and retained job directories. |
+| `cluster/join-password.txt` | Password for new worker enrollment; keep private. |
+| `cluster/job/` | Initial puzzle manifest, journal and eventual `proof.json`. |
+| `cluster/jobs/JOB_ID/` | Subsequent prepared jobs and their journals/proofs. |
 | `cluster/tls/` | Private authority and server identity; keep on the coordinator. |
-| `cluster/workers/NAME/` | Only that worker's credentials and its ready-to-run `cluster.json`. |
+| `worker/` on each joined machine | Only its own identity, profile and saved work; no join password. |
 
-Copy each worker's own folder to its machine, place the CUDA executable alongside its `cluster.json`, and open a terminal there:
+The coordinator retains up to **32 jobs**, including the initial job. It keeps old jobs available for exact pending-batch replay after reassignment and restart. Each retained job has its own configured point/journal limits and can consume RAM and disk; this is not a total cluster memory budget. Create a new cluster directory once the catalog is full and preserve the old directory for recovery. Do not remove catalog entries while serving.
 
-```powershell
-./ecdlp.exe cluster start
-./ecdlp.exe cluster check
-```
+## Enrollment and recovery details
 
-Run `check` in another terminal while the search runs. The coordinator can use `cluster check --config cluster/cluster.json`. Workers initiate outbound connections to TCP port 7638; allow the chosen port through the coordinator's firewall on the intended network. Setup explicitly configures the coordinator to listen on all IPv4 interfaces. Use `--listen-ip 127.0.0.1 --host localhost` for a local practice run; use `--listen-ip ::` when listening on IPv6. For another port, add `--port 9000` at setup: both roles receive that setting automatically.
+Enrollment uses the pinned native [SPAKE2 implementation](https://docs.rs/spake2/0.4.0/spake2/) with role-separated HMAC-SHA256 key confirmation and authenticated credential delivery. The enrollment endpoint carries PAKE messages and public certificate material, not worker private keys. Subsequent check-ins and uploads require private-CA TLS 1.3 client certificates. PAKE runs are ephemeral, validate canonical nonzero prime-order exchange points and bind to the worker's public key; changing enrollment messages or credentials invalidates confirmation. Enrollment is limited to one accepted attempt per second globally, and shares the coordinator's connection bound. Busy or temporarily unreachable coordinators are retried automatically for up to one minute, using a fresh PAKE exchange each time. A wrong password fails immediately. No local folder is published on authentication failure. A disk failure after authentication can leave partial files: preserve them and choose a fresh `--directory` for another attempt.
 
-Use `cluster start --devices 0,1` for multiple GPUs in one worker process, `--seconds 3600` for a one-hour run, or `--replay-only` to retry saved pending work without starting a GPU. A coordinator's `--seconds` limits its own runtime. These overrides apply to that invocation; they do not rewrite the profile. To save device selection or tuning, edit the worker's JSON settings while it is stopped. Profiles include all worker limits and coordinator connection limits. Unknown fields, unsupported profile versions, invalid resource limits and inconsistent coordinator job identities are rejected. Treat profiles and credential files as trusted local configuration.
+Changing `cluster/join-password.txt` changes the password for future joins without replacing existing worker identities. It does **not** revoke enrolled workers. Keep enrollment access and the CA private; restrict the enrollment port after distributing identities if appropriate. Existing named certificate folders and older single-job profiles remain supported.
 
-Every relative path is resolved from the configuration file's own directory, independent of the terminal's current folder. `--config PATH` can select a profile from anywhere. Copying a fresh worker folder therefore preserves its TLS and job settings without copying job IDs into commands. Give every independently running machine a separate named worker folder; do not clone an active worker's saved state onto another machine. The coordinator keeps its original worker folders for its status credential, even after sending copies to workers.
+Repeat `start` to recover from a stop or crash; do not rerun `init`. Workers reconnect after temporary transport errors and keep their exact pending batch until its durable acknowledgement. Before accepting a new assignment, an agent retries saved pending batches from its previous jobs. `cluster start --replay-only` performs that recovery without initializing GPUs, including saved streams from devices that are no longer selected or installed. Authentication, assignment and acknowledgement mismatches fail closed. A storage-budget rejection preserves the batch: stop the coordinator, raise the affected manifest's documented limits, restart, and replay. Active walks and queued endpoints not yet saved can be lost in an abrupt crash.
 
-Repeat the same `start` command after a stop or crash. Do not run `init` again to resume: it refuses an existing output directory and never replaces keys or progress. Beacon acquisition and puzzle validation complete before creating output, so a network or beacon error can be retried with the same command. Setup writes the coordinator profile last; an interrupted setup may leave partial files, which must not be used as a completed bundle. Inspect/preserve those files and choose a fresh directory for another setup attempt. A failed setup never starts a coordinator.
+Setup writes the coordinator profile last and refuses an existing output directory. Beacon and puzzle errors occur before creating output. `assign --curve` prepares a job before publishing it; if publishing fails, its prepared directory is retained and can be assigned explicitly with `--job`. Keep catalog paths, TLS identity and journals together across restarts. Generated job paths are relative to the catalog so the coordinator folder can be relocated while stopped; explicitly assigned external directories retain their own locations.
 
-Jobs remain pinned to their original UTC day. For a new day or a different puzzle, choose a new directory, for example `--directory cluster-next --curve ecdlp-64`, then distribute its new worker folders. This explicit setup does not schedule daily cluster rollover. Profiles use the existing TLS, journal, locks and pending-batch recovery engines; they do not weaken their checks.
+### Optional manual worker folders
+
+For deployments that distribute credentials themselves, `cluster init --workers workstation1,workstation2` also generates `cluster/workers/NAME/` folders with pinned single-job profiles and `START-HERE.txt`. Copy each worker only its own folder, place the CUDA executable there, then run `cluster start`. These profiles stay on the original job and do not poll for new assignments. Use password enrollment for automatic work discovery. The coordinator keeps its original worker folders for its status credential.
 
 ## Practice locally without GPUs or live submissions
 
@@ -50,14 +80,28 @@ From an extracted release or the repository, create a small historical job using
 ./ecdlp.exe cluster start --config cluster-practice/cluster.json
 ```
 
-In two other terminals, start these workers. `cpu-check` runs the production GPU arithmetic on the CPU for diagnostic purposes; it is not a competitive CPU solver.
+In two other terminals, enroll these workers. `cpu-check` runs the production GPU arithmetic on the CPU for diagnostic purposes; it is not a competitive CPU solver. These password-file examples keep the entire practice run on your own computer.
 
 ```powershell
-./ecdlp.exe cluster start --config cluster-practice/workers/practice1/cluster.json --backend cpu-check --seconds 30
-./ecdlp.exe cluster start --config cluster-practice/workers/practice2/cluster.json --backend cpu-check --seconds 30
+./ecdlp.exe cluster join --connect localhost:7639 --password-file cluster-practice/join-password.txt --directory practice-worker1 --backend cpu-check --seconds 30
+./ecdlp.exe cluster join --connect localhost:7639 --password-file cluster-practice/join-password.txt --directory practice-worker2 --backend cpu-check --seconds 30
 ```
 
-Check with `cluster check --config cluster-practice/cluster.json`. When solved, verify `cluster-practice/job/proof.json`. Nothing in this workflow submits a proof. To inspect the journal while the coordinator is stopped, use `cluster status --directory cluster-practice/job`.
+Check with `cluster check --config cluster-practice/cluster.json`. When solved, verify `cluster-practice/job/proof.json`. Nothing in this workflow submits a proof. To inspect the journal while the coordinator is stopped, use `cluster check --offline --config cluster-practice/cluster.json`.
+
+## Everyday operations and recovery
+
+| Task | Command |
+| --- | --- |
+| Start or resume from a generated folder or its default parent | `ecdlp cluster start` |
+| Read live progress in another terminal | `ecdlp cluster check` |
+| Inspect a stopped coordinator and recover an incomplete journal tail | `ecdlp cluster check --offline` |
+| Retry only a worker's saved pending batch | `ecdlp cluster start --replay-only` |
+| Use another saved job | Add `--config PATH/cluster.json` |
+
+On Windows PowerShell, use `./ecdlp.exe` for the executable. `--offline` requires a coordinator profile and the exclusive job lock: it refuses to inspect a running coordinator. It replays the journal, checks checksums and may truncate an incomplete final append; a complete damaged frame is rejected. It does not contact workers or submit anything. Normal `check` always contacts the authenticated coordinator and never silently substitutes old local status after a connection failure.
+
+If workers cannot connect, first confirm that the coordinator is running, its saved host is reachable, and the configured TCP port is allowed through its firewall. Keep using the same profiles and credentials after a network outage. If a worker has a saved pending batch, replay it with the command above; the coordinator acknowledges duplicates without counting them twice. For a storage-limit rejection, stop the coordinator, raise the documented manifest limits, then restart and replay. Do not delete state or rerun setup to address a temporary failure.
 
 ## Advanced: separate job and TLS setup
 

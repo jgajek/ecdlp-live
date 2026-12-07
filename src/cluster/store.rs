@@ -90,8 +90,8 @@ struct Worker {
     sequence: u64,
     digest: [u8; 32],
 }
-pub(super) struct Store<'a> {
-    context: &'a Context,
+pub(super) struct Store {
+    context: Context,
     file: File,
     _lock: runtime::JobLock,
     points: HashMap<(U, U), Walk>,
@@ -102,8 +102,8 @@ pub(super) struct Store<'a> {
     poisoned: bool,
     validator: Validator,
 }
-impl<'a> Store<'a> {
-    pub fn open(path: &Path, context: &'a Context) -> Result<Self> {
+impl Store {
+    pub fn open(path: &Path, context: &Context) -> Result<Self> {
         let lock = runtime::JobLock::acquire(&runtime::sidecar(path, ".lock"))?;
         let mut file = File::options()
             .read(true)
@@ -135,7 +135,7 @@ impl<'a> Store<'a> {
             return Err("journal belongs to a different cluster job".into());
         }
         let mut store = Self {
-            context,
+            context: context.clone(),
             file,
             _lock: lock,
             points: HashMap::new(),
