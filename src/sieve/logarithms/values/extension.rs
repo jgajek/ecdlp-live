@@ -1,0 +1,322 @@
+//! Certified relation-graph descent from an already verified logarithm basis.
+//! Only single-unknown implications are accepted; unresolved cycles prove nothing.
+use super::*;
+use std::collections::VecDeque;
+
+const SCHEMA: &str = "ecdlp-participant/sieve-log-extension/v1";
+const MAX_SOURCES: usize = 64;
+const MAX_ROWS: usize = 100000;
+const MAX_TERMS: usize = 1000000;
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Step {
+    source: usize,
+    equation: usize,
+    column: Column,
+    logarithm: String,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Proof {
+    schema: String,
+    base_record_sha256: String,
+    polynomial_sha256: String,
+    sources: Vec<Snapshot>,
+    steps: Vec<Step>,
+}
+struct Equation {
+    source: usize,
+    index: usize,
+    terms: Vec<(Column, BigUint)>,
+    rhs: BigUint,
+}
+struct Outcome {
+    steps: Vec<Step>,
+    logs: BTreeMap<Column, BigUint>,
+    unresolved: usize,
+    duplicates: usize,
+}
+fn peel(
+    equations: &[Equation],
+    mut logs: BTreeMap<Column, BigUint>,
+    modulus: &BigUint,
+    control: &linear::Control,
+) -> Result<Outcome> {
+    let mut adjacent: BTreeMap<Column, Vec<(usize, BigUint)>> = BTreeMap::new();
+    let mut counts = Vec::with_capacity(equations.len());
+    let mut right = Vec::with_capacity(equations.len());
+    let mut queue = VecDeque::new();
+    for (index, equation) in equations.iter().enumerate() {
+        control.check()?;
+        let mut rhs = equation.rhs.clone();
+        let mut count = 0usize;
+        for (column, coefficient) in &equation.terms {
+            if let Some(value) = logs.get(column) {
+                rhs = (rhs + modulus - coefficient * value % modulus) % modulus;
+            } else {
+                count += 1;
+                adjacent
+                    .entry(column.clone())
+                    .or_default()
+                    .push((index, coefficient.clone()));
+            }
+        }
+        if count == 0 && !rhs.is_zero() {
+            return Err("descent relation contradicts certified logarithms".into());
+        }
+        if count == 1 {
+            queue.push_back(index);
+        }
+        counts.push(count);
+        right.push(rhs);
+    }
+    let mut steps = Vec::new();
+    while let Some(index) = queue.pop_front() {
+        control.check()?;
+        if counts[index] != 1 {
+            continue;
+        }
+        let equation = &equations[index];
+        let (column, coefficient) = equation
+            .terms
+            .iter()
+            .find(|(c, _)| !logs.contains_key(c))
+            .ok_or("inconsistent descent dependency count")?;
+        if !matches!(column, Column::Ideal { .. }) {
+            return Err("descent cannot invent a unit normalization".into());
+        }
+        let value = &right[index]
+            * coefficient
+                .modinv(modulus)
+                .ok_or("noninvertible descent coefficient")?
+            % modulus;
+        logs.insert(column.clone(), value.clone());
+        steps.push(Step {
+            source: equation.source,
+            equation: equation.index,
+            column: column.clone(),
+            logarithm: value.to_str_radix(16),
+        });
+        for (i, (row, coefficient)) in adjacent
+            .get(column)
+            .ok_or("missing descent adjacency")?
+            .iter()
+            .enumerate()
+        {
+            if i % 64 == 0 {
+                control.check()?;
+            }
+            right[*row] = (&right[*row] + modulus - coefficient * &value % modulus) % modulus;
+            counts[*row] = counts[*row]
+                .checked_sub(1)
+                .ok_or("descent dependency underflow")?;
+            if counts[*row] == 0 && !right[*row].is_zero() {
+                return Err("descent relation contradicts reconstructed logarithms".into());
+            }
+            if counts[*row] == 1 {
+                queue.push_back(*row);
+            }
+        }
+    }
+    let unresolved = adjacent.keys().filter(|c| !logs.contains_key(*c)).count();
+    Ok(Outcome {
+        steps,
+        logs,
+        unresolved,
+        duplicates: 0,
+    })
+}
+fn derive(base: &Verified, sources: &[Snapshot], control: &linear::Control) -> Result<Outcome> {
+    if sources.is_empty() || sources.len() > MAX_SOURCES {
+        return Err("descent requires 1–64 relation sources".into());
+    }
+    let modulus = Supersingular::new(
+        CurveId::from_str(base.context.unit_maps.polynomial().curve())
+            .ok_or("unknown descent curve")?,
+    )?
+    .n;
+    let polynomial = base.context.unit_maps.polynomial().digest()?;
+    let known: BTreeMap<_, _> = base
+        .context
+        .columns
+        .iter()
+        .cloned()
+        .zip(
+            base.record
+                .values
+                .iter()
+                .map(|v| crate::sieve::number(v, &modulus)),
+        )
+        .map(|(c, v)| v.map(|v| (c, v)))
+        .collect::<Result<_>>()?;
+    let mut equations: Vec<Equation> = Vec::new();
+    let mut seen: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    let (mut rows, mut terms, mut bytes, mut duplicates) = (0, 0, 0, 0);
+    for (source_index, source) in sources.iter().enumerate() {
+        control.check()?;
+        bytes += serde_json::to_vec(source)?.len();
+        rows += source.rows.len();
+        terms += source
+            .rows
+            .iter()
+            .map(|r| r.powers.iter().map(Vec::len).sum::<usize>() + 2)
+            .sum::<usize>();
+        if bytes as u64 > crate::sieve::MAX_BYTES || rows > MAX_ROWS || terms > MAX_TERMS {
+            return Err("descent source byte, row or term budget exceeded".into());
+        }
+        source.verify()?;
+        if source.manifest.polynomial().digest()? != polynomial {
+            return Err("descent and base logarithms use different polynomials".into());
+        }
+        let (system, context) = construct(source, base.context.unit_maps.clone())?;
+        for (index, (row, rhs)) in system
+            .rows
+            .iter()
+            .zip(system.rhs.as_ref().ok_or("missing descent RHS")?)
+            .enumerate()
+        {
+            control.check()?;
+            let terms: Vec<_> = row
+                .iter()
+                .map(|(c, v)| Ok((context.columns[*c].clone(), v.residue(&modulus)?)))
+                .collect::<Result<_>>()?;
+            let rhs = crate::sieve::number(rhs, &modulus)?;
+            let key = digest(&(
+                terms
+                    .iter()
+                    .map(|(c, v)| (c, v.to_str_radix(16)))
+                    .collect::<Vec<_>>(),
+                rhs.to_str_radix(16),
+            ))?;
+            // Hashes index candidates only. Exact comparison preserves semantics
+            // even if two distinct equations were to have the same hash.
+            if seen.get(&key).is_some_and(|indices| {
+                indices
+                    .iter()
+                    .any(|&i| equations[i].terms == terms && equations[i].rhs == rhs)
+            }) {
+                duplicates += 1;
+                continue;
+            }
+            seen.entry(key).or_default().push(equations.len());
+            equations.push(Equation {
+                source: source_index,
+                index,
+                terms,
+                rhs,
+            });
+        }
+    }
+    let mut outcome = peel(&equations, known, &modulus, control)?;
+    outcome.duplicates = duplicates;
+    Ok(outcome)
+}
+fn replay(base: &Verified, proof: &Proof, control: &linear::Control) -> Result<Outcome> {
+    if proof.schema != SCHEMA
+        || proof.base_record_sha256 != digest(&base.record)?
+        || proof.polynomial_sha256 != base.context.unit_maps.polynomial().digest()?
+        || proof.steps.is_empty()
+        || proof.steps.len() > MAX_ROWS
+    {
+        return Err("invalid descent extension schema, base binding or step count".into());
+    }
+    let result = derive(base, &proof.sources, control)?;
+    if proof.steps != result.steps {
+        return Err("descent dependency, ideal or logarithm replay mismatch".into());
+    }
+    control.check()?;
+    Ok(result)
+}
+fn status(result: &Outcome) -> serde_json::Value {
+    serde_json::json!({"verified":true,"new_ideal_logs":result.steps.len(),"unresolved_ideals":result.unresolved,"duplicate_equations":result.duplicates,"complete_nfs":false})
+}
+#[derive(clap::Args)]
+pub struct Args {
+    #[arg(long)]
+    logs: std::path::PathBuf,
+    /// One or more stopped relation journals, including special-q jobs
+    #[arg(long, required=true, num_args=1..)]
+    relations: Vec<std::path::PathBuf>,
+    #[arg(long)]
+    out: std::path::PathBuf,
+    #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
+    seconds: u64,
+}
+pub(in crate::sieve) fn run(args: Args) -> Result<()> {
+    if args.out.try_exists()? {
+        return Err("descent extension already exists; refusing overwrite".into());
+    }
+    if args.relations.is_empty() || args.relations.len() > MAX_SOURCES {
+        return Err("descent requires 1–64 relation journals".into());
+    }
+    let mut control = control(args.seconds)?;
+    let base = load(&args.logs, &mut control)?;
+    let mut sources = Vec::new();
+    let mut bytes = 0;
+    for directory in args.relations {
+        control.check()?;
+        let source = relations::snapshot(&directory)?;
+        bytes += serde_json::to_vec(&source)?.len();
+        if bytes as u64 > crate::sieve::MAX_BYTES {
+            return Err("descent source payload exceeds 64 MiB".into());
+        }
+        sources.push(source);
+    }
+    let result = derive(&base, &sources, &control)?;
+    if result.steps.is_empty() {
+        return Err(
+            "no single-unknown descent implications; unresolved cycles supply no logarithms".into(),
+        );
+    }
+    let proof = Proof {
+        schema: SCHEMA.into(),
+        base_record_sha256: digest(&base.record)?,
+        polynomial_sha256: base.context.unit_maps.polynomial().digest()?,
+        sources,
+        steps: result.steps.clone(),
+    };
+    control.check()?;
+    if serde_json::to_vec_pretty(&proof)?.len() as u64 + 1 > crate::sieve::MAX_BYTES {
+        return Err("descent extension exceeds 64 MiB".into());
+    }
+    crate::save_new(&args.out, &proof)?;
+    println!("{}", status(&result));
+    Ok(())
+}
+pub(in crate::sieve) fn verify_file(logs: &Path, certificate: &Path, seconds: u64) -> Result<()> {
+    let mut control = control(seconds)?;
+    let base = load(logs, &mut control)?;
+    let proof: Proof = crate::sieve::read(certificate)?;
+    let result = replay(&base, &proof, &control)?;
+    println!("{}", status(&result));
+    Ok(())
+}
+pub(super) fn additions(
+    base: &Verified,
+    certificate: &Path,
+    control: &linear::Control,
+) -> Result<BTreeMap<Column, BigUint>> {
+    let proof: Proof = crate::sieve::read(certificate)?;
+    let mut result = replay(base, &proof, control)?;
+    let additions = proof
+        .steps
+        .iter()
+        .map(|s| {
+            Ok((
+                s.column.clone(),
+                result
+                    .logs
+                    .remove(&s.column)
+                    .ok_or("missing reconstructed logarithm")?,
+            ))
+        })
+        .collect::<Result<_>>()?;
+    eprintln!(
+        "Field-log extension: {}",
+        serde_json::json!({"sha256":digest(&proof)?,"new_ideal_logs":proof.steps.len()})
+    );
+    Ok(additions)
+}
+
+#[cfg(test)]
+mod tests;

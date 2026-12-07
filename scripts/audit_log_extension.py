@@ -1,0 +1,157 @@
+"""Independently replay single-unknown ideal-log descent implications.
+
+By default this repeats the base's full rank audit. --trusted-base-record pins
+an already independently audited canonical base record instead; that mode checks
+all base equations/residuals/bindings but does not repeat the rank recurrence.
+"""
+import argparse
+import json
+from pathlib import Path
+
+from audit_field_logs import audit as audit_base, check_values
+from audit_log_system import audit as audit_equations, digest, orbit, prepare_witness, witness_polynomial
+from audit_polynomial import FIELDS, require, hex_value
+from audit_rank import read
+from audit_relations import prepare, audit_row, ordered
+from audit_schirokauer import full_map
+
+RECORD_FIELDS=('schema','method','curve','source_sha256','system_sha256','context_sha256',
+               'solution_sha256','rank_sha256','field_generator','values','quartic_unit_log',
+               'quadratic_unit_log','quadratic_unit_image','factor_base_logs_certified','complete_nfs')
+UNIT=(2,0,0)
+
+
+def key(column):
+    require(isinstance(column,dict),'expected an ideal column')
+    if column.get('kind')=='quadratic-unit':
+        ordered(column,('kind',))
+        return UNIT
+    ordered(column,('kind','side','prime','root'))
+    require(column['kind']=='ideal' and type(column['side']) is int and column['side'] in (0,1) and
+            type(column['prime']) is int and type(column['root']) is int,'invalid ideal metadata')
+    return column['side'],column['prime'],column['root']
+
+
+def rebuild(source, unit_data):
+    ordered(source,('manifest','rows'))
+    plan=prepare(source['manifest'])
+    require(not plan[9],'descent requires two-sided rows')
+    ell,fields,degrees,polynomial,vectors=unit_data
+    require(digest(ordered(source['manifest']['factor_base']['polynomial'],FIELDS)) ==
+            digest(ordered(polynomial,FIELDS)),'different descent polynomial')
+    require(isinstance(source['rows'],list) and 0<len(source['rows'])<=100000,'invalid source rows')
+    inv_f=pow((vectors[0][1]-vectors[0][3])%ell,-1,ell)
+    inv_g=pow(vectors[1][1],-1,ell)
+    alpha=full_map([0,1],fields[1],ell,ell**degrees[1]-1)[1]*inv_g%ell
+    half=alpha*pow(2,-1,ell)%ell
+    eighth=pow(8,-1,ell)
+    equations=[]
+    seen=set()
+    previous=-1
+    for row in source['rows']:
+        index=audit_row(row,plan)
+        require(index>previous,'unordered descent source')
+        previous=index
+        terms={}
+        for side,powers in enumerate(row['powers']):
+            for power in powers:
+                column,sign=orbit(side,power['prime'],power['root'])
+                terms[column]=(terms.get(column,0)+(1 if side==0 else -1)*sign*power['exponent'])%ell
+        f,g=[[int(x,16) for x in v] for v in row['full_maps']]
+        terms[UNIT]=(half-g[1]*inv_g)%ell
+        terms={c:v for c,v in terms.items() if v}
+        rhs=-(f[1]-f[3])*inv_f*eighth%ell
+        if not terms:
+            require(rhs==0,'contradictory zero equation')
+            continue
+        scale=pow(terms[min(terms)],-1,ell)
+        terms={c:v*scale%ell for c,v in sorted(terms.items())}
+        rhs=rhs*scale%ell
+        signature=(tuple(terms.items()),rhs)
+        if signature not in seen:
+            seen.add(signature)
+            equations.append((terms,rhs))
+    require(equations,'no nontrivial source equations')
+    return equations
+
+
+def audit(base, certificate, trusted_record=None):
+    base=Path(base)
+    record=ordered(read(base/'field-logs.json'),RECORD_FIELDS)
+    record_hash=digest(record)
+    if trusted_record is None:
+        audit_base(base)
+    else:
+        require(isinstance(trusted_record,str) and len(trusted_record)==64 and
+                trusted_record==record_hash,'trusted base record hash mismatch')
+        audit_equations(base)
+        check_values(read(base/'system.json'),read(base/'log-context.json'),read(base/'solution.json'),
+                     read(base/'rank.json'),record)
+    meta=read(base/'log-context.json')
+    unit=meta['unit_maps']
+    unit_data=prepare_witness(unit)
+    ell=unit_data[0]
+    logs={key(c):hex_value(v,ell) for c,v in zip(meta['columns'],record['values'])}
+    depths={c:0 for c in logs}
+    require(len(logs)==len(record['values']),'duplicate base columns')
+    proof=read(certificate)
+    ordered(proof,('schema','base_record_sha256','polynomial_sha256','sources','steps'))
+    require(proof['schema']=='ecdlp-participant/sieve-log-extension/v1' and
+            proof['base_record_sha256']==record_hash and
+            proof['polynomial_sha256']==digest(ordered(witness_polynomial(unit),FIELDS)),
+            'descent schema or base binding mismatch')
+    sources=proof['sources']
+    require(isinstance(sources,list) and 1<=len(sources)<=64,'invalid source count')
+    require(sum(len(s['rows']) for s in sources)<=100000 and
+            sum(len(side) for s in sources for row in s['rows'] for side in row['powers'])+
+            2*sum(len(s['rows']) for s in sources)<=1000000,'descent source budget exceeded')
+    equations={}
+    signatures=set()
+    duplicates=0
+    for source_index,source in enumerate(sources):
+        for row_index,(terms,rhs) in enumerate(rebuild(source,unit_data)):
+            signature=(tuple(terms.items()),rhs)
+            if signature in signatures:
+                duplicates+=1
+            else:
+                signatures.add(signature)
+                equations[source_index,row_index]=(terms,rhs)
+    require(isinstance(proof['steps'],list) and 0<len(proof['steps'])<=100000,'invalid step count')
+    for step in proof['steps']:
+        ordered(step,('source','equation','column','logarithm'))
+        require(type(step['source']) is int and type(step['equation']) is int,'invalid dependency encoding')
+        reference=step['source'],step['equation']
+        require(reference in equations,'unknown or duplicate descent equation')
+        terms,rhs=equations[reference]
+        column=key(step['column'])
+        unknown=[c for c in terms if c not in logs]
+        require(unknown==[column] and column!=UNIT,'step is not a single-unknown implication')
+        remaining=(rhs-sum(v*logs[c] for c,v in terms.items() if c!=column))%ell
+        value=remaining*pow(terms[column],-1,ell)%ell
+        require(hex_value(step['logarithm'],ell)==value,'wrong descended logarithm')
+        depths[column]=1+max((depths[c] for c in terms if c!=column),default=0)
+        logs[column]=value
+    unresolved=set()
+    for terms,rhs in equations.values():
+        unknown={c for c in terms if c not in logs}
+        require(len(unknown)!=1,'incomplete descent closure')
+        if not unknown:
+            require(sum(v*logs[c] for c,v in terms.items())%ell==rhs,'contradictory descended residual')
+        unresolved.update(unknown)
+    return dict(valid=True,curve=record['curve'],new_ideal_logs=len(proof['steps']),
+                unresolved_ideals=len(unresolved),duplicate_equations=duplicates,
+                maximum_dependency_depth=max(depths.values()),
+                base_record_sha256=record_hash,base_rank_replayed=trusted_record is None,
+                trusted_base_record_pinned=trusted_record is not None,complete_nfs=False)
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--logs',type=Path,required=True)
+    parser.add_argument('--certificate',type=Path,required=True)
+    parser.add_argument('--trusted-base-record',help='SHA-256 of a previously independently audited canonical field-log record')
+    args=parser.parse_args()
+    try:
+        print(json.dumps(audit(args.logs,args.certificate,args.trusted_base_record),indent=2))
+    except (ValueError,TypeError,OSError,IndexError,KeyError) as error:
+        parser.exit(1,f'Invalid log extension: {error}\n')

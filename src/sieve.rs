@@ -29,17 +29,33 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 pub(crate) fn solve_curve(
     directory: &Path,
+    extension: Option<&Path>,
     id: CurveId,
     target: &crate::general::Point,
     trials: u64,
     seed: u64,
     seconds: u64,
 ) -> Result<BigUint> {
-    logarithms::values::descent::curve::solve(directory, id, target, trials, seed, seconds)
+    logarithms::values::descent::curve::solve(
+        directory, extension, id, target, trials, seed, seconds,
+    )
 }
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Certify the logarithm of an already chosen linear algebraic lift
+    FieldLift(logarithms::values::descent::LiftArgs),
+    /// Extend certified ideal logarithms by replayable relation-graph descent
+    ExtendFieldLogs(logarithms::values::extension::Args),
+    /// Replay descent implications against a fully certified base precomputation
+    VerifyLogExtension {
+        #[arg(long)]
+        logs: PathBuf,
+        #[arg(long)]
+        certificate: PathBuf,
+        #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
+        seconds: u64,
+    },
     /// Certify a quadratic unit class from verified complete relation divisors
     UnitClass(units::relation::Args),
     /// Check all relation divisors, unit-map rank and field-image arithmetic
@@ -463,6 +479,13 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::FieldLift(args) => logarithms::values::descent::run_lift(args)?,
+        Command::ExtendFieldLogs(args) => logarithms::values::extension::run(args)?,
+        Command::VerifyLogExtension {
+            logs,
+            certificate,
+            seconds,
+        } => logarithms::values::extension::verify_file(&logs, &certificate, seconds)?,
         Command::UnitClass(args) => units::relation::run(args)?,
         Command::VerifyUnitClass { certificate } => units::relation::verify_file(&certificate)?,
         Command::CurveTarget(args) => logarithms::values::descent::curve::run(args)?,

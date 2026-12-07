@@ -54,6 +54,30 @@ fn verify(proof: &Proof) -> Result<()> {
     Ok(())
 }
 impl Runtime {
+    fn extended(
+        verified: Verified,
+        path: Option<&Path>,
+        control: &linear::Control,
+    ) -> Result<Self> {
+        let additions = path
+            .map(|p| super::extension::additions(&verified, p, control))
+            .transpose()?;
+        let mut runtime = Self::new(verified)?;
+        if let Some(additions) = additions {
+            for (column, value) in additions {
+                if runtime.logs.contains_key(&column) {
+                    return Err("descent extension overwrites a base logarithm".into());
+                }
+                if let Column::Ideal { side: 0, prime, .. } = &column {
+                    runtime.primes.push(*prime);
+                }
+                runtime.logs.insert(column, value);
+            }
+            runtime.primes.sort_unstable();
+            runtime.primes.dedup();
+        }
+        Ok(runtime)
+    }
     fn new(verified: Verified) -> Result<Self> {
         let context = verified.context;
         let record = verified.record;
@@ -201,6 +225,9 @@ impl Runtime {
 pub struct Args {
     #[arg(long)]
     logs: std::path::PathBuf,
+    /// Verified relation-graph extension tied to this exact base precomputation
+    #[arg(long)]
+    log_extension: Option<std::path::PathBuf>,
     /// Canonical hex real and imaginary coordinates, separated by a comma
     #[arg(long, value_delimiter = ',', required = true)]
     element: Vec<String>,
@@ -232,7 +259,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     let mut control = control(args.seconds)?;
     let verified = load(&args.logs, &mut control)?;
     let record_digest = digest(&verified.record)?;
-    let runtime = Runtime::new(verified)?;
+    let runtime = Runtime::extended(verified, args.log_extension.as_deref(), &control)?;
     let target = element(&input, &runtime.group.p)?;
     let (value, trials) = runtime.search(&target, args.trials, args.seed, &control)?;
     let proof = Proof {
@@ -257,6 +284,75 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
 pub(in crate::sieve) fn verify_file(path: &Path) -> Result<()> {
     let proof: Proof = serde_json::from_str(&crate::protocol::read_bounded(path)?)?;
     verify(&proof)?;
+    println!(
+        "{}",
+        serde_json::json!({"curve":proof.polynomial.curve(),"logarithm":proof.logarithm,"verified":true,"complete_nfs":false})
+    );
+    Ok(())
+}
+
+#[derive(clap::Args)]
+pub struct LiftArgs {
+    #[arg(long)]
+    logs: std::path::PathBuf,
+    #[arg(long)]
+    log_extension: Option<std::path::PathBuf>,
+    /// Decimal a,b for the already chosen algebraic lift a+b*alpha
+    #[arg(
+        long,
+        value_delimiter = ',',
+        required = true,
+        allow_hyphen_values = true
+    )]
+    coefficients: Vec<String>,
+    #[arg(long)]
+    out: std::path::PathBuf,
+    #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
+    seconds: u64,
+}
+pub(in crate::sieve) fn run_lift(args: LiftArgs) -> Result<()> {
+    if args.out.try_exists()? {
+        return Err("field-lift proof already exists; refusing overwrite".into());
+    }
+    let values: [String; 2] = args
+        .coefficients
+        .try_into()
+        .map_err(|_| "expected two lift coefficients")?;
+    let lift = values
+        .map(|v| polynomial::integer(&v))
+        .into_iter()
+        .collect::<Result<Vec<_>>>()?;
+    if lift
+        .iter()
+        .any(|v| v.magnitude() > &BigUint::from(1000000u32))
+    {
+        return Err("field-lift coefficients exceed one million".into());
+    }
+    let lift: [BigInt; 2] = lift.try_into().map_err(|_| "invalid lift dimension")?;
+    if lift.iter().all(Zero::is_zero) {
+        return Err("zero algebraic descent lift".into());
+    }
+    let mut control = control(args.seconds)?;
+    let verified = load(&args.logs, &mut control)?;
+    let runtime = Runtime::extended(verified, args.log_extension.as_deref(), &control)?;
+    let value = runtime.leaf(&lift, &control)?.ok_or(
+        "lift contains an unknown or nonordinary ideal; a certified descent extension is required",
+    )?;
+    let a = residue(&lift[0], &runtime.group.p);
+    let b = residue(&lift[1], &runtime.group.p);
+    let image = Fp2 {
+        re: (a + &b * &runtime.alpha.re) % &runtime.group.p,
+        im: b * &runtime.alpha.im % &runtime.group.p,
+    };
+    let proof = Proof {
+        schema: SCHEMA.into(),
+        polynomial: runtime.units.proof.polynomial().clone(),
+        element: [image.re.to_str_radix(16), image.im.to_str_radix(16)],
+        logarithm: value.to_str_radix(16),
+    };
+    verify(&proof)?;
+    control.check()?;
+    crate::save_new(&args.out, &proof)?;
     println!(
         "{}",
         serde_json::json!({"curve":proof.polynomial.curve(),"logarithm":proof.logarithm,"verified":true,"complete_nfs":false})

@@ -1,5 +1,6 @@
 //! Uniquely reconstructed virtual ideal logarithms, with all source witnesses.
 pub(in crate::sieve) mod descent;
+pub(in crate::sieve) mod extension;
 use super::*;
 use crate::sieve::{
     linear::{self, rank},

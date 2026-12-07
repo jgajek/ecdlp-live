@@ -1,0 +1,166 @@
+{
+  "schema": "ecdlp-participant/validation-log-extension/v1",
+  "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+  "binary_sha256": "666ddcece4e73189b14a7bd1410766f7221667052e2ba2fdaf3d8de905f7537f",
+  "jobs": [
+    {
+      "complete_nfs_logarithm_system": false,
+      "curve": "ss-36",
+      "grid_finished": true,
+      "grid_points": 2080,
+      "journal_bytes": 6467,
+      "large_prime_bound": 1000000000,
+      "large_primes_per_side": 1,
+      "next_index": 2080,
+      "quadratic_only": false,
+      "rows": 12,
+      "special_q": {
+        "basis": [
+          [
+            -75,
+            -112
+          ],
+          [
+            -602,
+            435
+          ]
+        ],
+        "prime": 100049,
+        "root": 38411,
+        "side": 0
+      },
+      "stop_reason": "grid_finished"
+    },
+    {
+      "complete_nfs_logarithm_system": false,
+      "curve": "ss-36",
+      "grid_finished": true,
+      "grid_points": 2080,
+      "journal_bytes": 9228,
+      "large_prime_bound": 1000000000,
+      "large_primes_per_side": 1,
+      "next_index": 2080,
+      "quadratic_only": false,
+      "rows": 18,
+      "special_q": {
+        "basis": [
+          [
+            211,
+            100
+          ],
+          [
+            213,
+            -373
+          ]
+        ],
+        "prime": 100003,
+        "root": 36999,
+        "side": 1
+      },
+      "stop_reason": "grid_finished"
+    }
+  ],
+  "extension": {
+    "complete_nfs": false,
+    "duplicate_equations": 12,
+    "new_ideal_logs": 28,
+    "unresolved_ideals": 0,
+    "verified": true
+  },
+  "independent_audit": {
+    "valid": true,
+    "curve": "ss-36",
+    "new_ideal_logs": 28,
+    "unresolved_ideals": 0,
+    "duplicate_equations": 12,
+    "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+    "base_rank_replayed": false,
+    "trusted_base_record_pinned": true,
+    "complete_nfs": false,
+    "maximum_dependency_depth": 2
+  },
+  "lift": {
+    "coefficients": [
+      1123,
+      3011
+    ],
+    "missing_without_extension": true,
+    "independent_audit": {
+      "valid": true,
+      "curve": "ss-36",
+      "logarithm": "bfb8b93bc",
+      "complete_nfs": false
+    }
+  },
+  "tampered_value_rejected_native_and_python": true,
+  "scope": "real SS-36 base whose rank was previously independently audited; native commands repeat full rank; Python extension audit pins that exact prior base record and checks all base equations/residuals/bindings; supplied relation graph only, no automatic recursive collection or complete NFS claim",
+  "prior_full_python_base_audit_files": {
+    "field-logs.json": {
+      "bytes": 162516,
+      "sha256": "373399a97ed2dbceb46cdc2c53ff6f473ef9464321f103530cce593774a4603d"
+    },
+    "log-context.json": {
+      "bytes": 901804,
+      "sha256": "ad472668fe6735ec789e5b4b1551489b9024d99a3044a13f1a24e21a3556b95e"
+    },
+    "rank.json": {
+      "bytes": 835593,
+      "sha256": "1f5c04d0bc294b45e2c42a3395a452425f16105e3eeb2e42c8856c8777cb40ed"
+    },
+    "solution.json": {
+      "bytes": 161956,
+      "sha256": "f2a4a7ca5837de1dcd1da3b4bcddab762bab22f391f514b631c6f7d8b0fcd8d4"
+    },
+    "source.json": {
+      "bytes": 66138379,
+      "sha256": "1c2580e6b403fe4ee0c4df03b34b6f1dfd1d0466ab3cda21fceb17cec21b3399"
+    },
+    "system.json": {
+      "bytes": 12329319,
+      "sha256": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd"
+    }
+  },
+  "extension_certificate_file_sha256": "0300b56f3d977f34c972229fb93741b806c98d2b1bb61fc7440a9ffb8ddc78f0",
+  "extension_certificate_bytes": 4181818,
+  "maximum_dependency_depth": 2,
+  "recursively_derived_logs": 26,
+  "offline_participant_proof": {
+    "verified": true,
+    "curve": "ss-36",
+    "round": 34570612,
+    "proof_sha256": "f74090d505c3e580b3cac39a88e5e14fca1aefe86851c15f5fd01eb96b216b47",
+    "beacon_fixture_sha256": "fcc000c6fb428cad6f57b6a99248cc32babb3112921ca95dffe6ba66a5f6caa6",
+    "pairing_search_trials": [
+      1117,
+      307
+    ],
+    "elapsed_seconds": 49.045
+  },
+  "validation": {
+    "native_tests_passed": 138,
+    "optional_cuda_tests_ignored": 2,
+    "sieve_process_tests_passed": 56,
+    "clippy_cuda_all_targets": true,
+    "fmt": true,
+    "previous_base_all_six_files_match_prior_full_python_audit": true
+  },
+  "sampling_plan": {
+    "curve": "ss-36",
+    "factor_base_bound": 100000,
+    "radius": 32,
+    "b_max": 32,
+    "large_primes_per_side": 1,
+    "large_prime_bound": 1000000000,
+    "cofactor_work": 20000,
+    "provided_sources": 3,
+    "distinct_jobs": 2,
+    "duplicate_job_deliberately_supplied": true
+  },
+  "limits": [
+    "supplied relation graph, no automatic recursive ideal collection",
+    "cycles with multiple unknowns remain unresolved",
+    "proof snapshots repeat factor-base metadata under a 64 MiB cap",
+    "SS-128 full-rank logs and BN/BLS tower routes remain unfinished",
+    "no state-of-the-art throughput claim"
+  ]
+}

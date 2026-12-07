@@ -182,6 +182,9 @@ struct SolveArgs {
     /// Experimental SS smooth-lift solver using this certified precomputation (auto only)
     #[arg(long, conflicts_with_all = ["checkpoint", "dp_bits"])]
     field_logs: Option<PathBuf>,
+    /// Certified relation-graph descent extension; requires --field-logs
+    #[arg(long, requires = "field_logs")]
+    log_extension: Option<PathBuf>,
     /// Per-pairing smooth-lift trials; requires --field-logs
     #[arg(long, requires = "field_logs", value_parser = clap::value_parser!(u64).range(1..=1000000))]
     sieve_trials: Option<u64>,
@@ -299,6 +302,7 @@ fn solve(args: SolveArgs) -> Result<()> {
         checkpoint,
         backend,
         field_logs,
+        log_extension,
         sieve_trials,
         max_points,
         device,
@@ -370,6 +374,7 @@ fn solve(args: SolveArgs) -> Result<()> {
         let target = group.target(&pk)?;
         let scalar = sieve::solve_curve(
             &directory,
+            log_extension.as_deref(),
             cid,
             &target,
             sieve_trials.unwrap_or(100000),

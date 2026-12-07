@@ -31,6 +31,22 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_log_extension_commands_reject_unverified_bases_and_preserve_outputs(self):
+        missing=self.root/'missing-base'
+        output=self.root/'extension.json'
+        self.call('sieve','extend-field-logs','--logs',missing,'--relations',self.root/'missing-relations','--out',output,ok=False)
+        self.assertFalse(output.exists())
+        self.call('sieve','verify-log-extension','--logs',missing,'--certificate',output,ok=False)
+        output.write_bytes(b'keep')
+        self.call('sieve','extend-field-logs','--logs',missing,'--relations',self.root/'missing-relations','--out',output,ok=False)
+        self.assertEqual(output.read_bytes(),b'keep')
+        self.call('sieve','field-lift','--logs',missing,'--coefficients=1,1','--out',output,ok=False)
+        self.assertEqual(output.read_bytes(),b'keep')
+        for pair in ['0,0','1000001,1','1','abc,1']:
+            invalid=self.root/'invalid-lift.json'
+            self.call('sieve','field-lift','--logs',missing,'--coefficients='+pair,'--out',invalid,ok=False)
+            self.assertFalse(invalid.exists())
+
     def test_large_special_q_exact_powers_resume_and_independent_audits(self):
         for curve in ['ss-36','ss-52','ss-128']:
             polynomial=self.root/(curve+'-poly.json')
