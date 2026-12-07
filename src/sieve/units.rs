@@ -1,6 +1,7 @@
 //! Compact rank-one unit witnesses. Continued fractions supply exact Pell
 //! identities, while convergents are kept only modulo ell², never expanded.
 //! This is a bounded reference route, not scalable unit infrastructure for NFS.
+pub(super) mod relation;
 use super::{
     polynomial::{self, Certificate as Polynomial},
     schirokauer::Evaluator,

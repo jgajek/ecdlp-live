@@ -40,6 +40,10 @@ pub(crate) fn solve_curve(
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Certify a quadratic unit class from verified complete relation divisors
+    UnitClass(units::relation::Args),
+    /// Check all relation divisors, unit-map rank and field-image arithmetic
+    VerifyUnitClass { certificate: PathBuf },
     /// Recover an SS curve scalar via pairings and certified smooth-lift searches
     CurveTarget(logarithms::values::descent::curve::Args),
     /// Check both pairing logarithms and the original curve scalar
@@ -444,6 +448,8 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::UnitClass(args) => units::relation::run(args)?,
+        Command::VerifyUnitClass { certificate } => units::relation::verify_file(&certificate)?,
         Command::CurveTarget(args) => logarithms::values::descent::curve::run(args)?,
         Command::VerifyCurveTarget { certificate } => {
             logarithms::values::descent::curve::verify_file(&certificate)?

@@ -101,6 +101,8 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "scripts/audit_field_logs.py": (root / "scripts/audit_field_logs.py").read_bytes(),
         "scripts/audit_field_target.py": (root / "scripts/audit_field_target.py").read_bytes(),
         "scripts/audit_curve_target.py": (root / "scripts/audit_curve_target.py").read_bytes(),
+        "scripts/audit_unit_class.py": (root / "scripts/audit_unit_class.py").read_bytes(),
+        "fixtures/sieve-unit-class-ss36.json": (root / "fixtures/sieve-unit-class-ss36.json").read_bytes(),
         "fixtures/sieve-pairings.json": (root / "fixtures/sieve-pairings.json").read_bytes(),
         "fixtures/sieve-curve-target-ss36.json": (root / "fixtures/sieve-curve-target-ss36.json").read_bytes(),
         "fixtures/sieve-field-target-ss36.json": (root / "fixtures/sieve-field-target-ss36.json").read_bytes(),

@@ -301,6 +301,28 @@ The Python auditor independently combines original coefficients, repeats determi
 
 The real SS-36 sample described below now also has a generated, natively replayed and independently Python-audited full-column-rank certificate: 582 pivots plus an 8,964-column conjugate core establish rank 9,546 for its 26,757-equation system. The certificate is 835,593 bytes. Its system hash matches the independently checked affine solution, so that solution is unique. The ordinary rank command continues to report `field_logs_certified:false`; the combined artifact below performs the additional reconstruction checks.
 
+## Relation-derived quadratic unit classes
+
+The development client can certify a quadratic unit-map basis without expanding a fundamental unit or walking its full continued-fraction period:
+
+```powershell
+./ecdlp.exe sieve unit-class --relations collected-relations --out unit-class.json --seconds 600
+./ecdlp.exe sieve verify-unit-class unit-class.json
+python scripts/audit_unit_class.py unit-class.json
+```
+
+The witness is a product W of verified relation elements, with exponents reduced modulo ell. It checks **every ordinary quadratic ideal separately**, plus the nonmonic denominator J; conjugate ideals must not be folded here. All divisor exponents must be divisible by ell, while the second full Schirokauer coordinate must equal one. The existing conservative class-number bound establishes coprimality to ell. Thus `(W)=I^ell` implies I is principal, so `W=u*V^ell` for a unit u. Schirokauer maps kill ell-th powers, and the nonzero coordinate proves full rank on this rank-one unit group. This implication uses the class-number and local-unit framework described in [Barbulescu's thesis, section 6.4](https://docnum.univ-lorraine.fr/public/DDOC_T_2013_0183_BARBULESCU.pdf); the verifier checks the hypotheses rather than assuming map rank.
+
+The certificate contains the retained relation snapshot, nonzero word exponents, full quadratic map and actual finite-field image of W. **W need not itself have norm +1 or -1**, and its field image is not claimed to be the image of an explicit global fundamental unit. Its ell-primary projection agrees with the unit class. Both verifiers rebuild the relations, all divisor sums, maps, class-number bounds and field image. Native four-bit simultaneous exponentiation and independent Python repeated powers provide separate arithmetic checks. A real 352-term SS-36 witness also matches the independently certified Pell unit's projected image after map normalization; `fixtures/sieve-unit-class-ss36.json` records that witness.
+
+Generation first tries incremental sparse divisor elimination with a reconstruction DAG, stopping at the first nonzero unit-map dependency. Per-row fill is capped at 4,096 entries and retained divisor/trace terms at one million. Exhaustion of this route falls back to a verified affine solve, with optional `--filter`. Wide affine systems now use `A*D*A^T` in the smaller row space and recover `x=D*A^T*y`; tall systems keep `A^T*D*A`. Both routes check the original residual and retain the bounded Wiedemann fallback. These are scalar methods, not block or parallel NFS linear algebra.
+
+On the saved larger SS-36 collection, native generation visited 2,699 rows, retained 2,698 pivots and 123,887 divisor/trace terms, and produced the 352-term reference word in 5.45 seconds including journal replay and verification. A separate single-pair comparison on a synthetic full-row-rank SS-128 scalar-field matrix (256 equations, 65,536 variables, 130,816 supplied terms) reduced computation time from 1.308 to 0.962 seconds with the smaller-space CG route. Both vectors passed independent Python residual checks. These are local development measurements, not an external-reference benchmark or a complete NFS throughput claim.
+
+`--max-relations` selects an initial prefix of saved rows (default/max 100,000); initial journal replay still validates the saved collection. `--attempts` (default 8, range 1–64) and `--seed` (default 42) control the affine fallback. `--seconds` defaults to 600 (range 1–86,400) and is cooperative around parsing/source verification. There are no computation checkpoints. Existing outputs are refused, and a disk failure can leave an incomplete file that does not verify. Certificates use compact JSON and have a 64 MiB limit. An unsuccessful search proves neither absence of units nor rank deficiency.
+
+This certificate is currently a separate unit-class artifact. The logarithm-equation/field-log commands still require the earlier Pell `--unit-maps` certificate; integration of relation-derived normalization is pending. No SS-128 unit-class construction, complete NFS/TNFS route or state-of-the-art performance follows from the SS-36 fixture.
+
 ## Certified virtual ideal logarithms
 
 The development client can now combine the verified equations, full-rank proof and affine solution into a self-contained directory of certified virtual ideal logarithms. It requires complete unit witnesses and applies to the current SS-36/52 setup; an unfinished SS-128 unit witness is still insufficient.

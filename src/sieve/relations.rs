@@ -112,6 +112,11 @@ pub(super) struct Row {
     quadratic_denominator_exponent: i32,
     pub full_maps: [Vec<String>; 2],
 }
+impl Row {
+    pub(super) fn coefficients(&self) -> [BigInt; 2] {
+        [self.a.into(), self.b.into()]
+    }
+}
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Snapshot {

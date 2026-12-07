@@ -86,6 +86,71 @@ fn full_width_tall_systems_recover_known_answers_at_every_published_subgroup_wid
         }
     }
 }
+fn wide<const L: usize>(system: &System, modulus: &BigUint) {
+    let matrix = Matrix::<L>::new(system, modulus, &control()).unwrap();
+    let rhs: Vec<_> = system
+        .rhs
+        .as_ref()
+        .unwrap()
+        .iter()
+        .map(|v| {
+            matrix
+                .f
+                .encode(&BigUint::parse_bytes(v.as_bytes(), 16).unwrap())
+        })
+        .collect();
+    let mut work = control();
+    let answer = solve(&matrix, &rhs, modulus, 42, &mut work)
+        .unwrap()
+        .unwrap();
+    system.verify(modulus, Mode::Solve, &answer.vector).unwrap();
+    assert_eq!(answer.vector.len(), system.columns);
+    assert!(work.applications <= 2 * matrix.rows() as u64 + 2);
+}
+#[test]
+fn wide_full_row_rank_systems_use_row_dimension_at_all_subgroup_widths() {
+    for spec in ALL_CURVES {
+        let modulus = crate::general::Group::for_curve(spec.id).order();
+        let rows: Vec<_> = (0..4)
+            .map(|i| {
+                (0..31)
+                    .filter_map(|j| {
+                        let value = if j < 4 {
+                            if j == i {
+                                BigUint::from(i + 1u32)
+                            } else {
+                                BigUint::zero()
+                            }
+                        } else {
+                            &modulus - (i + j + 1)
+                        };
+                        (!value.is_zero())
+                            .then_some((j as usize, Coefficient::Residue(value.to_str_radix(16))))
+                    })
+                    .collect()
+            })
+            .collect();
+        let system = System {
+            schema: MODULAR_SYSTEM.into(),
+            curve: spec.id.as_str().into(),
+            columns: 31,
+            rows,
+            rhs: Some(
+                (0..4u32)
+                    .map(|i| (&modulus - (i + 1)).to_str_radix(16))
+                    .collect(),
+            ),
+        };
+        match modulus.bits().div_ceil(64) {
+            1 => wide::<1>(&system, &modulus),
+            2 => wide::<2>(&system, &modulus),
+            3 => wide::<3>(&system, &modulus),
+            4 => wide::<4>(&system, &modulus),
+            6 => wide::<6>(&system, &modulus),
+            _ => unreachable!(),
+        }
+    }
+}
 fn small(columns: usize, values: &[Vec<i64>], right: &[u32]) -> System {
     System {
         schema: crate::sieve::SYSTEM.into(),

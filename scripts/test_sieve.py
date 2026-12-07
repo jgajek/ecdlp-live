@@ -21,6 +21,7 @@ from audit_rank import audit as audit_rank, ORDERS as RANK_ORDERS
 from audit_field_logs import unit_image as audit_unit_image
 from audit_field_target import audit as audit_field_target
 from audit_curve_target import audit as audit_curve_target
+from audit_unit_class import audit as audit_unit_class
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -29,6 +30,27 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_relation_unit_class_checks_complete_divisors_maps_and_actual_field_images(self):
+        path=ROOT/'fixtures/sieve-unit-class-ss36.json'
+        proof=json.loads(path.read_text(encoding='utf-8'))
+        self.call('sieve','verify-unit-class',path)
+        self.assertTrue(audit_unit_class(proof)['quadratic_unit_rank_certified'])
+        for variant in range(7):
+            changed=json.loads(json.dumps(proof))
+            if variant==0: changed['coefficients'][0]='0'
+            elif variant==1: changed['source']['rows'][0]['quadratic_denominator_exponent']=0
+            elif variant==2: changed['quadratic_full_vector'][1]='0'
+            elif variant==3: changed['quadratic_field_image']=['0','0']
+            elif variant==4: changed['source']['rows'][0]['powers'][1][0]['root']+=1
+            elif variant==5: changed['complete_nfs']=True
+            else: changed['unknown']=True
+            self.certificate.write_text(json.dumps(changed),encoding='utf-8')
+            self.call('sieve','verify-unit-class',self.certificate,ok=False)
+            with self.assertRaises(ValueError):audit_unit_class(changed)
+        self.certificate.write_text('saved',encoding='utf-8')
+        self.call('sieve','unit-class','--relations',self.root/'missing','--out',self.certificate,ok=False)
+        self.assertEqual(self.certificate.read_text(encoding='utf-8'),'saved')
+
     def test_curve_results_bind_both_actual_pairings_and_the_original_curve_scalar(self):
         from audit_curve_target import CURVES, GENERATORS, multiply, pairing
         vectors=json.loads((ROOT/'fixtures/sieve-pairings.json').read_text(encoding='utf-8'))
