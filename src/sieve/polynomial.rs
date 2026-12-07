@@ -73,7 +73,7 @@ fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
 
 // Exact Gauss reduction in the lattice u-s*v=0 mod p. Ties round toward zero,
 // so a half-integer projection cannot cause a two-cycle.
-fn gauss(p: &BigUint, s: &BigUint) -> Result<[Vector; 2]> {
+pub(super) fn gauss(p: &BigUint, s: &BigUint) -> Result<[Vector; 2]> {
     let mut a = [BigInt::from(p.clone()), BigInt::zero()];
     let mut b = [BigInt::from(s.clone()), BigInt::one()];
     for _ in 0..4 * p.bits() + 16 {

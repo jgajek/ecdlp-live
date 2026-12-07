@@ -1,6 +1,6 @@
 # Native sieve development
 
-The development executable contains certified Fp2 conjugation polynomial selection, ordinary degree-one factor-base construction, proved-prime cofactorization, a resumable collector with bounded large-prime relations, full Schirokauer vectors, compact unit-map witnesses and unit-corrected logarithm equations and certified virtual ideal logs for the smaller SS fields, and sparse modular linear-algebra components for the future native NFS/TNFS pipeline. It does **not** yet perform individual target descent. `solve --backend mov` still uses finite-field rho; `pairing_nfs` remains false. These artifacts are not participant proofs and cannot be submitted to ecdlp.live.
+The development executable contains certified Fp2 conjugation polynomial selection, ordinary degree-one factor-base construction, proved-prime cofactorization, a resumable collector with bounded large-prime relations, full Schirokauer vectors, compact unit-map witnesses, unit-corrected equations, certified virtual ideal logs and a bounded individual-log smooth-lift search. These are components for the native NFS/TNFS pipeline. General large-prime descent is still missing. `solve --backend mov` still uses finite-field rho; `pairing_nfs` remains false. These artifacts are not participant proofs and cannot be submitted to ecdlp.live.
 
 ## Fp2 polynomial selection for supersingular curves
 
@@ -321,7 +321,25 @@ The output contains `source.json`, `system.json`, `log-context.json`, `solution.
 
 Each input/output file is limited to 64 MiB, with the existing snapshot and matrix bounds. An existing output directory is refused. Validation happens before creating it; a disk failure during output can leave a partial directory, which does not verify as a complete bundle. Preserve that directory for inspection and choose a fresh output for a retry. `--seconds` defaults to 600, with the same 1–86,400 range as rank replay. Parsing, bounded source/unit-witness verification and final synchronization can extend wall time; deadline/cancellation checks surround stages and run within sparse rank replay. Computation checkpoints are not implemented for this command.
 
-This is logarithm reconstruction for the stored ideal set. Individual target descent, pairing/participant-solver integration, scalable SS-128 unit infrastructure and a complete optimized NFS/TNFS route remain outstanding.
+This is logarithm reconstruction for the stored ideal set. The bounded individual search below uses these values. General descent, pairing/participant-solver integration, scalable SS-128 unit infrastructure and a complete optimized NFS/TNFS route remain outstanding.
+
+## Individual field logarithms
+
+Once a verified field-log bundle exists, the development client can try to recover an individual target logarithm. A field element has two hexadecimal coordinates: `real,imaginary` represents `real + imaginary*i`, where `i^2=-1`. Coordinates must be canonical lowercase hex, smaller than the field characteristic. Zero has no multiplicative logarithm.
+
+```powershell
+./ecdlp.exe sieve field-target --logs ss36-field-logs --element 3735aae0ed,3e64571779 --out individual.json --trials 100000 --seconds 600
+./ecdlp.exe sieve verify-field-target individual.json
+python scripts/audit_field_target.py individual.json
+```
+
+The result is the ell-primary logarithm `psi(z)`, normalized by the same `psi(G)=1` as the bundle. It satisfies `G^(h*psi(z))=z^h`, where `h=(p^2-1)/ell`. Rational factors and other cofactor torsion disappear under this projection. The returned value is not generally the elliptic-curve private scalar: that additionally requires pairing both the curve generator and target, dividing their field logarithms, and verifying the original curve equation.
+
+The search first revalidates the entire six-file bundle, including rank, residuals and actual unit normalization. It multiplies the target by known powers of G, takes a short lattice lift up to a rational factor, and tries to factor the quartic norm over known ideals. A fully known factorization yields the logarithm after its Schirokauer unit correction and shift are removed. A missing ideal or unresolved factor rejects that candidate. Every answer is checked by exact finite-field exponentiation before publication. The shortest-lift search is bounded and can exhaust its budget even when a logarithm exists; it does not yet descend larger primes recursively.
+
+`--trials` defaults to 100,000 (range 1–1,000,000), `--seed` to 42, and `--seconds` to 600 (range 1–86,400, including bundle replay). Budgets are cooperative; parsing and unit-witness replay can extend wall time. Cancellation or exhaustion produces no proof. An existing output file is refused. There is no search checkpoint yet. The stderr trial count is diagnostic telemetry, not a mathematical certificate or exhaustive coverage claim.
+
+The compact result certificate embeds the polynomial setup and verifies without the precomputation or search transcript. Its native and independent Python verifiers enforce a 64 KiB input limit and check exact field exponentiation. `fixtures/sieve-field-target-ss36.json` records a real recovered answer: the known target `G^123456789` gave `75bcd15` after 2,513 trials with seed 42 and the larger SS-36 precomputation described above. This is a scaled individual-log validation, with `complete_nfs:false`; it does not establish SS-128 feasibility or state-of-the-art throughput.
 
 ## Optional sparse filtering and reconstruction
 

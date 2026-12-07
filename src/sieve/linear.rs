@@ -33,7 +33,7 @@ impl Control {
     pub(in crate::sieve) fn check(&self) -> Result<()> {
         if self.stop.load(Ordering::Relaxed) || Instant::now() >= self.deadline {
             return Err(
-                "native linear algebra stopped before a verified result; no certificate written"
+                "native sieve computation stopped before a verified result; no certificate written"
                     .into(),
             );
         }

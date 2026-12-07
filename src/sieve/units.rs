@@ -185,6 +185,18 @@ impl Certificate {
     }
 }
 impl AntiUnits {
+    pub(super) fn project_side(&self, side: usize, vector: &[String]) -> Result<BigUint> {
+        let raw = match side {
+            0 if vector.len() == 4 => {
+                (super::number(&vector[1], &self.order)? + &self.order
+                    - super::number(&vector[3], &self.order)?)
+                    % &self.order
+            }
+            1 if vector.len() == 2 => super::number(&vector[1], &self.order)?,
+            _ => return Err("invalid Frobenius projection side or dimensions".into()),
+        };
+        Ok(raw * &self.inverse[side] % &self.order)
+    }
     fn raw(vectors: [&Vec<String>; 2], order: &BigUint) -> Result<[BigUint; 2]> {
         if vectors[0].len() != 4 || vectors[1].len() != 2 {
             return Err("invalid full-map dimensions".into());

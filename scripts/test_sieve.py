@@ -19,6 +19,7 @@ from audit_units import audit as audit_units
 from audit_log_system import audit as audit_log_system
 from audit_rank import audit as audit_rank, ORDERS as RANK_ORDERS
 from audit_field_logs import unit_image as audit_unit_image
+from audit_field_target import audit as audit_field_target
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -27,6 +28,47 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_individual_field_result_proofs_are_checked_without_trusting_search_or_precomputation(self):
+        from audit_log_system import generator
+        recovered=ROOT/'fixtures/sieve-field-target-ss36.json'
+        self.call("sieve","verify-field-target",recovered)
+        self.assertEqual(audit_field_target(json.loads(recovered.read_text(encoding="utf-8")))['logarithm'],'75bcd15')
+        for curve in ("ss-36","ss-52","ss-128"):
+            polynomial=self.root/(curve+".json")
+            self.call("sieve","select-fp2","--curve",curve,"--out",polynomial)
+            poly=json.loads(polynomial.read_text(encoding="utf-8"))
+            p,ell=int(poly['characteristic'],16),int(poly['subgroup_order'],16)
+            G=[int(v,16) for v in generator(poly,ell)]
+            def multiply(a,b):
+                return [(a[0]*b[0]-a[1]*b[1])%p,(a[0]*b[1]+a[1]*b[0])%p]
+            value=123456789
+            z=[1,0]
+            base=G[:]
+            exponent=value
+            while exponent:
+                if exponent&1: z=multiply(z,base)
+                base=multiply(base,base)
+                exponent>>=1
+            z=multiply(z,[7,0])
+            proof=dict(schema="ecdlp-participant/sieve-field-logarithm/v1",polynomial=poly,
+                       element=[format(v,'x') for v in z],logarithm=format(value,'x'))
+            self.certificate.write_text(json.dumps(proof),encoding="utf-8")
+            self.call("sieve","verify-field-target",self.certificate)
+            self.assertTrue(audit_field_target(proof)['valid'])
+            for key,bad in [('logarithm',format(value+1,'x')),('element',['0','0']),
+                            ('element',[format(p,'x'),'1']),('logarithm','00'),('unknown',True)]:
+                changed=dict(proof,**{key:bad})
+                self.certificate.write_text(json.dumps(changed),encoding="utf-8")
+                self.call("sieve","verify-field-target",self.certificate,ok=False)
+                with self.assertRaises(ValueError): audit_field_target(changed)
+        self.certificate.write_bytes(b' '*65537)
+        self.call("sieve","verify-field-target",self.certificate,ok=False)
+        self.certificate=self.root/'no-answer.json'
+        rejected=self.call("sieve","field-target","--logs",self.root/'missing',"--element=0,0",
+                           "--out",self.certificate,ok=False)
+        self.assertIn("requires a nonzero element",rejected.stderr)
+        self.assertFalse(self.certificate.exists())
+
     def test_field_logs_refuse_mismatched_or_incomplete_mathematical_evidence(self):
         base=self.relation_base()
         relations=self.root/"relations"

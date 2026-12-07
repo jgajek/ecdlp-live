@@ -99,6 +99,8 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "scripts/audit_log_system.py": (root / "scripts/audit_log_system.py").read_bytes(),
         "scripts/audit_rank.py": (root / "scripts/audit_rank.py").read_bytes(),
         "scripts/audit_field_logs.py": (root / "scripts/audit_field_logs.py").read_bytes(),
+        "scripts/audit_field_target.py": (root / "scripts/audit_field_target.py").read_bytes(),
+        "fixtures/sieve-field-target-ss36.json": (root / "fixtures/sieve-field-target-ss36.json").read_bytes(),
         "scripts/bench_cofactor.py": (root / "scripts/bench_cofactor.py").read_bytes(),
         "fixtures/sieve-cofactor-m127.json": (root / "fixtures/sieve-cofactor-m127.json").read_bytes(),
         "fixtures/sieve-schirokauer-ss128.json": (root / "fixtures/sieve-schirokauer-ss128.json").read_bytes(),

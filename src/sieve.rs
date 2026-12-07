@@ -1,4 +1,4 @@
-//! Native sieve building blocks. No complete NFS or descent route exists yet.
+//! Native sieve components and bounded smooth-lift searches; no complete NFS yet.
 mod cofactor;
 mod factor_base;
 mod linear;
@@ -29,6 +29,10 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Recover an ell-primary target log through a bounded smooth-lift search
+    FieldTarget(logarithms::values::descent::Args),
+    /// Verify an individual field result by exact exponentiation, without search
+    VerifyFieldTarget { certificate: PathBuf },
     /// Reconstruct certified virtual ideal logs from equations, rank and residual
     CertifyFieldLogs {
         #[arg(long)]
@@ -425,6 +429,10 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::FieldTarget(args) => logarithms::values::descent::run(args)?,
+        Command::VerifyFieldTarget { certificate } => {
+            logarithms::values::descent::verify_file(&certificate)?
+        }
         Command::CertifyFieldLogs {
             directory,
             solution,

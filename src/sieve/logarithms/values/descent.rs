@@ -1,0 +1,267 @@
+//! Bounded subfield-scaled initial splitting into the known quartic ideal set.
+//! This reference leaf search is not a general large-prime descent tree.
+use super::*;
+use crate::sieve::{polynomial, schirokauer::Evaluator};
+use ecdlp_core::rho::SplitMix64;
+use num_traits::ToPrimitive;
+
+const SCHEMA: &str = "ecdlp-participant/sieve-field-logarithm/v1";
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Proof {
+    schema: String,
+    polynomial: polynomial::Certificate,
+    element: [String; 2],
+    logarithm: String,
+}
+struct Runtime {
+    group: Supersingular,
+    alpha: Fp2,
+    generator: Fp2,
+    units: units::AntiUnits,
+    evaluator: Evaluator,
+    logs: BTreeMap<Column, BigUint>,
+    primes: Vec<u64>,
+    kappa: BigUint,
+}
+fn element(values: &[String; 2], p: &BigUint) -> Result<Fp2> {
+    let value = Fp2 {
+        re: crate::sieve::number(&values[0], p)?,
+        im: crate::sieve::number(&values[1], p)?,
+    };
+    if value.re.is_zero() && value.im.is_zero() {
+        return Err("a field logarithm requires a nonzero element".into());
+    }
+    Ok(value)
+}
+fn verify(proof: &Proof) -> Result<()> {
+    if proof.schema != SCHEMA {
+        return Err("unsupported individual field-logarithm schema".into());
+    }
+    let polynomial = &proof.polynomial;
+    let group = Supersingular::new(
+        CurveId::from_str(polynomial.curve()).ok_or("unknown individual-log curve")?,
+    )?;
+    let g = super::super::generator(polynomial, &group.n)?;
+    let g = element(&g, &group.p)?;
+    let input = element(&proof.element, &group.p)?;
+    let value = crate::sieve::number(&proof.logarithm, &group.n)?;
+    let h = (&group.p * &group.p - 1u32) / &group.n;
+    if g.pow(&(&h * &value), &group.p) != input.pow(&h, &group.p) {
+        return Err("individual logarithm fails exact finite-field exponentiation".into());
+    }
+    Ok(())
+}
+impl Runtime {
+    fn new(verified: Verified) -> Result<Self> {
+        let context = verified.context;
+        let record = verified.record;
+        let units = context.unit_maps.into_anti()?;
+        let polynomial = units.proof.polynomial();
+        let group = Supersingular::new(
+            CurveId::from_str(polynomial.curve()).ok_or("unknown descent field")?,
+        )?;
+        let alpha = polynomial.pairing_root()?;
+        let evaluator = Evaluator::new(polynomial)?;
+        let generator = element(&record.field_generator, &group.p)?;
+        let kappa = crate::sieve::number(&record.quartic_unit_log, &group.n)?;
+        let mut primes = BTreeSet::new();
+        let mut logs = BTreeMap::new();
+        for (column, value) in context.columns.into_iter().zip(record.values) {
+            if let Column::Ideal { side: 0, prime, .. } = &column {
+                primes.insert(*prime);
+            }
+            logs.insert(column, crate::sieve::number(&value, &group.n)?);
+        }
+        Ok(Self {
+            group,
+            alpha,
+            generator,
+            units,
+            evaluator,
+            logs,
+            primes: primes.into_iter().collect(),
+            kappa,
+        })
+    }
+    fn leaf(&self, lift: &[BigInt; 2], control: &linear::Control) -> Result<Option<BigUint>> {
+        control.check()?;
+        let a = lift[0].magnitude();
+        let b = lift[1].magnitude();
+        let mut norm = a.pow(4) + b.pow(4);
+        if norm.is_zero() {
+            return Err("zero algebraic descent lift".into());
+        }
+        // The ramified quartic prime at two has zero anti-invariant log.
+        while !norm.bit(0) {
+            norm >>= 1usize;
+        }
+        let mut logarithm = BigUint::zero();
+        for (i, &q) in self.primes.iter().enumerate() {
+            if i % 64 == 0 {
+                control.check()?;
+            }
+            if norm.is_one() {
+                break;
+            }
+            if (&norm % q) != BigUint::zero() {
+                continue;
+            }
+            let mut exponent = 0u32;
+            while (&norm % q) == BigUint::zero() {
+                norm /= q;
+                exponent += 1;
+            }
+            let prime = BigUint::from(q);
+            let Some(inverse) = residue(&lift[1], &prime).modinv(&prime) else {
+                return Ok(None);
+            };
+            let root = ((&prime - residue(&lift[0], &prime)) * inverse % &prime)
+                .to_u64()
+                .ok_or("oversized ordinary ideal root")?;
+            let (column, sign) = orbit(0, q, root)?;
+            let Some(value) = self.logs.get(&column) else {
+                return Ok(None);
+            };
+            let term = value * exponent % &self.group.n;
+            logarithm = if sign < 0 {
+                (logarithm + &self.group.n - term) % &self.group.n
+            } else {
+                (logarithm + term) % &self.group.n
+            };
+        }
+        if !norm.is_one() {
+            return Ok(None);
+        }
+        let full = self.evaluator.side_vector(0, lift)?;
+        let lambda = self.units.project_side(0, &full)?;
+        // Virtual L((gamma))=psi(gamma)-kappa*lambda(gamma).
+        Ok(Some((logarithm + &self.kappa * lambda) % &self.group.n))
+    }
+    fn search(
+        &self,
+        input: &Fp2,
+        trials: u64,
+        seed: u64,
+        control: &linear::Control,
+    ) -> Result<(BigUint, u64)> {
+        control.check()?;
+        let h = (&self.group.p * &self.group.p - 1u32) / &self.group.n;
+        if input.pow(&h, &self.group.p) == Fp2::one() {
+            return Ok((BigUint::zero(), 0));
+        }
+        let mut rng = SplitMix64::new(seed);
+        let bytes: Vec<_> = (0..2).flat_map(|_| rng.next_u64().to_le_bytes()).collect();
+        let mut shift = BigUint::from_bytes_le(&bytes) % &self.group.n;
+        let mut target = input.multiply(&self.generator.pow(&shift, &self.group.p), &self.group.p);
+        let inverse_im = self
+            .alpha
+            .im
+            .modinv(&self.group.p)
+            .ok_or("degenerate common field root")?;
+        for trial in 1..=trials {
+            control.check()?;
+            // Rational multipliers have zero ell-primary logarithm.
+            let value = if target.im.is_zero() {
+                Some(BigUint::zero())
+            } else {
+                let b = &target.im * &inverse_im % &self.group.p;
+                let a = (&target.re + &self.group.p - (&b * &self.alpha.re % &self.group.p))
+                    % &self.group.p;
+                let ratio = a * b
+                    .modinv(&self.group.p)
+                    .ok_or("zero projective denominator")?
+                    % &self.group.p;
+                let [lift, _] = polynomial::gauss(&self.group.p, &ratio)?;
+                // Recheck the congruence independently of lattice selection.
+                if residue(&(&lift[0] - BigInt::from(ratio) * &lift[1]), &self.group.p)
+                    != BigUint::zero()
+                {
+                    return Err("individual-log lift failed its projective congruence".into());
+                }
+                self.leaf(&lift, control)?
+            };
+            if let Some(value) = value {
+                let result = (value + &self.group.n - &shift) % &self.group.n;
+                if self.generator.pow(&(&h * &result), &self.group.p)
+                    != input.pow(&h, &self.group.p)
+                {
+                    return Err("smooth-lift result failed exact field verification".into());
+                }
+                return Ok((result, trial));
+            }
+            shift = (shift + 1u32) % &self.group.n;
+            target = target.multiply(&self.generator, &self.group.p);
+        }
+        Err("smooth-lift trials exhausted without a verified result; larger-prime descent is still required".into())
+    }
+}
+#[derive(clap::Args)]
+pub struct Args {
+    #[arg(long)]
+    logs: std::path::PathBuf,
+    /// Canonical hex real and imaginary coordinates, separated by a comma
+    #[arg(long, value_delimiter = ',', required = true)]
+    element: Vec<String>,
+    #[arg(long)]
+    out: std::path::PathBuf,
+    #[arg(long,default_value_t=100000,value_parser=clap::value_parser!(u64).range(1..=1000000))]
+    trials: u64,
+    #[arg(long, default_value_t = 42)]
+    seed: u64,
+    /// Total cooperative budget, including rank replay
+    #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
+    seconds: u64,
+}
+pub(in crate::sieve) fn run(args: Args) -> Result<()> {
+    if args.out.try_exists()? {
+        return Err("field-logarithm proof already exists; refusing overwrite".into());
+    }
+    let input: [String; 2] = args
+        .element
+        .try_into()
+        .map_err(|_| "expected two field coordinates")?;
+    let bound = BigUint::one() << 128usize;
+    for coordinate in &input {
+        crate::sieve::number(coordinate, &bound)?;
+    }
+    if input == [String::from("0"), String::from("0")] {
+        return Err("a field logarithm requires a nonzero element".into());
+    }
+    let mut control = control(args.seconds)?;
+    let verified = load(&args.logs, &mut control)?;
+    let record_digest = digest(&verified.record)?;
+    let runtime = Runtime::new(verified)?;
+    let target = element(&input, &runtime.group.p)?;
+    let (value, trials) = runtime.search(&target, args.trials, args.seed, &control)?;
+    let proof = Proof {
+        schema: SCHEMA.into(),
+        polynomial: runtime.units.proof.polynomial().clone(),
+        element: input,
+        logarithm: value.to_str_radix(16),
+    };
+    verify(&proof)?;
+    control.check()?;
+    crate::save_new(&args.out, &proof)?;
+    eprintln!(
+        "Individual-log search: {}",
+        serde_json::json!({"method":"quartic-smooth-lift/v1","trials":trials,"field_logs_sha256":record_digest})
+    );
+    println!(
+        "{}",
+        serde_json::json!({"curve":proof.polynomial.curve(),"logarithm":proof.logarithm,"verified":true,"complete_nfs":false})
+    );
+    Ok(())
+}
+pub(in crate::sieve) fn verify_file(path: &Path) -> Result<()> {
+    let proof: Proof = serde_json::from_str(&crate::protocol::read_bounded(path)?)?;
+    verify(&proof)?;
+    println!(
+        "{}",
+        serde_json::json!({"curve":proof.polynomial.curve(),"logarithm":proof.logarithm,"verified":true,"complete_nfs":false})
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

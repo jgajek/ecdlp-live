@@ -1,4 +1,5 @@
 //! Uniquely reconstructed virtual ideal logarithms, with all source witnesses.
+pub(in crate::sieve) mod descent;
 use super::*;
 use crate::sieve::{
     linear::{self, rank},
@@ -140,16 +141,24 @@ pub(in crate::sieve) fn certify(
 }
 pub(in crate::sieve) fn verify_file(directory: &Path, seconds: u64) -> Result<()> {
     let mut control = control(seconds)?;
+    let verified = load(directory, &mut control)?;
+    println!("{}", status(&verified.record, &verified.context.columns));
+    Ok(())
+}
+struct Verified {
+    context: Context,
+    record: Record,
+}
+fn load(directory: &Path, control: &mut linear::Control) -> Result<Verified> {
     let (_, system, context) = load_verified(directory)?;
     let solution: Solution = crate::sieve::read(&directory.join("solution.json"))?;
     let rank: rank::Certificate = crate::sieve::read(&directory.join("rank.json"))?;
     let record: Record = crate::sieve::read(&directory.join("field-logs.json"))?;
-    let expected = assemble(&system, &context, &solution, &rank, &mut control)?;
+    let expected = assemble(&system, &context, &solution, &rank, control)?;
     if serde_json::to_value(&record)? != serde_json::to_value(&expected)? {
         return Err("field-log values, witnesses, bindings or normalization mismatch".into());
     }
-    println!("{}", status(&record, &context.columns));
-    Ok(())
+    Ok(Verified { context, record })
 }
 
 #[cfg(test)]
