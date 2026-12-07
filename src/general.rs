@@ -165,7 +165,7 @@ impl Group {
             _ => unreachable!("group point type mismatch"),
         }
     }
-    fn decode(&self, key: &[u8]) -> crate::Result<Point> {
+    pub(crate) fn decode(&self, key: &[u8]) -> crate::Result<Point> {
         match self {
             Self::Ed => {
                 let raw: [u8; 32] = key.try_into().map_err(|_| "bad Edwards encoding length")?;

@@ -1,4 +1,9 @@
 fn main() {
+    // Windows defaults to a 1 MiB main stack. The nested clap command builders
+    // exceed that in unoptimized builds; reserve 4 MiB (committed on demand).
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo:rustc-link-arg-bin=ecdlp=/STACK:4194304");
+    }
     println!("cargo:rerun-if-changed=src/cuda_kernel.cu");
     println!("cargo:rerun-if-changed=src/cuda_host_test.cpp");
     // The diagnostic cluster worker also uses the exact kernel on CPU.

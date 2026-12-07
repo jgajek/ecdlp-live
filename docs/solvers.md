@@ -16,13 +16,13 @@ Pollard rho needs roughly the square root of the subgroup size in group operatio
 | Ed25519 | Fixed-width batched rho | Exact birational curve conversion, optional negation | Compare against a tuned projective Edwards implementation |
 | secp256k1 | Fixed-width batched rho | Verified six-point automorphism quotient | GPU/SIMD tuning |
 | SS-128/192/256 | Fixed-width batched rho | Native reduced Tate pairing and Fp2 rho | Native extension-field NFS |
-| MNT4-126 | Fixed-width batched rho | Optional negation quotient | Native k=4 pairing and appropriate exTNFS route |
+| MNT4-126 | Fixed-width batched rho | Certified native Tate/Fp4 reduction | Optimized ate pairing and native exTNFS |
 | BN-128 | Fixed-width batched rho | Verified six-point automorphism quotient | Pairing/NFS route requires a demonstrated practical advantage |
 | BN254, BLS12-381 | Fixed-width batched rho | Verified six-point automorphism quotient | Native pairing plus exTNFS/SexTNFS |
 
 This is not a complete implementation of the fastest known attacks on every pairing curve. In particular, neither MOV alone nor a faster finite-field rho kernel supplies the NFS/TNFS algorithms needed to claim that coverage. No full-size cryptographic challenge has been recovered by these new engines.
 
-The four additions (`eccp-109`, `ss-192`, `ss-256`, `mnt4-126`) require the development build. SS-192/256 also use the native Tate/Fp2 path and polynomial, factor-base and full Schirokauer-map components. Their wider maps use six/eight machine limbs modulo the squared subgroup order. MOV walk seeds use joint fixed-width exponentiation of the already verified pairing images, avoiding repeated curve multiplications and Miller loops during startup. The resulting points and coefficients are checked against the original curve/pairing reference in tests. These components do not provide a complete NFS solve. MNT4-126 currently uses curve rho; its k=4 pairing attack remains outstanding.
+The four additions (`eccp-109`, `ss-192`, `ss-256`, `mnt4-126`) require the development build. SS-192/256 also use the native Tate/Fp2 path and polynomial, factor-base and full Schirokauer-map components. Their wider maps use six/eight machine limbs modulo the squared subgroup order. MOV walk seeds use joint fixed-width exponentiation of the already verified pairing images, avoiding repeated curve multiplications and Miller loops during startup. The resulting points and coefficients are checked against the original curve/pairing reference in tests. These components do not provide a complete NFS solve. MNT4-126 uses curve rho for participation; a [certified native Tate/Fp4 reduction](mnt4.md) now supplies its curve-to-field component. Optimized pairing and TNFS recovery remain outstanding.
 
 ## Fixed-width CPU engine
 
@@ -97,7 +97,7 @@ The initial three-second comparison measured the following million operations pe
 | P-256 | 0.129 | 0.784 | 0.487 |
 | P-384 | 0.081 | 0.217 | 0.187 |
 | SS-128/192/256 | 0.151 | 3.696 | 3.198 |
-| MNT4-126 | Fixed-width batched rho | Optional negation quotient | Native k=4 pairing and appropriate exTNFS route |
+| MNT4-126 | Fixed-width batched rho | Certified native Tate/Fp4 reduction | Optimized ate pairing and native exTNFS |
 | BN-128 | 0.181 | 3.633 | 2.287 |
 | BN254 | 0.096 | 0.533 | 0.386 |
 | BLS12-381 | 0.076 | 0.298 | 0.176 |

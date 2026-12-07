@@ -23,6 +23,7 @@ from audit_field_logs import unit_image as audit_unit_image
 from audit_field_target import audit as audit_field_target
 from audit_curve_target import audit as audit_curve_target
 from audit_unit_class import audit as audit_unit_class
+from audit_mnt4_pairing import audit as audit_mnt4
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -31,6 +32,50 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_mnt4_pairing_has_independent_full_replay_and_rejects_wrong_eigenspaces(self):
+        fixture = ROOT / 'fixtures/mnt4-pairing.json'
+        self.call('sieve', 'verify-mnt4-pairing', fixture)
+        original = json.loads(fixture.read_text(encoding='utf-8'))
+        self.assertTrue(audit_mnt4(original)['valid'])
+        output = self.root / 'mnt4.json'
+        key = next(v['public_key_compressed'] for v in json.loads(
+            (ROOT/'fixtures/new-curves.json').read_text(encoding='utf-8')) if v['curve']=='mnt4-126')
+        self.call('sieve', 'mnt4-pairing', '--target', key, '--out', output)
+        generated = json.loads(output.read_text(encoding='utf-8'))
+        self.assertEqual(generated, original)
+        from audit_mnt4_pairing import Field
+        from audit_ecdsa import CURVES
+        p, a, b, n, gx, gy, _ = CURVES['mnt4-126']
+        for name, value in [('characteristic',p),('subgroup',n)]:
+            prime = ROOT / ('fixtures/mnt4-'+name+'-prime.json')
+            self.call('sieve','verify-cofactor',prime)
+            witness = json.loads(prime.read_text(encoding='utf-8'))
+            self.assertEqual(int(witness['number']),value)
+            self.assertTrue(audit_cofactor(witness)['complete'])
+        field = Field(p, int(original['nonresidue'],16))
+        self.assertEqual(tuple(int(v,16) for v in original['target_image']),
+                         field.power(tuple(int(v,16) for v in original['generator_image']),17))
+        mutations = [dict(nonresidue='1'), dict(embedding_degree=2), dict(extension_curve_order='1'),
+                     dict(g2=[[format(gx,'x'),'0','0','0'],[format(gy,'x'),'0','0','0']]),
+                     dict(generator_image=['1','0','0','0']),dict(target=['0','0']),
+                     dict(target_image=['00','0','0','0']),dict(unknown=True),
+                     dict(g2=[['1','0','0','0'],original['g2'][1]]),
+                     dict(characteristic='1'),dict(subgroup_order='1'),dict(g2=[original['g2'][0]])]
+        for mutation in mutations:
+            changed = dict(original, **mutation)
+            output.write_text(json.dumps(changed),encoding='utf-8')
+            self.call('sieve','verify-mnt4-pairing',output,ok=False)
+            with self.assertRaises(ValueError): audit_mnt4(changed)
+        output.write_bytes(b'keep')
+        self.call('sieve','mnt4-pairing','--scalar','11','--out',output,ok=False)
+        self.assertEqual(output.read_bytes(),b'keep')
+        output.write_bytes(b' '*65537)
+        self.call('sieve','verify-mnt4-pairing',output,ok=False)
+        missing = self.root/'no-mnt4.json'
+        for scalar in ['0','00',format(n,'x')]:
+            self.call('sieve','mnt4-pairing','--scalar',scalar,'--out',missing,ok=False)
+            self.assertFalse(missing.exists())
+
     def test_log_extension_commands_reject_unverified_bases_and_preserve_outputs(self):
         missing=self.root/'missing-base'
         output=self.root/'extension.json'
@@ -369,7 +414,7 @@ class SieveTests(unittest.TestCase):
         recovered=ROOT/'fixtures/sieve-field-target-ss36.json'
         self.call("sieve","verify-field-target",recovered)
         self.assertEqual(audit_field_target(json.loads(recovered.read_text(encoding="utf-8")))['logarithm'],'75bcd15')
-        for curve in ("ss-36","ss-52","ss-128"):
+        for curve in ("ss-36","ss-52","ss-128","ss-192","ss-256"):
             polynomial=self.root/(curve+".json")
             self.call("sieve","select-fp2","--curve",curve,"--out",polynomial)
             poly=json.loads(polynomial.read_text(encoding="utf-8"))

@@ -1,0 +1,106 @@
+{
+  "schema": "ecdlp-participant/validation-mnt4/v1",
+  "binary_sha256": "1cee97264ffaa78219e83a101735544b2d327170a7dfd018d7787102b417f22d",
+  "platform": "x86_64-pc-windows-msvc",
+  "curve": "mnt4-126",
+  "characteristic_bits": 126,
+  "subgroup_bits": 126,
+  "extension_field_size_bits": 503,
+  "known_scalar": "11",
+  "fixture": {
+    "path": "fixtures/mnt4-pairing.json",
+    "bytes": 1106,
+    "sha256": "cc412d8f76a179640dc3c7edf73f1647c87be02ce3cb9ea2d3b35f2acf6b2767"
+  },
+  "independent_audit": {
+    "valid": true,
+    "curve": "mnt4-126",
+    "embedding_degree": 4,
+    "full_denominators": true,
+    "full_final_exponent": true,
+    "g2_frobenius_eigenvalue_verified": true,
+    "complete_nfs": false
+  },
+  "prime_proofs": [
+    {
+      "path": "fixtures/mnt4-characteristic-prime.json",
+      "sha256": "4398570385b81e7b59a040a448b50b06af288ac6fa120ac86c3c5b5fa4c67386",
+      "independent_audit": {
+        "complete": true,
+        "proved_factors": 1,
+        "proved_primes": 8,
+        "unresolved_pieces": 0
+      }
+    },
+    {
+      "path": "fixtures/mnt4-subgroup-prime.json",
+      "sha256": "b6950ca20eb050e19599838c118344326c6b5dd20c6439fb4e6b87ccbef6df2d",
+      "independent_audit": {
+        "complete": true,
+        "proved_factors": 1,
+        "proved_primes": 6,
+        "unresolved_pieces": 0
+      }
+    }
+  ],
+  "verification": {
+    "native_tests_passed": 145,
+    "optional_cuda_tests_ignored": 2,
+    "focused_mnt4_native_tests_passed": 3,
+    "focused_debug_process_tests_passed": 3,
+    "sieve_process_tests_passed": 57,
+    "daily_process_tests_passed": 7,
+    "cluster_process_tests_passed": 14,
+    "release_helper_tests_passed": 6,
+    "clippy_cuda_all_targets_warnings_denied": true,
+    "fmt_check_passed": true,
+    "debug_windows_cli_and_fixture_creation_passed": true,
+    "cluster_retry_note": "Initial parallel run failed one test before enrollment because Windows refused a listener bind with socket error 10013. The focused case and a complete isolated rerun passed without changes to cluster code.",
+    "commands": [
+      "cargo test --release --locked --target-dir target-public-check --features cuda",
+      "cargo clippy --locked --target-dir target-public-check --features cuda --all-targets -- -D warnings",
+      "cargo fmt --check",
+      "python scripts/test_sieve.py --binary target-public-check/release/ecdlp.exe -v",
+      "python scripts/test_daily.py --binary target-public-check/release/ecdlp.exe -v",
+      "python scripts/test_cluster.py --binary target-public-check/release/ecdlp.exe -v",
+      "python scripts/test_release.py"
+    ]
+  },
+  "native_checks": [
+    "fixed published parameters and exact embedding degree",
+    "Hasse uniqueness and trace-derived extension order",
+    "irreducibility of both tower quadratics",
+    "G2 curve membership, r-torsion and p-Frobenius eigenvalue",
+    "G2 p-squared coordinate identities justifying vertical denominator elimination",
+    "nonidentity r-th-root pairing images",
+    "bilinearity in each argument and full-denominator Miller comparison",
+    "full-width flat polynomial arithmetic and exhaustive F5^4 square-root images",
+    "split final exponent compared with the full exponent"
+  ],
+  "independent_methods": [
+    "flat polynomial convolution",
+    "extended polynomial Euclidean inverses",
+    "affine curve arithmetic",
+    "direct p-power Frobenius",
+    "trace recurrence",
+    "full Miller denominators",
+    "unsplit final exponent"
+  ],
+  "supersingular_auditor_extension": {
+    "curves": [
+      "ss-192",
+      "ss-256"
+    ],
+    "fixture": "fixtures/sieve-pairings.json",
+    "sha256": "0c8f6913ce1014a6187023ff8db750ad5a4b99f31847bac0180fc0b616dbd5ff",
+    "pairing_vectors_total": 5
+  },
+  "limitations": [
+    "Component reduction only; known scalar 17 fixture, no recovered full-size daily key.",
+    "Normal participant MNT4 backend remains curve rho; mov_supported and pairing_nfs remain false.",
+    "Optimal ate/projective pairing, twist compression and native TNFS remain outstanding.",
+    "No MNT4 GPU/cluster worker support or NVIDIA hardware test.",
+    "No isolated throughput comparison or external state-of-the-art performance claim.",
+    "No live submission."
+  ]
+}

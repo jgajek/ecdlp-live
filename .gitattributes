@@ -1,3 +1,5 @@
 # Keep the published certificate's byte hash identical in Windows/Linux archives.
 fixtures/sieve-unit-class-ss128.json text eol=lf
 fixtures/new-curves.json text eol=lf
+fixtures/mnt4-*.json text eol=lf
+fixtures/sieve-pairings.json text eol=lf

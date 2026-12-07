@@ -1,0 +1,39 @@
+{
+  "schema": "ecdlp-participant/mnt4-pairing/v1",
+  "curve": "mnt4-126",
+  "characteristic": "33596ba8606bb014d1f9f66e65d97751",
+  "subgroup_order": "33596ba8606bb01544a140ea0926d901",
+  "embedding_degree": 4,
+  "nonresidue": "7",
+  "extension_curve_order": "6a16053a4349932c847021860eacec8db88c392d78d06426e0488dc8d2dec6a8950a5492ce677efe588fb2f185a5e58c0ffb8e8c3afbc2279a677144ed1083",
+  "g2": [
+    [
+      "243567699d4b22f7fefef800fb0c4f87",
+      "0",
+      "2e9c70c71dffb308784ef366f5c6f80f",
+      "0"
+    ],
+    [
+      "0",
+      "75b52c1c719616f7f0143e0805bd57a",
+      "0",
+      "1abbdaf09a48809e0ce685731224f222"
+    ]
+  ],
+  "target": [
+    "2645650a13b94b2ba1337801cfa2f442",
+    "2ca29b7ab9a8ff3c865f481b15e4415a"
+  ],
+  "generator_image": [
+    "e2784e4f675f7f7042f5411f18c80bb",
+    "597a6327c0d255e5e07b5663ac8bd2a",
+    "1e3b7600f1d8cd1e49f7a9998c58d153",
+    "288f3fa5fe397e4c163e94e1fa752fa8"
+  ],
+  "target_image": [
+    "2f32644441a55115c67d0c107f109c4f",
+    "173726820b40c6469253cb35148da68f",
+    "2c55cf4500d4307922b1ba48f80cd5f0",
+    "1c0cd1d894720e1be316a00163264b8c"
+  ]
+}

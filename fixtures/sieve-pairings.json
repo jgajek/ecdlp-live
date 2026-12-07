@@ -46,6 +46,36 @@
         "3f3299efe2bedafa82fdd497aa930a0",
         "26fb6737aeb33c04c7fdb83b1574ece0"
       ]
+    },
+    {
+      "curve": "ss-192",
+      "target": [
+        "9fa59eed1128ffb9dbcd47fb8c0e1fa60e942804921521dd",
+        "100b92c972c5a783f7597ecd84bd60a787c9c4cb14f71067"
+      ],
+      "base_pairing": [
+        "eef9b261141e32d71c447733787a50b7aa59c980e10c049",
+        "6ec1aaf76c9b7499b40d6c6a0f6697e82d705f081824f367"
+      ],
+      "target_pairing": [
+        "6d8d10bec256d937475c5d74d2d3e03827287a04877ad783",
+        "2cd6f97980170c31cf2f96613e0637441cd9766ef010348a"
+      ]
+    },
+    {
+      "curve": "ss-256",
+      "target": [
+        "9f205ae8e0f152c3b113c6b53d8634afe9bcdcf9540209d02ca081da218f840c",
+        "96318187a846abdf4688919adb4176416033a4c0430fdf6c85814d17b6457e4c"
+      ],
+      "base_pairing": [
+        "699ac6d5f8b83523b5b48933fdf652b9f01f494cc6ec0938919d2c6262567a48",
+        "60cb5db00379b1f6009c61b86c43bdddc260adc86db1c1035a39f46e7907bb90"
+      ],
+      "target_pairing": [
+        "92157a528ada0322104864f4b989ba6f150a8db60f3d889cf481f9c65365a1e8",
+        "6f5de96287b20c3156d7c1028ed604ff162e226455991efdf48c5330dd120510"
+      ]
     }
   ]
 }

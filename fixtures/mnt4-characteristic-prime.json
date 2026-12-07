@@ -1,0 +1,117 @@
+{
+  "schema": "ecdlp-participant/sieve-cofactor/v1",
+  "number": "68254925763439949828291606147034085201",
+  "factors": [
+    {
+      "prime": "68254925763439949828291606147034085201",
+      "exponent": 1
+    }
+  ],
+  "unresolved": [],
+  "remainder": "1",
+  "prime_proofs": [
+    {
+      "number": "2",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "3",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "5",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "13",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "13331",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "52883",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "4978217",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "68254925763439949828291606147034085201",
+      "proof": {
+        "method": "pocklington",
+        "divisors": [
+          {
+            "prime": "2",
+            "exponent": 4,
+            "witness": "7"
+          },
+          {
+            "prime": "3",
+            "exponent": 3,
+            "witness": "2"
+          },
+          {
+            "prime": "5",
+            "exponent": 2,
+            "witness": "5"
+          },
+          {
+            "prime": "13",
+            "exponent": 1,
+            "witness": "2"
+          },
+          {
+            "prime": "13331",
+            "exponent": 1,
+            "witness": "2"
+          },
+          {
+            "prime": "52883",
+            "exponent": 1,
+            "witness": "2"
+          },
+          {
+            "prime": "4978217",
+            "exponent": 1,
+            "witness": "2"
+          }
+        ]
+      }
+    }
+  ],
+  "splits": [
+    {
+      "number": "689585432045131571437931",
+      "divisor": "4978217"
+    },
+    {
+      "number": "36467346402842692892352105073",
+      "divisor": "52883"
+    },
+    {
+      "number": "486146194896295938947945912728163",
+      "divisor": "13331"
+    }
+  ],
+  "complete": true,
+  "stop_reason": "complete",
+  "work_used": 30843,
+  "next_seed": 9470486766231111398
+}

@@ -8,6 +8,7 @@ use crate::{
 use ecdlp_core::{big_weierstrass::BigPoint, curves::CurveId};
 use num_bigint::BigUint;
 use num_traits::{One, Zero};
+pub(crate) mod mnt4;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fp2 {

@@ -226,7 +226,13 @@ mod tests {
     }
     #[test]
     fn field_log_ratios_require_valid_ranges_and_the_original_curve_equation() {
-        for id in [CurveId::Ss36, CurveId::Ss52, CurveId::Ss128] {
+        for id in [
+            CurveId::Ss36,
+            CurveId::Ss52,
+            CurveId::Ss128,
+            CurveId::Ss192,
+            CurveId::Ss256,
+        ] {
             let group = Group::for_curve(id);
             let n = group.order();
             let scalar = BigUint::from(123456789u32);

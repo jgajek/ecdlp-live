@@ -6,6 +6,8 @@ SS-192/256 use the same polynomial family, ordinary factor-base construction, re
 
 ## Fp2 polynomial selection for supersingular curves
 
+For the separate MNT4-126 degree-four reduction, see [the MNT4 guide](mnt4.md). Its Tate images are available as certified components; normal participant recovery still uses curve rho while the TNFS solver remains outstanding.
+
 NFS needs two integer polynomials that define number fields and share an irreducible factor modulo the target prime. The development build now selects a verified degree-four/degree-two pair for all five supersingular curves: SS-36, SS-52, SS-128, SS-192 and SS-256. This uses a fixed cyclotomic family of the [conjugation method of Barbulescu, Gaudry, Guillevic and Morain](https://razvanbarbulescu.pages.math.cnrs.fr/p2dd90.pdf). It is not a full polynomial quality search or a comparison with alternative NFS families.
 
 ```powershell
@@ -22,7 +24,7 @@ Write the characteristic as `p`, and choose `c=-1` for `p=3 mod 8`, or `c=1` for
 - `g(X) = v*X^2 + u*X + c*v`;
 - common factor `psi(X) = X^2 + s*X + c` over `Fp`.
 
-The certificate includes both lattice basis vectors. Verification checks lattice membership, determinant magnitude `p`, Gauss reduction inequalities, coefficient primitivity and a norm bound. It proves `psi` irreducible through its nonsquare discriminant. For `f`, the translated polynomial `f(X+1)` is Eisenstein at two. For primitive `g`, irreducibility of its same-degree reduction proves irreducibility over the rationals. A generic fraction-free Sylvester determinant must equal **exactly `p^2`**. Its canonical decimal string is checked against that exact value, including the 384/512-bit resultants of SS-192/256; polynomial coefficients retain their 256-bit limit. A small coefficient size alone is insufficient. For this SS-128 example, the largest absolute coefficient of `g` has 64 bits; no sieving-time claim follows from that measurement.
+The certificate includes both lattice basis vectors. Verification checks lattice membership, determinant magnitude `p`, Gauss reduction inequalities, coefficient primitivity and a norm bound. It proves `psi` irreducible through its nonsquare discriminant. For `f`, the translated polynomial `f(X+1)` is Eisenstein at two. For primitive `g`, irreducibility of its same-degree reduction proves irreducibility over the rationals. A generic fraction-free Sylvester determinant must equal **exactly `p^2`**. Its canonical decimal string is checked against that exact value, including resultants for the 192/256-bit fields of SS-192/256; polynomial coefficients retain their 256-bit limit. A small coefficient size alone is insufficient. For this SS-128 example, the largest absolute coefficient of `g` has 64 bits; no sieving-time claim follows from that measurement.
 
 The existing Tate reduction represents pairing values as `a+b*i`, with `i^2=-1`. The selected root is `alpha=(-s+s*i)/2`. It satisfies `alpha^2=-c*i` and `psi(alpha)=0`. The explicit isomorphism sends `a+b*i` to `(a+b)+(c*s*b)*X` modulo `psi`. Native tests apply this map to actual SS pairing images and check known powers and subgroup order. Thus the new polynomial representation preserves the finite-field logarithm problem; it does not solve it.
 

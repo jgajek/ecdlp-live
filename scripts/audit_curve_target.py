@@ -10,11 +10,13 @@ from audit_polynomial import CURVES, hex_value, require
 from audit_relations import ordered
 from audit_field_target import audit as audit_field
 
-# Published generators, from ecdlp-core revision a42866b.
+# Published generators, from ecdlp-core revision d87a6bfe.
 GENERATORS = {
     'ss-36': (5, 0x12ef4e02f8),
     'ss-52': (6, 0x12bd3ad70c8a42),
     'ss-128': (11, 0x144770100b24a018c5569eb310504222),
+    'ss-192': (10, 0x1166767a3f18f3918c41770a3011b094e97ad0fbd9bb6bae),
+    'ss-256': (5, 0x64929ddd8aad8db897b103b93d1ce2142f4d012a7dbafa78d193b0728d79df3e),
 }
 
 

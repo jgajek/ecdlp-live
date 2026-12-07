@@ -43,6 +43,10 @@ pub(crate) fn solve_curve(
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Certify a native MNT4-126 curve-to-Fp4 Tate reduction; no TNFS search
+    Mnt4Pairing(crate::pairing::mnt4::Args),
+    /// Replay the tower, G2 eigenspace and both MNT4 pairing images
+    VerifyMnt4Pairing { certificate: PathBuf },
     /// Certify the logarithm of an already chosen linear algebraic lift
     FieldLift(logarithms::values::descent::LiftArgs),
     /// Extend certified ideal logarithms by replayable relation-graph descent
@@ -478,7 +482,12 @@ impl System {
     }
 }
 pub fn run(command: Command) -> Result<()> {
+    // Dispatch shares the same immutable output and bounded certificate rules.
     match command {
+        Command::Mnt4Pairing(args) => crate::pairing::mnt4::create(args)?,
+        Command::VerifyMnt4Pairing { certificate } => {
+            crate::pairing::mnt4::verify_file(&certificate)?
+        }
         Command::FieldLift(args) => logarithms::values::descent::run_lift(args)?,
         Command::ExtendFieldLogs(args) => logarithms::values::extension::run(args)?,
         Command::VerifyLogExtension {
