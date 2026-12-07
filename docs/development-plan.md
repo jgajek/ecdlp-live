@@ -22,6 +22,8 @@ v0.5.1 retains native CPU rho for all 18 challenges, verified cubic/negation quo
 
 The development logarithm builder also combines up to 64 independent rectangular or special-q journals and portable snapshots, preserving their manifests and verifying every supplied relation. A versioned aggregate context records exact equation provenance and removes normalized duplicates across sources. Full-rank SS-128 precomputation, scalable multi-q scheduling, larger sparse systems and recursive descent remain outstanding.
 
+Native special-q batch scheduling selects up to 4,096 verified ideals and runs bounded CPU workers under one execution deadline. Per-child journals preserve independent recovery and export; batch status replays stopped journals and treats live caches as advisory. Creation/resume, relocated state, forced process exit, partial writes, locks and manifest/corruption rejection are exercised through the public CLI. Shared-manifest/streamed aggregation beyond the current export bounds, cross-host NFS workers, tuned scheduling and a complete full-rank SS-128 run remain outstanding.
+
 ## Work order and evidence
 
 1. Build supported daily execution and durable state while preserving the existing fast small-curve routes; verify offline end-to-end behavior and restart semantics.

@@ -1,0 +1,807 @@
+{
+  "schema": "ecdlp-participant/validation-special-q-batch/v1",
+  "host": "Windows x64, Intel Core Ultra 7 155H, 22 logical CPUs",
+  "benchmark": {
+    "schema": "ecdlp-participant/benchmark-special-q-batch/v1",
+    "binary_sha256": "4fa93f90d18ec014618e3a7a97642874b43fd2c96ab7c70797444a8d35c42a48",
+    "version": "ecdlp 0.6.0-dev",
+    "factor_base_sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58",
+    "q_catalog_sha256": "ff52b761cbff4b780c1f94b59d6cd8f2afe976725d398991b72fec4506f4cf1b",
+    "side": "quadratic",
+    "ideals": [
+      [
+        100019,
+        67628
+      ],
+      [
+        100019,
+        82412
+      ],
+      [
+        100043,
+        4159
+      ],
+      [
+        100043,
+        87703
+      ],
+      [
+        100049,
+        20240
+      ],
+      [
+        100049,
+        57978
+      ],
+      [
+        100103,
+        53043
+      ],
+      [
+        100103,
+        90516
+      ]
+    ],
+    "radius": 64,
+    "b_max": 64,
+    "cofactor_work": 20000,
+    "workers": 4,
+    "samples": [
+      {
+        "repeat": 0,
+        "method": "standalone",
+        "elapsed_ns": 821337800,
+        "rows": 589
+      },
+      {
+        "repeat": 0,
+        "method": "batch1",
+        "elapsed_ns": 956383600,
+        "rows": 589
+      },
+      {
+        "repeat": 0,
+        "method": "batch_parallel",
+        "elapsed_ns": 308097100,
+        "rows": 589
+      },
+      {
+        "repeat": 1,
+        "method": "batch_parallel",
+        "elapsed_ns": 318761600,
+        "rows": 589
+      },
+      {
+        "repeat": 1,
+        "method": "batch1",
+        "elapsed_ns": 751221500,
+        "rows": 589
+      },
+      {
+        "repeat": 1,
+        "method": "standalone",
+        "elapsed_ns": 826022200,
+        "rows": 589
+      },
+      {
+        "repeat": 2,
+        "method": "standalone",
+        "elapsed_ns": 821592900,
+        "rows": 589
+      },
+      {
+        "repeat": 2,
+        "method": "batch1",
+        "elapsed_ns": 771602900,
+        "rows": 589
+      },
+      {
+        "repeat": 2,
+        "method": "batch_parallel",
+        "elapsed_ns": 274137500,
+        "rows": 589
+      }
+    ],
+    "median_ns": {
+      "standalone": 821592900,
+      "batch1": 771602900,
+      "batch_parallel": 308097100
+    },
+    "independent_representative_audits": 8,
+    "all_decoded_rows_equal": true,
+    "rows_sha256": [
+      "a6374ddbca98b52411ed0613278749072f49d2286c173f00d50042600fbee17e",
+      "f43b6c65d4970973eb85759a57c59895fcd049c84397bff72e84cd9478e6d9a8",
+      "7312550a79718ce500d1158ad78883e6a59009e116eb8077671334c10a7fb4d7",
+      "0cdf19024817110abab32cdc379cadecab218834447f563ddf4a43f0d3115458",
+      "26f04615a299f3eb5c8894cfcea21dc0a570dbcfaac9a68ab6b559194f74bcb6",
+      "0a12561087829a97d38179eaa261f0005197706c9f07b33a40540ab2180711b3",
+      "a7ccafb0cfa6387373e195ab2005a5b7b49b6cd3658f60a17f309c7f0f376d8c",
+      "e08c0bf3aeba47bc9536ca2af9da670231eed72858a5d6c172a075f53e022e63"
+    ],
+    "scope": "Fresh CLI processes/directories; warm OS caches; full setup, collection and durable writes included. Native plan/root-catalog validation included for batch methods. Independent audits outside timing. No complete NFS, cross-host, GPU or external solver throughput claim."
+  },
+  "prototype_unbuffered_atomic_writer": {
+    "schema": "ecdlp-participant/benchmark-special-q-batch/v1",
+    "binary_sha256": "23bb6825c26336c3f19a394493e2323ff672d4855fffa3467761a4e59561af97",
+    "version": "ecdlp 0.6.0-dev",
+    "factor_base_sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58",
+    "q_catalog_sha256": "ff52b761cbff4b780c1f94b59d6cd8f2afe976725d398991b72fec4506f4cf1b",
+    "side": "quadratic",
+    "ideals": [
+      [
+        100019,
+        67628
+      ],
+      [
+        100019,
+        82412
+      ],
+      [
+        100043,
+        4159
+      ],
+      [
+        100043,
+        87703
+      ],
+      [
+        100049,
+        20240
+      ],
+      [
+        100049,
+        57978
+      ],
+      [
+        100103,
+        53043
+      ],
+      [
+        100103,
+        90516
+      ]
+    ],
+    "radius": 64,
+    "b_max": 64,
+    "cofactor_work": 20000,
+    "workers": 4,
+    "samples": [
+      {
+        "repeat": 0,
+        "method": "standalone",
+        "elapsed_ns": 861390700,
+        "rows": 589
+      },
+      {
+        "repeat": 0,
+        "method": "batch1",
+        "elapsed_ns": 8206952300,
+        "rows": 589
+      },
+      {
+        "repeat": 0,
+        "method": "batch_parallel",
+        "elapsed_ns": 3885104800,
+        "rows": 589
+      },
+      {
+        "repeat": 1,
+        "method": "batch_parallel",
+        "elapsed_ns": 3843544200,
+        "rows": 589
+      },
+      {
+        "repeat": 1,
+        "method": "batch1",
+        "elapsed_ns": 8219328000,
+        "rows": 589
+      },
+      {
+        "repeat": 1,
+        "method": "standalone",
+        "elapsed_ns": 853827500,
+        "rows": 589
+      },
+      {
+        "repeat": 2,
+        "method": "standalone",
+        "elapsed_ns": 876383500,
+        "rows": 589
+      },
+      {
+        "repeat": 2,
+        "method": "batch1",
+        "elapsed_ns": 8371345300,
+        "rows": 589
+      },
+      {
+        "repeat": 2,
+        "method": "batch_parallel",
+        "elapsed_ns": 3964148300,
+        "rows": 589
+      }
+    ],
+    "median_ns": {
+      "standalone": 861390700,
+      "batch1": 8219328000,
+      "batch_parallel": 3885104800
+    },
+    "independent_representative_audits": 8,
+    "all_decoded_rows_equal": true,
+    "rows_sha256": [
+      "a6374ddbca98b52411ed0613278749072f49d2286c173f00d50042600fbee17e",
+      "f43b6c65d4970973eb85759a57c59895fcd049c84397bff72e84cd9478e6d9a8",
+      "7312550a79718ce500d1158ad78883e6a59009e116eb8077671334c10a7fb4d7",
+      "0cdf19024817110abab32cdc379cadecab218834447f563ddf4a43f0d3115458",
+      "26f04615a299f3eb5c8894cfcea21dc0a570dbcfaac9a68ab6b559194f74bcb6",
+      "0a12561087829a97d38179eaa261f0005197706c9f07b33a40540ab2180711b3",
+      "a7ccafb0cfa6387373e195ab2005a5b7b49b6cd3658f60a17f309c7f0f376d8c",
+      "e08c0bf3aeba47bc9536ca2af9da670231eed72858a5d6c172a075f53e022e63"
+    ],
+    "scope": "Fresh CLI processes/directories; warm OS caches; full setup, collection and durable writes included. Native plan/root-catalog validation included for batch methods. Independent audits outside timing. No complete NFS, cross-host, GPU or external solver throughput claim."
+  },
+  "events": [
+    {
+      "label": "stopped-batch-full-journal-replay",
+      "seconds": 0.3183163998182863,
+      "status": {
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "errors": [],
+        "finished_jobs": 8,
+        "jobs": [
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 55449,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 71,
+            "special_q": {
+              "basis": [
+                [
+                  -142,
+                  -281
+                ],
+                [
+                  267,
+                  -176
+                ]
+              ],
+              "prime": 100019,
+              "root": 67628,
+              "side": 1
+            },
+            "stop_reason": "verified"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 52390,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 67,
+            "special_q": {
+              "basis": [
+                [
+                  -281,
+                  142
+                ],
+                [
+                  176,
+                  267
+                ]
+              ],
+              "prime": 100019,
+              "root": 82412,
+              "side": 1
+            },
+            "stop_reason": "verified"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 52940,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 68,
+            "special_q": {
+              "basis": [
+                [
+                  227,
+                  24
+                ],
+                [
+                  -73,
+                  433
+                ]
+              ],
+              "prime": 100043,
+              "root": 4159,
+              "side": 1
+            },
+            "stop_reason": "verified"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 55376,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 71,
+            "special_q": {
+              "basis": [
+                [
+                  -24,
+                  227
+                ],
+                [
+                  433,
+                  73
+                ]
+              ],
+              "prime": 100043,
+              "root": 87703,
+              "side": 1
+            },
+            "stop_reason": "verified"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 65436,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 84,
+            "special_q": {
+              "basis": [
+                [
+                  -195,
+                  -173
+                ],
+                [
+                  283,
+                  -262
+                ]
+              ],
+              "prime": 100049,
+              "root": 20240,
+              "side": 1
+            },
+            "stop_reason": "verified"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 65414,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 84,
+            "special_q": {
+              "basis": [
+                [
+                  173,
+                  -195
+                ],
+                [
+                  262,
+                  283
+                ]
+              ],
+              "prime": 100049,
+              "root": 57978,
+              "side": 1
+            },
+            "stop_reason": "verified"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 56201,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 72,
+            "special_q": {
+              "basis": [
+                [
+                  94,
+                  -251
+                ],
+                [
+                  -355,
+                  -117
+                ]
+              ],
+              "prime": 100103,
+              "root": 53043,
+              "side": 1
+            },
+            "stop_reason": "verified"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 56277,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 72,
+            "special_q": {
+              "basis": [
+                [
+                  251,
+                  94
+                ],
+                [
+                  117,
+                  -355
+                ]
+              ],
+              "prime": 100103,
+              "root": 90516,
+              "side": 1
+            },
+            "stop_reason": "verified"
+          }
+        ],
+        "journals_verified": true,
+        "plan_sha256": "78761efb6af35ee839388cccfc92eb13cc337730265d7d7b066b13a17eef48fd",
+        "planned_jobs": 8,
+        "rows": 589,
+        "schema": "ecdlp-participant/sieve-batch-status/v1"
+      }
+    },
+    {
+      "label": "completed-batch-resume",
+      "seconds": 0.12999480008147657,
+      "status": {
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "errors": [],
+        "finished_jobs": 8,
+        "jobs": [
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 55449,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 71,
+            "special_q": {
+              "basis": [
+                [
+                  -142,
+                  -281
+                ],
+                [
+                  267,
+                  -176
+                ]
+              ],
+              "prime": 100019,
+              "root": 67628,
+              "side": 1
+            },
+            "stop_reason": "grid_finished"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 52390,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 67,
+            "special_q": {
+              "basis": [
+                [
+                  -281,
+                  142
+                ],
+                [
+                  176,
+                  267
+                ]
+              ],
+              "prime": 100019,
+              "root": 82412,
+              "side": 1
+            },
+            "stop_reason": "grid_finished"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 52940,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 68,
+            "special_q": {
+              "basis": [
+                [
+                  227,
+                  24
+                ],
+                [
+                  -73,
+                  433
+                ]
+              ],
+              "prime": 100043,
+              "root": 4159,
+              "side": 1
+            },
+            "stop_reason": "grid_finished"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 55376,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 71,
+            "special_q": {
+              "basis": [
+                [
+                  -24,
+                  227
+                ],
+                [
+                  433,
+                  73
+                ]
+              ],
+              "prime": 100043,
+              "root": 87703,
+              "side": 1
+            },
+            "stop_reason": "grid_finished"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 65436,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 84,
+            "special_q": {
+              "basis": [
+                [
+                  -195,
+                  -173
+                ],
+                [
+                  283,
+                  -262
+                ]
+              ],
+              "prime": 100049,
+              "root": 20240,
+              "side": 1
+            },
+            "stop_reason": "grid_finished"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 65414,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 84,
+            "special_q": {
+              "basis": [
+                [
+                  173,
+                  -195
+                ],
+                [
+                  262,
+                  283
+                ]
+              ],
+              "prime": 100049,
+              "root": 57978,
+              "side": 1
+            },
+            "stop_reason": "grid_finished"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 56201,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 72,
+            "special_q": {
+              "basis": [
+                [
+                  94,
+                  -251
+                ],
+                [
+                  -355,
+                  -117
+                ]
+              ],
+              "prime": 100103,
+              "root": 53043,
+              "side": 1
+            },
+            "stop_reason": "grid_finished"
+          },
+          {
+            "complete_nfs_logarithm_system": false,
+            "curve": "ss-128",
+            "grid_finished": true,
+            "grid_points": 8256,
+            "journal_bytes": 56277,
+            "large_prime_bound": 1000000000000,
+            "large_primes_per_side": 2,
+            "next_index": 8256,
+            "quadratic_only": false,
+            "rows": 72,
+            "special_q": {
+              "basis": [
+                [
+                  251,
+                  94
+                ],
+                [
+                  117,
+                  -355
+                ]
+              ],
+              "prime": 100103,
+              "root": 90516,
+              "side": 1
+            },
+            "stop_reason": "grid_finished"
+          }
+        ],
+        "journals_verified": false,
+        "plan_sha256": "78761efb6af35ee839388cccfc92eb13cc337730265d7d7b066b13a17eef48fd",
+        "planned_jobs": 8,
+        "rows": 589,
+        "schema": "ecdlp-participant/sieve-batch-status/v1"
+      }
+    },
+    {
+      "label": "ss128-batch-equations",
+      "seconds": 1.9476530000101775,
+      "status": {
+        "columns": 1609,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 287,
+        "equations": 302,
+        "full_field_logs_certified": false,
+        "source_rows": 589,
+        "zero_rows": 0
+      }
+    },
+    {
+      "label": "ss128-batch-equation-replay",
+      "seconds": 1.3035350001882762,
+      "status": {
+        "columns": 1609,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 287,
+        "equations": 302,
+        "full_field_logs_certified": false,
+        "source_rows": 589,
+        "zero_rows": 0
+      }
+    },
+    {
+      "label": "independent-ss128-equation-audit",
+      "seconds": 19.291469800053164,
+      "status": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 302,
+        "columns": 1609,
+        "duplicate_rows": 287,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      }
+    }
+  ],
+  "quality": {
+    "columns": 1609,
+    "equations": 302,
+    "large_prime_columns": 739,
+    "after_large_prime_singleton_peeling": 0,
+    "removed_large_prime_singleton_rows": 302,
+    "rank_deficiency_lower_bound": 1307,
+    "scope": "Exact large-prime singleton analysis only; not a rank certificate or full NFS solve."
+  },
+  "prototype_and_final_decoded_rows_identical": true,
+  "completed_resume_preserved_all_journal_bytes": true,
+  "performance_scope": "No client builds/tests active during either timed phase; CPU affinity not pinned; other OS/background activity uncontrolled. All methods use same 8 ideals and 66048 coordinate positions; 589 verified accepted rows. No full NFS or external solver comparison.",
+  "tests": {
+    "native_passed": 149,
+    "optional_cuda_ignored": 2,
+    "sieve_process_passed": 64,
+    "daily_process_passed": 7,
+    "cluster_process_passed": 14,
+    "release_helpers_passed": 6,
+    "clippy_features_cuda_all_targets": "passed",
+    "fmt": "passed",
+    "debug_batch_process_cases": 4,
+    "failed_large_atomic_serialization_keeps_old_destination_and_successful_retry": "passed"
+  },
+  "artifacts": {
+    "log-context.json": {
+      "bytes": 12466606,
+      "sha256": "105e815fd99e47d64636b297a78a13a94ccdcfd5a429dc4f4bbc1b0be6a62b84"
+    },
+    "source.json": {
+      "bytes": 12009318,
+      "sha256": "1b7a6d0e10e35171ce3a30ea3a9687d33beadf7d16948a2ac478362f0876f69d"
+    },
+    "system.json": {
+      "bytes": 193166,
+      "sha256": "64b1e2fe09a71b079b1dfeb4cf8914ae5f831737fad305db560e05020d91aaea"
+    }
+  }
+}

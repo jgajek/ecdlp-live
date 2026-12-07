@@ -1,5 +1,6 @@
 //! Primitive linear-element relations, including the nonmonic denominator.
 //! Ordinary smooth rows are a subset, not a complete NFS logarithm system.
+pub(super) mod batch;
 mod journal;
 mod lattice;
 mod secondary;
@@ -822,7 +823,77 @@ fn candidate(
 fn status(job: &Manifest, state: &journal::State, reason: &str) -> serde_json::Value {
     serde_json::json!({"curve":job.factor_base.polynomial().curve(),"rows":state.rows,"next_index":state.cursor,"grid_points":job.total(),"grid_finished":state.cursor==job.total(),"journal_bytes":state.bytes,"stop_reason":reason,"quadratic_only":job.quadratic_only(),"special_q":job.special_q,"large_prime_bound":job.large_primes.as_ref().map(|p|p.bound),"large_primes_per_side":job.large_primes.as_ref().map_or(0,|p|p.max_per_side),"complete_nfs_logarithm_system":false})
 }
+fn new_manifest(args: &Args) -> Result<Manifest> {
+    let factor_base = FactorBase::load(
+        args.factor_base
+            .as_deref()
+            .ok_or("new collection requires --factor-base")?,
+    )?;
+    let fields = factor_base.polynomial().polynomials()?;
+    let special_q = match (args.special_q_side, args.special_q, args.special_q_root) {
+        (None, None, None) => None,
+        (Some(side), Some(prime), Some(root)) => {
+            Some(lattice::Plan::new(side.index(), prime, root)?)
+        }
+        _ => return Err("special-q requires a side, prime and root".into()),
+    };
+    let count = args.large_primes.unwrap_or(2);
+    let large_primes = if count == 0 {
+        if args.large_prime_bound.is_some() || args.cofactor_work.is_some() {
+            return Err("large-prime options require --large-primes 1 or 2".into());
+        }
+        None
+    } else {
+        let bound = args.large_prime_bound.unwrap_or(
+            (u64::from(factor_base.bound()).pow(2))
+                .min(1_000_000_000_000)
+                .min(subgroup_order(&factor_base)?.to_u64().unwrap_or(u64::MAX) - 1),
+        );
+        Some(LargePrimePlan {
+            bound,
+            max_per_side: count,
+            cofactor_work: args.cofactor_work.unwrap_or(100000),
+        })
+    };
+    let job = Manifest {
+        schema: SCHEMA.into(),
+        method: match (
+            args.quadratic_only,
+            large_primes.is_some(),
+            special_q.is_some(),
+        ) {
+            (false, false, false) => METHOD,
+            (false, true, false) => LARGE_METHOD,
+            (true, false, false) => QUADRATIC_METHOD,
+            (true, true, false) => QUADRATIC_LARGE_METHOD,
+            (false, false, true) => LATTICE_METHOD,
+            (false, true, true) => LATTICE_LARGE_METHOD,
+            (true, _, true) => return Err("special-q requires a two-sided collection".into()),
+        }
+        .into(),
+        radius: args.radius.unwrap_or(1024),
+        b_max: args.b_max.unwrap_or(1024),
+        quadratic_denominator: denominator(&fields[1]),
+        factor_base,
+        large_primes,
+        special_q,
+    };
+    Ok(job)
+}
 pub(super) fn collect(args: Args) -> Result<()> {
+    let stop = Arc::new(AtomicBool::new(false));
+    let signal = stop.clone();
+    ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;
+    let deadline = Instant::now() + Duration::from_secs(args.seconds);
+    println!("{}", collect_with(args, stop, deadline, None)?);
+    Ok(())
+}
+fn collect_with(
+    args: Args,
+    stop: Arc<AtomicBool>,
+    deadline: Instant,
+    expected: Option<&Manifest>,
+) -> Result<serde_json::Value> {
     fs::create_dir_all(&args.directory)?;
     let _lock = runtime::JobLock::acquire(&args.directory.join("collection.lock"))?;
     let manifest_path = args.directory.join("manifest.json");
@@ -848,64 +919,25 @@ pub(super) fn collect(args: Args) -> Result<()> {
         if args.directory.join("relations.bin").try_exists()? {
             return Err("journal exists without a manifest; refusing replacement".into());
         }
-        let factor_base = FactorBase::load(
-            args.factor_base
-                .as_deref()
-                .ok_or("new collection requires --factor-base")?,
-        )?;
-        let fields = factor_base.polynomial().polynomials()?;
-        let special_q = match (args.special_q_side, args.special_q, args.special_q_root) {
-            (None, None, None) => None,
-            (Some(side), Some(prime), Some(root)) => {
-                Some(lattice::Plan::new(side.index(), prime, root)?)
-            }
-            _ => return Err("special-q requires a side, prime and root".into()),
-        };
-        let count = args.large_primes.unwrap_or(2);
-        let large_primes = if count == 0 {
-            if args.large_prime_bound.is_some() || args.cofactor_work.is_some() {
-                return Err("large-prime options require --large-primes 1 or 2".into());
-            }
-            None
-        } else {
-            let bound = args.large_prime_bound.unwrap_or(
-                (u64::from(factor_base.bound()).pow(2))
-                    .min(1_000_000_000_000)
-                    .min(subgroup_order(&factor_base)?.to_u64().unwrap_or(u64::MAX) - 1),
-            );
-            Some(LargePrimePlan {
-                bound,
-                max_per_side: count,
-                cofactor_work: args.cofactor_work.unwrap_or(100000),
-            })
-        };
-        let job = Manifest {
-            schema: SCHEMA.into(),
-            method: match (
-                args.quadratic_only,
-                large_primes.is_some(),
-                special_q.is_some(),
-            ) {
-                (false, false, false) => METHOD,
-                (false, true, false) => LARGE_METHOD,
-                (true, false, false) => QUADRATIC_METHOD,
-                (true, true, false) => QUADRATIC_LARGE_METHOD,
-                (false, false, true) => LATTICE_METHOD,
-                (false, true, true) => LATTICE_LARGE_METHOD,
-                (true, _, true) => return Err("special-q requires a two-sided collection".into()),
-            }
-            .into(),
-            radius: args.radius.unwrap_or(1024),
-            b_max: args.b_max.unwrap_or(1024),
-            quadratic_denominator: denominator(&fields[1]),
-            factor_base,
-            large_primes,
-            special_q,
+        let job = match expected {
+            Some(job) => job.clone(),
+            None => new_manifest(&args)?,
         };
         Context::new(&job)?;
-        crate::save_new(&manifest_path, &job)?;
+        if expected.is_some() {
+            // An interrupted initial batch child publication has no journal yet;
+            // its temporary manifest can be safely reconstructed from the plan.
+            runtime::atomic_json(&manifest_path, &job)?;
+        } else {
+            crate::save_new(&manifest_path, &job)?;
+        }
         job
     };
+    if let Some(expected) = expected {
+        if job.digest()? != expected.digest()? {
+            return Err("batch child manifest does not match its saved plan".into());
+        }
+    }
     let mut ctx = Context::new(&job)?;
     if let Some(first) = args.sieve_first {
         if ctx.quadratic_only {
@@ -921,10 +953,7 @@ pub(super) fn collect(args: Args) -> Result<()> {
         );
     }
     let initial = log.state.rows;
-    let stop = Arc::new(AtomicBool::new(false));
-    let signal = stop.clone();
-    ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;
-    let start = Instant::now();
+
     let batch = job
         .large_primes
         .as_ref()
@@ -932,7 +961,7 @@ pub(super) fn collect(args: Args) -> Result<()> {
         .transpose()?;
     let cofactoring = batch.as_ref().map(|batch| Cofactoring {
         batch,
-        deadline: start + Duration::from_secs(args.seconds),
+        deadline,
         stop: stop.clone(),
     });
     let mut checkpoint = Instant::now();
@@ -951,7 +980,7 @@ pub(super) fn collect(args: Args) -> Result<()> {
                 reason = "interrupted";
                 break 'outer;
             }
-            if start.elapsed() >= Duration::from_secs(args.seconds) {
+            if Instant::now() >= deadline {
                 reason = "time_budget";
                 break 'outer;
             }
@@ -1007,8 +1036,7 @@ pub(super) fn collect(args: Args) -> Result<()> {
             serde_json::json!({"first_side":if *first==0 {"quartic"} else {"quadratic"},"secondary":tree.statistics()})
         );
     }
-    println!("{}", status(&job, &log.state, reason));
-    Ok(())
+    Ok(status(&job, &log.state, reason))
 }
 pub(super) fn verify_file(directory: &Path) -> Result<()> {
     let _lock = runtime::JobLock::acquire(&directory.join("collection.lock"))?;

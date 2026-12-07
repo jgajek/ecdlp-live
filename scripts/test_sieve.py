@@ -844,6 +844,130 @@ class SieveTests(unittest.TestCase):
         self.call("sieve", "verify-linear", "--system", self.system, "--certificate", self.certificate)
         self.assertEqual(self.independent(json.loads(self.system.read_text(encoding="utf-8"))), [2,3,5,7])
 
+    def test_special_q_batch_parallel_resume_relocation_and_aggregate_match_standalone(self):
+        base=self.relation_base(); directory=self.root/'batch'
+        status=json.loads(self.call('sieve','collect-batch','--directory',directory,'--factor-base',base,
+            '--side','quartic','--jobs','4','--radius','32','--b-max','32','--large-primes','0',
+            '--workers','2','--rows','1').stdout)
+        self.assertEqual(status['planned_jobs'],4)
+        self.assertEqual(status['rows'],4)
+        self.assertFalse(status['journals_verified'])
+        self.call('sieve','collect-batch','--directory',directory,'--radius','33',ok=False)
+        relocated=self.root/'relocated batch';directory.rename(relocated)
+        # Resume needs no original polynomial/factor-base inputs.
+        base_data=json.loads(base.read_text(encoding='utf-8'))
+        base.unlink(); (self.root/'polynomial.json').unlink()
+        result=json.loads(self.call('sieve','collect-batch','--directory',relocated,'--workers','3').stdout)
+        self.assertEqual(result['finished_jobs'],4)
+        checked=json.loads(self.call('sieve','batch-status',relocated).stdout)
+        self.assertTrue(checked['journals_verified'])
+        self.assertEqual(checked['finished_jobs'],4)
+        source_base=self.root/'standalone-base.json';source_base.write_text(json.dumps(base_data),encoding='utf-8')
+        before={}
+        for index,job in enumerate(checked['jobs']):
+            child=relocated/'jobs'/f'{index:06}'
+            self.assertTrue(audit_relations(child)['rows']>0)
+            before[index]=(child/'relations.bin').read_bytes()
+            q=job['special_q']; standalone=self.root/f'standalone-{index}'
+            self.collect(standalone,'--factor-base',source_base,'--radius','32','--b-max','32',
+                '--special-q',str(q['prime']),'--special-q-root',str(q['root']),'--special-q-side','quartic')
+            rows=lambda folder:[r for f in relation_frames(folder) for r in f['rows']]
+            self.assertEqual(rows(child),rows(standalone))
+        combined=self.root/'combined-batch'
+        self.call('sieve','build-log-system','--batch',relocated,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json',
+                  '--directory',combined)
+        self.assertTrue(audit_log_system(combined)['valid'])
+        self.call('sieve','collect-batch','--directory',relocated,'--workers','2')
+        for index,raw in before.items(): self.assertEqual((relocated/'jobs'/f'{index:06}'/'relations.bin').read_bytes(),raw)
+        # Cache contents never establish completion; stopped status replays journals.
+        (relocated/'status.json').write_text('{}',encoding='utf-8')
+        self.assertEqual(json.loads(self.call('sieve','batch-status',relocated).stdout)['rows'],checked['rows'])
+        child=relocated/'jobs'/'000000'; path=child/'manifest.json'; original=path.read_bytes()
+        changed=json.loads(original);changed['radius']+=1;path.write_text(json.dumps(changed),encoding='utf-8')
+        self.call('sieve','collect-batch','--directory',relocated,ok=False)
+        self.call('sieve','batch-status',relocated,ok=False)
+        self.assertEqual((child/'relations.bin').read_bytes(),before[0])
+        path.write_bytes(original)
+        plan=relocated/'batch.json';original=plan.read_bytes();changed=json.loads(original)
+        changed['ideals'][0]['basis'][0][0]+=1;plan.write_text(json.dumps(changed),encoding='utf-8')
+        self.call('sieve','collect-batch','--directory',relocated,ok=False)
+        plan.write_bytes(original)
+        journal=child/'relations.bin';raw=journal.read_bytes();changed=bytearray(raw);changed[-1]^=1;journal.write_bytes(changed)
+        self.call('sieve','collect-batch','--directory',relocated,ok=False)
+        self.assertEqual(journal.read_bytes(),changed)
+        journal.write_bytes(raw)
+        # A child killed before initial manifest publication resumes from its plan.
+        child=relocated/'jobs'/'000003'
+        manifest=(child/'manifest.json').read_bytes()
+        (child/'manifest.json').unlink();(child/'relations.bin').unlink()
+        (child/'manifest.json.json.tmp').write_bytes(b'{interrupted')
+        self.call('sieve','collect-batch','--directory',relocated,'--workers','2')
+        self.assertEqual((child/'manifest.json').read_bytes(),manifest)
+        self.assertTrue(audit_relations(child)['rows']>0)
+
+    def test_special_q_batch_forced_parent_exit_locks_and_torn_journal_resume(self):
+        base=self.relation_base();directory=self.root/'running-batch'
+        command=[str(BINARY),'sieve','collect-batch','--directory',str(directory),'--factor-base',str(base),
+            '--side','quartic','--jobs','2','--radius','10000','--b-max','10000','--large-primes','0',
+            '--workers','2','--seconds','30','--rows','1000000']
+        process=subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+        try:
+            limit=time.monotonic()+10
+            while not (directory/'status.json').exists():
+                if process.poll() is not None: self.fail(process.communicate())
+                if time.monotonic()>limit: self.fail('batch did not publish its initial status')
+                time.sleep(.02)
+            status=json.loads(self.call('sieve','batch-status',directory).stdout)
+            self.assertFalse(status['journals_verified'])
+            self.call('sieve','collect-batch','--directory',directory,ok=False)
+            output=self.root/'busy-batch-export'
+            self.call('sieve','build-log-system','--batch',directory,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json',
+                '--directory',output,ok=False)
+            self.assertFalse(output.exists())
+            while not any(p.stat().st_size>=40 for p in directory.glob('jobs/*/relations.bin')):
+                if process.poll() is not None: self.fail(process.communicate())
+                if time.monotonic()>limit:self.fail('batch did not start a native child journal')
+                time.sleep(.02)
+        finally:
+            process.kill();process.communicate(timeout=10)
+        result=json.loads(self.call('sieve','collect-batch','--directory',directory,'--workers','2','--rows','1','--seconds','3').stdout)
+        self.assertLessEqual(result['planned_jobs'],2)
+        # Add a separate partial append only after actual crash recovery completed.
+        journal=next(directory.glob('jobs/*/relations.bin'))
+        with journal.open('ab') as stream: stream.write(b'\x01')
+        self.call('sieve','collect-batch','--directory',directory,'--workers','2','--rows','1','--seconds','3')
+        status=json.loads(self.call('sieve','batch-status',directory).stdout)
+        self.assertTrue(status['journals_verified'])
+        self.assertGreater(status['rows'],0)
+        for child in directory.glob('jobs/*'):
+            if (child/'relations.bin').exists():audit_relations(child)
+
+    def test_special_q_batch_creation_validates_root_catalog_and_bounds_before_publication(self):
+        base=self.relation_base()
+        for index,extra in enumerate([['--q-min','100','--q-max','50'],['--q-max','10001'],
+                ['--radius','1000000','--b-max','1000000'],['--workers','0'],['--jobs','4097'],
+                ['--q-min','3','--q-max','3']]):
+            directory=self.root/f'invalid-batch-{index}'
+            self.call('sieve','collect-batch','--directory',directory,'--factor-base',base,*extra,ok=False)
+            self.assertFalse((directory/'batch.json').exists())
+
+    def test_special_q_batch_selects_verified_ideals_above_the_active_factor_base(self):
+        base=self.relation_base();expanded=self.root/'expanded.json'
+        self.call('sieve','build-factor-base','--polynomial',self.root/'polynomial.json','--bound','20000','--out',expanded)
+        directory=self.root/'large-q-batch'
+        status=json.loads(self.call('sieve','collect-batch','--directory',directory,'--factor-base',base,
+            '--q-factor-base',expanded,'--q-min','10001','--q-max','20000','--jobs','2',
+            '--radius','16','--b-max','16','--workers','2','--large-primes','2','--cofactor-work','10000').stdout)
+        self.assertEqual(status['finished_jobs'],2)
+        for index,job in enumerate(status['jobs']):
+            self.assertGreater(job['special_q']['prime'],10000)
+            child=directory/'jobs'/f'{index:06}'
+            self.assertGreater(audit_relations(child)['rows'],0)
+        bad=self.root/'bad-large-q'
+        self.call('sieve','collect-batch','--directory',bad,'--factor-base',base,
+            '--q-factor-base',expanded,'--q-min','10001','--jobs','1','--large-primes','0',ok=False)
+        self.assertFalse((bad/'batch.json').exists())
+
     def relation_base(self):
         polynomial, base = self.root / "polynomial.json", self.root / "base.json"
         self.call("sieve", "select-fp2", "--curve", "ss-36", "--out", polynomial)

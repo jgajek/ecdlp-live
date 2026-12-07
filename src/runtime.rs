@@ -3,7 +3,7 @@ use crate::Result;
 use serde::Serialize;
 use std::{
     fs::{self, File, OpenOptions},
-    io::Write,
+    io::{BufWriter, Write},
     path::{Path, PathBuf},
 };
 
@@ -70,8 +70,14 @@ pub fn atomic_json(path: &Path, value: &impl Serialize) -> Result<()> {
     }
     let tmp = sidecar(path, ".json.tmp");
     let mut file = File::create(&tmp)?;
-    serde_json::to_writer_pretty(&mut file, value)?;
-    file.write_all(b"\n")?;
+    {
+        // serde emits many small tokens. Buffer them before the file boundary,
+        // and propagate flush errors before fsync/rename publishes the value.
+        let mut buffered = BufWriter::with_capacity(64 * 1024, &mut file);
+        serde_json::to_writer_pretty(&mut buffered, value)?;
+        buffered.write_all(b"\n")?;
+        buffered.flush()?;
+    }
     file.sync_all()?;
     drop(file);
     fs::rename(tmp, path)?;
@@ -82,6 +88,35 @@ pub fn atomic_json(path: &Path, value: &impl Serialize) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failed_large_atomic_serialization_preserves_the_old_value_and_allows_retry() {
+        use serde::ser::{Error, SerializeStruct};
+        struct FailAfterPayload;
+        impl Serialize for FailAfterPayload {
+            fn serialize<S: serde::Serializer>(
+                &self,
+                serializer: S,
+            ) -> std::result::Result<S::Ok, S::Error> {
+                let mut record = serializer.serialize_struct("Injected", 2)?;
+                record.serialize_field("payload", &"x".repeat(131072))?;
+                Err(S::Error::custom("injected failure after buffered writes"))
+            }
+        }
+        let path =
+            std::env::temp_dir().join(format!("ecdlp-atomic-large-{}.json", std::process::id()));
+        let first = serde_json::json!({"generation":1});
+        atomic_json(&path, &first).unwrap();
+        let old = fs::read(&path).unwrap();
+        assert!(atomic_json(&path, &FailAfterPayload).is_err());
+        assert_eq!(fs::read(&path).unwrap(), old);
+        let next = serde_json::json!({"generation":2,"payload":"y".repeat(196608)});
+        atomic_json(&path, &next).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&fs::read(&path).unwrap()).unwrap(),
+            next
+        );
+        fs::remove_file(path).unwrap();
+    }
     #[test]
     fn locks_are_exclusive_and_released_without_deleting_the_lock_file() {
         let path = std::env::temp_dir().join(format!("ecdlp-lock-{}.lock", std::process::id()));

@@ -119,11 +119,14 @@ pub enum Command {
     },
     /// Build self-contained, Frobenius-reduced NFS logarithm equations
     BuildLogSystem {
-        #[arg(long, required_unless_present = "snapshots", num_args=1..)]
+        #[arg(long, required_unless_present_any = ["snapshots", "batch"], num_args=1..)]
         relations: Vec<PathBuf>,
         /// Portable, mathematically verified relation snapshots
-        #[arg(long, required_unless_present = "relations", num_args=1..)]
+        #[arg(long, required_unless_present_any = ["relations", "batch"], num_args=1..)]
         snapshots: Vec<PathBuf>,
+        /// Stopped special-q batch; include its nonempty verified child journals
+        #[arg(long)]
+        batch: Option<PathBuf>,
         #[arg(long)]
         unit_maps: PathBuf,
         #[arg(long)]
@@ -163,6 +166,10 @@ pub enum Command {
     },
     /// Recompute normalized projected maps and the embedded unit witness
     VerifyProjectedMaps { certificate: PathBuf },
+    /// Collect resumable special-q jobs with bounded native CPU workers
+    CollectBatch(relations::batch::Args),
+    /// Inspect special-q batch progress; stopped batches replay every journal
+    BatchStatus { directory: PathBuf },
     /// Sieve primitive linear elements into a resumable verified relation journal
     CollectRelations {
         #[arg(long)]
@@ -535,11 +542,17 @@ pub fn run(command: Command) -> Result<()> {
             seconds,
         } => linear::rank::verify_file(&system, &certificate, seconds)?,
         Command::BuildLogSystem {
-            relations,
+            mut relations,
             snapshots,
+            batch,
             unit_maps,
             directory,
-        } => logarithms::build(&relations, &snapshots, &unit_maps, &directory)?,
+        } => {
+            if let Some(batch) = batch {
+                relations.extend(relations::batch::sources(&batch)?);
+            }
+            logarithms::build(&relations, &snapshots, &unit_maps, &directory)?;
+        }
         Command::VerifyLogSystem { directory } => logarithms::verify_file(&directory)?,
         Command::UnitMaps {
             polynomial,
@@ -561,6 +574,8 @@ pub fn run(command: Command) -> Result<()> {
             out,
         } => units::project_file(&unit_maps, coefficients, &out)?,
         Command::VerifyProjectedMaps { certificate } => units::verify_projected_file(&certificate)?,
+        Command::CollectBatch(args) => relations::batch::run(args)?,
+        Command::BatchStatus { directory } => relations::batch::status_file(&directory)?,
         Command::CollectRelations {
             directory,
             factor_base,

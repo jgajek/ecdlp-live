@@ -129,6 +129,54 @@ A real SS-128 check used base bound 100,000 and 33,558,528 coordinate positions 
 
 The later larger-q check kept base bound 100,000 and allowed two large factors per side up to 10^12. On 2,080 coordinate positions each, quartic `(100049,38411)` supplied 21 audited rows and quadratic `(100019,67628)` supplied 25. The quartic sample builds 21 audited equations with 146 columns, still underconstrained. [The larger-q record](validation-large-special-q.json) pins the sampling work limit, exact bases, hashes, timings and separate wide-metadata check. These are functional samples with different smoothness plans from the earlier grids, not a throughput comparison.
 
+### Run and resume a special-q batch
+
+`collect-batch` selects ordinary special-q ideals and runs their collectors on native CPU threads. You choose the worker count and a shared time budget. Start with a short run, inspect its verified progress, and repeat the same command to continue unfinished jobs:
+
+```powershell
+./ecdlp.exe sieve collect-batch --directory ss128-batch --factor-base base.json --side quadratic --jobs 32 --radius 64 --b-max 64 --workers 4 --seconds 60
+./ecdlp.exe sieve batch-status ss128-batch
+./ecdlp.exe sieve collect-batch --directory ss128-batch --workers 4 --seconds 600
+./ecdlp.exe sieve build-log-system --batch ss128-batch --unit-maps fixtures/sieve-unit-class-ss128.json --directory combined-system
+```
+
+The first command stores the polynomial, active factor base, cofactor plan, coordinate bounds and selected ideals. Resume needs only the batch directory; it refuses creation options instead of silently changing the job. The original factor-base file can be moved or removed after creation. `--workers` defaults to one and accepts up to 64. `--jobs` selects at most 4,096 ordinary ideals (32 by default); all roots in the selected prime interval count separately. Default selection uses the quadratic side, starting at prime 3. There is no claim that this is a tuned special-q interval.
+
+For ideals above the active base, supply a larger verified root catalog for the same polynomial:
+
+```powershell
+./ecdlp.exe sieve build-factor-base --polynomial polynomial.json --bound 200000 --out q-roots.json
+./ecdlp.exe sieve collect-batch --directory large-q-batch --factor-base base.json --q-factor-base q-roots.json --q-min 100001 --q-max 200000 --side quadratic --jobs 32 --radius 64 --b-max 64 --large-primes 2 --large-prime-bound 1000000000000 --cofactor-work 20000 --workers 4 --seconds 600
+```
+
+Here the active `base.json` has bound 100,000. The larger catalog supplies only validated prime/root choices; its extra primes do not become ordinary active-base factors. Above-base q consumes the existing large-prime allowance with its full multiplicity. Selection is limited to the verified catalog, whose maximum bound is one million. Geometry, polynomial identity and all ordinary-ideal checks are applied before publishing the batch plan. Reduce coordinate bounds if a chosen lattice would exceed the collector's transformed-coordinate limit.
+
+`--seconds` is shared across workers and includes child setup/replay after plan validation. No new jobs start after the deadline or a stop signal. Active jobs checkpoint their own journals. `--rows` caps additional accepted rows **per child per invocation**; `--max-bytes` caps each child's total journal size (64 MiB by default). Unfinished children continue on the next invocation. A worker error stops new work, checkpoints other active jobs, returns failure and preserves valid data. One OS lock protects the batch; each child also holds the ordinary collector lock. Batch plan and initial child manifests are published atomically, and interrupted journal tails use the collector's existing recovery rules. Complete corruption and changed child manifests remain errors.
+
+Each child is stored under `jobs/000000`, `jobs/000001`, and so on. These remain ordinary portable relation journals, auditable with `verify-relations` and `scripts/audit_relations.py`. `batch-status` on a stopped batch replays all child journals and reports `journals_verified:true`. During a live run it shows the plan-bound advisory cache with that flag false; cached values describe jobs observed in the current invocation. A cache never causes a job to be skipped or accepted as complete. The original journals determine resume and exported equations.
+
+`build-log-system --batch` requires the scheduler to be stopped, checks all saved children against the batch plan, and includes nonempty journals. Mathematical equation verification repeats on export. This uses the existing aggregate bounds of 64 nonempty sources, 100,000 rows, one million supplied terms and 64 MiB per artifact. A larger collection campaign can exceed these export limits; the command returns an error without silently dropping sources. Scalable shared-manifest/streamed aggregation, NFS work across hosts, tuned scheduling, full-rank SS-128 logs and complete NFS/TNFS remain outstanding. Finishing every selected grid does not establish full rank or a solved challenge.
+
+For a matched local comparison, `scripts/benchmark_batch.py` runs the same ideals and complete grids through sequential CLI collection, one native batch worker, and the requested worker count. It alternates method order, compares every decoded row, and independently audits a representative of each ideal after timing. Startup, setup, collection and durable writes are included. Supply fresh output directories:
+
+```powershell
+python scripts/benchmark_batch.py --binary ./ecdlp.exe --factor-base base.json --q-factor-base q-roots.json --directory batch-measurements --jobs 8 --workers 4 --repeats 3
+```
+
+The default interval is 100,001 through 200,000 on the quadratic side, with coordinate bounds 64 by 64 and cofactor work 20,000. [Batch validation](validation-special-q-batch.json) records the measured workload and its limits. This compares local implementations, not complete NFS solves or external solvers.
+
+On the local Intel Core Ultra 7 155H (Windows x64), eight SS-128 ideals covered 66,048 coordinate positions and supplied 589 identical checked rows. Three fresh runs per method, in alternating order with warmed file/loader caches, gave these medians:
+
+| Complete collection workload | Median wall time |
+| --- | ---: |
+| Eight sequential CLI jobs | 0.822 s |
+| One native batch worker | 0.772 s |
+| Four native batch workers | 0.308 s |
+
+Four workers reduced median wall time by 62.5% on this workload, including process setup, plan validation and durable writes. CPU affinity was not pinned; other OS activity was uncontrolled. Independent audits run after timing, and every decoded row is compared across all outputs. An initial unbuffered atomic JSON writer made one batch worker take 8.22 seconds. Bounded buffering removed that penalty while retaining explicit flush, file sync and rename ordering; injected serialization failures and the daily/cluster crash tests check publication recovery.
+
+The eight-job export builds 302 distinct equations with 1,609 columns, removing 287 duplicates. Native and independent replay pass. Recursively removing rows with singleton large-prime ideals removes **all 302 equations** in this small sample, so the collection does not yet constrain a full factor-base logarithm system. Tuning ideal ranges/cofactor policies and collecting enough connected relations remain necessary; this measured collection speedup is not a complete NFS speedup.
+
 The nonmonic correction is explicit. With `theta=v*alpha`, the integral quadratic polynomial is `theta^2+u*theta+c*v^2`, its discriminant is `D=u^2-4*c*v^2`, and `J=(v,theta+u)` has norm `v`. Acceptance requires `gcd(a,b)=gcd(b,v)=gcd(Fg,v*D)=1`, where `Fg=v*a^2-u*a*b+c*v*b^2`. The quadratic ideal identity is
 
 ```text
@@ -154,7 +202,7 @@ A follow-up serial comparison against that native client used the same grid and 
 
 An ideal occurring in only one row cannot constrain the remaining logarithm system: that row merely defines its otherwise unused unknown. Recursively removing those large-prime singletons discarded every extra row in this small-grid comparison. Larger checks also did not establish a gain: SS-128 with bound 10,000 and radius/`b-max` 512 retained 794 rows, reducing to two after this step; SS-36 with base bound 1,000, large-prime bound 10,000 and radius/`b-max` 4,096 retained 436 rows in 3.30 seconds, reducing to its four fully smooth rows. This analysis only removes large-prime singletons; it does not certify full matrix rank or a unit projection. More raw rows alone are **not an end-to-end NFS speedup**. Region/bound selection, larger cofactor variants, special-q sieving and actual matrix integration still need development and measurement.
 
-The cursor records search progress; it is not a certificate that no acceptable row was skipped. `grid_finished` does not mean enough independent relations exist. Status always reports `complete_nfs_logarithm_system: false`. Batched/SIMD cofactor strategies, larger large-prime variants, special-q/lattice sieving, parallel collectors and deduplication between overlapping jobs, unit-map rank/projection, matrix construction, logarithm reconstruction and descent remain outstanding. This collector does not establish state-of-the-art NFS throughput.
+The cursor records search progress; it is not a certificate that no acceptable row was skipped. `grid_finished` does not mean enough independent relations exist. Status always reports `complete_nfs_logarithm_system: false`. Native special-q batches, cross-source equation deduplication, unit witnesses and matrix/field-log components are available in development. Batched/SIMD cofactor strategies, larger large-prime variants, large-scale filtering, full-rank SS-128 logs and recursive descent remain outstanding. This collector does not establish state-of-the-art NFS throughput.
 
 ## Proved-prime cofactorization
 

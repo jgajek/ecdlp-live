@@ -1,0 +1,327 @@
+//! Parallel native special-q jobs. Child journals, not a summary cache, certify work.
+use super::*;
+use std::sync::{atomic::AtomicUsize, Mutex};
+
+const SCHEMA: &str = "ecdlp-participant/sieve-batch/v1";
+const STATUS: &str = "ecdlp-participant/sieve-batch-status/v1";
+const MAX_JOBS: usize = 4096;
+
+#[derive(clap::Args)]
+pub struct Args {
+    #[arg(long)]
+    directory: PathBuf,
+    /// Creation only; saved in the batch for portable resume
+    #[arg(long)]
+    factor_base: Option<PathBuf>,
+    /// Creation only; optional larger verified factor base supplying special-q roots
+    #[arg(long)]
+    q_factor_base: Option<PathBuf>,
+    #[arg(long, value_enum)]
+    side: Option<FirstSide>,
+    #[arg(long,value_parser=clap::value_parser!(u32).range(3..=1000000))]
+    q_min: Option<u32>,
+    #[arg(long,value_parser=clap::value_parser!(u32).range(3..=1000000))]
+    q_max: Option<u32>,
+    /// Creation only; maximum selected ordinary ideals (default 32)
+    #[arg(long,value_parser=clap::value_parser!(u32).range(1..=4096))]
+    jobs: Option<u32>,
+    #[arg(long,value_parser=clap::value_parser!(u32).range(1..=1000000))]
+    radius: Option<u32>,
+    #[arg(long,value_parser=clap::value_parser!(u32).range(1..=1000000))]
+    b_max: Option<u32>,
+    #[arg(long,value_parser=clap::value_parser!(u32).range(0..=2))]
+    large_primes: Option<u32>,
+    #[arg(long,value_parser=clap::value_parser!(u64).range(3..=1000000000000))]
+    large_prime_bound: Option<u64>,
+    #[arg(long,value_parser=clap::value_parser!(u64).range(1..=1000000000))]
+    cofactor_work: Option<u64>,
+    #[arg(long,default_value_t=1,value_parser=clap::value_parser!(u16).range(1..=64))]
+    workers: u16,
+    /// Shared execution budget, including child setup/replay; active work checkpoints on expiry
+    #[arg(long,default_value_t=60,value_parser=clap::value_parser!(u64).range(1..=86400))]
+    seconds: u64,
+    /// Additional rows per child in this invocation; unfinished children resume next time
+    #[arg(long,default_value_t=10000,value_parser=clap::value_parser!(u64).range(1..=1000000))]
+    rows: u64,
+    /// Per-child total journal budget, independent of the row/time caps
+    #[arg(long,default_value_t=67108864,value_parser=clap::value_parser!(u64).range(4096..=1099511627776))]
+    max_bytes: u64,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Plan {
+    schema: String,
+    template: Manifest,
+    ideals: Vec<lattice::Plan>,
+}
+impl Plan {
+    fn job(&self, index: usize) -> Manifest {
+        let mut job = self.template.clone();
+        job.method = if job.large_primes.is_some() {
+            LATTICE_LARGE_METHOD
+        } else {
+            LATTICE_METHOD
+        }
+        .into();
+        job.special_q = Some(self.ideals[index].clone());
+        job
+    }
+    fn verify(&self) -> Result<()> {
+        if self.schema != SCHEMA
+            || self.ideals.is_empty()
+            || self.ideals.len() > MAX_JOBS
+            || self.template.quadratic_only()
+            || self.template.special_q.is_some()
+        {
+            return Err("invalid special-q batch schema, template or job count".into());
+        }
+        let ctx = Context::new(&self.template)?;
+        let mut seen = BTreeSet::new();
+        for ideal in &self.ideals {
+            if !seen.insert((ideal.side, ideal.prime, ideal.root)) {
+                return Err("duplicate special-q batch ideal".into());
+            }
+            ideal.verify(&self.template, &ctx.entries)?;
+            if ideal.prime > u64::from(self.template.factor_base.bound())
+                && !ctx.large_ideal(ideal.side, ideal.prime, ideal.root)
+            {
+                return Err("batch ideal is not a proved ordinary prime root".into());
+            }
+        }
+        Ok(())
+    }
+    fn digest(&self) -> Result<String> {
+        Ok(hex::encode(Sha256::digest(serde_json::to_vec(self)?)))
+    }
+}
+fn child(directory: &Path, index: usize) -> PathBuf {
+    directory.join("jobs").join(format!("{index:06}"))
+}
+fn load(directory: &Path) -> Result<Plan> {
+    let plan: Plan = crate::sieve::read(&directory.join("batch.json"))?;
+    plan.verify()?;
+    Ok(plan)
+}
+fn new_plan(args: &Args) -> Result<Plan> {
+    let template = new_manifest(&super::Args {
+        directory: args.directory.clone(),
+        factor_base: args.factor_base.clone(),
+        quadratic_only: false,
+        sieve_first: None,
+        special_q: None,
+        special_q_side: None,
+        special_q_root: None,
+        radius: args.radius,
+        b_max: args.b_max,
+        large_primes: args.large_primes,
+        large_prime_bound: args.large_prime_bound,
+        cofactor_work: args.cofactor_work,
+        seconds: args.seconds,
+        rows: args.rows,
+        max_bytes: args.max_bytes,
+    })?;
+    let roots = match &args.q_factor_base {
+        Some(path) => FactorBase::load(path)?,
+        None => template.factor_base.clone(),
+    };
+    if roots.polynomial().digest()? != template.polynomial().digest()? {
+        return Err("special-q roots and active factor base use different polynomials".into());
+    }
+    let lo = args.q_min.unwrap_or(3);
+    let hi = args.q_max.unwrap_or(roots.bound());
+    if lo > hi || hi > roots.bound() {
+        return Err("special-q interval is empty or exceeds its verified root catalog".into());
+    }
+    let side = args.side.unwrap_or(FirstSide::Quadratic).index();
+    let ideals = roots
+        .entries(side)
+        .into_iter()
+        .filter(|&(q, _)| q >= lo && q <= hi)
+        .take(args.jobs.unwrap_or(32) as usize)
+        .map(|(q, r)| lattice::Plan::new(side, u64::from(q), u64::from(r)))
+        .collect::<Result<Vec<_>>>()?;
+    let plan = Plan {
+        schema: SCHEMA.into(),
+        template,
+        ideals,
+    };
+    plan.verify()?;
+    Ok(plan)
+}
+fn summary(
+    plan: &Plan,
+    identity: &str,
+    states: &[Option<serde_json::Value>],
+    errors: &[String],
+    verified: bool,
+) -> Result<serde_json::Value> {
+    Ok(
+        serde_json::json!({"schema":STATUS,"plan_sha256":identity,"curve":plan.template.polynomial().curve(),
+        "planned_jobs":plan.ideals.len(),"finished_jobs":states.iter().flatten().filter(|s|s["grid_finished"]==true).count(),
+        "rows":states.iter().flatten().filter_map(|s|s["rows"].as_u64()).sum::<u64>(),
+        "jobs":states,"errors":errors,"journals_verified":verified,"complete_nfs":false}),
+    )
+}
+fn creation_options(args: &Args) -> bool {
+    args.factor_base.is_some()
+        || args.q_factor_base.is_some()
+        || args.side.is_some()
+        || args.q_min.is_some()
+        || args.q_max.is_some()
+        || args.jobs.is_some()
+        || args.radius.is_some()
+        || args.b_max.is_some()
+        || args.large_primes.is_some()
+        || args.large_prime_bound.is_some()
+        || args.cofactor_work.is_some()
+}
+pub(in crate::sieve) fn run(args: Args) -> Result<()> {
+    let _lock = runtime::JobLock::acquire(&args.directory.join("batch.lock"))?;
+    let path = args.directory.join("batch.json");
+    let plan = if path.try_exists()? {
+        if creation_options(&args) {
+            return Err("resume uses the saved batch plan; omit creation options".into());
+        }
+        load(&args.directory)?
+    } else {
+        if args.directory.join("jobs").try_exists()?
+            || args.directory.join("status.json").try_exists()?
+        {
+            return Err("batch children/status exist without a plan; refusing replacement".into());
+        }
+        let plan = new_plan(&args)?;
+        runtime::atomic_json(&path, &plan)?;
+        plan
+    };
+    let stop = Arc::new(AtomicBool::new(false));
+    let signal = stop.clone();
+    ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;
+    let deadline = Instant::now() + Duration::from_secs(args.seconds);
+    let next = AtomicUsize::new(0);
+    let identity = plan.digest()?;
+    let results = Mutex::new((vec![None; plan.ideals.len()], Vec::<String>::new()));
+    runtime::atomic_json(
+        &args.directory.join("status.json"),
+        &summary(&plan, &identity, &vec![None; plan.ideals.len()], &[], false)?,
+    )?;
+    std::thread::scope(|scope| {
+        for _ in 0..usize::from(args.workers).min(plan.ideals.len()) {
+            let (args, plan, stop, next, results, identity) =
+                (&args, &plan, stop.clone(), &next, &results, &identity);
+            scope.spawn(move || {
+                while !stop.load(Ordering::Relaxed) && Instant::now() < deadline {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    if index >= plan.ideals.len() {
+                        break;
+                    }
+                    let expected = plan.job(index);
+                    let result = collect_with(
+                        super::Args {
+                            directory: child(&args.directory, index),
+                            factor_base: None,
+                            quadratic_only: false,
+                            sieve_first: Some(if plan.ideals[index].side == 0 {
+                                FirstSide::Quartic
+                            } else {
+                                FirstSide::Quadratic
+                            }),
+                            special_q: None,
+                            special_q_root: None,
+                            special_q_side: None,
+                            radius: None,
+                            b_max: None,
+                            large_primes: None,
+                            large_prime_bound: None,
+                            cofactor_work: None,
+                            seconds: args.seconds,
+                            rows: args.rows,
+                            max_bytes: args.max_bytes,
+                        },
+                        stop.clone(),
+                        deadline,
+                        Some(&expected),
+                    );
+                    let mut state = results.lock().expect("batch results lock poisoned");
+                    match result {
+                        Ok(value) => state.0[index] = Some(value),
+                        Err(error) => {
+                            state.1.push(format!("job {index}: {error}"));
+                            stop.store(true, Ordering::Relaxed);
+                        }
+                    }
+                    let saved = summary(plan, identity, &state.0, &state.1, false).and_then(|s| {
+                        runtime::atomic_json(&args.directory.join("status.json"), &s)
+                    });
+                    if let Err(error) = saved {
+                        state.1.push(format!("status publication: {error}"));
+                        stop.store(true, Ordering::Relaxed);
+                    }
+                }
+            });
+        }
+    });
+    let state = results
+        .into_inner()
+        .map_err(|_| "batch results lock poisoned")?;
+    let report = summary(&plan, &identity, &state.0, &state.1, false)?;
+    runtime::atomic_json(&args.directory.join("status.json"), &report)?;
+    println!("{report}");
+    if !state.1.is_empty() {
+        return Err("special-q batch failed; valid journals are retained for resume".into());
+    }
+    Ok(())
+}
+fn inspect(directory: &Path, plan: &Plan) -> Result<Vec<Option<serde_json::Value>>> {
+    let mut states = Vec::new();
+    for index in 0..plan.ideals.len() {
+        let directory = child(directory, index);
+        let _lock = runtime::JobLock::acquire(&directory.join("collection.lock"))?;
+        if !directory.join("manifest.json").try_exists()? {
+            if directory.join("relations.bin").try_exists()? {
+                return Err("batch journal has no manifest".into());
+            }
+            states.push(None);
+            continue;
+        }
+        let job = super::load(&directory)?;
+        if job.digest()? != plan.job(index).digest()? {
+            return Err("batch child manifest differs from saved plan".into());
+        }
+        let ctx = Context::new(&job)?;
+        let log = journal::Log::open(&directory.join("relations.bin"), &job, &ctx, false)?;
+        states.push(Some(status(&job, &log.state, "verified")));
+    }
+    Ok(states)
+}
+pub(in crate::sieve) fn status_file(directory: &Path) -> Result<()> {
+    let lock = runtime::JobLock::try_acquire(&directory.join("batch.lock"))?;
+    let plan = load(directory)?;
+    let identity = plan.digest()?;
+    let report = if lock.is_some() {
+        summary(&plan, &identity, &inspect(directory, &plan)?, &[], true)?
+    } else if !directory.join("status.json").try_exists()? {
+        summary(&plan, &identity, &vec![None; plan.ideals.len()], &[], false)?
+    } else {
+        let mut cache: serde_json::Value = crate::sieve::read(&directory.join("status.json"))?;
+        if cache["schema"] != STATUS || cache["plan_sha256"] != identity {
+            return Err("batch status cache binding mismatch".into());
+        }
+        cache["journals_verified"] = false.into();
+        cache
+    };
+    println!("{report}");
+    Ok(())
+}
+pub(in crate::sieve) fn sources(directory: &Path) -> Result<Vec<PathBuf>> {
+    let _lock = runtime::JobLock::acquire(&directory.join("batch.lock"))?;
+    let plan = load(directory)?;
+    Ok(inspect(directory, &plan)?
+        .into_iter()
+        .enumerate()
+        .filter(|(_, s)| {
+            s.as_ref()
+                .is_some_and(|v| v["rows"].as_u64().is_some_and(|r| r > 0))
+        })
+        .map(|(i, _)| child(directory, i))
+        .collect())
+}
