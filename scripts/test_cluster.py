@@ -395,8 +395,7 @@ class ClusterTests(unittest.TestCase):
         self.directory = bundle / "job"
         ready = self.directory / "server-ready.json"
         self.assertIn("cluster check --offline", (bundle / "START-HERE.txt").read_text(encoding="utf-8"))
-        server = self.spawn("cluster", "start", "--seconds",
-                            "180" if CUDA_DEVICE is not None else "60", cwd=bundle)
+        server = self.spawn("cluster", "start", "--seconds", "240", cwd=bundle)
         self.wait_for(ready.exists)
         self.call("cluster", "check", "--config", config)
         self.call("cluster", "check", "--offline", cwd=bundle, ok=False)
@@ -409,12 +408,16 @@ class ClusterTests(unittest.TestCase):
                 profile = json.loads((folder / "cluster.json").read_text(encoding="utf-8"))
                 profile["settings"]["worker"]["gpu_threads"] = 128
                 (folder / "cluster.json").write_text(json.dumps(profile), encoding="utf-8")
-        processes = [self.spawn("cluster", "start", "--backend", backend, "--seconds",
-                                "120" if CUDA_DEVICE is not None else "20",
+        # A collision search has variable work even for this small historical
+        # target. Wait for the verified result with diagnostic logs instead of
+        # assuming a successful, time-limited worker must have found it. Leave
+        # enough budget for loaded CI hosts and startup/profile checks.
+        processes = [self.spawn("cluster", "start", "--backend", backend, "--seconds", "150",
                                 "--devices", str(CUDA_DEVICE or 0), cwd=folder) for folder in workers]
-        for process in processes:
-            self.wait_ok(process, 150 if CUDA_DEVICE is not None else 45)
         proof = self.directory / "proof.json"
+        self.wait_for(proof.exists, seconds=120)
+        for process in processes:
+            self.wait_ok(process, 45)
         self.assertTrue(proof.exists())
         self.call("verify", proof)
         audit(json.loads(proof.read_text(encoding="utf-8")))
