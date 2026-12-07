@@ -35,7 +35,7 @@ fn rows(job: &Manifest, ctx: &Context) -> Vec<Row> {
                     powers: s.each_ref().map(|x| x.powers(cell)),
                     quartic_two_exponent: u32::from(a & 1 != 0 && b & 1 != 0),
                     quadratic_denominator_exponent: -1,
-                    full_maps: ctx.maps.vectors(a, b).unwrap(),
+                    full_maps: ctx.vectors(a, b).unwrap(),
                 };
                 ctx.verify(job, &row).unwrap();
                 out.push(row);
@@ -43,6 +43,113 @@ fn rows(job: &Manifest, ctx: &Context) -> Vec<Row> {
         }
     }
     out
+}
+
+#[test]
+fn quadratic_collection_matches_exact_smoothness_without_quartic_restrictions() {
+    for curve in ["ss-36", "ss-52", "ss-128"] {
+        let both = job(curve, 10000);
+        let mut quadratic = both.clone();
+        quadratic.method = QUADRATIC_METHOD.into();
+        let ctx = Context::new(&quadratic).unwrap();
+        let found = rows(&quadratic, &ctx);
+        let positions: BTreeSet<_> = found.iter().map(|r| r.index).collect();
+        let mut extra = false;
+        for index in 0..quadratic.total() {
+            let (a, b) = quadratic.pair(index);
+            let mut norm = polynomial::resultant(&ctx.fields[1], &[a.into(), b.into()])
+                .unwrap()
+                .magnitude()
+                .to_u128()
+                .unwrap();
+            let admissible = ctx.admissible(a, b) && ctx.ordinary_norm(norm);
+            for &(q, r) in &ctx.entries[1] {
+                if (i64::from(a) + i64::from(b) * i64::from(r)).rem_euclid(i64::from(q)) == 0 {
+                    while norm != 0 && norm.is_multiple_of(u128::from(q)) {
+                        norm /= u128::from(q);
+                    }
+                }
+            }
+            assert_eq!(
+                positions.contains(&index),
+                admissible && norm == 1,
+                "{curve} {a},{b}"
+            );
+        }
+        let old = Context::new(&both).unwrap();
+        for row in found {
+            assert!(row.powers[0].is_empty() && row.full_maps[0].is_empty());
+            assert!(quadratic.require_two_sided().is_err());
+            if !old_block_accepts(&old, row.a, row.b) {
+                extra = true;
+            }
+            let mut bad = row.clone();
+            bad.full_maps[0] = vec!["0".into(); 4];
+            assert!(ctx.verify(&quadratic, &bad).is_err());
+            bad = row;
+            bad.powers[0].push(Power {
+                prime: 17,
+                root: 2,
+                exponent: 1,
+            });
+            assert!(ctx.verify(&quadratic, &bad).is_err());
+        }
+        if curve == "ss-36" {
+            assert!(extra);
+        }
+    }
+}
+fn old_block_accepts(ctx: &Context, a: i32, b: u32) -> bool {
+    block(ctx, a, b, 1).iter().all(|s| s.remaining[0] == 1)
+}
+
+#[test]
+fn quadratic_large_prime_acceptance_ignores_quartic_cofactors_but_replays_quadratic_factors() {
+    let mut job = job("ss-36", 100);
+    job.method = QUADRATIC_LARGE_METHOD.into();
+    job.large_primes = Some(LargePrimePlan {
+        bound: 100000,
+        max_per_side: 2,
+        cofactor_work: 100000,
+    });
+    let ctx = Context::new(&job).unwrap();
+    let batch = cofactor::Batch::new().unwrap();
+    let worker = Cofactoring {
+        batch: &batch,
+        deadline: Instant::now() + Duration::from_secs(60),
+        stop: Arc::new(AtomicBool::new(false)),
+    };
+    let (a, b) = (13, 8);
+    let index = u64::from(b - 1) * job.width() + (a + job.radius as i32) as u64;
+    let sieves = block(&ctx, a, b, 1);
+    let Candidate::Accepted(powers) =
+        candidate(&ctx, &job, &sieves, 0, index, Some(&worker)).unwrap()
+    else {
+        panic!("quadratic factors should be accepted")
+    };
+    let mut row = Row {
+        index,
+        a,
+        b,
+        forms: ctx.forms(a, b).map(|n| n.to_string()),
+        powers,
+        quartic_two_exponent: 0,
+        quadratic_denominator_exponent: -1,
+        full_maps: ctx.vectors(a, b).unwrap(),
+    };
+    ctx.verify(&job, &row).unwrap();
+    assert!(row.powers[0].is_empty());
+    assert_eq!(
+        row.powers[1].iter().map(|p| p.prime).collect::<Vec<_>>(),
+        [829, 54541]
+    );
+    row.powers[1][0].exponent += 1;
+    assert!(ctx.verify(&job, &row).is_err());
+    worker.stop.store(true, Ordering::Relaxed);
+    assert!(matches!(
+        candidate(&ctx, &job, &sieves, 0, index, Some(&worker)).unwrap(),
+        Candidate::Stopped
+    ));
 }
 
 #[test]

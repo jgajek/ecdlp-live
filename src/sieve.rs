@@ -145,6 +145,9 @@ pub enum Command {
         /// Required only when creating a new collection
         #[arg(long)]
         factor_base: Option<PathBuf>,
+        /// New collection: factor only quadratic norms for unit-class witnesses
+        #[arg(long)]
+        quadratic_only: bool,
         /// New collection: inclusive a range [-radius, radius]
         #[arg(long, value_parser=clap::value_parser!(u32).range(1..=1000000))]
         radius: Option<u32>,
@@ -510,6 +513,7 @@ pub fn run(command: Command) -> Result<()> {
         Command::CollectRelations {
             directory,
             factor_base,
+            quadratic_only,
             radius,
             b_max,
             large_primes,
@@ -521,6 +525,7 @@ pub fn run(command: Command) -> Result<()> {
         } => relations::collect(relations::Args {
             directory,
             factor_base,
+            quadratic_only,
             radius,
             b_max,
             large_primes,

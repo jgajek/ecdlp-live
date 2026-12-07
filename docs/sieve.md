@@ -26,7 +26,7 @@ The existing Tate reduction represents pairing values as `a+b*i`, with `i^2=-1`.
 
 Integer coefficients and lattice entries are canonical signed decimal strings (at most 256 bits); field elements are canonical reduced lowercase hexadecimal strings. The polynomial schema is `ecdlp-participant/sieve-fp2-polynomial/v1`. Certificates are bounded to 64 KiB, reject unknown fields and bind both the characteristic and published subgroup order. Output files are never overwritten. Native verification uses BigInt/BigUint arithmetic and a Bareiss determinant. The optional Python verifier independently checks divisibility by polynomial long division, the resultant using rational Gaussian elimination, irreducibility evidence, lattice conditions and field arithmetic.
 
-The quadratic polynomial is generally **nonmonic**. Relation collection must account for its leading coefficient, denominator/index primes and units; treating it as a monic integral generator would be incorrect. The restricted collector below handles the denominator and excludes other quadratic exceptional valuations. General bad-prime arithmetic, a scalable SS-128 unit-map projection, logarithm reconstruction and individual descent remain missing. This fixed-family selector does not provide BN/BLS tower-NFS polynomial selection, Murphy-E/root-property ranking, or a complete NFS attack.
+The quadratic polynomial is generally **nonmonic**. Relation collection must account for its leading coefficient, denominator/index primes and units; treating it as a monic integral generator would be incorrect. The restricted collector below handles the denominator and excludes other quadratic exceptional valuations. General bad-prime arithmetic and scalable relation collection remain missing. The development client now certifies an SS-128 unit-map projection through quadratic-only relations, while SS-128 field-log reconstruction and a complete solve remain unverified. This fixed-family selector does not provide BN/BLS tower-NFS polynomial selection, Murphy-E/root-property ranking, or a complete NFS attack.
 
 ## Ordinary degree-one factor bases
 
@@ -191,7 +191,7 @@ The native implementation uses allocation-free fixed arrays in the multiplicatio
 
 The certificate also gives conservative upper bounds for the **maximal-order number-field class numbers**, and checks that each is smaller than the known prime ell. These are not exact class numbers. [Minkowski's bound](https://www.mit.edu/~anser/files/18_785.pdf) gives an integral ideal representative of norm at most `M=ceil(sqrt(abs(D)))` in each class for these signatures, since the signature-dependent constant is below one and the field discriminant divides the polynomial discriminant. A degree-`k` field has at most `d_k(m)` ideals of norm `m`; summing gives the integer upper bound `M*(1+bit_length(M))^(k-1)`. This uses no floating-point estimate and establishes coprimality to ell for all three published SS fields. It does not resolve conductor or bad-prime valuations.
 
-The `unit_rank` field is the number field's Dirichlet unit rank, **not a certificate that the returned coordinates form a unit basis**. Tests exhibit a nonzero map for the explicit quartic unit `1+X-X^3` on every supported SS curve. Separate compact certificates below now establish rank-one unit projections for SS-36 and SS-52; the full-vector artifact alone does not establish them. A scalable SS-128 unit witness and SS-128 logarithm reconstruction remain missing. These vector files cannot be submitted as participant proofs or used as complete NFS relations.
+The `unit_rank` field is the number field's Dirichlet unit rank, **not a certificate that the returned coordinates form a unit basis**. Tests exhibit a nonzero map for the explicit quartic unit `1+X-X^3` on every supported SS curve. Separate certificates below establish rank-one unit projections for all three SS curves: compact Pell witnesses for SS-36/52 and a relation-derived witness for SS-128. The full-vector artifact alone does not establish them. Full-rank SS-128 logarithm reconstruction remains missing. These vector files cannot be submitted as participant proofs or used as complete NFS relations.
 
 ## Certified unit-map projections
 
@@ -226,11 +226,11 @@ A closed period with a zero unit image reports `zero-unit-map` and cannot be use
 
 The total limit is 100 million terms. `--seconds` bounds the continuation loop, checking time and cancellation at least every 1,024 terms; startup replay, final verification and durable output can extend wall time. Ctrl+C saves a valid prefix. Resume verifies the entire saved prefix before continuing, so repeated short resumes repeat that verification cost. Outputs never overwrite previous files. Inputs are bounded to 64 KiB and reject unknown fields. Schema `ecdlp-participant/sieve-unit-maps/v1`, method `phi8-pell-continued-fraction/v1`, binds the polynomial, exact prefix/first-period state, norm sign, unit residues, maps, projections and inverses. `ecdlp-participant/sieve-projected-maps/v1` embeds the complete witness and recomputes the input maps and projections.
 
-This linear-period method is a **bounded reference route**, not scalable general unit infrastructure. SS-128 remained incomplete after the measured one-million-term prefix; its quadratic projection cannot be used. Relation-based unit witnesses, compact infrastructure algorithms, wider unit ranks for tower fields and independent complete finite-field solves remain required. The native NFS/TNFS objective is still unfinished.
+This linear-period method is a **bounded reference route**, not scalable general unit infrastructure. SS-128 remained incomplete after the measured one-million-term prefix; that unfinished Pell artifact cannot be used. The separate relation-derived route below now certifies an SS-128 unit projection without finishing the period. Compact infrastructure algorithms, wider unit ranks for tower fields and independent complete finite-field solves remain required. The native NFS/TNFS objective is still unfinished.
 
 ## From collected relations to logarithm equations
 
-The development client now exports actual unit-corrected equations from a verified relation journal. This connects collection to the linear solver. It currently requires complete unit witnesses, available for SS-36 and SS-52; it refuses an unfinished SS-128 witness.
+The development client now exports actual unit-corrected equations from a verified relation journal. This connects collection to the linear solver. It requires complete unit witnesses, now available for SS-36, SS-52 and SS-128. An unfinished Pell prefix is still refused.
 
 ```powershell
 ./ecdlp.exe sieve build-log-system --relations ss36-relations --unit-maps fixtures/sieve-unit-maps-ss-36.json --directory ss36-log-system
@@ -311,6 +311,26 @@ The development client can certify a quadratic unit-map basis without expanding 
 python scripts/audit_unit_class.py unit-class.json
 ```
 
+### Quadratic-only collection and the SS-128 witness
+
+Starting with the development build after v0.5.1, unit setup can collect quadratic relations without also factoring the quartic norm. The unit proof uses only the quadratic ideal divisor and map, so imposing quartic smoothness wastes candidates. Create a separate journal with `--quadratic-only`; omit creation options to resume it:
+
+```powershell
+./ecdlp.exe sieve collect-relations --factor-base ss128-base.json --quadratic-only --directory ss128-units --radius 16384 --b-max 16384 --large-primes 0 --rows 20000 --seconds 90
+./ecdlp.exe sieve collect-relations --directory ss128-units --seconds 90
+./ecdlp.exe sieve unit-class --relations ss128-units --out ss128-unit-class.json --seconds 300
+./ecdlp.exe sieve verify-unit-class ss128-unit-class.json
+python scripts/audit_unit_class.py ss128-unit-class.json
+```
+
+Here `ss128-base.json` is the verified SS-128 factor base with bound 100,000, constructed with the commands above. The first collection finished all 536,887,296 grid positions and retained 9,128 fully smooth quadratic rows. Its unit system had 8,808 equations, 9,128 variables and 89,936 supplied terms. Native affine CG found a 7,002-term word; exact native replay and the independent Python auditor verified its complete divisor, nonzero normalized map, conservative class-number bound and actual field image. The 4,549,797-byte self-contained witness is packaged as `fixtures/sieve-unit-class-ss128.json`. See [the validation record](validation-unit-class-ss128.json). The large witness runs were bounded component checks with other verification work active; their isolated end-to-end runtime was not measured. A separate isolated same-binary comparison on a 33,558,528-position grid retained 58 two-sided rows in 5.77 seconds and 1,166 quadratic-only rows in 4.77 seconds. This is one local collection pair, measuring unit-source yield rather than complete NFS throughput or an external speedup.
+
+Quadratic-only journals have distinct method identifiers, empty quartic factor/map arrays and the same checksummed, resumable frame format. Exact quadratic norm factors, ordinary ideal roots, denominator valuations and maps are verified before publication and replayed on load. Bounded large-prime plans also work in this mode. The logarithm-equation builder **rejects quadratic-only source journals**, because they do not certify quartic divisors. A unit witness made from them can nevertheless normalize equations from a separate, fully verified two-sided journal.
+
+A real SS-128 two-sided sample of 58 rows now builds and independently verifies 29 equations with 266 columns using this unit witness. This matrix is too small to certify the complete ideal-log set. SS-128 unit normalization is established; scalable two-sided collection, full-rank reconstruction, recursive descent and complete NFS performance remain unfinished.
+
+### What the unit certificate proves
+
 The witness is a product W of verified relation elements, with exponents reduced modulo ell. It checks **every ordinary quadratic ideal separately**, plus the nonmonic denominator J; conjugate ideals must not be folded here. All divisor exponents must be divisible by ell, while the second full Schirokauer coordinate must equal one. The existing conservative class-number bound establishes coprimality to ell. Thus `(W)=I^ell` implies I is principal, so `W=u*V^ell` for a unit u. Schirokauer maps kill ell-th powers, and the nonzero coordinate proves full rank on this rank-one unit group. This implication uses the class-number and local-unit framework described in [Barbulescu's thesis, section 6.4](https://docnum.univ-lorraine.fr/public/DDOC_T_2013_0183_BARBULESCU.pdf); the verifier checks the hypotheses rather than assuming map rank.
 
 The certificate contains the retained relation snapshot, nonzero word exponents, full quadratic map and actual finite-field image of W. **W need not itself have norm +1 or -1**, and its field image is not claimed to be the image of an explicit global fundamental unit. Its ell-primary projection agrees with the unit class. Both verifiers rebuild the relations, all divisor sums, maps, class-number bounds and field image. Native four-bit simultaneous exponentiation and independent Python repeated powers provide separate arithmetic checks. A real 352-term SS-36 witness also matches the independently certified Pell unit's projected image after map normalization; `fixtures/sieve-unit-class-ss36.json` records that witness.
@@ -321,11 +341,11 @@ On the saved larger SS-36 collection, native generation visited 2,699 rows, reta
 
 `--max-relations` selects an initial prefix of saved rows (default/max 100,000); initial journal replay still validates the saved collection. `--attempts` (default 8, range 1–64) and `--seed` (default 42) control the affine fallback. `--seconds` defaults to 600 (range 1–86,400) and is cooperative around parsing/source verification. There are no computation checkpoints. Existing outputs are refused, and a disk failure can leave an incomplete file that does not verify. Certificates use compact JSON and have a 64 MiB limit. An unsuccessful search proves neither absence of units nor rank deficiency.
 
-The logarithm-equation builder accepts either this certificate or the earlier Pell certificate through `--unit-maps`. The chosen witness is embedded in the context and replayed during verification, field-log certification and target recovery. Relation witnesses use the actual image of W without imposing a literal norm-one-unit condition. The independent auditors support both formats; legacy Pell contexts retain their serialization and normalization. A real SS-36 bundle has been rebuilt and certified with the relation witness, with its ideal logarithms unchanged after the invertible change of unit coordinate. No SS-128 unit-class construction, complete NFS/TNFS route or state-of-the-art performance follows from this fixture.
+The logarithm-equation builder accepts either this certificate or the earlier Pell certificate through `--unit-maps`. The chosen witness is embedded in the context and replayed during verification, field-log certification and target recovery. Relation witnesses use the actual image of W without imposing a literal norm-one-unit condition. The independent auditors support both formats; legacy Pell contexts retain their serialization and normalization. A real SS-36 bundle has been rebuilt and certified with the relation witness, with its ideal logarithms unchanged after the invertible change of unit coordinate. The separate SS-128 fixture below establishes that curve's quadratic unit projection. Neither fixture establishes a complete NFS/TNFS route or state-of-the-art performance.
 
 ## Certified virtual ideal logarithms
 
-The development client can now combine the verified equations, full-rank proof and affine solution into a self-contained directory of certified virtual ideal logarithms. It requires complete unit witnesses and applies to the current SS-36/52 setup; an unfinished SS-128 unit witness is still insufficient.
+The development client can now combine the verified equations, full-rank proof and affine solution into a self-contained directory of certified virtual ideal logarithms. It requires complete unit witnesses. The SS-128 relation-derived witness now satisfies the unit prerequisite, but a full-rank SS-128 ideal-log bundle has not yet been constructed; an unfinished Pell prefix remains insufficient.
 
 ```powershell
 ./ecdlp.exe sieve certify-field-logs --directory ss36-log-system --solution affine-model.json --rank rank.json --out ss36-field-logs
@@ -343,7 +363,7 @@ The output contains `source.json`, `system.json`, `log-context.json`, `solution.
 
 Each input/output file is limited to 64 MiB, with the existing snapshot and matrix bounds. An existing output directory is refused. Validation happens before creating it; a disk failure during output can leave a partial directory, which does not verify as a complete bundle. Preserve that directory for inspection and choose a fresh output for a retry. `--seconds` defaults to 600, with the same 1–86,400 range as rank replay. Parsing, bounded source/unit-witness verification and final synchronization can extend wall time; deadline/cancellation checks surround stages and run within sparse rank replay. Computation checkpoints are not implemented for this command.
 
-This is logarithm reconstruction for the stored ideal set. The bounded individual and curve searches below use these values. General descent, scalable SS-128 unit infrastructure and a complete optimized NFS/TNFS route remain outstanding.
+This is logarithm reconstruction for the stored ideal set. The bounded individual and curve searches below use these values. General descent, scalable SS-128 two-sided collection and a complete optimized NFS/TNFS route remain outstanding.
 
 ## Individual field logarithms
 
@@ -386,7 +406,7 @@ For a normal participant proof, use the explicit experimental `--field-logs` opt
 
 This verifies the day's signed beacon, derives its exact target, runs the same native recovery path, signs with the recovered scalar and verifies the standard participant proof before saving it. It does not submit automatically. `--field-logs` requires the default `--backend auto`, an SS curve and a budget of at most 86,400 seconds; it conflicts with rho checkpoints and distinguished-point settings. Optional `--sieve-trials` sets the per-pairing trial cap (default 100,000). The deterministic search seed is the daily round. Precomputation/target curve mismatches are rejected, and exhaustion does not silently fall back to rho. The route is currently single-threaded. Its proof metadata reports one thread and `total_ops:0`, because smooth-lift trials and finite-field/matrix operations are not a measured count of rho curve operations. Reported computation time includes precomputation replay. Daily-runner configuration does not yet select this experimental route.
 
-The successful SS-36 fixture and participant path close the scaled pairing-to-scalar integration step. They do not implement general recursive descent, scalable SS-128 units, special-q collection, BN/BLS tower attacks or a complete state-of-the-art solver. `complete_nfs` and the catalog's `pairing_nfs` remain false. The existing `--backend mov` still denotes finite-field rho.
+The successful SS-36 fixture and participant path close the scaled pairing-to-scalar integration step. They do not implement general recursive descent, full-rank SS-128 ideal logs, special-q collection, BN/BLS tower attacks or a complete state-of-the-art solver. `complete_nfs` and the catalog's `pairing_nfs` remain false. The existing `--backend mov` still denotes finite-field rho.
 
 ## Optional sparse filtering and reconstruction
 

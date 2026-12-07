@@ -30,6 +30,55 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_real_ss128_quadratic_unit_word_has_independent_full_rank_and_image_audit(self):
+        path=ROOT/'fixtures/sieve-unit-class-ss128.json'
+        proof=json.loads(path.read_text(encoding='utf-8'))
+        self.call('sieve','verify-unit-class',path)
+        report=audit_unit_class(proof)
+        self.assertEqual(report['curve'],'ss-128')
+        self.assertEqual(report['terms'],7002)
+        self.assertTrue(report['quadratic_unit_rank_certified'])
+        self.assertFalse(report['complete_nfs'])
+
+    def test_quadratic_only_collection_resume_audit_and_two_sided_rejection(self):
+        base=self.relation_base()
+        directory=self.root/'quadratic'
+        first=self.collect(directory,'--factor-base',base,'--quadratic-only','--radius','32','--b-max','32','--rows','1')
+        self.assertTrue(first['quadratic_only'])
+        self.assertEqual(first['rows'],1)
+        self.collect(directory,'--quadratic-only',ok=False)
+        journal=directory/'relations.bin'
+        original=journal.read_bytes()
+        with journal.open('ab') as stream:
+            stream.write(b'\x01')
+        self.call('sieve','verify-relations',directory,ok=False)
+        self.assertEqual(journal.read_bytes(),original+b'\x01')
+        result=self.collect(directory)
+        self.assertTrue(result['quadratic_only'])
+        self.assertEqual(audit_relations(directory)['rows'],result['rows'])
+        rows=[r for frame in relation_frames(directory) for r in frame['rows']]
+        self.assertTrue(rows)
+        self.assertTrue(all(r['powers'][0]==r['full_maps'][0]==[] for r in rows))
+        out=self.root/'invalid-log-system'
+        self.call('sieve','build-log-system','--relations',directory,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',out,ok=False)
+        self.assertFalse(out.exists())
+        proof=json.loads((ROOT/'fixtures/sieve-unit-class-ss36.json').read_text(encoding='utf-8'))
+        proof['source']['manifest']['method']='primitive-ordinary-smooth-quadratic-unit/v1'
+        for row in proof['source']['rows']:
+            row['powers'][0]=[]
+            row['full_maps'][0]=[]
+        self.certificate.write_text(json.dumps(proof),encoding='utf-8')
+        self.call('sieve','verify-unit-class',self.certificate)
+        self.assertTrue(audit_unit_class(proof)['quadratic_unit_rank_certified'])
+        both=self.root/'both'
+        self.collect(both,'--factor-base',base,'--radius','32','--b-max','32')
+        equations=self.root/'valid-log-system'
+        self.call('sieve','build-log-system','--relations',both,'--unit-maps',self.certificate,'--directory',equations)
+        self.assertTrue(audit_log_system(equations)['valid'])
+        large=self.root/'quadratic-large'
+        self.collect(large,'--factor-base',base,'--quadratic-only','--radius','16','--b-max','16','--large-primes','2','--large-prime-bound','1000000')
+        self.assertGreater(audit_relations(large)['rows'],0)
+
     def test_relation_unit_witness_integrates_without_changing_legacy_equation_semantics(self):
         from audit_log_system import prepare_witness
         base=self.relation_base()

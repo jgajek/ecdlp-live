@@ -1,0 +1,80 @@
+{
+  "schema": "ecdlp-participant/validation-unit-class/v1",
+  "implementation": "development after v0.5.1",
+  "curve": "ss-128",
+  "purpose": "quadratic unit-map rank certificate; not a complete finite-field logarithm",
+  "polynomial_sha256": "ded9cd304cc489f90a773f074fd9bb306f26ef5b2ea6864380557aa527e4c491",
+  "collection": {
+    "method": "primitive-ordinary-smooth-quadratic-unit/v1",
+    "factor_base_bound": 100000,
+    "radius": 16384,
+    "b_max": 16384,
+    "grid_positions": 536887296,
+    "accepted_rows": 9128,
+    "large_primes": 0,
+    "requested_seconds": 90,
+    "grid_finished": true
+  },
+  "linear_system": {
+    "equations": 8808,
+    "variables": 9128,
+    "supplied_terms": 89936,
+    "solver": "verified affine conjugate gradients after bounded sparse elimination",
+    "requested_seconds": 300
+  },
+  "certificate": {
+    "path": "fixtures/sieve-unit-class-ss128.json",
+    "bytes": 4549797,
+    "sha256": "6f8b853596dbe0f3977befbc96fa215288adc0989d14f1572d36cf50347ec05e",
+    "terms": 7002,
+    "quadratic_full_vector": [
+      "400cffd6d1fd20f7f74a3de5c5508b6",
+      "1"
+    ],
+    "quadratic_field_image": [
+      "26da4c5fb3a34a6c2ca7120dda9484d9",
+      "30173109b82a0fb2bf5a436e8b04ef4c"
+    ]
+  },
+  "verification": {
+    "native_replay": true,
+    "independent_python_unit_proof": true,
+    "independent_python_source_journal": true,
+    "complete_quadratic_divisor": true,
+    "nonmonic_denominator": true,
+    "unit_map_rank": 1,
+    "class_number_coprimality_bound": true,
+    "actual_finite_field_image": true
+  },
+  "two_sided_integration": {
+    "source_rows": 58,
+    "equations": 29,
+    "columns": 266,
+    "native_verified": true,
+    "independent_python_verified": true,
+    "full_rank_ideal_logs_certified": false
+  },
+  "external_performance_comparison": false,
+  "complete_nfs": false,
+  "matched_grid_comparison": {
+    "scope": "one sequential same-binary same-grid fully-smooth collection pair; unit-source yield only",
+    "grid_positions": 33558528,
+    "factor_base_bound": 100000,
+    "isolated_from_other_local_validation": true,
+    "binary_sha256": "0fad43c7b3368afc5014ed7ab5a740797893d0d4002b0af30d567a431e5ac6f2",
+    "two_sided_rows": 58,
+    "two_sided_wall_seconds": 5.773023199988529,
+    "quadratic_only_rows": 1166,
+    "quadratic_only_wall_seconds": 4.772337000002153,
+    "runs_per_mode": 1,
+    "external_reference": false,
+    "complete_nfs_benchmark": false
+  },
+  "tests": {
+    "native_passed": 129,
+    "optional_cuda_ignored": 2,
+    "sieve_process_passed": 50,
+    "release_helper_passed": 6
+  },
+  "isolated_full_unit_setup_runtime_measured": false
+}

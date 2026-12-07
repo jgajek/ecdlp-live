@@ -28,12 +28,15 @@ use std::{
 const SCHEMA: &str = "ecdlp-participant/sieve-relations/v1";
 const METHOD: &str = "primitive-ordinary-smooth-phi8-quadratic/v1";
 const LARGE_METHOD: &str = "primitive-large-prime-phi8-quadratic/v1";
+const QUADRATIC_METHOD: &str = "primitive-ordinary-smooth-quadratic-unit/v1";
+const QUADRATIC_LARGE_METHOD: &str = "primitive-large-prime-quadratic-unit/v1";
 const BLOCK: usize = 4096;
 const FRAME_ROWS: usize = 128;
 
 pub(super) struct Args {
     pub directory: PathBuf,
     pub factor_base: Option<PathBuf>,
+    pub quadratic_only: bool,
     pub radius: Option<u32>,
     pub b_max: Option<u32>,
     pub large_primes: Option<u32>,
@@ -73,6 +76,21 @@ struct LargePrimePlan {
     cofactor_work: u64,
 }
 impl Manifest {
+    fn quadratic_only(&self) -> bool {
+        matches!(
+            self.method.as_str(),
+            QUADRATIC_METHOD | QUADRATIC_LARGE_METHOD
+        )
+    }
+    pub(super) fn require_two_sided(&self) -> Result<()> {
+        if self.quadratic_only() {
+            return Err(
+                "quadratic-only relations certify unit classes, not two-sided logarithm equations"
+                    .into(),
+            );
+        }
+        Ok(())
+    }
     pub(super) fn polynomial(&self) -> &polynomial::Certificate {
         self.factor_base.polynomial()
     }
@@ -201,6 +219,7 @@ fn denominator(g: &[BigInt]) -> Denominator {
     }
 }
 struct Context {
+    quadratic_only: bool,
     fields: [Vec<BigInt>; 2],
     u: i128,
     v: i128,
@@ -215,10 +234,11 @@ impl Context {
     fn new(job: &Manifest) -> Result<Self> {
         if job.schema != SCHEMA
             || job.method
-                != if job.large_primes.is_some() {
-                    LARGE_METHOD
-                } else {
-                    METHOD
+                != match (job.quadratic_only(), job.large_primes.is_some()) {
+                    (false, false) => METHOD,
+                    (false, true) => LARGE_METHOD,
+                    (true, false) => QUADRATIC_METHOD,
+                    (true, true) => QUADRATIC_LARGE_METHOD,
                 }
             || !(1..=1_000_000).contains(&job.radius)
             || !(1..=1_000_000).contains(&job.b_max)
@@ -280,6 +300,7 @@ impl Context {
         });
         let maps = Evaluator::new(job.factor_base.polynomial())?;
         Ok(Self {
+            quadratic_only: job.quadratic_only(),
             fields,
             u,
             v,
@@ -294,6 +315,13 @@ impl Context {
     fn admissible(&self, a: i32, b: u32) -> bool {
         gcd(u128::from(a.unsigned_abs()), u128::from(b)) == 1
             && gcd(u128::from(b), self.v as u128) == 1
+    }
+    fn vectors(&self, a: i32, b: u32) -> Result<[Vec<String>; 2]> {
+        if self.quadratic_only {
+            Ok([Vec::new(), self.maps.side_vector(1, &[a.into(), b.into()])?])
+        } else {
+            self.maps.vectors(a, b)
+        }
     }
     fn forms(&self, a: i32, b: u32) -> [i128; 2] {
         let (a, b) = (i128::from(a), i128::from(b));
@@ -340,7 +368,8 @@ impl Context {
         }
     }
     fn verify(&self, job: &Manifest, row: &Row) -> Result<()> {
-        if row.index >= job.total()
+        if self.quadratic_only != job.quadratic_only()
+            || row.index >= job.total()
             || job.pair(row.index) != (row.a, row.b)
             || !self.admissible(row.a, row.b)
             || row.quadratic_denominator_exponent != -1
@@ -370,6 +399,12 @@ impl Context {
             return Err("incorrect ramified-two valuation".into());
         }
         for (side, norm) in forms.iter().enumerate() {
+            if self.quadratic_only && side == 0 {
+                if !row.powers[0].is_empty() {
+                    return Err("quadratic-only row supplies uncertified quartic factors".into());
+                }
+                continue;
+            }
             let mut product = if side == 0 {
                 BigInt::from(1u32 << two)
             } else {
@@ -416,7 +451,7 @@ impl Context {
                 return Err("incomplete relation factorization".into());
             }
         }
-        if row.full_maps != self.maps.vectors(row.a, row.b)? {
+        if row.full_maps != self.vectors(row.a, row.b)? {
             return Err("relation Schirokauer vector mismatch".into());
         }
         Ok(())
@@ -499,7 +534,11 @@ fn block(ctx: &Context, lo: i32, b: u32, len: usize) -> [Sieve; 2] {
         // any such divisor survives in the remainder. Check again on acceptance.
         let active = denominator_unit && gcd(u128::from(a.unsigned_abs()), u128::from(b)) == 1;
         values[0].push(if active {
-            forms[0] as u128 >> u32::from(a & 1 != 0 && b & 1 != 0)
+            if ctx.quadratic_only {
+                1
+            } else {
+                forms[0] as u128 >> u32::from(a & 1 != 0 && b & 1 != 0)
+            }
         } else {
             0
         });
@@ -507,7 +546,9 @@ fn block(ctx: &Context, lo: i32, b: u32, len: usize) -> [Sieve; 2] {
     }
     let mut sieves = values.map(Sieve::new);
     for (side, sieve) in sieves.iter_mut().enumerate() {
-        sieve.divide(lo, b, &ctx.entries[side]);
+        if side != 0 || !ctx.quadratic_only {
+            sieve.divide(lo, b, &ctx.entries[side]);
+        }
     }
     sieves
 }
@@ -616,7 +657,7 @@ fn candidate(
     Ok(Candidate::Accepted(powers))
 }
 fn status(job: &Manifest, state: &journal::State, reason: &str) -> serde_json::Value {
-    serde_json::json!({"curve":job.factor_base.polynomial().curve(),"rows":state.rows,"next_index":state.cursor,"grid_points":job.total(),"grid_finished":state.cursor==job.total(),"journal_bytes":state.bytes,"stop_reason":reason,"large_prime_bound":job.large_primes.as_ref().map(|p|p.bound),"large_primes_per_side":job.large_primes.as_ref().map_or(0,|p|p.max_per_side),"complete_nfs_logarithm_system":false})
+    serde_json::json!({"curve":job.factor_base.polynomial().curve(),"rows":state.rows,"next_index":state.cursor,"grid_points":job.total(),"grid_finished":state.cursor==job.total(),"journal_bytes":state.bytes,"stop_reason":reason,"quadratic_only":job.quadratic_only(),"large_prime_bound":job.large_primes.as_ref().map(|p|p.bound),"large_primes_per_side":job.large_primes.as_ref().map_or(0,|p|p.max_per_side),"complete_nfs_logarithm_system":false})
 }
 pub(super) fn collect(args: Args) -> Result<()> {
     fs::create_dir_all(&args.directory)?;
@@ -624,6 +665,7 @@ pub(super) fn collect(args: Args) -> Result<()> {
     let manifest_path = args.directory.join("manifest.json");
     let job = if manifest_path.try_exists()? {
         if args.factor_base.is_some()
+            || args.quadratic_only
             || args.radius.is_some()
             || args.b_max.is_some()
             || args.large_primes.is_some()
@@ -666,10 +708,11 @@ pub(super) fn collect(args: Args) -> Result<()> {
         };
         let job = Manifest {
             schema: SCHEMA.into(),
-            method: if large_primes.is_some() {
-                LARGE_METHOD
-            } else {
-                METHOD
+            method: match (args.quadratic_only, large_primes.is_some()) {
+                (false, false) => METHOD,
+                (false, true) => LARGE_METHOD,
+                (true, false) => QUADRATIC_METHOD,
+                (true, true) => QUADRATIC_LARGE_METHOD,
             }
             .into(),
             radius: args.radius.unwrap_or(1024),
@@ -741,7 +784,7 @@ pub(super) fn collect(args: Args) -> Result<()> {
                         powers,
                         quartic_two_exponent: u32::from(a & 1 != 0 && b & 1 != 0),
                         quadratic_denominator_exponent: -1,
-                        full_maps: ctx.maps.vectors(a, b)?,
+                        full_maps: ctx.vectors(a, b)?,
                     };
                     // An independent resultant/product check is required before durable publication.
                     ctx.verify(&job, &row)?;

@@ -134,6 +134,7 @@ fn add(row: &mut BTreeMap<usize, BigUint>, column: usize, value: BigUint, p: &Bi
     }
 }
 fn construct(source: &Snapshot, proof: impl Into<units::Witness>) -> Result<(System, Context)> {
+    source.manifest.require_two_sided()?;
     let proof = proof.into();
     let units = proof.into_anti()?;
     if source.manifest.polynomial().digest()? != units.proof.polynomial().digest()? {

@@ -1,0 +1,2 @@
+# Keep the published certificate's byte hash identical in Windows/Linux archives.
+fixtures/sieve-unit-class-ss128.json text eol=lf

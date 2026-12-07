@@ -398,4 +398,43 @@ mod tests {
             assert!(verify(&changed, &control()).is_err());
         }
     }
+    #[test]
+    fn quadratic_only_sources_preserve_the_proved_unit_class() {
+        let original = reference();
+        let mut value = serde_json::to_value(&original).unwrap();
+        value["source"]["manifest"]["method"] =
+            "primitive-ordinary-smooth-quadratic-unit/v1".into();
+        for row in value["source"]["rows"].as_array_mut().unwrap() {
+            row["powers"][0] = serde_json::json!([]);
+            row["full_maps"][0] = serde_json::json!([]);
+        }
+        let proof: Certificate = serde_json::from_value(value).unwrap();
+        verify(&proof, &control()).unwrap();
+        assert_eq!(proof.quadratic_full_vector, original.quadratic_full_vector);
+        assert_eq!(proof.quadratic_field_image, original.quadratic_field_image);
+        assert!(proof.source.manifest.require_two_sided().is_err());
+        assert!(super::super::Witness::Relation(proof).into_anti().is_ok());
+    }
+    #[test]
+    fn real_ss128_quadratic_word_certifies_full_unit_rank_without_a_pell_period() {
+        let proof: Certificate = serde_json::from_str(include_str!(
+            "../../../fixtures/sieve-unit-class-ss128.json"
+        ))
+        .unwrap();
+        verify(&proof, &control()).unwrap();
+        assert_eq!(proof.coefficients.len(), 7002);
+        assert_eq!(proof.quadratic_full_vector[1], "1");
+        assert!(proof.source.manifest.require_two_sided().is_err());
+        let units = super::super::Witness::Relation(proof.clone())
+            .into_anti()
+            .unwrap();
+        assert_eq!(units.order, Group::for_curve(CurveId::Ss128).order());
+        assert_eq!(
+            units.project_side(1, &proof.quadratic_full_vector).unwrap(),
+            BigUint::one()
+        );
+        let mut bad = proof;
+        bad.source.rows[0].powers[1][0].exponent += 1;
+        assert!(verify(&bad, &control()).is_err());
+    }
 }

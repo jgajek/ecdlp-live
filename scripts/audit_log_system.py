@@ -89,6 +89,7 @@ def audit(directory):
             "unsupported log-system method")
     require(meta["full_field_logs_certified"] is False, "unproved field logarithm claim")
     relation_plan = prepare_relations(source["manifest"])
+    require(not relation_plan[9], 'quadratic-only relations cannot supply two-sided logarithm equations')
     ell, polynomials, degrees, polynomial, unit_vectors = prepare_witness(meta["unit_maps"])
     require(digest(ordered(polynomial,POLYNOMIAL_FIELDS)) == source["manifest"]["factor_base"]["polynomial_sha256"], "different polynomial identities")
     require(isinstance(source["rows"], list) and 0 < len(source["rows"]) <= 100000, "wrong snapshot dimensions")

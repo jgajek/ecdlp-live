@@ -13,6 +13,9 @@ from audit_polynomial import FIELDS, decimal, require, resultant
 from audit_schirokauer import full_map
 from audit_cofactor import prime64
 
+QUADRATIC_METHODS = ('primitive-ordinary-smooth-quadratic-unit/v1',
+                     'primitive-large-prime-quadratic-unit/v1')
+
 
 def ordered(record, fields):
     require(isinstance(record, dict) and set(record) == set(fields), "unknown or missing fields")
@@ -44,7 +47,9 @@ def uint(n, low, high):
 def prepare(job):
     raw = canonical_manifest(job)
     plan = job.get("large_primes")
-    method = "primitive-large-prime-phi8-quadratic/v1" if plan is not None else "primitive-ordinary-smooth-phi8-quadratic/v1"
+    quadratic_only = job['method'] in QUADRATIC_METHODS
+    method = (QUADRATIC_METHODS[int(plan is not None)] if quadratic_only else
+              "primitive-large-prime-phi8-quadratic/v1" if plan is not None else "primitive-ordinary-smooth-phi8-quadratic/v1")
     require(job["schema"] == "ecdlp-participant/sieve-relations/v1" and job["method"] == method, "unsupported collection")
     radius = uint(job["radius"], 1, 1000000)
     b_max = uint(job["b_max"], 1, 1000000)
@@ -68,11 +73,11 @@ def prepare(job):
     require(v % order and d % order, "ramified or nonintegral ell-adic input")
     ideals = [{(e["prime"], r) for e in side["ordinary"] for r in e["roots"]} for side in base["sides"]]
     degrees = [1 if order % 8 == 1 else 2, 1 if pow(d % order, (order-1)//2, order) == 1 else 2]
-    return raw, radius, b_max, [f, g], order, ideals, degrees, plan, base["bound"]
+    return raw, radius, b_max, [f, g], order, ideals, degrees, plan, base["bound"], quadratic_only
 
 
 def audit_row(row, context):
-    _, radius, b_max, fields, order, ideals, degrees, plan, bound = context
+    _, radius, b_max, fields, order, ideals, degrees, plan, bound, quadratic_only = context
     ordered(row, ("index", "a", "b", "forms", "powers", "quartic_two_exponent",
                   "quadratic_denominator_exponent", "full_maps"))
     a = uint(row["a"], -radius, radius)
@@ -93,6 +98,9 @@ def audit_row(row, context):
     require(isinstance(row["powers"], list) and len(row["powers"]) == 2, "wrong side dimensions")
     for side, powers in enumerate(row["powers"]):
         require(isinstance(powers, list) and len(powers) <= 128, "too many factors")
+        if quadratic_only and side == 0:
+            require(powers == [], 'quadratic-only row supplies quartic factors')
+            continue
         previous, product, large_count = 0, (2**two if side == 0 else 1), 0
         for power in powers:
             ordered(power, ("prime", "root", "exponent"))
@@ -115,8 +123,9 @@ def audit_row(row, context):
             require(product.bit_length() <= 128, "factor product exceeds norm bound")
             previous = q
         require(product == abs(forms[side]), "incomplete norm factorization")
-    expected = [[format(x, "x") for x in full_map([a, b], poly, order, order**degree-1)]
-                for poly, degree in zip(fields, degrees)]
+    expected = [[] if quadratic_only and side == 0 else
+                [format(x, "x") for x in full_map([a, b], poly, order, order**degree-1)]
+                for side, (poly, degree) in enumerate(zip(fields, degrees))]
     require(row["full_maps"] == expected, "incorrect Schirokauer vectors")
     return index
 
