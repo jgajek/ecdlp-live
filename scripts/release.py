@@ -90,6 +90,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-cuda.json": (root / "docs/validation-cuda.json").read_bytes(),
         "scripts/audit_ecdsa.py": (root / "scripts/audit_ecdsa.py").read_bytes(),
         "scripts/test_daily.py": (root / "scripts/test_daily.py").read_bytes(),
+        "scripts/test_cluster.py": (root / "scripts/test_cluster.py").read_bytes(),
         "fixtures/beacon-2026-12-06.json": (root / "fixtures/beacon-2026-12-06.json").read_bytes(),
         "scripts/test-cuda.ps1": (root / "scripts/test-cuda.ps1").read_bytes(),
         "SOURCE.txt": f"Tag: {tag}\nCommit: {commit}\nTarget: {target}\nVariant: {variant}\nSource: https://github.com/jgajek/ecdlp-live/tree/{commit}\n".encode(),

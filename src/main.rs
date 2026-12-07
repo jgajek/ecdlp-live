@@ -52,7 +52,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Prepare and inspect shared GPU jobs; network workers are under development
+    /// Shared GPU jobs, authenticated coordinator and outbound workers
     Cluster {
         #[command(subcommand)]
         command: cluster::Command,
@@ -83,6 +83,8 @@ enum Command {
         #[arg(long, default_value_t = 0)]
         device: usize,
     },
+    /// List NVIDIA GPU indices and capabilities without creating search contexts
+    CudaDevices,
     /// Bounded CUDA known-answer benchmark; includes CPU/device self-tests
     BenchCuda {
         #[arg(long, default_value = "ecdlp-80", value_parser = parse_curve)]
@@ -815,6 +817,18 @@ fn cuda_check(device: usize) -> Result<()> {
         unreachable!()
     }
 }
+fn cuda_devices() -> Result<()> {
+    require_cuda()?;
+    #[cfg(feature = "cuda")]
+    {
+        println!("{}", cuda::devices()?);
+        Ok(())
+    }
+    #[cfg(not(feature = "cuda"))]
+    {
+        unreachable!()
+    }
+}
 fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Result<()> {
     require_cuda()?;
     #[cfg(feature = "cuda")]
@@ -873,6 +887,7 @@ fn run() -> Result<()> {
             Ok(())
         }
         Command::CudaCheck { device } => cuda_check(device),
+        Command::CudaDevices => cuda_devices(),
         Command::BenchCuda {
             curve,
             seconds,

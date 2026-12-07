@@ -112,11 +112,11 @@ impl Validator {
             )
     }
 }
+#[derive(Clone)]
 pub(crate) struct Reference {
     pub(crate) group: Group,
     pub(crate) c: BigWeierstrassCurve,
     r: BigUint,
-    #[cfg(any(feature = "cuda", test))]
     rinv: BigUint,
     pub(crate) params: Params,
 }
@@ -131,7 +131,6 @@ impl Reference {
         };
         let c = (**c).clone();
         let r = (BigUint::one() << 96usize) % &c.p;
-        #[cfg(any(feature = "cuda", test))]
         let rinv = r.modinv(&c.p).ok_or("invalid Montgomery radix")?;
         let p0 = limbs(&c.p).0[0];
         let mut inverse = 1u32;
@@ -150,7 +149,6 @@ impl Reference {
             group,
             c,
             r,
-            #[cfg(any(feature = "cuda", test))]
             rinv,
             params,
         })
@@ -158,11 +156,9 @@ impl Reference {
     pub(crate) fn mont(&self, n: &BigUint) -> U {
         limbs(&(n * &self.r % &self.c.p))
     }
-    #[cfg(any(feature = "cuda", test))]
     pub(crate) fn normal(&self, n: U) -> BigUint {
         integer(n) * &self.rinv % &self.c.p
     }
-    #[cfg(any(feature = "cuda", test))]
     pub(crate) fn point(&self, w: Walk) -> Point {
         if w.x == U::default() && w.y == U::default() {
             Point::Big(BigPoint::Inf)
@@ -183,14 +179,12 @@ impl Reference {
             b: limbs(&b),
         }
     }
-    #[cfg(test)]
     pub(crate) fn expected(&self, w: Walk, target: &Point) -> Point {
         self.group.plus(
             &self.group.scale(&self.group.generator(), &integer(w.a)),
             &self.group.scale(target, &integer(w.b)),
         )
     }
-    #[cfg(any(feature = "cuda", test))]
     pub(crate) fn valid(&self, w: Walk) -> bool {
         integer(w.x) < self.c.p
             && integer(w.y) < self.c.p
@@ -220,7 +214,6 @@ impl Reference {
             })
             .collect()
     }
-    #[cfg(feature = "cuda")]
     pub(crate) fn states(&self, target: &Point, seed: u64, n: usize) -> Vec<Walk> {
         let mut rng = SplitMix64::new(seed);
         let mut a = random(&mut rng) % &self.c.n;

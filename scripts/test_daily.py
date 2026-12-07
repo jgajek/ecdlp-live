@@ -174,7 +174,7 @@ class DailyProcessTests(unittest.TestCase):
         status = json.loads(self.call("cluster", "status", "--directory", directory).stdout)
         self.assertEqual(status["reported_operations"], 8192)
         self.assertEqual(status["workers"], 1)
-        self.assertFalse(status["network_workers_available"])
+        self.assertTrue(status["network_workers_available"])
         self.assertFalse((directory / "proof.json").exists())
         with journal.open("ab") as stream:
             stream.write(b"\x01")

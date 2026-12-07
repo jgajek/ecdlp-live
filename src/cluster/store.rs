@@ -40,11 +40,11 @@ fn record(raw: &[u8]) -> Walk {
     }
 }
 pub(super) struct Batch {
-    job_id: [u8; 32],
-    worker: [u8; 16],
-    sequence: u64,
-    ops: u64,
-    records: Vec<Walk>,
+    pub(super) job_id: [u8; 32],
+    pub(super) worker: [u8; 16],
+    pub(super) sequence: u64,
+    pub(super) ops: u64,
+    pub(super) records: Vec<Walk>,
 }
 impl Batch {
     pub fn decode(raw: &[u8]) -> Result<Self> {
@@ -73,8 +73,7 @@ impl Batch {
                 .collect(),
         })
     }
-    #[cfg(test)]
-    fn encode(&self) -> Vec<u8> {
+    pub(super) fn encode(&self) -> Vec<u8> {
         let mut raw = Vec::with_capacity(FIXED + self.records.len() * 48);
         raw.extend(self.job_id);
         raw.extend(self.worker);
@@ -307,7 +306,13 @@ impl<'a> Store<'a> {
         serde_json::json!({"job_id":hex::encode(self.context.id),"engine":ENGINE,
             "curve":self.context.manifest.job.curve,"distinguished_points":self.points.len(),
             "workers":self.workers.len(),"reported_operations":self.ops,"journal_bytes":self.bytes,
-            "solution_verified":self.recovered.is_some(),"network_workers_available":false})
+            "solution_verified":self.recovered.is_some(),"network_workers_available":true})
+    }
+    pub fn last_sequence(&self, worker: &[u8; 16]) -> u64 {
+        self.workers.get(worker).map_or(0, |worker| worker.sequence)
+    }
+    pub fn solved(&self) -> bool {
+        self.recovered.is_some()
     }
     pub fn save_proof(&self, directory: &Path) -> Result<()> {
         let Some(scalar) = &self.recovered else {

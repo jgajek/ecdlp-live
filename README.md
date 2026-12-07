@@ -47,6 +47,8 @@ Running `solve` does **not** submit anything. You choose when to publish your pr
 
 The development build also has an optional [daily runner](docs/daily.md): save your handle and resource preferences once, then let it attempt puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run.
 
+For several NVIDIA GPUs or machines, the development [cluster guide](docs/cluster.md) explains how workers contribute to one shared search through an authenticated coordinator. It includes a CPU diagnostic mode for trying the network workflow before using GPU time.
+
 ## 1. Get the program
 
 The easiest route is a ready-made download from [GitHub Releases](https://github.com/jgajek/ecdlp-live/releases). Choose the archive for your operating system and processor, extract it, and open a terminal in the extracted folder. Windows downloads use `.zip`; Linux and macOS downloads use `.tar.gz`.

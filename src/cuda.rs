@@ -2,7 +2,7 @@
 use crate::{general::Point, Result};
 use cudarc::{
     driver::{
-        CudaContext, CudaFunction, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
+        CudaContext, CudaFunction, CudaSlice, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
         ValidAsZeroBits,
     },
     nvrtc::{compile_ptx_with_opts, CompileOptions},
@@ -25,6 +25,41 @@ const SOURCE: &str = include_str!("cuda_kernel.cu");
 const BATCH: usize = 8;
 const CAPACITY: usize = 65536;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
+pub fn devices() -> Result<serde_json::Value> {
+    use cudarc::driver::{
+        result,
+        sys::CUdevice_attribute::{
+            CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR,
+            CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR,
+        },
+    };
+    // SAFETY: only probes whether the driver's dynamic library is available.
+    if !unsafe { cudarc::driver::sys::is_culib_present() } {
+        return Err("NVIDIA CUDA driver unavailable".into());
+    }
+    result::init()?;
+    let mut devices = Vec::new();
+    for index in 0..result::device::get_count()? {
+        let device = result::device::get(index)?;
+        // SAFETY: the device handle was returned by CUDA's successful get call.
+        let (major, minor, memory) = unsafe {
+            (
+                result::device::get_attribute(
+                    device,
+                    CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR,
+                )?,
+                result::device::get_attribute(
+                    device,
+                    CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MINOR,
+                )?,
+                result::device::total_mem(device)?,
+            )
+        };
+        devices.push(serde_json::json!({"index":index,"name":result::device::get_name(device)?,"compute_major":major,
+            "compute_minor":minor,"memory_bytes":memory,"supported":major*10+minor>=75}));
+    }
+    Ok(serde_json::json!({"devices":devices}))
+}
 use crate::walk96::*;
 pub use crate::walk96::{default_dp, CURVES};
 // SAFETY: repr(C), initialized u32 fields only; layouts match CUDA.
@@ -41,6 +76,142 @@ struct Device {
     walk: CudaFunction,
     arithmetic: CudaFunction,
     batch_test: CudaFunction,
+}
+
+/// A persistent device search stream; collision storage lives in the coordinator.
+pub(crate) struct ClusterDevice {
+    device: Device,
+    states: CudaSlice<u32>,
+    table: CudaSlice<Walk>,
+    params: CudaSlice<Params>,
+    output: CudaSlice<Walk>,
+    count: CudaSlice<u32>,
+    overflow: CudaSlice<u32>,
+    threads: u32,
+    dp: u32,
+    iterations: u32,
+    iteration_cap: u32,
+    reference: Reference,
+    target: Point,
+    nonce: u64,
+    reseeds: u64,
+    age: u64,
+}
+impl ClusterDevice {
+    pub(crate) fn new(
+        r: &Reference,
+        target: &Point,
+        seed: u64,
+        nonce: u64,
+        index: usize,
+        threads: u32,
+        dp: u32,
+    ) -> Result<Self> {
+        if !(128..=65536).contains(&threads) || !(1..=30).contains(&dp) {
+            return Err("invalid GPU worker limits".into());
+        }
+        r.group.validate(target)?;
+        let device = Device::new(index)?;
+        device.check(r, target)?;
+        eprintln!(
+            "Persistent GPU worker on device {index}: {}; self-test passed",
+            device.context.name()?
+        );
+        let table = device.stream.clone_htod(&r.table(target, seed))?;
+        let params = device.stream.clone_htod(&[r.params])?;
+        let states = device.stream.clone_htod(&soa(
+            &r.states(target, nonce, threads as usize * BATCH),
+            threads as usize,
+        ))?;
+        let output = device.stream.alloc_zeros::<Walk>(CAPACITY)?;
+        let count = device.stream.alloc_zeros::<u32>(1)?;
+        let overflow = device.stream.alloc_zeros::<u32>(1)?;
+        let iteration_cap = ((CAPACITY as u64 * (1u64 << dp))
+            / (u64::from(threads) * BATCH as u64 * 4))
+            .clamp(1, 32) as u32;
+        Ok(Self {
+            device,
+            states,
+            table,
+            params,
+            output,
+            count,
+            overflow,
+            threads,
+            dp,
+            iterations: 1,
+            iteration_cap,
+            reference: r.clone(),
+            target: target.clone(),
+            nonce,
+            reseeds: 0,
+            age: 0,
+        })
+    }
+    pub(crate) fn next(&mut self) -> Result<(Vec<Walk>, u64)> {
+        self.device.stream.memcpy_htod(&[0u32], &mut self.count)?;
+        self.device
+            .stream
+            .memcpy_htod(&[0u32], &mut self.overflow)?;
+        let started = Instant::now();
+        // SAFETY: buffers retain the production SoA/table/output layouts for
+        // this stream, and count/overflow are initialized before every launch.
+        unsafe {
+            self.device
+                .stream
+                .launch_builder(&self.device.walk)
+                .arg(&mut self.states)
+                .arg(&self.table)
+                .arg(&self.params)
+                .arg(&mut self.output)
+                .arg(&mut self.count)
+                .arg(&mut self.overflow)
+                .arg(&(CAPACITY as u32))
+                .arg(&self.threads)
+                .arg(&self.iterations)
+                .arg(&((1u32 << self.dp) - 1))
+                .launch(LaunchConfig {
+                    grid_dim: (self.threads.div_ceil(128), 1, 1),
+                    block_dim: (128, 1, 1),
+                    shared_mem_bytes: 0,
+                })?;
+        }
+        let count = self.device.stream.clone_dtoh(&self.count)?[0] as usize;
+        if self.device.stream.clone_dtoh(&self.overflow)?[0] != 0 || count > CAPACITY {
+            return Err(
+                "GPU worker output overflow; increase DP bits or reduce GPU threads".into(),
+            );
+        }
+        let records = if count == 0 {
+            Vec::new()
+        } else {
+            self.device.stream.clone_dtoh(&self.output.slice(..count))?
+        };
+        let ops = u64::from(self.threads) * BATCH as u64 * u64::from(self.iterations);
+        self.age += u64::from(self.iterations);
+        if self.age > 32 * (1u64 << self.dp) {
+            self.reseeds = self
+                .reseeds
+                .checked_add(1)
+                .ok_or("GPU worker reseed counter overflow")?;
+            let fresh = soa(
+                &self.reference.states(
+                    &self.target,
+                    self.nonce.wrapping_add(self.reseeds),
+                    self.threads as usize * BATCH,
+                ),
+                self.threads as usize,
+            );
+            self.device.stream.memcpy_htod(&fresh, &mut self.states)?;
+            self.age = 0;
+        }
+        if started.elapsed() < Duration::from_millis(40) {
+            self.iterations = (self.iterations * 2).min(self.iteration_cap);
+        } else if started.elapsed() > Duration::from_millis(100) {
+            self.iterations = (self.iterations / 2).max(1);
+        }
+        Ok((records, ops))
+    }
 }
 impl Device {
     fn new(index: usize) -> Result<Self> {

@@ -13,3 +13,5 @@ __pycache__/
 /daily-schedule/
 /ecdlp-daily.json
 /cluster-job/
+/cluster-tls/
+/worker-state/

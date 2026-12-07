@@ -90,6 +90,7 @@ fn a_lost_submission_ack_is_reconciled_with_the_same_signature() {
                     Err(e) => panic!("{e}"),
                 }
             };
+            stream.set_nonblocking(false).unwrap();
             stream
                 .set_read_timeout(Some(Duration::from_secs(3)))
                 .unwrap();

@@ -26,6 +26,10 @@ num-bigint = "0.4"
 num-traits = "0.2"
 curve25519-dalek = "4"
 crypto-bigint = "=0.5.5"
+rustls = { version = "=0.23.48", default-features = false, features = ["std", "ring"] }
+rcgen = { version = "=0.14.10", default-features = false, features = ["ring"] }
+getrandom = "=0.2.17"
+ctrlc = { version = "=3.5.4", features = ["termination"] }
 cudarc = { version = "=0.19.10", optional = true, default-features = false, features = ["std", "driver", "nvrtc", "dynamic-loading", "cuda-12000"] }
 
 [features]

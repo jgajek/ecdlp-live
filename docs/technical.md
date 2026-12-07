@@ -57,7 +57,7 @@ cd ecdlp-live
 cargo build --release --locked
 ```
 
-The binary is `target/release/ecdlp` on Linux/macOS and `target/release/ecdlp.exe` on Windows. Examples below use PowerShell; omit `.exe` on other platforms.
+The binary is `target/release/ecdlp` on Linux/macOS and `target/release/ecdlp.exe` on Windows. Examples below use PowerShell; omit `.exe` on other platforms. Source builds need a C++14 compiler even for CPU-only binaries, because the native cluster diagnostic executes the shared GPU arithmetic on CPU. Linux commonly supplies this through `build-essential`; macOS uses Xcode Command Line Tools, and Windows uses the Visual Studio C++ tools described above. Ready-made binaries do not need a compiler.
 
 ## NVIDIA CUDA (development)
 

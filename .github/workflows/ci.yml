@@ -34,6 +34,8 @@ jobs:
       - run: cargo build --release --locked
       - name: Offline daily runs, crash recovery and scheduler generation
         run: python scripts/test_daily.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
+      - name: Native TLS cluster, worker/coordinator crashes and independent proof checks
+        run: python scripts/test_cluster.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - run: python -m unittest discover -s scripts -p 'test_release.py'
       - name: Check current release version
         run: |

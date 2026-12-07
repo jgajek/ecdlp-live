@@ -1,4 +1,4 @@
-//! Shared CUDA-job identity and durable collision storage. No network listener yet.
+//! Shared CUDA jobs, durable collision storage, and mutually authenticated workers.
 use crate::{protocol::*, runtime, walk96::*, Result};
 use clap::Subcommand;
 use ecdlp_core::{curves::CurveId, keygen::derive_public_key};
@@ -8,13 +8,31 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
+mod network;
 mod store;
+mod tls;
+mod worker;
 
 const ENGINE: &str = "cuda-mont96-v2";
 const SCHEMA: &str = "ecdlp-participant/cluster-job/v1";
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Generate a private cluster CA, server identity and named worker identities
+    TlsInit {
+        #[arg(long, default_value = "cluster-tls")]
+        directory: PathBuf,
+        #[arg(long)]
+        server_name: String,
+        #[arg(long, value_delimiter = ',', required = true)]
+        workers: Vec<String>,
+    },
+    /// Serve one shared job over mutually authenticated TLS
+    Serve(network::Args),
+    /// Contribute GPU work to an authenticated coordinator
+    Worker(worker::Args),
+    /// Read the live coordinator's authenticated status without contributing work
+    RemoteStatus(network::InspectArgs),
     /// Prepare an immutable shared job; does not launch GPUs or submit anything
     Prepare {
         #[arg(long, value_parser = crate::parse_curve)]
@@ -63,7 +81,7 @@ struct Job {
     public_key: String,
     table_sha256: String,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Manifest {
     job: Job,
@@ -71,6 +89,7 @@ struct Manifest {
     max_points: u64,
     max_journal_bytes: u64,
 }
+#[derive(Clone)]
 struct Context {
     manifest: Manifest,
     id: [u8; 32],
@@ -151,6 +170,14 @@ impl Context {
 
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::TlsInit {
+            directory,
+            server_name,
+            workers,
+        } => tls::init(&directory, &server_name, &workers)?,
+        Command::Serve(args) => network::run(args)?,
+        Command::Worker(args) => worker::run(args)?,
+        Command::RemoteStatus(args) => network::inspect(args)?,
         Command::Prepare {
             curve,
             handle,
