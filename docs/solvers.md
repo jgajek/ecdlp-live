@@ -12,14 +12,17 @@ Pollard rho needs roughly the square root of the subgroup size in group operatio
 | --- | --- | --- | --- |
 | ECDLP-36/52/64, SS-36/52 | Existing small-curve engine | Fixed-width rho on all five; MOV/Fp2 rho on SS | No claim of optimal performance on every CPU |
 | ECDLP-80/96 | Existing specialized Crandall rho | General fixed-width rho with optional negation | SIMD/GPU hardware tuning |
-| secp112r1, P-160/192/256/384 | Fixed-width batched rho | Optional negation quotient | Architecture-specific arithmetic tuning |
+| ECCp-109, secp112r1, P-160/192/256/384 | Fixed-width batched rho | Optional negation quotient | Architecture-specific arithmetic tuning |
 | Ed25519 | Fixed-width batched rho | Exact birational curve conversion, optional negation | Compare against a tuned projective Edwards implementation |
 | secp256k1 | Fixed-width batched rho | Verified six-point automorphism quotient | GPU/SIMD tuning |
-| SS-128 | Fixed-width batched rho | Native reduced Tate pairing and Fp2 rho | Native extension-field NFS |
+| SS-128/192/256 | Fixed-width batched rho | Native reduced Tate pairing and Fp2 rho | Native extension-field NFS |
+| MNT4-126 | Fixed-width batched rho | Optional negation quotient | Native k=4 pairing and appropriate exTNFS route |
 | BN-128 | Fixed-width batched rho | Verified six-point automorphism quotient | Pairing/NFS route requires a demonstrated practical advantage |
 | BN254, BLS12-381 | Fixed-width batched rho | Verified six-point automorphism quotient | Native pairing plus exTNFS/SexTNFS |
 
 This is not a complete implementation of the fastest known attacks on every pairing curve. In particular, neither MOV alone nor a faster finite-field rho kernel supplies the NFS/TNFS algorithms needed to claim that coverage. No full-size cryptographic challenge has been recovered by these new engines.
+
+The four additions (`eccp-109`, `ss-192`, `ss-256`, `mnt4-126`) require the development build. SS-192/256 also use the native Tate/Fp2 path and polynomial, factor-base and full Schirokauer-map components. Their wider maps use six/eight machine limbs modulo the squared subgroup order. MOV walk seeds use joint fixed-width exponentiation of the already verified pairing images, avoiding repeated curve multiplications and Miller loops during startup. The resulting points and coefficients are checked against the original curve/pairing reference in tests. These components do not provide a complete NFS solve. MNT4-126 currently uses curve rho; its k=4 pairing attack remains outstanding.
 
 ## Fixed-width CPU engine
 
@@ -39,7 +42,7 @@ An orbit of size six suggests a square-root-of-six reduction in collision work u
 
 ## Native supersingular reduction
 
-For SS-36/52/128, `src/pairing.rs` implements a reduced Tate pairing using the distortion map (x,y) -> (-x, i*y), with i squared equal to -1. Miller evaluation and final exponentiation map G and Q into the same prime-order subgroup of Fp2. Vertical factors in Fp are eliminated only because the final exponent annihilates them. Tests compare this optimization with full-denominator Miller evaluation and check nondegeneracy, subgroup order and bilinearity.
+For SS-36/52/128/192/256, `src/pairing.rs` implements a reduced Tate pairing using the distortion map (x,y) -> (-x, i*y), with i squared equal to -1. Miller evaluation and final exponentiation map G and Q into the same prime-order subgroup of Fp2. Vertical factors in Fp are eliminated only because the final exponent annihilates them. Tests compare this optimization with full-denominator Miller evaluation and check nondegeneracy, subgroup order and bilinearity.
 
 The native Fp2 rho kernel uses three base-field multiplications per ordinary complex product and no batch inversion. Conjugation supplies the inverse/negation quotient in this norm-one subgroup. Original-curve validation remains mandatory after recovering a logarithm.
 
@@ -93,11 +96,12 @@ The initial three-second comparison measured the following million operations pe
 | secp256k1 | 0.132 | 0.751 | 0.362 |
 | P-256 | 0.129 | 0.784 | 0.487 |
 | P-384 | 0.081 | 0.217 | 0.187 |
-| SS-128 | 0.151 | 3.696 | 3.198 |
+| SS-128/192/256 | 0.151 | 3.696 | 3.198 |
+| MNT4-126 | Fixed-width batched rho | Optional negation quotient | Native k=4 pairing and appropriate exTNFS route |
 | BN-128 | 0.181 | 3.633 | 2.287 |
 | BN254 | 0.096 | 0.533 | 0.386 |
 | BLS12-381 | 0.076 | 0.298 | 0.176 |
 
 A separate five-second SS-128 comparison measured 4.29 million operations/s for plain curve rho, 2.55 million for its negation quotient, 3.69 million for plain MOV/Fp2 rho and 3.71 million with the Fp2 conjugation quotient. Even mathematically identical negation/fallback-endomorphism configurations varied substantially under load. MOV remains an explicit experimental route; the data does not establish a universal winner or an end-to-end speedup.
 
-The tests cover both field and scalar arithmetic against big integers; all 18 curve models and coefficient invariants; batched versus scalar steps for every orbit; exceptional points; verified cubic maps; nontrivial collision recovery; complete 36-bit solves with and without negation; complete MOV/Fp2 recovery; and checkpoint binding, limits, resume and corruption rejection. CUDA arithmetic is checked separately across its seven supported curves. Hardware execution remains unvalidated locally.
+The tests cover both field and scalar arithmetic against big integers; all 22 curve models and coefficient invariants; batched versus scalar steps for every orbit; exceptional points; verified cubic maps; nontrivial collision recovery; complete 36-bit solves with and without negation; complete MOV/Fp2 recovery; and checkpoint binding, limits, resume and corruption rejection. CUDA arithmetic is checked separately across its seven supported curves. Hardware execution remains unvalidated locally.

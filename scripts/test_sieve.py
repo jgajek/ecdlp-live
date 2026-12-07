@@ -443,7 +443,7 @@ class SieveTests(unittest.TestCase):
         self.call("sieve", "verify-rank", "--system", fixture_system, "--certificate", fixture_proof)
         self.assertTrue(audit_rank(json.loads(fixture_system.read_text(encoding="utf-8")),
                                    json.loads(fixture_proof.read_text(encoding="utf-8")))["full_column_rank"])
-        self.assertEqual(len(RANK_ORDERS), 18)
+        self.assertEqual(len(RANK_ORDERS), 22)
         for curve, ell in RANK_ORDERS.items():
             values = [[ell-1, 2, 3], [0, ell-2, 4], [0, 0, ell-3], [2, 1, 3]]
             system = dict(schema="ecdlp-participant/sieve-linear-system/v2", curve=curve, columns=3,
@@ -1081,7 +1081,7 @@ class SieveTests(unittest.TestCase):
         fixture = ROOT / "fixtures/sieve-fp2-ss128.json"
         self.call("sieve", "verify-fp2", fixture)
         self.assertTrue(audit_polynomial(json.loads(fixture.read_text(encoding="utf-8")))["valid"])
-        for curve in ("ss-36", "ss-52", "ss-128"):
+        for curve in ("ss-36", "ss-52", "ss-128", "ss-192", "ss-256"):
             path = self.root / (curve+".json")
             self.call("sieve", "select-fp2", "--curve", curve, "--out", path)
             certificate = json.loads(path.read_text(encoding="utf-8"))
@@ -1135,7 +1135,7 @@ class SieveTests(unittest.TestCase):
         fixture = ROOT / "fixtures/sieve-factor-base-ss128-257.json"
         self.call("sieve", "verify-factor-base", fixture)
         self.assertTrue(audit_factor_base(json.loads(fixture.read_text(encoding="utf-8")), brute_force=True)["valid"])
-        for curve in ("ss-36", "ss-52", "ss-128"):
+        for curve in ("ss-36", "ss-52", "ss-128", "ss-192", "ss-256"):
             polynomial, path, status = self.make_factor_base(curve)
             data = json.loads(path.read_text(encoding="utf-8"))
             report = audit_factor_base(data, brute_force=True)
@@ -1214,7 +1214,7 @@ class SieveTests(unittest.TestCase):
         fixture = ROOT / "fixtures/sieve-schirokauer-ss128.json"
         self.call("sieve", "verify-schirokauer", fixture)
         self.assertTrue(audit_schirokauer(json.loads(fixture.read_text(encoding="utf-8")))["valid"])
-        for curve in ("ss-36", "ss-52", "ss-128"):
+        for curve in ("ss-36", "ss-52", "ss-128", "ss-192", "ss-256"):
             polynomial = self.root / (curve+"-polynomial.json")
             path = self.root / (curve+"-maps.json")
             self.call("sieve", "select-fp2", "--curve", curve, "--out", polynomial)

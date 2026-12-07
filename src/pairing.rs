@@ -59,8 +59,13 @@ pub struct Supersingular {
 }
 impl Supersingular {
     pub fn new(id: CurveId) -> Result<Self> {
-        if !matches!(id, CurveId::Ss36 | CurveId::Ss52 | CurveId::Ss128) {
-            return Err("native Tate reduction supports ss-36, ss-52 and ss-128".into());
+        if !matches!(
+            id,
+            CurveId::Ss36 | CurveId::Ss52 | CurveId::Ss128 | CurveId::Ss192 | CurveId::Ss256
+        ) {
+            return Err(
+                "native Tate reduction supports ss-36, ss-52, ss-128, ss-192 and ss-256".into(),
+            );
         }
         let group = Group::for_curve(id);
         let Group::Big(c) = group else { unreachable!() };
@@ -183,7 +188,13 @@ mod tests {
     use super::*;
     #[test]
     fn supersingular_tate_is_nondegenerate_bilinear_and_matches_full_miller() {
-        for id in [CurveId::Ss36, CurveId::Ss52, CurveId::Ss128] {
+        for id in [
+            CurveId::Ss36,
+            CurveId::Ss52,
+            CurveId::Ss128,
+            CurveId::Ss192,
+            CurveId::Ss256,
+        ] {
             let r = Supersingular::new(id).unwrap();
             let group = Group::for_curve(id);
             let g = group.generator();

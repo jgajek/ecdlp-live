@@ -102,7 +102,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The program understands all 18 project challenges, but being able to attempt a challenge does not mean your computer can finish it in a useful amount of time.
+The development client understands all 22 project challenges, but being able to attempt a challenge does not mean your computer can finish it in a useful amount of time.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -115,6 +115,8 @@ The program understands all 18 project challenges, but being able to attempt a c
 The numbers in the small challenge names describe their approximate size in **bits**. More bits mean many more possibilities. With this kind of search, adding two bits roughly doubles the expected work, even before differences between curves and implementations are considered.
 
 Search time also depends on hardware, cooling, and chance. A benchmark measures how quickly your computer performs calculations. It cannot predict exactly when two useful search paths will meet. A run taking longer than average is not by itself a sign that something is wrong.
+
+The development build adds `eccp-109`, `ss-192`, `ss-256`, and `mnt4-126`. All four have native CPU search; the two new supersingular curves also support the explicit MOV method. These larger puzzles are experimental targets. The published v0.5.1 release predates these additions.
 
 List the supported challenges with:
 

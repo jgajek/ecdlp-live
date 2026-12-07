@@ -237,7 +237,7 @@ struct Proof {
     threads: usize,
     engine_revision: String,
 }
-const ENGINE_REVISION: &str = "a42866b2e0b27e3138e21fca99600efe1fdbb139";
+const ENGINE_REVISION: &str = "d87a6bfe46c4e41c23e859f67e1228a6ed9235f4";
 
 fn verify(proof: &Proof) -> Result<()> {
     if proof.schema != SCHEMA {
@@ -314,7 +314,10 @@ fn solve(args: SolveArgs) -> Result<()> {
     }
     if field_logs.is_some()
         && (!matches!(backend, Backend::Auto)
-            || !matches!(curve.as_str(), "ss-36" | "ss-52" | "ss-128")
+            || !matches!(
+                curve.as_str(),
+                "ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256"
+            )
             || max_seconds > 86400)
     {
         return Err(
@@ -979,7 +982,7 @@ fn run() -> Result<()> {
                 row["native_supported"] = serde_json::json!(true);
                 row["mov_supported"] = serde_json::json!(matches!(
                     row["curve"].as_str(),
-                    Some("ss-36" | "ss-52" | "ss-128")
+                    Some("ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256")
                 ));
                 row["endomorphism_orbit_size"] = serde_json::json!(if matches!(
                     row["curve"].as_str(),

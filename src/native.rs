@@ -142,17 +142,39 @@ impl<const L: usize> Engine<L> {
         loop {
             let a = random_below(&self.model.n, rng);
             let b = random_below(&self.model.n, rng);
-            let q = self.model.group.plus(
-                &self.model.group.scale(&self.model.group.generator(), &a),
-                &self.model.group.scale(&self.model.target, &b),
-            );
-            let w = self.encode(
-                self.model
-                    .encode_reference(&q)
-                    .expect("validated curve model"),
-                &a,
-                &b,
-            );
+            let w = if self.model.tate.is_some() {
+                // Bilinearity gives t(aG+bQ)=t(G)^a*t(Q)^b. Use a joint
+                // fixed-width exponentiation instead of two curve products
+                // and a fresh Miller loop for every random walk seed.
+                let g = self.encode(
+                    Some(self.model.generator.clone()),
+                    &1u32.into(),
+                    &0u32.into(),
+                );
+                let q = self.encode(Some(self.model.q.clone()), &0u32.into(), &1u32.into());
+                let table = [Walk::infinity(), g, q, self.raw_add(g, q)];
+                let mut point = Walk::infinity();
+                for bit in (0..a.bits().max(b.bits())).rev() {
+                    point = self.raw_add(point, point);
+                    let index = usize::from(a.bit(bit)) + 2 * usize::from(b.bit(bit));
+                    if index != 0 {
+                        point = self.raw_add(point, table[index]);
+                    }
+                }
+                point
+            } else {
+                let q = self.model.group.plus(
+                    &self.model.group.scale(&self.model.group.generator(), &a),
+                    &self.model.group.scale(&self.model.target, &b),
+                );
+                self.encode(
+                    self.model
+                        .encode_reference(&q)
+                        .expect("validated curve model"),
+                    &a,
+                    &b,
+                )
+            };
             if !w.is_infinity() {
                 return self.canonical(w);
             }

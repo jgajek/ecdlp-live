@@ -73,7 +73,7 @@ fn check_engine<const L: usize>(model: Model) {
     }
 }
 #[test]
-fn all_18_native_models_batches_and_orbits_match_reference() {
+fn all_catalog_native_models_batches_and_orbits_match_reference() {
     for spec in ALL_CURVES {
         let group = general::Group::for_curve(spec.id);
         let target = group.scale(&group.generator(), &1234567u32.into());
@@ -135,7 +135,13 @@ fn native_rho_completes_nontrivial_36_bit_solves_with_and_without_negation() {
 }
 #[test]
 fn native_mov_fields_batches_and_coefficients_match_pairing_reference() {
-    for id in [CurveId::Ss36, CurveId::Ss52, CurveId::Ss128] {
+    for id in [
+        CurveId::Ss36,
+        CurveId::Ss52,
+        CurveId::Ss128,
+        CurveId::Ss192,
+        CurveId::Ss256,
+    ] {
         let group = general::Group::for_curve(id);
         let target = group.scale(&group.generator(), &1234567u32.into());
         let model = Model::mov(id, &target).unwrap();
@@ -147,6 +153,8 @@ fn native_mov_fields_batches_and_coefficients_match_pairing_reference() {
         {
             1 => check_engine::<1>(model),
             2 => check_engine::<2>(model),
+            3 => check_engine::<3>(model),
+            4 => check_engine::<4>(model),
             _ => panic!("unexpected supersingular field width"),
         }
     }

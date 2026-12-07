@@ -1,0 +1,356 @@
+{
+  "schema": "ecdlp-participant/validation-new-curves/v1",
+  "upstream_revision": "d87a6bfe46c4e41c23e859f67e1228a6ed9235f4",
+  "upstream_source": "https://github.com/grittygrease/ecdlp.live/tree/d87a6bfe46c4e41c23e859f67e1228a6ed9235f4/crates/ecdlp-core/src",
+  "binary_sha256": "2698cd397dfd2284754a10b5c347744f2bfed62d95a71aa92bcf3aacc367a047",
+  "platform": "x86_64-pc-windows-msvc",
+  "catalog_count": 22,
+  "added": [
+    {
+      "backend": "native-montgomery-rho-v1",
+      "bits": 109,
+      "cuda_compiled": false,
+      "cuda_supported": false,
+      "curve": "eccp-109",
+      "endomorphism_orbit_size": 2,
+      "estimated_rho_log2_ops": 54.5,
+      "mov_supported": false,
+      "native_supported": true,
+      "pairing_nfs": false,
+      "project_estimate": "2^54 ops"
+    },
+    {
+      "backend": "native-montgomery-rho-v1",
+      "bits": 190,
+      "cuda_compiled": false,
+      "cuda_supported": false,
+      "curve": "ss-192",
+      "endomorphism_orbit_size": 2,
+      "estimated_rho_log2_ops": 95.0,
+      "mov_supported": true,
+      "native_supported": true,
+      "pairing_nfs": false,
+      "project_estimate": "~2^50 NFS"
+    },
+    {
+      "backend": "native-montgomery-rho-v1",
+      "bits": 254,
+      "cuda_compiled": false,
+      "cuda_supported": false,
+      "curve": "ss-256",
+      "endomorphism_orbit_size": 2,
+      "estimated_rho_log2_ops": 127.0,
+      "mov_supported": true,
+      "native_supported": true,
+      "pairing_nfs": false,
+      "project_estimate": "~2^56 NFS"
+    },
+    {
+      "backend": "native-montgomery-rho-v1",
+      "bits": 126,
+      "cuda_compiled": false,
+      "cuda_supported": false,
+      "curve": "mnt4-126",
+      "endomorphism_orbit_size": 2,
+      "estimated_rho_log2_ops": 63.0,
+      "mov_supported": false,
+      "native_supported": true,
+      "pairing_nfs": false,
+      "project_estimate": "~2^58 exTNFS"
+    }
+  ],
+  "independent_vectors": {
+    "fixture": "fixtures/new-curves.json",
+    "sha256": "8c8ccd5ad2083c896f17e2768ffb15168761d977789d87d6b3fd844b7c7069d8",
+    "algorithm": "Python integer affine addition/scalar multiplication, independent RFC6979 HMAC-SHA256, ECDSA verification and generic Tonelli-Shanks decoding",
+    "checks": [
+      "nG is identity",
+      "curve nonsingularity",
+      "known scalar compressed keys",
+      "deterministic low-s signatures",
+      "supersingular/MNT embedding degrees and order/Hasse identities"
+    ],
+    "scope": "known scalar 17; not recovered daily keys; not an independent hash-to-curve implementation"
+  },
+  "sieve_audits": [
+    {
+      "curve": "ss-192",
+      "polynomial": {
+        "valid": true,
+        "scope": "polynomial setup only",
+        "curve": "ss-192",
+        "characteristic_bits": 192,
+        "degrees": [
+          4,
+          2
+        ],
+        "maximum_coefficient_bits": 96,
+        "resultant": "16381073786960542249576540145240002575271849415655135109627622911069228364005554290956818868816303811878617276714169"
+      },
+      "schirokauer": {
+        "valid": true,
+        "curve": "ss-192",
+        "full_vector_dimensions": [
+          4,
+          2
+        ],
+        "unit_ranks": [
+          1,
+          1
+        ],
+        "unit_basis_certified": false,
+        "class_number_upper_bounds": [
+          "3456",
+          "7495914229687256916403622123107"
+        ]
+      },
+      "factor_base": {
+        "valid": true,
+        "curve": "ss-192",
+        "bound": 257,
+        "ordinary_ideals": [
+          44,
+          62
+        ],
+        "exceptional_primes": [
+          1,
+          3
+        ],
+        "complete_nfs_factor_base": false
+      }
+    },
+    {
+      "curve": "ss-256",
+      "polynomial": {
+        "valid": true,
+        "scope": "polynomial setup only",
+        "curve": "ss-256",
+        "characteristic_bits": 256,
+        "degrees": [
+          4,
+          2
+        ],
+        "maximum_coefficient_bits": 128,
+        "resultant": "6279612136093536655693900699744726364181343347129523906023483430609351833490913992287279423890159805885755961135693383253911971595661373926848152654199161"
+      },
+      "schirokauer": {
+        "valid": true,
+        "curve": "ss-256",
+        "full_vector_dimensions": [
+          4,
+          2
+        ],
+        "unit_ranks": [
+          1,
+          1
+        ],
+        "unit_basis_certified": false,
+        "class_number_upper_bounds": [
+          "3456",
+          "44353952240109219279642606439473926051670"
+        ]
+      },
+      "factor_base": {
+        "valid": true,
+        "curve": "ss-256",
+        "bound": 257,
+        "ordinary_ideals": [
+          44,
+          40
+        ],
+        "exceptional_primes": [
+          1,
+          2
+        ],
+        "complete_nfs_factor_base": false
+      }
+    }
+  ],
+  "validation": {
+    "native_tests_passed": 142,
+    "optional_cuda_tests_ignored": 2,
+    "sieve_process_tests_passed": 56,
+    "daily_process_tests_passed": 7,
+    "cluster_process_tests_passed": 14,
+    "release_helper_tests_passed": 6,
+    "cuda_all_targets_clippy_warnings_denied": true,
+    "checkpoint_routes": [
+      {
+        "curve": "eccp-109",
+        "backend": "native",
+        "one_second_runs": 2,
+        "checkpoint_ops_increased": true
+      },
+      {
+        "curve": "ss-192",
+        "backend": "native",
+        "one_second_runs": 2,
+        "checkpoint_ops_increased": true
+      },
+      {
+        "curve": "ss-256",
+        "backend": "native",
+        "one_second_runs": 2,
+        "checkpoint_ops_increased": true
+      },
+      {
+        "curve": "mnt4-126",
+        "backend": "native",
+        "one_second_runs": 2,
+        "checkpoint_ops_increased": true
+      },
+      {
+        "curve": "ss-192",
+        "backend": "mov",
+        "one_second_runs": 2,
+        "checkpoint_ops_increased": true
+      },
+      {
+        "curve": "ss-256",
+        "backend": "mov",
+        "one_second_runs": 2,
+        "checkpoint_ops_increased": true
+      }
+    ],
+    "commands": [
+      "cargo test --release --locked --target-dir target-public-check --features cuda",
+      "cargo clippy --locked --target-dir target-public-check --features cuda --all-targets -- -D warnings",
+      "python scripts/test_daily.py --binary target-public-check/release/ecdlp.exe -v",
+      "python scripts/test_sieve.py --binary target-public-check/release/ecdlp.exe -v",
+      "python scripts/test_cluster.py --binary target-public-check/release/ecdlp.exe -v",
+      "python scripts/test_release.py",
+      "python scripts/audit_curve_vectors.py fixtures/new-curves.json"
+    ]
+  },
+  "mov_seed_change": {
+    "algorithm": "joint fixed-width exponentiation of verified pairing images; original curve verification retained",
+    "all_five_supersingular_invariants_checked": true,
+    "short_budget_smoke_before": [
+      {
+        "curve": "ss-128",
+        "wall_seconds": 1.3986847000196576,
+        "report": {
+          "backend": "native-mov-fp2-v1",
+          "compute_ms": 1081,
+          "curve": "ss-128",
+          "cycle_escapes": 503,
+          "dps": 38,
+          "kernel_only": true,
+          "ops": 11801719,
+          "ops_per_second": 10917408.880666051,
+          "orbit": "endomorphism",
+          "orbit_size": 2,
+          "reason": "time limit",
+          "recovered": false,
+          "threads": 1
+        }
+      },
+      {
+        "curve": "ss-192",
+        "wall_seconds": 1.0294672000454739,
+        "report": {
+          "backend": "native-mov-fp2-v1",
+          "compute_ms": 1001,
+          "curve": "ss-192",
+          "cycle_escapes": 193,
+          "dps": 13,
+          "kernel_only": true,
+          "ops": 4404368,
+          "ops_per_second": 4399968.031968032,
+          "orbit": "endomorphism",
+          "orbit_size": 2,
+          "reason": "time limit",
+          "recovered": false,
+          "threads": 1
+        }
+      },
+      {
+        "curve": "ss-256",
+        "wall_seconds": 1.331306800013408,
+        "report": {
+          "backend": "native-mov-fp2-v1",
+          "compute_ms": 1286,
+          "curve": "ss-256",
+          "cycle_escapes": 0,
+          "dps": 0,
+          "kernel_only": true,
+          "ops": 0,
+          "ops_per_second": 0.0,
+          "orbit": "endomorphism",
+          "orbit_size": 2,
+          "reason": "time limit",
+          "recovered": false,
+          "threads": 1
+        }
+      }
+    ],
+    "short_budget_smoke_after": [
+      {
+        "curve": "ss-128",
+        "wall_seconds": 1.0238299000775442,
+        "report": {
+          "backend": "native-mov-fp2-v1",
+          "compute_ms": 1003,
+          "curve": "ss-128",
+          "cycle_escapes": 639,
+          "dps": 46,
+          "kernel_only": true,
+          "ops": 14666689,
+          "ops_per_second": 14622820.538384847,
+          "orbit": "endomorphism",
+          "orbit_size": 2,
+          "reason": "time limit",
+          "recovered": false,
+          "threads": 1
+        }
+      },
+      {
+        "curve": "ss-192",
+        "wall_seconds": 1.0360647001070902,
+        "report": {
+          "backend": "native-mov-fp2-v1",
+          "compute_ms": 1004,
+          "curve": "ss-192",
+          "cycle_escapes": 322,
+          "dps": 13,
+          "kernel_only": true,
+          "ops": 6882468,
+          "ops_per_second": 6855047.80876494,
+          "orbit": "endomorphism",
+          "orbit_size": 2,
+          "reason": "time limit",
+          "recovered": false,
+          "threads": 1
+        }
+      },
+      {
+        "curve": "ss-256",
+        "wall_seconds": 1.0525227999314666,
+        "report": {
+          "backend": "native-mov-fp2-v1",
+          "compute_ms": 1005,
+          "curve": "ss-256",
+          "cycle_escapes": 328,
+          "dps": 20,
+          "kernel_only": true,
+          "ops": 7291919,
+          "ops_per_second": 7255640.7960199015,
+          "orbit": "endomorphism",
+          "orbit_size": 2,
+          "reason": "time limit",
+          "recovered": false,
+          "threads": 1
+        }
+      }
+    ],
+    "scope": "single one-second development smoke per field, with other verification/build activity; not an isolated throughput comparison or external speedup claim",
+    "before_binary_sha256": "f7bc8632c903eb2a6068cc024299f2bc5c329c32fcf0b1668e0a67522840f0ff"
+  },
+  "limitations": [
+    "No new CUDA or cluster worker curve support; existing seven GPU curves retained.",
+    "MNT4-126 uses curve rho; no native degree-four pairing/TNFS implementation yet.",
+    "No full-rank SS-192/256 logarithm or unit bundle; no complete NFS/TNFS or full-size new challenge solve.",
+    "No NVIDIA hardware was exercised.",
+    "No live submissions."
+  ]
+}

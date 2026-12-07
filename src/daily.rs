@@ -99,8 +99,8 @@ impl Config {
         }
         crate::parse_handle(&self.handle)?;
         let mut seen = HashSet::new();
-        if self.curves.is_empty() || self.curves.len() > 18 {
-            return Err("choose between one and eighteen daily curves".into());
+        if self.curves.is_empty() || self.curves.len() > ecdlp_core::curves::ALL_CURVES.len() {
+            return Err("choose between one and twenty-two daily curves".into());
         }
         for curve in &self.curves {
             crate::parse_curve(curve)?;
@@ -108,7 +108,10 @@ impl Config {
                 return Err(format!("duplicate daily curve {curve}").into());
             }
             if matches!(self.backend, Backend::Mov)
-                && !matches!(curve.as_str(), "ss-36" | "ss-52" | "ss-128")
+                && !matches!(
+                    curve.as_str(),
+                    "ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256"
+                )
             {
                 return Err("MOV requires supersingular curves".into());
             }

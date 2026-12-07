@@ -20,6 +20,43 @@ BEACON = ROOT / "fixtures/beacon-2026-12-06.json"
 
 
 class DailyProcessTests(unittest.TestCase):
+    def test_added_curve_searches_resume_native_and_supersingular_mov_checkpoints(self):
+        routes = [(c, 'native') for c in ('eccp-109', 'ss-192', 'ss-256', 'mnt4-126')]
+        routes += [(c, 'mov') for c in ('ss-192', 'ss-256')]
+        for curve, backend in routes:
+            checkpoint = self.root / (curve+'-'+backend+'.json')
+            output = self.root / (curve+'-'+backend+'-proof.json')
+            args = ['solve', '--curve', curve, '--backend', backend, '--handle', 'daily_test',
+                    '--date', DATE, '--beacon', BEACON, '--checkpoint', checkpoint,
+                    '--out', output, '--max-seconds', '1', '--threads', '1',
+                    '--dp-bits', '10', '--max-points', '10000']
+            previous = 0
+            for _ in range(2):
+                self.call(*args, ok=False)
+                self.assertFalse(output.exists())
+                state = json.loads(checkpoint.read_text(encoding='utf-8'))['snapshot']
+                self.assertEqual(state['curve'], curve)
+                self.assertEqual(state['representation'], 'tate-fp2' if backend == 'mov' else 'weierstrass')
+                self.assertGreater(state['ops'], previous, f'{curve} {backend} did not advance its checkpoint')
+                previous = state['ops']
+
+    def test_all_current_curves_can_be_configured_and_new_mov_routes_are_validated(self):
+        catalog = json.loads(self.call('curves').stdout)
+        self.assertEqual(len(catalog), 22)
+        added = {'eccp-109', 'ss-192', 'ss-256', 'mnt4-126'}
+        self.assertTrue(added <= {row['curve'] for row in catalog})
+        self.init(','.join(row['curve'] for row in catalog))
+        self.assertEqual(len(self.status()['jobs']), 22)
+        for curve in ('ss-192', 'ss-256', 'mnt4-126'):
+            output = self.root / (curve+'.json')
+            self.call('daily', 'init', '--handle', 'daily_test', '--curves', curve,
+                      '--backend', 'mov', '--out', output, ok=curve != 'mnt4-126')
+        for row in catalog:
+            if row['curve'] in added:
+                self.assertTrue(row['native_supported'])
+                self.assertFalse(row['cuda_supported'])
+                self.assertEqual(row['mov_supported'], row['curve'] in ('ss-192', 'ss-256'))
+
     def test_short_executable_name_in_help_and_version(self):
         self.assertTrue(self.call("--version").stdout.startswith("ecdlp "))
         self.assertIn("Usage: ecdlp", self.call("--help").stdout)

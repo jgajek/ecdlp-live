@@ -39,6 +39,8 @@ jobs:
       - name: Native sieve linear algebra and independent certificate checks
         run: python scripts/test_sieve.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - run: python -m unittest discover -s scripts -p 'test_release.py'
+      - name: Independent added-curve subgroup, key and deterministic signature vectors
+        run: python scripts/audit_curve_vectors.py fixtures/new-curves.json
       - name: Check current release version
         run: |
           VERSION=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')

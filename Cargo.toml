@@ -13,7 +13,7 @@ name = "ecdlp"
 path = "src/main.rs"
 
 [dependencies]
-ecdlp-core = { git = "https://github.com/grittygrease/ecdlp.live.git", rev = "a42866b2e0b27e3138e21fca99600efe1fdbb139" }
+ecdlp-core = { git = "https://github.com/grittygrease/ecdlp.live.git", rev = "d87a6bfe46c4e41c23e859f67e1228a6ed9235f4" }
 bls12_381 = { version = "0.9", features = ["experimental"] }
 chrono = "0.4"
 clap = { version = "4", features = ["derive"] }

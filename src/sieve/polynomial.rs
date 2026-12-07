@@ -336,9 +336,7 @@ impl Certificate {
         if v.is_zero() || residue(&a[0], p) != &s * &v % p {
             return Err("g is not a nonzero scalar multiple of the common factor modulo p".into());
         }
-        if resultant(&f, &g)? != BigInt::from(p * p)
-            || integer(&self.resultant)? != BigInt::from(p * p)
-        {
+        if resultant(&f, &g)? != BigInt::from(p * p) || self.resultant != (p * p).to_str_radix(10) {
             return Err("number-field resultant is not exactly p squared".into());
         }
         let alpha = Fp2 {

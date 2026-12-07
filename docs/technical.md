@@ -41,14 +41,16 @@ The release scripts can be tested with `python -m unittest discover -s scripts -
 | ECDLP-36, ECDLP-52, ECDLP-64 | Pinned upstream batched negation-map rho | No |
 | SS-36, SS-52 | Pinned upstream elliptic-curve rho | No |
 | ECDLP-80, ECDLP-96 | Specialized fixed-width Crandall rho | Yes |
-| secp112r1, P-160, P-192 | Native fixed-width batched rho | Yes |
+| ECCp-109, secp112r1, P-160, P-192 | Native fixed-width batched rho | Yes |
 | secp256k1, P-256, P-384 | Native fixed-width batched rho | Yes |
 | Ed25519 | Native fixed-width rho through an exact curve conversion | Yes |
-| SS-128, BN-128, BN254, BLS12-381 | Native fixed-width batched rho | Yes |
+| SS-128/192/256, MNT4-126, BN-128, BN254, BLS12-381 | Native fixed-width batched rho | Yes |
 
-All 18 challenges support derivation, recovery attempts, signing, verification and submission. This does not make the larger challenges practical to solve. Native MOV reduction plus finite-field rho is available explicitly for SS-36/52/128. A complete NFS/TNFS backend is not implemented. The development build includes [shared GPU clusters](cluster.md) and [native sieve linear-algebra components](sieve.md); these do not add a complete NFS attack. CUDA currently covers ECDLP-36/52/64/80/96 and SS-36/52. The project's SS-128 finite-field estimate does not describe either rho implementation. `curves` reports automatic CPU selection, native/MOV and CUDA availability, automorphism orbit sizes, and a separate unreduced rho work estimate. See the [algorithm and performance guide](solvers.md) for the exact implementation boundaries. Large-curve full solves remain unvalidated.
+All 22 challenges in the development build support derivation, recovery attempts, signing, verification and submission. This does not make the larger challenges practical to solve. Native MOV reduction plus finite-field rho is available explicitly for SS-36/52/128/192/256. A complete NFS/TNFS backend is not implemented. The development build includes [shared GPU clusters](cluster.md) and [native sieve linear-algebra components](sieve.md); these do not add a complete NFS attack. CUDA currently covers ECDLP-36/52/64/80/96 and SS-36/52. The project's SS-128 finite-field estimate does not describe either rho implementation. `curves` reports automatic CPU selection, native/MOV and CUDA availability, automorphism orbit sizes, and a separate unreduced rho work estimate. See the [algorithm and performance guide](solvers.md) for the exact implementation boundaries. Large-curve full solves remain unvalidated.
 
 ## Build
+
+The four added curves require the development build; v0.5.1 predates them. See the [new-curve validation record](validation-new-curves.json) for exact coverage and remaining pairing/GPU limits.
 
 Install the [Rust toolchain](https://rustup.rs/). On Windows, the MSVC toolchain also needs the Visual Studio C++ build tools and Windows SDK.
 
@@ -137,7 +139,7 @@ The date must match the signed beacon's daily anchor round.
 
 Automatic selection preserves the fast upstream small-curve kernels and uses specialized half-width-limb Crandall arithmetic for 80 and 96 bits. Their common implementation lives in `src/word_backend.rs`; the 80-bit instance preserves the v0.1.0 checkpoint format and transition function. The 96-bit curve uses `p = 2^96 - 17` and its own checkpoint magic. Neither path uses arbitrary-precision arithmetic in its walk kernel.
 
-All other automatic routes use the new native engine: fixed-width Montgomery arithmetic, batched affine additions, verified negation/cubic automorphism orbits and cycle countermeasures. `--backend native` selects it explicitly on any curve. `--orbit none`, `negation`, or `endomorphism` selects its quotient; endomorphism is the default, falling back to negation on curves without the verified cubic map. This choice is configurable because quotient overhead can offset the reduced search space. `--backend mov` selects the native Tate-pairing/Fp2 engine on SS-36/52/128; it does not select NFS.
+All other automatic routes use the new native engine: fixed-width Montgomery arithmetic, batched affine additions, verified negation/cubic automorphism orbits and cycle countermeasures. `--backend native` selects it explicitly on any curve. `--orbit none`, `negation`, or `endomorphism` selects its quotient; endomorphism is the default, falling back to negation on curves without the verified cubic map. This choice is configurable because quotient overhead can offset the reduced search space. `--backend mov` selects the native Tate-pairing/Fp2 engine on SS-36/52/128/192/256; it does not select NFS.
 
 Native solves share the time and point caps below. Checkpoints use a separate checksummed JSON schema, bind the orbit and curve representation as well as the target, and reject duplicate, noncanonical, off-curve and out-of-range records. Default DP bits are 6/12/16/22/30 for subgroup widths up to 36/52/64/80/greater bits. Large searches can exhaust the point cap before finding a collision; a larger DP interval does not make an infeasible curve practical. Existing reference, Crandall and CUDA checkpoints cannot be loaded into the native engine. Resumed active walks start fresh.
 
@@ -186,7 +188,7 @@ python scripts/audit_ecdsa.py proofs/PROOF_FILE.json
 
 The small-curve benchmark uses seeded synthetic targets and checks every recovered scalar against the known answer. The 80-bit benchmark measures the actual walk kernel for a bounded duration; it is not a completed discrete-log solve. Multithread scheduling makes trajectories nondeterministic even with a fixed target and branch seed. `--dp-bits` accepts 1–30; change defaults only after measuring.
 
-Tests cover a published live proof, tampered signatures/messages/keys/handles/beacons, invalid dates and rounds, file overwrite protection, bounded inputs, and the required handle. The 80-bit field and scalar arithmetic are checked against `num-bigint`, point multiplication against upstream's BigUint implementation, and batched walk coefficients against the curve equation. Additional checks cover exceptional additions, both collision signs, and checkpoint round trips. The participant suite also covers all 18 generators and daily targets, native RustCrypto/BLS parameter comparisons, unreduced subgroup checks, generic collision recovery across every group, an end-to-end generic 36-bit solve, and checkpoint limits, resume and corruption rejection.
+Tests cover a published live proof, tampered signatures/messages/keys/handles/beacons, invalid dates and rounds, file overwrite protection, bounded inputs, and the required handle. The 80-bit field and scalar arithmetic are checked against `num-bigint`, point multiplication against upstream's BigUint implementation, and batched walk coefficients against the curve equation. Additional checks cover exceptional additions, both collision signs, and checkpoint round trips. The participant suite also covers all 22 generators and daily targets, native RustCrypto/BLS parameter comparisons, unreduced subgroup checks, generic collision recovery across every group, an end-to-end generic 36-bit solve, and checkpoint limits, resume and corruption rejection.
 
 The Python audit covers the 36/52/64/80-bit prime curves and SS-36/SS-52, independently checking low-s P1363 ECDSA and curve/subgroup membership using Python integer arithmetic. It does **not** verify BLS or rederive the public key with hash-to-curve; use it alongside the Rust verifier.
 
@@ -204,7 +206,7 @@ These are short measurements, not thermal steady-state guarantees. At the measur
 
 ## Upstream and provenance
 
-This is a separate participation tool built on [grittygrease/ecdlp.live](https://github.com/grittygrease/ecdlp.live), pinned to commit [`a42866b2e0b27e3138e21fca99600efe1fdbb139`](https://github.com/grittygrease/ecdlp.live/tree/a42866b2e0b27e3138e21fca99600efe1fdbb139). Cargo.lock pins transitive dependencies.
+This is a separate participation tool built on [grittygrease/ecdlp.live](https://github.com/grittygrease/ecdlp.live), pinned to commit [`d87a6bfe46c4e41c23e859f67e1228a6ed9235f4`](https://github.com/grittygrease/ecdlp.live/tree/d87a6bfe46c4e41c23e859f67e1228a6ed9235f4). Cargo.lock pins transitive dependencies.
 
 - Upstream `ecdlp-core` supplies small-curve solving, challenge derivation, deterministic signing, and signature verification.
 - `src/protocol.rs` adapts beacon verification from that revision's native solver CLI.

@@ -4,8 +4,8 @@ The active objective is to close outstanding algorithm gaps for state-of-the-art
 
 ## Acceptance requirements
 
-- Implement and validate native extension-field NFS for SS-128, including polynomial selection, relation collection/cofactorization, filtering, sparse modular linear algebra, logarithm reconstruction and descent. MOV plus finite-field rho does not satisfy this requirement.
-- Implement native pairing and appropriate exTNFS/SexTNFS paths for BN254 and BLS12-381, with explicit parameter and cost validation. Evaluate BN-128 against its G1 rho route instead of assuming a pairing attack is faster.
+- Implement and validate native extension-field NFS for SS-128/192/256, including polynomial selection, relation collection/cofactorization, filtering, sparse modular linear algebra, logarithm reconstruction and descent. MOV plus finite-field rho does not satisfy this requirement.
+- Implement native pairing and appropriate exTNFS/SexTNFS paths for MNT4-126, BN254 and BLS12-381, with explicit parameter and cost validation. Evaluate BN-128 against its G1 rho route instead of assuming a pairing attack is faster.
 - Extend and optimize GPU arithmetic for every applicable curve family, including scalar widths, curve-model conversion, automorphisms and cycle handling. Validate shared code against independent arithmetic and exercise real hardware before claiming GPU performance.
 - Benchmark representative workloads against appropriate native references on the same hardware. Report setup, kernel/search, communication, checkpoint and total costs. No universal speedup claim follows from a short kernel test or a theoretical quotient size.
 - Incorporate applicable [CurveSmash advances](curvesmash.md), with explicit native proofs and measured costs: validated special towers/automorphisms, unit-associate deduplication, shaped sampling, selective-side collection, remainder/cofactor trees, product-form filtering and block sparse linear algebra. Auxiliary-input attacks and normalized-score improvements do not establish a solution to our plain daily targets.
@@ -31,6 +31,8 @@ v0.5.1 retains native CPU rho for all 18 challenges, verified cubic/negation quo
 This order is an implementation dependency plan, not a reduction of the requested scope. Missing hardware or a difficult mathematical stage does not justify calling the objective complete.
 
 ## Development progress after v0.4.0
+
+- The development catalog now includes ECCp-109, SS-192, SS-256 and MNT4-126, bringing native CPU coverage to 22 curves. SS-192/256 also use the reduced Tate/Fp2 walk and the polynomial/factor-base/Schirokauer components, with exact larger resultants and six/eight-limb squared-order arithmetic. Independent Python affine and RFC6979 vectors check keys and signatures; native tests cover all current curve models and subgroup moduli. Daily configuration admits the complete catalog and validates the expanded MOV set. The new curves have no CUDA or cluster worker backend yet; MNT4 pairing, large-field unit/log bundles and complete NFS/TNFS remain required. [Validation](validation-new-curves.json).
 
 - Relation-graph descent now solves full-rank connected components with up to 128 unknown ideal logs after single-unknown elimination. Versioned v2 certificates bind original pivot equations and every original residual; v1 interpretation remains unchanged. Portable snapshots receive the same mathematical row checks as journal inputs. A real two-row SS-36 cycle recovered two previously unavailable logs, enabled an independently verified field lift, rejected a deficient pivot witness and preserved v1 replay. Native tests cover all 18 subgroup moduli, singular/oversized components, contradictions, rectangular residuals and composition with peeling. Automatic child-ideal collection, larger sparse/block components, full-rank SS-128 logs and complete NFS/TNFS remain required. [Validation](validation-log-cycles.json).
 

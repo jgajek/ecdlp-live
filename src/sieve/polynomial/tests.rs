@@ -27,7 +27,13 @@ fn pow(mut a: [BigUint; 2], mut n: BigUint, selected: &Selected) -> [BigUint; 2]
 
 #[test]
 fn all_supersingular_polynomials_bridge_real_pairing_images_and_preserve_the_dlp() {
-    for id in [CurveId::Ss36, CurveId::Ss52, CurveId::Ss128] {
+    for id in [
+        CurveId::Ss36,
+        CurveId::Ss52,
+        CurveId::Ss128,
+        CurveId::Ss192,
+        CurveId::Ss256,
+    ] {
         let pairing = Supersingular::new(id).unwrap();
         let cert = construct(id.as_str(), &pairing.p, &pairing.n).unwrap();
         let selected = cert.verify().unwrap();

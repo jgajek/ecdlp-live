@@ -8,8 +8,8 @@ fn fixture_randomness() -> [u8; 32] {
 }
 
 #[test]
-fn all_18_groups_validate_generators_live_targets_and_projective_arithmetic() {
-    assert_eq!(ALL_CURVES.len(), 18);
+fn all_catalog_groups_validate_generators_live_targets_and_projective_arithmetic() {
+    assert_eq!(ALL_CURVES.len(), 22);
     for spec in ALL_CURVES {
         let group = Group::for_curve(spec.id);
         let g = group.generator();
@@ -104,6 +104,34 @@ fn standard_curve_parameters_match_independent_native_implementations() {
     .to_uncompressed();
     assert_eq!(x, BigUint::from_bytes_be(&native[..48]));
     assert_eq!(y, BigUint::from_bytes_be(&native[48..]));
+}
+
+#[test]
+fn added_curve_keys_and_deterministic_signatures_match_independent_python_vectors() {
+    let vectors: serde_json::Value =
+        serde_json::from_str(include_str!("../fixtures/new-curves.json")).unwrap();
+    for vector in vectors.as_array().unwrap() {
+        let id = CurveId::from_str(vector["curve"].as_str().unwrap()).unwrap();
+        let group = Group::for_curve(id);
+        let scalar =
+            BigUint::parse_bytes(vector["scalar"].as_str().unwrap().as_bytes(), 16).unwrap();
+        let target = group.scale(&group.generator(), &scalar);
+        assert_eq!(
+            hex::encode(group.key(&target)),
+            vector["public_key_compressed"]
+        );
+        assert_eq!(group.decode(&group.key(&target)).unwrap(), target);
+        let Group::Big(curve) = group else { panic!() };
+        let message = vector["message"].as_str().unwrap().as_bytes();
+        let (r, s) = curve.sign(&scalar, message).unwrap();
+        let signature = [curve.encode_scalar(&r), curve.encode_scalar(&s)].concat();
+        assert_eq!(hex::encode(signature), vector["signature_hex"]);
+        let Point::Big(BigPoint::Affine(x, y)) = target else {
+            panic!()
+        };
+        assert!(curve.verify(&x, &y, message, &r, &s));
+        assert!(!curve.verify(&x, &y, b"changed message", &r, &s));
+    }
 }
 
 #[test]

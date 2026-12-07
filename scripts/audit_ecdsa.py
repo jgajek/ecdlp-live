@@ -12,6 +12,10 @@ from pathlib import Path
 
 # p, a, b, n, Gx, Gy, coordinate bytes, from the published curve parameters.
 CURVES = {
+    "eccp-109": (0x1bd579792b380b5b521e6d9fb599, 0x0fd4c926fd178e9805e663021744, 0x153d3cbb508ffe3a7f31ff4faffd, 0x1bd579792b380b049c4d13a75ae5, 0x04cc974ebbcbfdc3636feb9f11c7, 0x07611b0eb1229c0bfc5f35521692, 14),
+    "ss-192": (0xa51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b, 1, 0, 0x2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b, 10, 0x1166767a3f18f3918c41770a3011b094e97ad0fbd9bb6bae, 24),
+    "ss-256": (0xaf3284467eae6496fafdf4d5083dd823803c95d4be09905c5002cfd9e54d458b, 1, 0, 0x2bcca1119fab9925bebf7d35420f7608e00f25752f8264171400b3f679535163, 5, 0x64929ddd8aad8db897b103b93d1ce2142f4d012a7dbafa78d193b0728d79df3e, 32),
+    "mnt4-126": (0x33596ba8606bb014d1f9f66e65d97751, 0x33596ba8606bb014d1f9f66e65d9774e, 0x229a572ee5271aecdb2b04ac17a13bb9, 0x33596ba8606bb01544a140ea0926d901, 4, 0x19e86a464e2088c96dec50506c955514, 16),
     "ecdlp-36": (2**36-5, 2**36-8, 33, 0xffff911cb, 2, 0x3f3f2025c, 5),
     "ecdlp-52": (2**52-173, 2**52-176, 124, 0xffffff93b7551, 2, 0xbaa6a51ea47ae, 7),
     "ecdlp-64": (2**64-189, 2**64-192, 147, 0xfffffffff4110c1d, 4, 0xc8ff979844ad4580, 8),
@@ -24,6 +28,33 @@ CURVES = {
 def require(condition, message):
     if not condition:
         raise ValueError(message)
+
+
+def modular_sqrt(a, p):
+    a %= p
+    if a == 0:
+        return 0
+    require(pow(a, (p-1)//2, p) == 1, "nonsquare point ordinate")
+    if p % 4 == 3:
+        return pow(a, (p+1)//4, p)
+    q, m = p-1, 0
+    while q % 2 == 0:
+        q //= 2
+        m += 1
+    z = 2
+    while pow(z, (p-1)//2, p) != p-1:
+        z += 1
+    c, t, r = pow(z, q, p), pow(a, q, p), pow(a, (q+1)//2, p)
+    while t != 1:
+        i, v = 0, t
+        while v != 1 and i < m:
+            v = v*v % p
+            i += 1
+        require(i < m, "invalid Tonelli-Shanks state")
+        b = pow(c, 1 << (m-i-1), p)
+        r, c, t, m = r*b % p, b*b % p, t*b*b % p, i
+    require(r*r % p == a, "invalid square root")
+    return r
 
 
 def audit(proof):
@@ -62,7 +93,7 @@ def audit(proof):
     require(len(raw) == width+1 and raw[0] in (2, 3), "invalid compressed key")
     x = int.from_bytes(raw[1:])
     require(x < p, "x out of range")
-    y = pow((x*x*x+a*x+b) % p, (p+1)//4, p)
+    y = modular_sqrt((x*x*x+a*x+b) % p, p)
     if y % 2 != raw[0] % 2:
         y = (-y) % p
     q, g = (x, y), (gx, gy)

@@ -288,6 +288,8 @@ enum Width {
     One(Box<Context<1>>),
     Two(Box<Context<2>>),
     Four(Box<Context<4>>),
+    Six(Box<Context<6>>),
+    Eight(Box<Context<8>>),
 }
 impl Evaluator {
     pub(super) fn new(polynomial: &Polynomial) -> Result<Self> {
@@ -299,6 +301,8 @@ impl Evaluator {
             1 => Width::One(Box::new(Context::new(plan)?)),
             2 => Width::Two(Box::new(Context::new(plan)?)),
             4 => Width::Four(Box::new(Context::new(plan)?)),
+            6 => Width::Six(Box::new(Context::new(plan)?)),
+            8 => Width::Eight(Box::new(Context::new(plan)?)),
             _ => return Err("unsupported Schirokauer modular width".into()),
         };
         Ok(Self(width))
@@ -308,6 +312,8 @@ impl Evaluator {
             Width::One(ctx) => ctx.evaluate(input),
             Width::Two(ctx) => ctx.evaluate(input),
             Width::Four(ctx) => ctx.evaluate(input),
+            Width::Six(ctx) => ctx.evaluate(input),
+            Width::Eight(ctx) => ctx.evaluate(input),
         }
     }
     pub(super) fn vectors(&self, a: i32, b: u32) -> Result<[Vec<String>; 2]> {
@@ -316,6 +322,8 @@ impl Evaluator {
             Width::One(ctx) => ctx.vectors(&input),
             Width::Two(ctx) => ctx.vectors(&input),
             Width::Four(ctx) => ctx.vectors(&input),
+            Width::Six(ctx) => ctx.vectors(&input),
+            Width::Eight(ctx) => ctx.vectors(&input),
         }
     }
     pub(super) fn side_vector(&self, side: usize, input: &[BigInt]) -> Result<Vec<String>> {
@@ -337,6 +345,8 @@ impl Evaluator {
             Width::One(ctx) => vector(ctx, side, input),
             Width::Two(ctx) => vector(ctx, side, input),
             Width::Four(ctx) => vector(ctx, side, input),
+            Width::Six(ctx) => vector(ctx, side, input),
+            Width::Eight(ctx) => vector(ctx, side, input),
         }
     }
 }

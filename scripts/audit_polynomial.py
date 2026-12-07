@@ -10,6 +10,8 @@ import random
 import sys
 
 CURVES = {
+    "ss-192": (0xa51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b, 0x2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b),
+    "ss-256": (0xaf3284467eae6496fafdf4d5083dd823803c95d4be09905c5002cfd9e54d458b, 0x2bcca1119fab9925bebf7d35420f7608e00f25752f8264171400b3f679535163),
     "ss-36": (2**38-3213, 0xffffffcdd),
     "ss-52": (2**54-1341, 0xffffffffffeb1),
     "ss-128": (0x91e871f6ce770231df3fcc62d6ef8a9b, 0x247a1c7db39dc08c77cff318b5bbe2a7),
@@ -122,7 +124,7 @@ def audit(certificate):
     require(disc < 0 or math.isqrt(disc)**2 != disc, "g is reducible over Q")
     require(all(x == 0 for x in remainder(f, psi, p)) and all(x == 0 for x in remainder(g, psi, p)),
             "polynomials do not share the certified factor")
-    require(abs(u*u-2*c*v*v) == p and resultant(f, g) == p*p and decimal(certificate["resultant"]) == p*p,
+    require(abs(u*u-2*c*v*v) == p and resultant(f, g) == p*p and certificate["resultant"] == str(p*p),
             "resultant is not exactly p squared")
     alpha = array(certificate["root_in_pairing_field"], 2, lambda x: hex_value(x, p))
     require(alpha == [(-s*pow(2, -1, p)) % p, s*pow(2, -1, p) % p], "wrong pairing-field root")

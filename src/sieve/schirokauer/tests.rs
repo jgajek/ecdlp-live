@@ -124,6 +124,8 @@ fn all_ss_maps_match_independent_arithmetic_additivity_and_a_real_unit_witness()
     check::<2>("ss-36");
     check::<2>("ss-52");
     check::<4>("ss-128");
+    check::<6>("ss-192");
+    check::<8>("ss-256");
 }
 
 #[test]

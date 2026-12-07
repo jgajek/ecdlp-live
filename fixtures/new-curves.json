@@ -1,0 +1,30 @@
+[
+  {
+    "curve": "eccp-109",
+    "scalar": "11",
+    "public_key_compressed": "030e0957f1258af7938051a70cf3d2",
+    "message": "ecdlp.live|v1|eccp-109|34570612|curve_test",
+    "signature_hex": "185133927bba286c75324f6c18cb05cf0cc1aa457d68a26af370a915"
+  },
+  {
+    "curve": "ss-192",
+    "scalar": "11",
+    "public_key_compressed": "0276c64be3ee50a3a188be5b7d7255f56ded0528abcb2407ab",
+    "message": "ecdlp.live|v1|ss-192|34570612|curve_test",
+    "signature_hex": "1194a6f3be1e477be37a958f4d92468c1c02f11066daf0760fc3ff2bc708691a5b6873f99a5e20a62cfec8fdab3d0b10"
+  },
+  {
+    "curve": "ss-256",
+    "scalar": "11",
+    "public_key_compressed": "03a02810b797422bb62ae8ea45c519cf2bb21a794b83a5239809875cebe26e0873",
+    "message": "ecdlp.live|v1|ss-256|34570612|curve_test",
+    "signature_hex": "04364654fa25402bf44f86d6be33eee94b98f4d54c364454eaebabccaab63a30036eb776cc9968db84d30003474d972a66549504428be9864b7be68a2ecb79ea"
+  },
+  {
+    "curve": "mnt4-126",
+    "scalar": "11",
+    "public_key_compressed": "022645650a13b94b2ba1337801cfa2f442",
+    "message": "ecdlp.live|v1|mnt4-126|34570612|curve_test",
+    "signature_hex": "18858dc8e141630e868137993b6fb61c1550261e04e6b022862854c05361ee36"
+  }
+]
