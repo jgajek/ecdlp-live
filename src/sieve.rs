@@ -1,4 +1,5 @@
 //! Native sieve building blocks. No complete NFS or descent route exists yet.
+mod cofactor;
 mod factor_base;
 mod linear;
 mod polynomial;
@@ -24,6 +25,25 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Factor a positive 256-bit integer, retaining only proved primes
+    Cofactor {
+        #[arg(long, required_unless_present = "resume", conflicts_with = "resume")]
+        number: Option<String>,
+        #[arg(long)]
+        resume: Option<PathBuf>,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, default_value_t=1000000, value_parser=clap::value_parser!(u64).range(0..=1000000000))]
+        work: u64,
+        #[arg(long, default_value_t=60, value_parser=clap::value_parser!(u64).range(1..=86400))]
+        seconds: u64,
+        #[arg(long, default_value_t=1000, value_parser=clap::value_parser!(u32).range(2..=1000000))]
+        trial_bound: u32,
+        #[arg(long, default_value_t = 42)]
+        seed: u64,
+    },
+    /// Independently check prime proofs and the exact factor/remainder product
+    VerifyCofactor { certificate: PathBuf },
     /// Compute exact full Schirokauer vectors for an NFS algebraic element
     Schirokauer {
         #[arg(long)]
@@ -213,6 +233,24 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::Cofactor {
+            number,
+            resume,
+            out,
+            work,
+            seconds,
+            trial_bound,
+            seed,
+        } => cofactor::run(cofactor::Args {
+            number,
+            resume,
+            out,
+            work,
+            seconds,
+            trial_bound,
+            seed,
+        })?,
+        Command::VerifyCofactor { certificate } => cofactor::verify_file(&certificate)?,
         Command::Schirokauer {
             polynomial,
             coefficients,

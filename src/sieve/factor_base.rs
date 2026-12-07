@@ -42,7 +42,7 @@ struct FactorBase {
     sides: [Side; 2],
 }
 
-fn primes(bound: u32) -> Result<Vec<u32>> {
+pub(super) fn primes(bound: u32) -> Result<Vec<u32>> {
     if !(2..=MAX_BOUND).contains(&bound) {
         return Err("factor-base bound must be 2–1000000".into());
     }

@@ -1,0 +1,146 @@
+{
+  "schema": "ecdlp-participant/sieve-cofactor/v1",
+  "number": "170141183460469231731687303715884105727",
+  "factors": [
+    {
+      "prime": "170141183460469231731687303715884105727",
+      "exponent": 1
+    }
+  ],
+  "unresolved": [],
+  "remainder": "1",
+  "prime_proofs": [
+    {
+      "number": "2",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "3",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "7",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "19",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "43",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "73",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "127",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "337",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "5419",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "92737",
+      "proof": {
+        "method": "deterministic-mr64"
+      }
+    },
+    {
+      "number": "170141183460469231731687303715884105727",
+      "proof": {
+        "method": "pocklington",
+        "divisors": [
+          {
+            "prime": "2",
+            "exponent": 1,
+            "witness": "3"
+          },
+          {
+            "prime": "3",
+            "exponent": 3,
+            "witness": "5"
+          },
+          {
+            "prime": "7",
+            "exponent": 2,
+            "witness": "3"
+          },
+          {
+            "prime": "19",
+            "exponent": 1,
+            "witness": "3"
+          },
+          {
+            "prime": "43",
+            "exponent": 1,
+            "witness": "3"
+          },
+          {
+            "prime": "73",
+            "exponent": 1,
+            "witness": "3"
+          },
+          {
+            "prime": "127",
+            "exponent": 1,
+            "witness": "2"
+          },
+          {
+            "prime": "337",
+            "exponent": 1,
+            "witness": "3"
+          },
+          {
+            "prime": "5419",
+            "exponent": 1,
+            "witness": "3"
+          },
+          {
+            "prime": "92737",
+            "exponent": 1,
+            "witness": "3"
+          }
+        ]
+      }
+    }
+  ],
+  "splits": [
+    {
+      "number": "502541803",
+      "divisor": "5419"
+    },
+    {
+      "number": "25190748441213804608932459",
+      "divisor": "502541803"
+    }
+  ],
+  "complete": true,
+  "stop_reason": "complete",
+  "work_used": 14784,
+  "next_seed": 4028864712777624925
+}

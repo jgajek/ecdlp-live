@@ -13,6 +13,7 @@ import unittest
 from audit_polynomial import audit as audit_polynomial
 from audit_factor_base import audit as audit_factor_base
 from audit_schirokauer import audit as audit_schirokauer
+from audit_cofactor import audit as audit_cofactor
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -380,6 +381,83 @@ class SieveTests(unittest.TestCase):
             self.call("sieve", "verify-schirokauer", path, ok=False)
             with self.assertRaises(ValueError):
                 audit_schirokauer(changed)
+
+
+    def test_native_cofactorization_checks_primes_splits_and_a_wide_prime_proof(self):
+        fixture = ROOT / "fixtures/sieve-cofactor-m127.json"
+        self.call("sieve", "verify-cofactor", fixture)
+        self.assertTrue(audit_cofactor(json.loads(fixture.read_text(encoding="utf-8")))["complete"])
+        for index, (number, expected) in enumerate([
+            (1, []), (2**255, [(2, 255)]), (2**64-1, [(3, 1), (5, 1), (17, 1), (257, 1), (641, 1), (65537, 1), (6700417, 1)]),
+            (1000000007*1000000009, [(1000000007, 1), (1000000009, 1)]), (2**127-1, [(2**127-1, 1)])]):
+            path = self.root / f"cofactor-{index}.json"
+            result = self.call("sieve", "cofactor", "--number", number, "--work", "10000000", "--out", path)
+            self.assertTrue(json.loads(result.stdout)["complete"])
+            certificate = json.loads(path.read_text(encoding="utf-8"))
+            self.assertTrue(audit_cofactor(certificate)["complete"])
+            self.assertEqual([(int(f["prime"]), f["exponent"]) for f in certificate["factors"]], expected)
+            self.call("sieve", "verify-cofactor", path)
+            self.call("verify", path, ok=False)
+            before = path.read_bytes()
+            self.call("sieve", "cofactor", "--number", number, "--out", path, ok=False)
+            self.assertEqual(before, path.read_bytes())
+
+    def test_cofactor_budgeted_resume_preserves_progress_and_saved_splits(self):
+        number = 2**20*125*1000000007*1000000009
+        previous = None
+        for index, budget in enumerate([0, 20, 10000, 10000000]):
+            path = self.root / f"partial-{index}.json"
+            args = ("--number", number) if previous is None else ("--resume", previous)
+            old = previous.read_bytes() if previous else None
+            self.call("sieve", "cofactor", *args, "--work", budget, "--out", path)
+            certificate = json.loads(path.read_text(encoding="utf-8"))
+            report = audit_cofactor(certificate)
+            self.assertLessEqual(certificate["work_used"], budget)
+            self.assertEqual(int(certificate["number"]), number)
+            if previous:
+                self.assertEqual(previous.read_bytes(), old)
+            if index == 0:
+                self.assertFalse(report["complete"])
+                self.assertEqual(certificate["unresolved"], [str(number)])
+            previous = path
+        self.assertTrue(report["complete"])
+        self.assertTrue(certificate["splits"])
+        before = previous.read_bytes()
+        self.call("sieve", "cofactor", "--resume", previous, "--out", previous, ok=False)
+        self.assertEqual(before, previous.read_bytes())
+
+    def test_cofactor_tampering_and_unproved_wide_factors_fail_independent_checks(self):
+        original = json.loads((ROOT / "fixtures/sieve-cofactor-m127.json").read_text(encoding="utf-8"))
+        for mutate in [lambda p: p.update(number="3"), lambda p: p.update(complete=False),
+                       lambda p: p.update(remainder="2"), lambda p: p.update(unknown=True),
+                       lambda p: p["factors"][0].update(exponent=True),
+                       lambda p: p["prime_proofs"][-1].update(proof={"method": "deterministic-mr64"}),
+                       lambda p: p["prime_proofs"][-1]["proof"]["divisors"][0].update(witness="1"),
+                       lambda p: p["prime_proofs"][-1]["proof"]["divisors"][0].update(prime="99991"),
+                       lambda p: p.update(splits=[{"number": "15", "divisor": "4"}])]:
+            changed = json.loads(json.dumps(original))
+            mutate(changed)
+            path = self.root / "tampered.json"
+            path.write_text(json.dumps(changed), encoding="utf-8")
+            self.call("sieve", "verify-cofactor", path, ok=False)
+            with self.assertRaises(ValueError):
+                audit_cofactor(changed)
+            self.call("sieve", "cofactor", "--resume", path, "--out", self.certificate, ok=False)
+            self.assertFalse(self.certificate.exists())
+        for number in [0, -1, "00", "01", "+1", 2**256]:
+            self.call("sieve", "cofactor", "--number="+str(number), "--out", self.certificate, ok=False)
+            self.assertFalse(self.certificate.exists())
+
+    def test_cofactor_wall_budget_returns_verified_incomplete_progress(self):
+        # Both factors are large primes; a one-second rho run must remain partial.
+        number = (2**127-1)*(2**89-1)
+        started = time.monotonic()
+        self.call("sieve", "cofactor", "--number", number, "--seconds", "1", "--work", "1000000000", "--out", self.certificate)
+        self.assertLess(time.monotonic()-started, 10)
+        certificate = json.loads(self.certificate.read_text(encoding="utf-8"))
+        self.assertFalse(audit_cofactor(certificate)["complete"])
+        self.assertEqual(certificate["stop_reason"], "time-limit")
+        self.call("sieve", "verify-cofactor", self.certificate)
 
 
 if __name__ == "__main__":

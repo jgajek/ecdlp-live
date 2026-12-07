@@ -1,6 +1,6 @@
 # Native sieve development
 
-The development executable contains certified Fp2 conjugation polynomial selection, ordinary degree-one factor-base construction, full Schirokauer vectors, and sparse modular linear-algebra components for the future native NFS/TNFS pipeline. It does **not** yet collect NFS relations, recover factor-base logarithms or perform individual descent. `solve --backend mov` still uses finite-field rho; `pairing_nfs` remains false. These component certificates are not participant proofs and cannot be submitted to ecdlp.live.
+The development executable contains certified Fp2 conjugation polynomial selection, ordinary degree-one factor-base construction, proved-prime cofactorization, full Schirokauer vectors, and sparse modular linear-algebra components for the future native NFS/TNFS pipeline. It does **not** yet collect NFS relations, recover factor-base logarithms or perform individual descent. `solve --backend mov` still uses finite-field rho; `pairing_nfs` remains false. These component certificates are not participant proofs and cannot be submitted to ecdlp.live.
 
 ## Fp2 polynomial selection for supersingular curves
 
@@ -26,7 +26,7 @@ The existing Tate reduction represents pairing values as `a+b*i`, with `i^2=-1`.
 
 Integer coefficients and lattice entries are canonical signed decimal strings (at most 256 bits); field elements are canonical reduced lowercase hexadecimal strings. The polynomial schema is `ecdlp-participant/sieve-fp2-polynomial/v1`. Certificates are bounded to 64 KiB, reject unknown fields and bind both the characteristic and published subgroup order. Output files are never overwritten. Native verification uses BigInt/BigUint arithmetic and a Bareiss determinant. The optional Python verifier independently checks divisibility by polynomial long division, the resultant using rational Gaussian elimination, irreducibility evidence, lattice conditions and field arithmetic.
 
-The quadratic polynomial is generally **nonmonic**. Relation collection must account for its leading coefficient, denominator/index primes and units; treating it as a monic integral generator would be incorrect. Factor-base construction, bad-prime handling, unit/Schirokauer maps, sieving, relation reconstruction and individual descent remain missing. This fixed-family selector does not provide BN/BLS tower-NFS polynomial selection, Murphy-E/root-property ranking, or a complete NFS attack.
+The quadratic polynomial is generally **nonmonic**. Relation collection must account for its leading coefficient, denominator/index primes and units; treating it as a monic integral generator would be incorrect. Complete factor-base arithmetic, bad-prime handling, a certified unit basis, sieving, relation reconstruction and individual descent remain missing. This fixed-family selector does not provide BN/BLS tower-NFS polynomial selection, Murphy-E/root-property ranking, or a complete NFS attack.
 
 ## Ordinary degree-one factor bases
 
@@ -46,7 +46,36 @@ Verification rechecks the embedded polynomial certificate and **every rational p
 
 The artifact embeds the full polynomial certificate and its canonical SHA-256 identity, so it remains independently verifiable after the source polynomial file is moved. Reordering JSON object keys does not change that identity. Schema `ecdlp-participant/sieve-factor-base/v1` requires coverage `ordinary-simple-affine/v1`, rejects unknown fields, and limits the input to 64 MiB. Output files are never overwritten. `fixtures/sieve-factor-base-ss128-257.json` is an independently audited small example. Structural bounds are not a byte-accurate RAM quota.
 
-This is deliberately not a complete NFS factor base: the status reports `complete_nfs_factor_base: false`. Primes dividing the leading coefficient/discriminant require additional ideal arithmetic, including denominator, index and ramified-prime handling. Recording them is not handling their valuations. The artifact does not itself supply unit corrections or turn smooth norms into valid logarithm relations. Full Schirokauer vectors are available separately below, but the necessary unit basis and relation integration are not complete. A relation collector must not simply omit these contributions. Full ideal arithmetic, cofactorization, sieving, normalization and descent remain required.
+This is deliberately not a complete NFS factor base: the status reports `complete_nfs_factor_base: false`. Primes dividing the leading coefficient/discriminant require additional ideal arithmetic, including denominator, index and ramified-prime handling. Recording them is not handling their valuations. The artifact does not itself supply unit corrections or turn smooth norms into valid logarithm relations. Full Schirokauer vectors are available separately below, but the necessary unit basis and relation integration are not complete. A relation collector must not simply omit these contributions. Full ideal arithmetic, integration of the cofactorizer below, sieving, normalization and descent remain required.
+
+## Proved-prime cofactorization
+
+A relation collector needs the prime factors of an integer norm. Calling a probable prime a proved factor could create a false relation. The native cofactorizer therefore separates proved prime factors from unresolved pieces and checks that their exact product is the input.
+
+```powershell
+./ecdlp.exe sieve cofactor --number 1000000016000000063 --out cofactor.json
+./ecdlp.exe sieve verify-cofactor cofactor.json
+python scripts/audit_cofactor.py cofactor.json
+```
+
+Inputs are canonical positive decimal integers below `2^256`; one is allowed and has an empty factorization. The engine strips small primes, detects exact squares and uses [Brent's batched-GCD Pollard rho](https://maths-people.anu.edu.au/~brent/pub/pub051.html) to split known composites. Its modular products use fixed-width Montgomery arithmetic, including composite odd moduli. GCDs operate on Montgomery residues without decoding each product; the radix is coprime to the modulus. A returned divisor is always rechecked by exact integer division.
+
+Up to 64 bits, prime certification uses the [seven deterministic Miller–Rabin bases](https://miller-rabin.appspot.com/) `2, 325, 9375, 28178, 450775, 9780504, 1795265022`. Larger numbers must have a [Pocklington certificate](https://flintlib.org/doc/algorithms/number-theory/primality-proving.html#tests-based-on-n-1): a fully proved factor `F` of `n-1`, with `F^2 > n`, and valid Fermat/GCD witnesses for every distinct prime dividing `F`. Wider strong probable-prime tests only reject composites or guide proof attempts; passing them never certifies a factor. Pocklington proofs form a flat, numerically ordered graph referencing earlier proved primes; generation limits recursive wide-prime proof attempts to 24 levels. `fixtures/sieve-cofactor-m127.json` includes a checkable proof of `2^127-1`.
+
+A bounded attempt can succeed partially. A successful command exit means a valid artifact was written, **not necessarily a complete factorization**: inspect its `complete` value. `verify-cofactor` verifies both complete and incomplete results; its output says which it checked. Resume into a new file with a fresh work budget:
+
+```powershell
+./ecdlp.exe sieve cofactor --number 1000000016000000063 --work 0 --out partial.json
+./ecdlp.exe sieve cofactor --resume partial.json --work 10000000 --out resumed.json
+```
+
+`--work` defaults to one million charged algorithmic steps and accepts 0–one billion. This is a deterministic search-work counter, not a count of physical CPU instructions. `--seconds` defaults to 60 and accepts 1–86,400; Ctrl+C and Unix SIGTERM also request a partial result. Search checks cancellation/deadlines cooperatively. Input verification, setup, final independent verification and durable output can extend total command time. A budget end is represented in the artifact, not mistaken for a prime proof.
+
+Resume preserves proved factors, unresolved pieces, proved auxiliary primes from `n-1` attempts, saved proper splits and a next-attempt seed. Saved splits are rechecked by exact divisibility and retained even when found inside an unfinished proof attempt. Active rho walks and partially completed modular powers are not checkpointed. Resume uses the saved seed; `--seed` selects a fresh attempt's seed. Existing output files, including a resume input used as its own output, are never overwritten.
+
+Schema `ecdlp-participant/sieve-cofactor/v1` is limited to 1 MiB, 1024 prime-proof records, 1024 split records, and 256 factors/unresolved pieces. Unknown fields, noncanonical integers, duplicate/out-of-order prime proofs and invalid splits are rejected. Every claimed prime, witness, exponent and factor/remainder product is verified using independent BigUint arithmetic before saving. The optional Python auditor uses ordinary integers, `pow` and `math.gcd` rather than native Montgomery arithmetic. Stop reasons, work counters and random seeds are telemetry; mathematical verification does not certify computational effort or checkpoint origin.
+
+This is a baseline cofactorization component, not a complete NFS relation collector or a general high-performance integer-factorization package. It has no ECM, Pollard p-1, APRCL/ECPP fallback, batch cofactor scheduling or SIMD optimization yet. A hard cofactor or failed wide-prime proof remains unresolved. Ideal valuations, denominator/index/ramified-prime arithmetic, unit corrections, sieving, logarithm reconstruction and individual descent are still required before producing NFS discrete logarithms.
 
 ## Full Schirokauer vectors
 
