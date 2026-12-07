@@ -80,10 +80,10 @@ struct Denominator {
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Manifest {
+pub(super) struct Manifest<B = Arc<FactorBase>> {
     schema: String,
     method: String,
-    factor_base: FactorBase,
+    factor_base: B,
     radius: u32,
     b_max: u32,
     quadratic_denominator: Denominator,
@@ -92,6 +92,40 @@ pub(super) struct Manifest {
     large_primes: Option<LargePrimePlan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     special_q: Option<lattice::Plan>,
+}
+impl<B> Manifest<B> {
+    fn bind_base<C>(self, factor_base: C) -> Manifest<C> {
+        Manifest {
+            schema: self.schema,
+            method: self.method,
+            factor_base,
+            radius: self.radius,
+            b_max: self.b_max,
+            quadratic_denominator: self.quadratic_denominator,
+            large_primes: self.large_primes,
+            special_q: self.special_q,
+        }
+    }
+}
+impl Manifest<usize> {
+    pub(super) fn resolve(self, bases: &[Arc<FactorBase>]) -> Result<Manifest> {
+        let base = bases
+            .get(self.factor_base)
+            .ok_or("shared source factor-base index is out of range")?
+            .clone();
+        Ok(self.bind_base(base))
+    }
+}
+impl Manifest {
+    pub(super) fn base(&self) -> &Arc<FactorBase> {
+        &self.factor_base
+    }
+    pub(super) fn reference(&self, index: usize) -> Manifest<usize> {
+        self.clone().bind_base(index)
+    }
+    pub(super) fn rebind(&mut self, base: Arc<FactorBase>) {
+        self.factor_base = base;
+    }
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -193,6 +227,9 @@ impl Snapshot {
     pub(super) fn verify(&self) -> Result<()> {
         self.bounds()?;
         let ctx = Context::new(&self.manifest)?;
+        self.verify_rows(&ctx)
+    }
+    fn verify_rows(&self, ctx: &Context) -> Result<()> {
         let mut previous = None;
         for row in &self.rows {
             if previous.is_some_and(|n| n >= row.index) {
@@ -204,8 +241,44 @@ impl Snapshot {
         Ok(())
     }
     pub(super) fn digest(&self) -> Result<String> {
-        Ok(hex::encode(Sha256::digest(serde_json::to_vec(self)?)))
+        json_digest(self)
     }
+}
+/// A checked immutable base; pointer equality prevents using this proof for a
+/// different value, including a clone modified through Arc::make_mut.
+pub(super) struct VerifiedBase(Arc<FactorBase>);
+impl VerifiedBase {
+    pub(super) fn new(base: Arc<FactorBase>) -> Result<Self> {
+        base.verify()?;
+        Ok(Self(base))
+    }
+    pub(super) fn verify(&self, source: &Snapshot) -> Result<()> {
+        if !Arc::ptr_eq(&self.0, source.manifest.base()) {
+            return Err("shared factor-base verification identity mismatch".into());
+        }
+        source.bounds()?;
+        source.verify_rows(&Context::new_inner(&source.manifest, false)?)
+    }
+}
+pub(super) fn json_digest(value: &impl Serialize) -> Result<String> {
+    use std::io::{BufWriter, Write};
+    struct Hash<'a>(&'a mut Sha256);
+    impl Write for Hash<'_> {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.update(bytes);
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut hash = Sha256::new();
+    {
+        let mut writer = BufWriter::with_capacity(65536, Hash(&mut hash));
+        serde_json::to_writer(&mut writer, value)?;
+        writer.flush()?;
+    }
+    Ok(hex::encode(hash.finalize()))
 }
 pub(super) fn snapshot(directory: &Path) -> Result<Snapshot> {
     let _lock = runtime::JobLock::acquire(&directory.join("collection.lock"))?;
@@ -268,6 +341,9 @@ struct Context {
 }
 impl Context {
     fn new(job: &Manifest) -> Result<Self> {
+        Self::new_inner(job, true)
+    }
+    fn new_inner(job: &Manifest, verify_base: bool) -> Result<Self> {
         if job.schema != SCHEMA
             || job.method
                 != match (
@@ -290,7 +366,9 @@ impl Context {
         {
             return Err("invalid relation schema, method or grid bounds".into());
         }
-        job.factor_base.verify()?;
+        if verify_base {
+            job.factor_base.verify()?;
+        }
         let fields = job.factor_base.polynomial().polynomials()?;
         if fields[0] != [1.into(), 0.into(), 0.into(), 0.into(), 1.into()] || fields[1].len() != 3 {
             return Err("relation collector requires Phi8 and a quadratic".into());
@@ -874,7 +952,7 @@ fn new_manifest(args: &Args) -> Result<Manifest> {
         radius: args.radius.unwrap_or(1024),
         b_max: args.b_max.unwrap_or(1024),
         quadratic_denominator: denominator(&fields[1]),
-        factor_base,
+        factor_base: factor_base.into(),
         large_primes,
         special_q,
     };

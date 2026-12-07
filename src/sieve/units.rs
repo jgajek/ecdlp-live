@@ -108,12 +108,12 @@ pub(super) struct Certificate {
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(untagged)]
 pub(super) enum Witness {
-    Pell(Certificate),
-    Relation(relation::Certificate),
+    Pell(Box<Certificate>),
+    Relation(Box<relation::Certificate>),
 }
 impl From<Certificate> for Witness {
     fn from(proof: Certificate) -> Self {
-        Self::Pell(proof)
+        Self::Pell(Box::new(proof))
     }
 }
 impl Witness {
@@ -125,7 +125,7 @@ impl Witness {
     }
     pub(super) fn into_anti(self) -> Result<AntiUnits> {
         match self {
-            Self::Pell(p) => p.into_anti(),
+            Self::Pell(p) => (*p).into_anti(),
             Self::Relation(p) => {
                 p.verify_for_use()?;
                 let polynomial = p.polynomial();
@@ -206,7 +206,7 @@ impl Certificate {
                 .full_vector
                 .clone(),
         ];
-        anti(Witness::Pell(self), full)
+        anti(Witness::Pell(Box::new(self)), full)
     }
     pub(super) fn polynomial(&self) -> &Polynomial {
         &self.polynomial

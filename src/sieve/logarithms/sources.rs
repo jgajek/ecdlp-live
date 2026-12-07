@@ -2,6 +2,7 @@
 use super::*;
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;
+mod shared;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-relation-sources/v1";
 const MAX_SOURCES: usize = 64;
@@ -29,6 +30,7 @@ pub(super) struct Aggregate {
 pub(super) enum Data {
     Single(Box<Snapshot>),
     Multiple(Aggregate),
+    Shared(shared::Bundle),
 }
 #[derive(Serialize)]
 struct AggregateRef<'a> {
@@ -39,18 +41,24 @@ pub(super) fn digest(sources: &[Snapshot], multiple: bool) -> Result<String> {
     if !multiple {
         return sources.first().ok_or("missing logarithm source")?.digest();
     }
-    Ok(hex::encode(Sha256::digest(serde_json::to_vec(
-        &AggregateRef {
-            schema: SCHEMA,
-            sources,
-        },
-    )?)))
+    relations::json_digest(&AggregateRef {
+        schema: SCHEMA,
+        sources,
+    })
 }
 impl Data {
+    fn into_sources(self) -> Vec<Snapshot> {
+        match self {
+            Self::Single(source) => vec![*source],
+            Self::Multiple(bundle) => bundle.sources,
+            Self::Shared(bundle) => bundle.into_sources(),
+        }
+    }
     fn sources(&self) -> &[Snapshot] {
         match self {
             Self::Single(source) => std::slice::from_ref(source.as_ref()),
             Self::Multiple(bundle) => &bundle.sources,
+            Self::Shared(bundle) => bundle.sources(),
         }
     }
     pub(super) fn verify(&self) -> Result<()> {
@@ -68,39 +76,78 @@ impl Data {
             .flat_map(|s| &s.rows)
             .map(|r| r.powers.iter().map(Vec::len).sum::<usize>() + 2)
             .sum();
-        if rows > 100000
-            || terms > 1000000
-            || serde_json::to_vec(self)?.len() as u64 > crate::sieve::MAX_BYTES
-        {
+        if rows > 100000 || terms > 1000000 {
             return Err("aggregate relation byte, row or term budget exceeded".into());
         }
-        for source in sources {
-            source.verify()?;
+        if let Self::Shared(bundle) = self {
+            shared::check_size(self)?;
+            bundle.verify()?;
+        } else {
+            if serde_json::to_vec(self)?.len() as u64 > crate::sieve::MAX_BYTES {
+                return Err("aggregate relation byte budget exceeded".into());
+            }
+            for source in sources {
+                source.verify()?;
+            }
         }
         Ok(())
     }
     pub(super) fn construct(&self, proof: units::Witness) -> Result<(System, Context)> {
         match self {
             Self::Single(source) => super::construct(source, proof),
-            Self::Multiple(bundle) => super::construct_many(&bundle.sources, proof, true),
+            Self::Multiple(bundle) => super::construct_many(&bundle.sources, proof, true, None),
+            Self::Shared(bundle) => super::construct_many(
+                bundle.sources(),
+                proof,
+                true,
+                Some(relations::json_digest(self)?),
+            ),
         }
     }
-    pub(super) fn from_inputs(journals: &[PathBuf], snapshots: &[PathBuf]) -> Result<Self> {
-        if !(1..=MAX_SOURCES).contains(&(journals.len() + snapshots.len())) {
-            return Err("logarithm construction requires 1–64 relation sources".into());
+    pub(super) fn save(&self, path: &Path) -> Result<()> {
+        match self {
+            Self::Shared(_) => shared::save(path, self),
+            _ => super::save(path, self),
+        }
+    }
+    pub(super) fn from_inputs(
+        journals: &[PathBuf],
+        snapshots: &[PathBuf],
+        compact: bool,
+    ) -> Result<Self> {
+        let max = if compact {
+            shared::MAX_SOURCES
+        } else {
+            MAX_SOURCES
+        };
+        if !(1..=max).contains(&(journals.len() + snapshots.len())) {
+            return Err(format!("logarithm construction requires 1–{max} relation sources").into());
         }
         let mut sources = Vec::new();
         let mut bytes = 0u64;
+        let mut pooled = shared::Builder::new();
         for (is_snapshot, path) in journals
             .iter()
             .map(|p| (false, p))
             .chain(snapshots.iter().map(|p| (true, p)))
         {
+            if compact && is_snapshot {
+                let input: Self = crate::sieve::read(path)?;
+                input.verify()?;
+                for source in input.into_sources() {
+                    pooled.push(source)?;
+                }
+                continue;
+            }
             let source: Snapshot = if is_snapshot {
                 crate::sieve::read(path)?
             } else {
                 relations::snapshot(path)?
             };
+            if compact {
+                pooled.push(source)?;
+                continue;
+            }
             bytes += serde_json::to_vec(&source)?.len() as u64;
             if bytes > crate::sieve::MAX_BYTES {
                 return Err("aggregate relation source payload exceeds 64 MiB".into());
@@ -109,7 +156,9 @@ impl Data {
         }
         // Input order is retained as explicit provenance. Exact equations, rather
         // than hashes, determine duplicate collection progress.
-        let data = if sources.len() == 1 {
+        let data = if compact {
+            Self::Shared(pooled.finish())
+        } else if sources.len() == 1 {
             Self::Single(Box::new(sources.remove(0)))
         } else {
             Self::Multiple(Aggregate {

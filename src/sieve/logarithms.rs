@@ -138,12 +138,13 @@ fn add(row: &mut BTreeMap<usize, BigUint>, column: usize, value: BigUint, p: &Bi
     }
 }
 fn construct(source: &Snapshot, proof: impl Into<units::Witness>) -> Result<(System, Context)> {
-    construct_many(std::slice::from_ref(source), proof, false)
+    construct_many(std::slice::from_ref(source), proof, false, None)
 }
 fn construct_many(
     sources: &[Snapshot],
     proof: impl Into<units::Witness>,
     multiple: bool,
+    identity: Option<String>,
 ) -> Result<(System, Context)> {
     let proof = proof.into();
     let units = proof.into_anti()?;
@@ -272,7 +273,10 @@ fn construct_many(
     let context = Context {
         schema: if multiple { MULTI_SCHEMA } else { SCHEMA }.into(),
         method: METHOD.into(),
-        source_sha256: sources::digest(sources, multiple)?,
+        source_sha256: match identity {
+            Some(identity) => identity,
+            None => sources::digest(sources, multiple)?,
+        },
         system_sha256: system.digest()?,
         unit_maps: units.proof,
         field_generator: generator,
@@ -309,18 +313,19 @@ pub(super) fn build(
     snapshots: &[std::path::PathBuf],
     unit_maps: &Path,
     directory: &Path,
+    compact: bool,
 ) -> Result<()> {
     if directory.try_exists()? {
         return Err("logarithm output directory already exists; refusing overwrite".into());
     }
     let proof: units::Witness = super::read(unit_maps)?;
-    let source = sources::Data::from_inputs(relations, snapshots)?;
+    let source = sources::Data::from_inputs(relations, snapshots, compact)?;
     let (system, context) = source.construct(proof)?;
     if let Some(parent) = directory.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
     fs::create_dir(directory)?;
-    save(&directory.join("source.json"), &source)?;
+    source.save(&directory.join("source.json"))?;
     save(&directory.join("system.json"), &system)?;
     // Publish the context last. A partial folder is never a verified bundle.
     save(&directory.join("log-context.json"), &context)?;

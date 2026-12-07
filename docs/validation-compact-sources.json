@@ -1,0 +1,247 @@
+{
+  "schema": "ecdlp-participant/validation-compact-sources/v1",
+  "binary_sha256": "12b6c99d1f9e4eae26039afe1f8556125f21e946ad9d2a3103fe0ac8486d5d8b",
+  "host": "Windows x64, Intel Core Ultra 7 155H, 22 logical CPUs",
+  "samples": [
+    {
+      "repeat": 0,
+      "format": "legacy",
+      "build_ns": 2426975600,
+      "replay_ns": 1768154200,
+      "source_bytes": 30005593
+    },
+    {
+      "repeat": 0,
+      "format": "shared",
+      "build_ns": 2210517100,
+      "replay_ns": 1411201700,
+      "source_bytes": 334172
+    },
+    {
+      "repeat": 1,
+      "format": "shared",
+      "build_ns": 2108507400,
+      "replay_ns": 1407462400,
+      "source_bytes": 334172
+    },
+    {
+      "repeat": 1,
+      "format": "legacy",
+      "build_ns": 2351912000,
+      "replay_ns": 1630872800,
+      "source_bytes": 30005593
+    },
+    {
+      "repeat": 2,
+      "format": "legacy",
+      "build_ns": 2438461300,
+      "replay_ns": 1926389900,
+      "source_bytes": 30005593
+    },
+    {
+      "repeat": 2,
+      "format": "shared",
+      "build_ns": 2184936900,
+      "replay_ns": 1410326700,
+      "source_bytes": 334172
+    }
+  ],
+  "medians": {
+    "legacy": {
+      "build_ns": 2426975600,
+      "replay_ns": 1768154200,
+      "source_bytes": 30005593
+    },
+    "shared": {
+      "build_ns": 2184936900,
+      "replay_ns": 1410326700,
+      "source_bytes": 334172
+    }
+  },
+  "timed_scope": "Three fresh builds/replays per format, alternating order; complete CLI/validation/writes included. No client build/test load during timed samples; warm caches, affinity not pinned, OS activity uncontrolled. Native implementations only, no complete NFS comparison.",
+  "equations_byte_identical": true,
+  "logical_source_hashes_and_provenance_identical": true,
+  "independent_audits": {
+    "legacy": {
+      "valid": true,
+      "curve": "ss-128",
+      "equations": 16,
+      "columns": 184,
+      "duplicate_rows": 16,
+      "full_field_logs_certified": false,
+      "complete_nfs": false
+    },
+    "shared": {
+      "valid": true,
+      "curve": "ss-128",
+      "equations": 16,
+      "columns": 184,
+      "duplicate_rows": 16,
+      "full_field_logs_certified": false,
+      "complete_nfs": false
+    }
+  },
+  "campaign": {
+    "planned": 72,
+    "nonempty": 72,
+    "rows": 1823,
+    "collection_ns": 1595812600,
+    "status": {
+      "columns": 4053,
+      "complete_nfs": false,
+      "curve": "ss-128",
+      "duplicate_rows": 897,
+      "equations": 926,
+      "full_field_logs_certified": false,
+      "source_rows": 1823,
+      "zero_rows": 0
+    },
+    "independent_equations": {
+      "valid": true,
+      "curve": "ss-128",
+      "equations": 926,
+      "columns": 4053,
+      "duplicate_rows": 897,
+      "full_field_logs_certified": false,
+      "complete_nfs": false
+    },
+    "independent_selection": {
+      "valid": true,
+      "curve": "ss-128",
+      "side": 1,
+      "minimum": 100001,
+      "maximum": 110000,
+      "maximum_ideals": 72,
+      "selected_ideals": 72,
+      "plan_sha256": "4deb5f8395452ca763de9ef4bb636d5e14bca04c68a12a293c764fb2a6c79ba2",
+      "complete_nfs": false,
+      "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+    },
+    "legacy_limit_refused_without_output": true,
+    "source_bytes": 1721372
+  },
+  "ss36": {
+    "certified_status": {
+      "complete_nfs": false,
+      "curve": "ss-36",
+      "factor_base_logs_certified": true,
+      "virtual_ideal_logs": 9545
+    },
+    "old_native_full_rank_replay_ns": 59552118200,
+    "certification_ns": 57185957300,
+    "new_native_full_rank_replay_ns": 59291819700,
+    "independent_equations_values_bindings": {
+      "valid": true,
+      "curve": "ss-36",
+      "equations": 26757,
+      "columns": 9546,
+      "duplicate_rows": 0,
+      "full_field_logs_certified": false,
+      "complete_nfs": false,
+      "virtual_ideal_logs": 9545
+    },
+    "rank_scope": "All native commands fully replay rank. Python checks exact prior fully audited system/rank/solution bytes; CG recurrence not repeated.",
+    "prior_full_python_base_audit_files": {
+      "field-logs.json": {
+        "bytes": 162516,
+        "sha256": "373399a97ed2dbceb46cdc2c53ff6f473ef9464321f103530cce593774a4603d"
+      },
+      "log-context.json": {
+        "bytes": 901804,
+        "sha256": "ad472668fe6735ec789e5b4b1551489b9024d99a3044a13f1a24e21a3556b95e"
+      },
+      "rank.json": {
+        "bytes": 835593,
+        "sha256": "1f5c04d0bc294b45e2c42a3395a452425f16105e3eeb2e42c8856c8777cb40ed"
+      },
+      "solution.json": {
+        "bytes": 161956,
+        "sha256": "f2a4a7ca5837de1dcd1da3b4bcddab762bab22f391f514b631c6f7d8b0fcd8d4"
+      },
+      "source.json": {
+        "bytes": 66138379,
+        "sha256": "1c2580e6b403fe4ee0c4df03b34b6f1dfd1d0466ab3cda21fceb17cec21b3399"
+      },
+      "system.json": {
+        "bytes": 12329319,
+        "sha256": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd"
+      }
+    }
+  },
+  "limits": {
+    "shared_sources": 4096,
+    "total_rows": 100000,
+    "total_terms": 1000000,
+    "artifact_bytes": 67108864
+  },
+  "tests": {
+    "native_passed": 156,
+    "optional_cuda_ignored": 2,
+    "sieve_process_passed": 70,
+    "new_native_pool_cases": 3,
+    "new_process_pool_cases": 3,
+    "clippy_features_cuda_all_targets": "passed",
+    "fmt": "passed",
+    "release_helpers_passed": 6,
+    "daily_process_passed": 7,
+    "cluster_process_passed": 14,
+    "independent_added_curve_vectors": "passed for all four added curves"
+  },
+  "scope": "Shared storage and full mathematical replay only. SS36 rank witness reused only after exact equation equality; SS128 full-rank logs and complete NFS/TNFS/GPU goals remain outstanding.",
+  "artifacts": {
+    "small-shared": {
+      "log-context.json": {
+        "bytes": 12312056,
+        "sha256": "27fd82b7ade57bcfda9c6175145684819a3b0f6e5160b761413534fdadffacd9"
+      },
+      "source.json": {
+        "bytes": 334172,
+        "sha256": "74df871d2bb581878542e489efacd5f85602e8b97f1954fc8c3b41fe771ccfad"
+      },
+      "system.json": {
+        "bytes": 14655,
+        "sha256": "1669e34344b46bf907a60ff48e52b82f1c3162f0c1abceeaf2d1aa3e4311ff91"
+      }
+    },
+    "campaign": {
+      "log-context.json": {
+        "bytes": 12748107,
+        "sha256": "837ac33bda62e9c681261b977b7584c39826d9fd33a54fbe1d40a2047e212676"
+      },
+      "source.json": {
+        "bytes": 1721372,
+        "sha256": "0cd86ba68b102a257e73ef5ab43102f49b1397b5b02db49223ec4d6cd6bb8d33"
+      },
+      "system.json": {
+        "bytes": 580028,
+        "sha256": "2188b1b06ceda55abcde72a429489b14a71ef1195c8203dc6851e0b41872ba54"
+      }
+    },
+    "ss36-certified": {
+      "field-logs.json": {
+        "bytes": 162516,
+        "sha256": "6289fc35295d6d4bc96e3c6d61920abf678190511bcec06904c6b1c8919e6c3e"
+      },
+      "log-context.json": {
+        "bytes": 2458475,
+        "sha256": "a53f68db47dc29592a10e4859b6635e6fac71d30d5043ed168cdef414613adb7"
+      },
+      "rank.json": {
+        "bytes": 835593,
+        "sha256": "1f5c04d0bc294b45e2c42a3395a452425f16105e3eeb2e42c8856c8777cb40ed"
+      },
+      "solution.json": {
+        "bytes": 161956,
+        "sha256": "f2a4a7ca5837de1dcd1da3b4bcddab762bab22f391f514b631c6f7d8b0fcd8d4"
+      },
+      "source.json": {
+        "bytes": 15612983,
+        "sha256": "b2e75c4dfa7b6dd8e6b7995d52c69b77012a443f9ae26694774bdd4326594820"
+      },
+      "system.json": {
+        "bytes": 12329319,
+        "sha256": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd"
+      }
+    }
+  }
+}

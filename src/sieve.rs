@@ -127,6 +127,9 @@ pub enum Command {
         /// Stopped special-q batch; include its nonempty verified child journals
         #[arg(long)]
         batch: Option<PathBuf>,
+        /// Pool identical factor bases; supports up to 4096 sources within shared row/byte limits
+        #[arg(long)]
+        compact_sources: bool,
         #[arg(long)]
         unit_maps: PathBuf,
         #[arg(long)]
@@ -545,13 +548,20 @@ pub fn run(command: Command) -> Result<()> {
             mut relations,
             snapshots,
             batch,
+            compact_sources,
             unit_maps,
             directory,
         } => {
             if let Some(batch) = batch {
                 relations.extend(relations::batch::sources(&batch)?);
             }
-            logarithms::build(&relations, &snapshots, &unit_maps, &directory)?;
+            logarithms::build(
+                &relations,
+                &snapshots,
+                &unit_maps,
+                &directory,
+                compact_sources,
+            )?;
         }
         Command::VerifyLogSystem { directory } => logarithms::verify_file(&directory)?,
         Command::UnitMaps {

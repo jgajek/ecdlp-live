@@ -5,7 +5,7 @@ fn relation_normalization_preserves_legacy_bytes_and_the_same_unit_character() {
     let pell: Certificate =
         serde_json::from_str(include_str!("../../../fixtures/sieve-unit-maps-ss-36.json")).unwrap();
     let encoded = serde_json::to_vec(&pell).unwrap();
-    let legacy = Witness::Pell(pell.clone());
+    let legacy = Witness::Pell(Box::new(pell.clone()));
     assert_eq!(encoded, serde_json::to_vec(&legacy).unwrap());
     let decoded: Witness = serde_json::from_slice(&encoded).unwrap();
     assert_eq!(encoded, serde_json::to_vec(&decoded).unwrap());

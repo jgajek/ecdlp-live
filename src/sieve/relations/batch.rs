@@ -138,7 +138,7 @@ fn new_plan(args: &Args) -> Result<Plan> {
     } else {
         let roots = match &args.q_factor_base {
             Some(path) => FactorBase::load(path)?,
-            None => template.factor_base.clone(),
+            None => template.factor_base.as_ref().clone(),
         };
         if roots.polynomial().digest()? != template.polynomial().digest()? {
             return Err("special-q roots and active factor base use different polynomials".into());

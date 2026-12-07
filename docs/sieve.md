@@ -171,7 +171,7 @@ Seven bounded SS-128 checks covered q intervals near 100,000 and 34 million, lar
 
 Each child is stored under `jobs/000000`, `jobs/000001`, and so on. These remain ordinary portable relation journals, auditable with `verify-relations` and `scripts/audit_relations.py`. `batch-status` on a stopped batch replays all child journals and reports `journals_verified:true`. During a live run it shows the plan-bound advisory cache with that flag false; cached values describe jobs observed in the current invocation. A cache never causes a job to be skipped or accepted as complete. The original journals determine resume and exported equations.
 
-`build-log-system --batch` requires the scheduler to be stopped, checks all saved children against the batch plan, and includes nonempty journals. Mathematical equation verification repeats on export. This uses the existing aggregate bounds of 64 nonempty sources, 100,000 rows, one million supplied terms and 64 MiB per artifact. A larger collection campaign can exceed these export limits; the command returns an error without silently dropping sources. Scalable shared-manifest/streamed aggregation, NFS work across hosts, tuned scheduling, full-rank SS-128 logs and complete NFS/TNFS remain outstanding. Finishing every selected grid does not establish full rank or a solved challenge.
+`build-log-system --batch` requires the scheduler to be stopped, checks all saved children against the batch plan, and includes nonempty journals. Mathematical equation verification repeats on export. Default export supports 64 nonempty sources; `--compact-sources` supports 4,096. Both retain the bounds of 100,000 rows, one million supplied terms and 64 MiB per artifact. A larger collection campaign can exceed these export limits; the command returns an error without silently dropping sources. Shared child-journal storage, larger streamed systems, NFS work across hosts, tuned scheduling, full-rank SS-128 logs and complete NFS/TNFS remain outstanding. Finishing every selected grid does not establish full rank or a solved challenge.
 
 For a matched local comparison, `scripts/benchmark_batch.py` runs the same ideals and complete grids through sequential CLI collection, one native batch worker, and the requested worker count. It alternates method order, compares every decoded row, and independently audits a representative of each ideal after timing. Startup, setup, collection and durable writes are included. Supply fresh output directories:
 
@@ -375,9 +375,41 @@ python scripts/audit_log_system.py combined-system
 
 All inputs must use the same polynomial and a compatible, complete unit witness. Factor-base bounds, special-q ideals and collection regions can differ. Each original manifest is preserved, and its rows are mathematically checked before equations are combined. Columns represent the union of encountered ideal orbits. Scale-normalized equations are compared exactly across all jobs, so overlapping work and repeated snapshots do not inflate the equation count.
 
-For files transferred from another machine, use `--snapshots first-source.json second-source.json`, alone or alongside `--relations`. Each input file must be a single manifest/rows snapshot; nested aggregate files are refused. Journals precede snapshots in the source array, and order within each argument is retained. A single input retains the original v1 source/context representation. Two or more inputs produce a `sieve-relation-sources/v1` source bundle and a `sieve-log-system/v2` context. The context binds each source hash and the original source/row position of every retained equation. The native verifier and Python auditor reconstruct these references; they are not trusted annotations.
+For files transferred from another machine, use `--snapshots first-source.json second-source.json`, alone or alongside `--relations`. The default format accepts single manifest/rows snapshots. `--compact-sources` also accepts and flattens existing aggregate source files. Journals precede snapshots in the source array, and order within each argument is retained. Default output retains the original v1 source/context representation for one input and `sieve-relation-sources/v1` with a `sieve-log-system/v2` context for multiple inputs. The context binds each logical source hash and the original source/row position of every retained equation. The native verifier and Python auditor reconstruct these references.
 
-The aggregate can be relocated and passed to the existing affine solver, rank verifier, field-log certification and descent commands. It needs no original journals. The 64-source maximum, 100,000-row and one-million-term limits apply to the combined input; the byte limit applies to the aggregate artifact as well as each file. A partial output folder has no valid final context and is never silently reused. Combining sources supplies equations; full rank and the complete NFS pipeline still require separate evidence.
+The aggregate can be relocated and passed to the existing affine solver, rank verifier, field-log certification and descent commands. It needs no original journals. Default output permits 64 sources; compact output permits 4,096. Both enforce 100,000 total rows, one million supplied terms and 64 MiB per artifact. A partial output folder has no valid final context and is never silently reused. Combining sources supplies equations; full rank and the complete NFS pipeline still require separate evidence.
+
+### Compact sources for larger campaigns
+
+Many collection jobs use the same factor base. Compact output stores each distinct base once and lets the job manifests refer to its pool index:
+
+```powershell
+./ecdlp.exe sieve build-log-system --compact-sources --batch ss128-batch --unit-maps fixtures/sieve-unit-class-ss128.json --directory compact-system
+./ecdlp.exe sieve verify-log-system compact-system
+python scripts/audit_log_system.py compact-system
+```
+
+The source file uses `ecdlp-participant/sieve-relation-sources/v2`. Its `factor_bases` array contains the complete verified bases; each entry in `sources` retains its manifest parameters and every row, with `manifest.factor_base` holding the index. Pool entries appear in first-use order. Distinct bounds, polynomials or root tables remain distinct values. Exact canonical bytes decide equality; hashes only locate candidates. Duplicate or unused pool entries, invalid indexes and noncanonical pool ordering are refused.
+
+Native storage shares immutable base objects in memory and verifies each pooled base once. A verification token is bound to that exact object before any relation can use its root table. Every row still undergoes the ordinary norm, ideal, map and ordering checks. The independent Python auditor verifies each pool entry and checks its exact value before cache reuse, then rebuilds all equations and provenance. Logical source hashes retain the original expanded-snapshot definition, so they can be compared across formats. The parent source hash binds the actual pooled representation. Equation normalization and residual/rank requirements are unchanged.
+
+Compact source files are streamed with bounded buffers and written without JSON indentation. The byte limit includes the trailing newline. To combine transferred aggregates or individual snapshots, use the same flag:
+
+```powershell
+./ecdlp.exe sieve build-log-system --compact-sources --snapshots first/source.json second/source.json --unit-maps fixtures/sieve-unit-class-ss128.json --directory merged-system
+```
+
+Logical sources are flattened in input order. Their manifests and rows stay intact; normalized equation deduplication happens after verification. The 4,096-source cap applies after flattening, and the existing total row/term/byte limits still apply. Field-log certification preserves compact source files, and a certified compact basis can be loaded by the existing descent/target commands. Extra relation inputs for `extend-field-logs --snapshots` retain that command's original single-snapshot format.
+
+[Compact-source validation](validation-compact-sources.json) records three alternating-order exports and replays on the local Intel Core Ultra 7 155H. The same 22 nonempty SS-128 sources supplied 32 rows and produced byte-identical systems with 16 equations and 184 columns. Complete CLI times include validation and writes; caches were warm and CPU affinity was not pinned.
+
+| Measurement | Default sources | Compact sources |
+| --- | ---: | ---: |
+| Source file size | 30,005,593 bytes | 334,172 bytes |
+| Median construction | 2.427 s | 2.185 s |
+| Median replay | 1.768 s | 1.410 s |
+
+The compact source is 98.9% smaller; construction and replay medians are about 10.0% and 20.2% lower on this sample. A separate 72-job campaign supplied 1,823 checked rows and 926 distinct equations with 4,053 columns in a 1,721,372-byte source file. It exceeds the default source-count limit but remains underconstrained. The existing full-rank SS-36 system also certifies and replays with compact sources, retaining its exact system, solution and rank witness. Shared child-journal storage, larger linear-system limits, full-rank SS-128 collection and complete NFS/TNFS remain outstanding.
 
 [Aggregate validation](validation-multi-source.json) records a real 26,757-equation SS-36 system reconstructed exactly from two snapshots, with 9,545 ideal logarithms certified after full native rank replay. The Python check rebuilds all aggregate equations and values; the unchanged rank/system/solution files are pinned to their earlier complete independent rank audit. A separate merge of five actual SS-128 journals supplies 133 rows, 88 distinct equations and 623 columns, with 45 duplicates removed. Native and independent replay pass, but that system is underconstrained. These are integration checks, with no comparative throughput or complete NFS claim.
 

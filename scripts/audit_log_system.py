@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import sys
 from audit_polynomial import require, FIELDS as POLYNOMIAL_FIELDS, resultant
-from audit_relations import prepare as prepare_relations, audit_row, canonical_manifest, ordered
+from audit_relations import prepare as prepare_relations, audit_row, canonical_manifest, ordered, canonical_manifest_object, VerifiedFactorBase
 from audit_units import prepare as prepare_units
 from audit_schirokauer import full_map
 from audit_unit_class import audit as audit_unit_class
@@ -83,8 +83,29 @@ def audit(directory):
         return json.loads(raw)
     source, system, meta = read("source.json"), read("system.json"), read("log-context.json")
     require(isinstance(source, dict), 'expected a relation source object')
-    multiple = source.get('schema') == 'ecdlp-participant/sieve-relation-sources/v1'
-    if multiple:
+    shared = source.get('schema') == 'ecdlp-participant/sieve-relation-sources/v2'
+    multiple = shared or source.get('schema') == 'ecdlp-participant/sieve-relation-sources/v1'
+    tokens = None
+    if shared:
+        ordered(source, ('schema', 'factor_bases', 'sources'))
+        pool, items = source['factor_bases'], source['sources']
+        require(isinstance(items,list) and 1 <= len(items) <= 4096 and isinstance(pool,list) and 1 <= len(pool) <= len(items), 'invalid shared source dimensions')
+        verified = [VerifiedFactorBase(base) for base in pool]
+        require(len({v.bytes for v in verified}) == len(pool), 'duplicate shared factor-base value')
+        sources, tokens, indices, seen = [], [], [], set()
+        for item in items:
+            ordered(item, ('manifest', 'rows'))
+            require(isinstance(item['manifest'],dict), 'invalid shared manifest')
+            index = item['manifest'].get('factor_base')
+            require(type(index) is int and 0 <= index < len(pool), 'invalid shared factor-base index')
+            if index not in seen:
+                require(index == len(seen), 'factor-base pool is not in first-use order')
+                seen.add(index)
+            manifest = dict(item['manifest']); manifest['factor_base'] = pool[index]
+            sources.append(dict(manifest=manifest, rows=item['rows']))
+            tokens.append(verified[index]); indices.append(index)
+        require(len(seen) == len(pool), 'unused shared factor base')
+    elif multiple:
         ordered(source, ('schema', 'sources'))
         sources = source['sources']
         require(isinstance(sources, list) and 2 <= len(sources) <= 64, 'invalid aggregate source count')
@@ -104,9 +125,9 @@ def audit(directory):
     require(sum(len(side) for s in sources for r in s["rows"] for side in r["powers"])+2*source_rows <= 1000000,
             "snapshot exceeds term limit")
     canonical_sources, names = [], set()
-    for s in sources:
+    for source_index, s in enumerate(sources):
         ordered(s, ('manifest', 'rows'))
-        relation_plan = prepare_relations(s['manifest'])
+        relation_plan = prepare_relations(s['manifest'], verified_base=None if tokens is None else tokens[source_index])
         require(not relation_plan[9], 'quadratic-only relations cannot supply two-sided logarithm equations')
         require(digest(ordered(polynomial,POLYNOMIAL_FIELDS)) == s['manifest']['factor_base']['polynomial_sha256'], 'different polynomial identities')
         previous, canonical_rows = -1, []
@@ -120,8 +141,15 @@ def audit(directory):
             for side, powers in enumerate(row["powers"]):
                 for p in powers:
                     names.add(orbit(side, p["prime"], p["root"])[0])
-        canonical_sources.append(dict(manifest=json.loads(canonical_manifest(s['manifest'])), rows=canonical_rows))
-    canonical_source = (dict(schema=source['schema'], sources=canonical_sources) if multiple else canonical_sources[0])
+        canonical_sources.append(dict(manifest=canonical_manifest_object(s['manifest'], None if tokens is None else tokens[source_index].value), rows=canonical_rows))
+    if shared:
+        compact = []
+        for index, item in zip(indices, canonical_sources):
+            manifest = dict(item['manifest']); manifest['factor_base'] = index
+            compact.append(dict(manifest=manifest, rows=item['rows']))
+        canonical_source = dict(schema=source['schema'], factor_bases=[v.value for v in verified], sources=compact)
+    else:
+        canonical_source = (dict(schema=source['schema'], sources=canonical_sources) if multiple else canonical_sources[0])
     require(len(json.dumps(canonical_source, separators=(',', ':')).encode()) <= 64*1024*1024, 'source payload exceeds 64 MiB')
     require(meta["source_sha256"] == digest(canonical_source), "source identity mismatch")
     names = sorted(names)

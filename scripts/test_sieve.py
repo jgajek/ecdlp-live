@@ -839,6 +839,88 @@ class SieveTests(unittest.TestCase):
         self.call('sieve','verify-log-system',relocated)
         self.assertTrue(audit_log_system(relocated)['valid'])
 
+    def test_shared_sources_preserve_equations_provenance_and_merge_portable_formats(self):
+        base=self.relation_base();relations=self.root/'relations'
+        self.collect(relations,'--factor-base',base,'--radius','32','--b-max','32')
+        unit=ROOT/'fixtures/sieve-unit-maps-ss-36.json';single=self.root/'single'
+        self.call('sieve','build-log-system','--relations',relations,'--unit-maps',unit,'--directory',single)
+        source=single/'source.json';legacy=self.root/'legacy';pooled=self.root/'pooled'
+        for directory,extra in [(legacy,[]),(pooled,['--compact-sources'])]:
+            self.call('sieve','build-log-system',*extra,'--snapshots',source,source,'--unit-maps',unit,'--directory',directory)
+            self.call('sieve','verify-log-system',directory)
+            self.assertTrue(audit_log_system(directory)['valid'])
+        self.assertEqual((legacy/'system.json').read_bytes(),(pooled/'system.json').read_bytes())
+        old=json.loads((legacy/'log-context.json').read_text(encoding='utf-8'))
+        new=json.loads((pooled/'log-context.json').read_text(encoding='utf-8'))
+        self.assertNotEqual(old.pop('source_sha256'),new.pop('source_sha256'))
+        self.assertEqual(old,new)
+        wire=json.loads((pooled/'source.json').read_text(encoding='utf-8'))
+        self.assertEqual(wire['schema'],'ecdlp-participant/sieve-relation-sources/v2')
+        self.assertEqual(len(wire['factor_bases']),1)
+        self.assertEqual([s['manifest']['factor_base'] for s in wire['sources']],[0,0])
+        self.assertLess((pooled/'source.json').stat().st_size,(legacy/'source.json').stat().st_size)
+        for index,original in enumerate([legacy,pooled]):
+            repacked=self.root/f'repacked-{index}'
+            self.call('sieve','build-log-system','--compact-sources','--snapshots',original/'source.json',
+                '--unit-maps',unit,'--directory',repacked)
+            for name in ['source.json','system.json','log-context.json']:
+                self.assertEqual((repacked/name).read_bytes(),(pooled/name).read_bytes())
+        many=self.root/'many'
+        self.call('sieve','build-log-system','--compact-sources','--snapshots',*([source]*65),
+            '--unit-maps',unit,'--directory',many)
+        checked=json.loads((many/'source.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(checked['sources']),65);self.assertEqual(len(checked['factor_bases']),1)
+        self.call('sieve','verify-log-system',many);self.assertTrue(audit_log_system(many)['valid'])
+        self.assertEqual((many/'system.json').read_bytes(),(single/'system.json').read_bytes())
+
+    def test_shared_source_pool_tampering_and_changed_cached_bases_fail_without_publication(self):
+        base=self.relation_base();relations=self.root/'relations'
+        self.collect(relations,'--factor-base',base,'--radius','32','--b-max','32')
+        unit=ROOT/'fixtures/sieve-unit-maps-ss-36.json';directory=self.root/'shared'
+        self.call('sieve','build-log-system','--compact-sources','--relations',relations,relations,
+            '--unit-maps',unit,'--directory',directory)
+        path=directory/'source.json';original=path.read_bytes();wire=json.loads(original)
+        changes=[]
+        for invalid in [1,True,-1]:
+            changed=json.loads(original);changed['sources'][0]['manifest']['factor_base']=invalid;changes.append(changed)
+        changed=json.loads(original);changed['factor_bases'].append(changed['factor_bases'][0]);changes.append(changed)
+        changed=json.loads(original);changed['factor_bases'].append(changed['factor_bases'][0]);changed['sources'][1]['manifest']['factor_base']=1;changes.append(changed)
+        changed=json.loads(original);changed['schema']='ecdlp-participant/sieve-relation-sources/v1';changes.append(changed)
+        changed=json.loads(original);changed['factor_bases'][0]['sides'][0]['unexpected']=1;changes.append(changed)
+        changed=json.loads(original);maps=changed['sources'][0]['rows'][0]['full_maps'][0];maps[0]=format(int(maps[0],16)+1,'x');changes.append(changed)
+        for index,changed in enumerate(changes):
+            path.write_text(json.dumps(changed),encoding='utf-8')
+            self.call('sieve','verify-log-system',directory,ok=False)
+            with self.assertRaises(ValueError):audit_log_system(directory)
+            output=self.root/f'invalid-shared-{index}'
+            self.call('sieve','build-log-system','--compact-sources','--snapshots',path,
+                '--unit-maps',unit,'--directory',output,ok=False)
+            self.assertFalse(output.exists())
+        path.write_bytes(original)
+        from audit_relations import VerifiedFactorBase,prepare
+        token=VerifiedFactorBase(wire['factor_bases'][0])
+        manifest=wire['sources'][0]['manifest'];manifest['factor_base']=json.loads(json.dumps(wire['factor_bases'][0]))
+        manifest['factor_base']['bound']+=1
+        with self.assertRaises(ValueError):prepare(manifest,verified_base=token)
+
+    def test_shared_sources_keep_distinct_verified_base_values_in_first_use_order(self):
+        base=self.relation_base();small=self.root/'smaller.json'
+        self.call('sieve','build-factor-base','--polynomial',self.root/'polynomial.json','--bound','5000','--out',small)
+        first,second=self.root/'first',self.root/'second'
+        for folder,fb in [(first,base),(second,small)]:self.collect(folder,'--factor-base',fb,'--radius','32','--b-max','32')
+        unit=ROOT/'fixtures/sieve-unit-maps-ss-36.json';legacy=self.root/'legacy';pooled=self.root/'pooled'
+        for folder,extra in [(legacy,[]),(pooled,['--compact-sources'])]:
+            self.call('sieve','build-log-system',*extra,'--relations',first,second,'--unit-maps',unit,'--directory',folder)
+        self.assertEqual((legacy/'system.json').read_bytes(),(pooled/'system.json').read_bytes())
+        path=pooled/'source.json';raw=path.read_bytes();wire=json.loads(raw)
+        self.assertEqual(len(wire['factor_bases']),2)
+        self.assertEqual([s['manifest']['factor_base'] for s in wire['sources']],[0,1])
+        self.assertTrue(audit_log_system(pooled)['valid']);self.call('sieve','verify-log-system',pooled)
+        wire['sources'].reverse();path.write_text(json.dumps(wire),encoding='utf-8')
+        self.call('sieve','verify-log-system',pooled,ok=False)
+        with self.assertRaises(ValueError):audit_log_system(pooled)
+        path.write_bytes(raw)
+
     def test_previous_native_integer_linear_certificate_keeps_its_original_digest(self):
         self.system.write_bytes((ROOT / "fixtures/sieve-linear-ss128.json").read_bytes())
         self.certificate.write_bytes((ROOT / "fixtures/sieve-linear-ss128-legacy-certificate.json").read_bytes())

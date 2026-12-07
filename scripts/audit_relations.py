@@ -22,7 +22,27 @@ def ordered(record, fields):
     return {key: record[key] for key in fields}
 
 
-def canonical_manifest(job):
+def canonical_factor_base(value):
+    base = ordered(value, ("schema", "coverage", "polynomial_sha256", "polynomial", "bound", "sides"))
+    base["polynomial"] = ordered(base["polynomial"], FIELDS)
+    base["sides"] = [dict(ordinary=[ordered(e, ("prime", "roots")) for e in ordered(side, ('ordinary','exceptional'))["ordinary"]],
+                          exceptional=[ordered(e, ("prime", "divides_leading_coefficient", "divides_discriminant"))
+                                       for e in side["exceptional"]]) for side in base["sides"]]
+    return base
+
+
+class VerifiedFactorBase:
+    def __init__(self, value):
+        audit_factor_base(value)
+        self.value = canonical_factor_base(value)
+        self.bytes = json.dumps(self.value, separators=(',', ':')).encode()
+
+    def check(self, value):
+        require(json.dumps(canonical_factor_base(value), separators=(',', ':')).encode() == self.bytes,
+                'factor base changed after verification')
+
+
+def canonical_manifest_object(job, base_override=None):
     fields = ("schema", "method", "factor_base", "radius", "b_max", "quadratic_denominator")
     job = ordered(job, fields + tuple(key for key in ('large_primes', 'special_q') if key in job))
     if job.get("large_primes") is not None:
@@ -33,14 +53,13 @@ def canonical_manifest(job):
         job['special_q'] = ordered(job['special_q'], ('side', 'prime', 'root', 'basis'))
     else:
         job.pop('special_q', None)
-    base = ordered(job["factor_base"], ("schema", "coverage", "polynomial_sha256", "polynomial", "bound", "sides"))
-    base["polynomial"] = ordered(base["polynomial"], FIELDS)
-    base["sides"] = [dict(ordinary=[ordered(e, ("prime", "roots")) for e in side["ordinary"]],
-                          exceptional=[ordered(e, ("prime", "divides_leading_coefficient", "divides_discriminant"))
-                                       for e in side["exceptional"]]) for side in base["sides"]]
-    job["factor_base"] = base
+    job["factor_base"] = canonical_factor_base(job["factor_base"]) if base_override is None else base_override
     job["quadratic_denominator"] = ordered(job["quadratic_denominator"], ("norm", "theta_polynomial", "theta_shift"))
-    return json.dumps(job, separators=(",", ":")).encode()
+    return job
+
+
+def canonical_manifest(job):
+    return json.dumps(canonical_manifest_object(job), separators=(",", ":")).encode()
 
 
 def uint(n, low, high):
@@ -48,7 +67,7 @@ def uint(n, low, high):
     return n
 
 
-def prepare(job):
+def prepare(job, verified_base=None):
     raw = canonical_manifest(job)
     plan = job.get("large_primes")
     quadratic_only = job['method'] in QUADRATIC_METHODS
@@ -63,7 +82,11 @@ def prepare(job):
     radius = uint(job["radius"], 1, 1000000)
     b_max = uint(job["b_max"], 1, 1000000)
     base = job["factor_base"]
-    audit_factor_base(base)
+    if verified_base is None:
+        audit_factor_base(base)
+    else:
+        require(isinstance(verified_base, VerifiedFactorBase), 'unproved factor-base cache')
+        verified_base.check(base)
     poly = base["polynomial"]
     f, g = [list(map(decimal, poly[key])) for key in ("f", "g")]
     require(f == [1, 0, 0, 0, 1] and len(g) == 3, "unsupported polynomial family")

@@ -11,7 +11,7 @@ pub(super) fn job(curve: &str, bound: u32) -> Manifest {
     Manifest {
         schema: SCHEMA.into(),
         method: METHOD.into(),
-        factor_base: base,
+        factor_base: base.into(),
         radius: 32,
         b_max: 32,
         quadratic_denominator: denominator(&fields[1]),
@@ -351,7 +351,9 @@ fn large_prime_verification_counts_multiplicity_and_handles_full_width_roots() {
     assert!(ctx.verify(&too_small, &row).is_err());
     let mut lower_base = job.clone();
     lower_base.factor_base =
-        FactorBase::construct(polynomial::Certificate::for_curve("ss-36").unwrap(), 10).unwrap();
+        FactorBase::construct(polynomial::Certificate::for_curve("ss-36").unwrap(), 10)
+            .unwrap()
+            .into();
     let smaller = Context::new(&lower_base).unwrap();
     assert!(smaller.verify(&lower_base, &row).is_err()); // Three factors, not two distinct primes.
     row.powers[1][0].root += 1;

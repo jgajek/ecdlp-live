@@ -130,7 +130,7 @@ pub(in crate::sieve) fn certify(
         fs::create_dir_all(parent)?;
     }
     fs::create_dir(out)?;
-    save(&out.join("source.json"), &source)?;
+    source.save(&out.join("source.json"))?;
     save(&out.join("system.json"), &system)?;
     save(&out.join("log-context.json"), &context)?;
     save(&out.join("solution.json"), &solution)?;

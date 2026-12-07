@@ -413,7 +413,9 @@ mod tests {
         assert_eq!(proof.quadratic_full_vector, original.quadratic_full_vector);
         assert_eq!(proof.quadratic_field_image, original.quadratic_field_image);
         assert!(proof.source.manifest.require_two_sided().is_err());
-        assert!(super::super::Witness::Relation(proof).into_anti().is_ok());
+        assert!(super::super::Witness::Relation(Box::new(proof))
+            .into_anti()
+            .is_ok());
     }
     #[test]
     fn real_ss128_quadratic_word_certifies_full_unit_rank_without_a_pell_period() {
@@ -425,7 +427,7 @@ mod tests {
         assert_eq!(proof.coefficients.len(), 7002);
         assert_eq!(proof.quadratic_full_vector[1], "1");
         assert!(proof.source.manifest.require_two_sided().is_err());
-        let units = super::super::Witness::Relation(proof.clone())
+        let units = super::super::Witness::Relation(Box::new(proof.clone()))
             .into_anti()
             .unwrap();
         assert_eq!(units.order, Group::for_curve(CurveId::Ss128).order());
