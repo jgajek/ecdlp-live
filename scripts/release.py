@@ -40,7 +40,7 @@ def archive(destination: Path, prefix: str, files: dict[str, bytes], windows: bo
             for name, data in sorted(files.items()):
                 info = tarfile.TarInfo(f"{prefix}/{name}")
                 info.size = len(data)
-                info.mode = 0o755 if name == "ecdlp-participant" else 0o644
+                info.mode = 0o755 if name == "ecdlp" else 0o644
                 bundle.addfile(info, io.BytesIO(data))
 
 
@@ -68,10 +68,10 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
     rust = subprocess.check_output(["rustc", "-vV"], text=True)
     target = next(line.removeprefix("host: ") for line in rust.splitlines() if line.startswith("host: "))
     windows = "windows" in target
-    binary_name = "ecdlp-participant.exe" if windows else "ecdlp-participant"
+    binary_name = "ecdlp.exe" if windows else "ecdlp"
     binary = root / Path(os.environ.get("CARGO_TARGET_DIR", "target")) / "release" / binary_name
     reported = subprocess.check_output([str(binary.resolve()), "--version"], text=True).strip()
-    if reported != f"ecdlp-participant {version}":
+    if reported != f"ecdlp {version}":
         raise ValueError(f"built binary version mismatch: {reported}")
     check_variant(json.loads(subprocess.check_output([str(binary.resolve()), "curves"], text=True)), variant)
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
@@ -80,6 +80,8 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "README.md": (root / "README.md").read_bytes(),
         "docs/technical.md": (root / "docs/technical.md").read_bytes(),
         "docs/solvers.md": (root / "docs/solvers.md").read_bytes(),
+        "docs/daily.md": (root / "docs/daily.md").read_bytes(),
+        "docs/cluster.md": (root / "docs/cluster.md").read_bytes(),
         "docs/validation-native.json": (root / "docs/validation-native.json").read_bytes(),
         "docs/validation-gpu-resources.json": (root / "docs/validation-gpu-resources.json").read_bytes(),
         "docs/validation.json": (root / "docs/validation.json").read_bytes(),
@@ -87,6 +89,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-all-curves.json": (root / "docs/validation-all-curves.json").read_bytes(),
         "docs/validation-cuda.json": (root / "docs/validation-cuda.json").read_bytes(),
         "scripts/audit_ecdsa.py": (root / "scripts/audit_ecdsa.py").read_bytes(),
+        "scripts/test_daily.py": (root / "scripts/test_daily.py").read_bytes(),
         "fixtures/beacon-2026-12-06.json": (root / "fixtures/beacon-2026-12-06.json").read_bytes(),
         "scripts/test-cuda.ps1": (root / "scripts/test-cuda.ps1").read_bytes(),
         "SOURCE.txt": f"Tag: {tag}\nCommit: {commit}\nTarget: {target}\nVariant: {variant}\nSource: https://github.com/jgajek/ecdlp-live/tree/{commit}\n".encode(),

@@ -1,7 +1,7 @@
 use super::*;
 use sha2::{Digest, Sha256};
 
-fn fixture() -> Proof {
+pub(super) fn fixture() -> Proof {
     // Published server proof #6, also tested by the project's native CLI.
     let beacon = Beacon {
         round: 34570612,
@@ -30,9 +30,121 @@ fn fixture() -> Proof {
 }
 
 #[test]
+fn submission_acknowledgements_must_identify_the_exact_saved_proof() {
+    let proof = fixture();
+    let valid = serde_json::json!({"ok":true,"submission":{"id":6,"curveId":proof.curve_id,
+        "round":proof.beacon.round,"handle":proof.handle,"signatureHex":proof.signature_hex,
+        "publicKeyHex":proof.public_key_compressed}});
+    validate_submission_receipt(&proof, &valid).unwrap();
+    for field in [
+        "id",
+        "curveId",
+        "round",
+        "handle",
+        "signatureHex",
+        "publicKeyHex",
+    ] {
+        let mut bad = valid.clone();
+        bad["submission"][field] = serde_json::Value::Null;
+        assert!(
+            validate_submission_receipt(&proof, &bad).is_err(),
+            "{field}"
+        );
+    }
+    let mut bad = valid;
+    bad["ok"] = false.into();
+    assert!(validate_submission_receipt(&proof, &bad).is_err());
+}
+
+#[test]
 fn published_proof_and_serialization_verify() {
     let proof: Proof = serde_json::from_str(&serde_json::to_string(&fixture()).unwrap()).unwrap();
     verify(&proof).unwrap();
+}
+
+#[test]
+fn a_lost_submission_ack_is_reconciled_with_the_same_signature() {
+    use std::{
+        io::{BufRead, BufReader, Read, Write},
+        net::TcpListener,
+        time::Duration,
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let proof = fixture();
+    let expected_signature = proof.signature_hex.clone();
+    let entry = serde_json::json!({"id":6,"curveId":proof.curve_id,"round":proof.beacon.round,
+        "handle":proof.handle,"signatureHex":proof.signature_hex,"publicKeyHex":proof.public_key_compressed});
+    // Bound accept polling as well as each socket: a broken client must not hang CI.
+    listener.set_nonblocking(true).unwrap();
+    let server = std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        for request in 0..3 {
+            let mut stream = loop {
+                match listener.accept() {
+                    Ok((stream, _)) => break stream,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(Instant::now() < deadline, "missing mock request {request}");
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(e) => panic!("{e}"),
+                }
+            };
+            stream
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let mut reader = BufReader::new(&mut stream);
+            let mut first = String::new();
+            reader.read_line(&mut first).unwrap();
+            let mut length = 0;
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if line == "\r\n" {
+                    break;
+                }
+                assert!(!line.is_empty(), "truncated mock request");
+                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = value.trim().parse::<usize>().unwrap();
+                    assert!(length < 65536);
+                }
+            }
+            let mut body = vec![0; length];
+            reader.read_exact(&mut body).unwrap();
+            if request < 2 {
+                assert!(first.starts_with("POST /api/submissions "));
+                let payload: serde_json::Value = serde_json::from_slice(&body).unwrap();
+                assert_eq!(payload["signature_hex"], expected_signature);
+            } else {
+                assert!(first.starts_with(
+                    "GET /api/leaderboard?scope=daily&curve=ecdlp-36&date=2026-12-06 "
+                ));
+            }
+            if request == 0 {
+                continue;
+            } // Server recorded proof, but its ACK was lost.
+            let (code, body) = if request == 1 {
+                (
+                    "409 Conflict",
+                    "{\"error\":\"already recorded\"}".to_owned(),
+                )
+            } else {
+                ("200 OK", serde_json::json!({"entries":[entry]}).to_string())
+            };
+            write!(stream, "HTTP/1.1 {code}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+        }
+    });
+    let agent = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(3))
+        .redirects(0)
+        .build();
+    let original = serde_json::to_vec(&proof).unwrap();
+    assert!(submit_receipt_at(&proof, &agent, &origin).is_err());
+    let receipt = submit_receipt_at(&proof, &agent, &origin).unwrap();
+    assert_eq!(receipt["reconciled"], true);
+    validate_submission_receipt(&proof, &receipt).unwrap();
+    assert_eq!(serde_json::to_vec(&proof).unwrap(), original);
+    server.join().unwrap();
 }
 
 #[test]

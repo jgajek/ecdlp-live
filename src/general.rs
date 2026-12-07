@@ -569,7 +569,7 @@ fn save(path: &Path, header: Snapshot, shards: &[Shard]) -> crate::Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
-    let tmp = path.with_extension("json.tmp");
+    let tmp = crate::runtime::sidecar(path, ".json.tmp");
     let mut file = File::create(&tmp)?;
     serde_json::to_writer(&mut file, &Envelope { snapshot, sha256 })?;
     file.flush()?;
@@ -629,6 +629,7 @@ fn load(
 }
 
 pub fn solve(id: CurveId, target: &Point, options: Options<'_>) -> crate::Result<Stats> {
+    let _checkpoint_lock = crate::runtime::lock_checkpoint(options.checkpoint)?;
     let group = Group::for_curve(id);
     group.validate(target)?;
     if options.threads == 0 || !(1..=30).contains(&options.dp_bits) || options.max_points == 0 {

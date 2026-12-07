@@ -1,8 +1,5 @@
 //! Optional native CUDA rho. GPU results are untrusted until CPU verification.
-use crate::{
-    general::{Group, Point},
-    Result,
-};
+use crate::{general::Point, Result};
 use cudarc::{
     driver::{
         CudaContext, CudaFunction, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
@@ -10,11 +7,7 @@ use cudarc::{
     },
     nvrtc::{compile_ptx_with_opts, CompileOptions},
 };
-use ecdlp_core::{
-    big_weierstrass::{BigPoint, BigWeierstrassCurve},
-    curves::CurveId,
-    rho::SplitMix64,
-};
+use ecdlp_core::{curves::CurveId, rho::SplitMix64};
 use num_bigint::BigUint;
 use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
@@ -32,194 +25,15 @@ const SOURCE: &str = include_str!("cuda_kernel.cu");
 const BATCH: usize = 8;
 const CAPACITY: usize = 65536;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
-pub const CURVES: [CurveId; 7] = [
-    CurveId::Ecdlp36,
-    CurveId::Ecdlp52,
-    CurveId::Ecdlp64,
-    CurveId::Ecdlp80,
-    CurveId::Ecdlp96,
-    CurveId::Ss36,
-    CurveId::Ss52,
-];
-pub fn default_dp(id: CurveId) -> u32 {
-    match id {
-        CurveId::Ecdlp36 | CurveId::Ss36 => 4,
-        CurveId::Ecdlp52 | CurveId::Ss52 => 10,
-        CurveId::Ecdlp64 => 16,
-        CurveId::Ecdlp80 => 22,
-        _ => 30,
-    }
-}
-
-#[repr(C)]
-#[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
-struct U([u32; 3]);
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-struct Walk {
-    x: U,
-    y: U,
-    a: U,
-    b: U,
-}
-#[repr(C)]
-#[derive(Clone, Copy, Debug)]
-struct Params {
-    p: U,
-    n: U,
-    one: U,
-    curve_a: U,
-    r2: U,
-    n0: u32,
-}
-// SAFETY: repr(C), only initialized u32 fields, no padding; layouts match CUDA.
+use crate::walk96::*;
+pub use crate::walk96::{default_dp, CURVES};
+// SAFETY: repr(C), initialized u32 fields only; layouts match CUDA.
 unsafe impl DeviceRepr for U {}
 unsafe impl DeviceRepr for Walk {}
 unsafe impl DeviceRepr for Params {}
 // SAFETY: all-zero bit patterns are valid initialized u32 fields.
 unsafe impl ValidAsZeroBits for U {}
 unsafe impl ValidAsZeroBits for Walk {}
-
-fn limbs(n: &BigUint) -> U {
-    assert!(n.bits() <= 96);
-    let v = n.to_u32_digits();
-    U(std::array::from_fn(|i| v.get(i).copied().unwrap_or(0)))
-}
-fn integer(n: U) -> BigUint {
-    BigUint::new(n.0.to_vec())
-}
-struct Reference {
-    group: Group,
-    c: BigWeierstrassCurve,
-    r: BigUint,
-    rinv: BigUint,
-    params: Params,
-}
-impl Reference {
-    fn new(id: CurveId) -> Result<Self> {
-        if !CURVES.contains(&id) {
-            return Err("CUDA supports ecdlp-36/52/64/80/96 and ss-36/52; select a CPU backend for this curve".into());
-        }
-        let group = Group::for_curve(id);
-        let Group::Big(c) = &group else {
-            unreachable!()
-        };
-        let c = (**c).clone();
-        let r = (BigUint::one() << 96usize) % &c.p;
-        let rinv = r.modinv(&c.p).ok_or("invalid Montgomery radix")?;
-        let p0 = limbs(&c.p).0[0];
-        let mut inverse = 1u32;
-        for _ in 0..5 {
-            inverse = inverse.wrapping_mul(2u32.wrapping_sub(p0.wrapping_mul(inverse)));
-        }
-        let params = Params {
-            p: limbs(&c.p),
-            n: limbs(&c.n),
-            one: limbs(&r),
-            curve_a: limbs(&(&c.a * &r % &c.p)),
-            r2: limbs(&(&r * &r % &c.p)),
-            n0: inverse.wrapping_neg(),
-        };
-        Ok(Self {
-            group,
-            c,
-            r,
-            rinv,
-            params,
-        })
-    }
-    fn mont(&self, n: &BigUint) -> U {
-        limbs(&(n * &self.r % &self.c.p))
-    }
-    fn normal(&self, n: U) -> BigUint {
-        integer(n) * &self.rinv % &self.c.p
-    }
-    fn point(&self, w: Walk) -> Point {
-        if w.x == U::default() && w.y == U::default() {
-            Point::Big(BigPoint::Inf)
-        } else {
-            Point::Big(BigPoint::Affine(self.normal(w.x), self.normal(w.y)))
-        }
-    }
-    fn encode(&self, q: Point, a: BigUint, b: BigUint) -> Walk {
-        let (x, y) = match q {
-            Point::Big(BigPoint::Affine(x, y)) => (self.mont(&x), self.mont(&y)),
-            Point::Big(BigPoint::Inf) => (U::default(), U::default()),
-            _ => unreachable!(),
-        };
-        Walk {
-            x,
-            y,
-            a: limbs(&a),
-            b: limbs(&b),
-        }
-    }
-    #[cfg(test)]
-    fn expected(&self, w: Walk, target: &Point) -> Point {
-        self.group.plus(
-            &self.group.scale(&self.group.generator(), &integer(w.a)),
-            &self.group.scale(target, &integer(w.b)),
-        )
-    }
-    fn valid(&self, w: Walk) -> bool {
-        integer(w.x) < self.c.p
-            && integer(w.y) < self.c.p
-            && integer(w.a) < self.c.n
-            && integer(w.b) < self.c.n
-            && match self.point(w) {
-                Point::Big(BigPoint::Affine(x, y)) => {
-                    (&y * &y) % &self.c.p
-                        == ((&x * &x % &self.c.p) * &x + &self.c.a * &x + &self.c.b) % &self.c.p
-                }
-                _ => false,
-            }
-    }
-    fn table(&self, target: &Point, seed: u64) -> Vec<Walk> {
-        let mut rng = SplitMix64::new(seed);
-        (0..64)
-            .map(|_| loop {
-                let a = random(&mut rng) % &self.c.n;
-                let b = random(&mut rng) % &self.c.n;
-                let q = self.group.plus(
-                    &self.group.scale(&self.group.generator(), &a),
-                    &self.group.scale(target, &b),
-                );
-                if matches!(q, Point::Big(BigPoint::Affine(_, _))) {
-                    break self.encode(q, a, b);
-                }
-            })
-            .collect()
-    }
-    fn states(&self, target: &Point, seed: u64, n: usize) -> Vec<Walk> {
-        let mut rng = SplitMix64::new(seed);
-        let mut a = random(&mut rng) % &self.c.n;
-        let b = random(&mut rng) % &self.c.n;
-        let mut q = self.group.plus(
-            &self.group.scale(&self.group.generator(), &a),
-            &self.group.scale(target, &b),
-        );
-        (0..n)
-            .map(|_| {
-                let w = self.encode(q.clone(), a.clone(), b.clone());
-                a = (&a + BigUint::one()) % &self.c.n;
-                q = self.group.plus(&q, &self.group.generator());
-                w
-            })
-            .collect()
-    }
-    fn recover(&self, target: &Point, left: Walk, right: Walk) -> Option<BigUint> {
-        let n = &self.c.n;
-        let num = (integer(right.a) + n - integer(left.a)) % n;
-        let den = (integer(left.b) + n - integer(right.b)) % n;
-        let d = num * den.modinv(n)? % n;
-        (!d.is_zero() && self.group.scale(&self.group.generator(), &d) == *target).then_some(d)
-    }
-}
-fn random(rng: &mut SplitMix64) -> BigUint {
-    (BigUint::from(rng.next_u64()) << 64) + rng.next_u64()
-}
 
 struct Device {
     context: Arc<CudaContext>,
@@ -486,7 +300,7 @@ fn save(path: &Path, snapshot: Snapshot) -> Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
-    let tmp = path.with_extension("cuda.tmp");
+    let tmp = crate::runtime::sidecar(path, ".cuda.tmp");
     let mut file = File::create(&tmp)?;
     serde_json::to_writer(&mut file, &Envelope { snapshot, sha256 })?;
     file.flush()?;
@@ -543,6 +357,7 @@ fn soa(w: &[Walk], threads: usize) -> Vec<u32> {
 }
 
 pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
+    let _checkpoint_lock = crate::runtime::lock_checkpoint(o.checkpoint)?;
     if !(128..=65536).contains(&o.gpu_threads)
         || !(1..=30).contains(&o.dp_bits)
         || o.max_points == 0

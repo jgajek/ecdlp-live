@@ -1,0 +1,38 @@
+# Full solver and operations objective
+
+The active objective is to close outstanding algorithm gaps for state-of-the-art performance across all challenge curves, make participation easier, support distributed GPU clusters, and support opt-in scheduled daily runs aimed at the first valid submission. The earlier decision to keep every solver native remains in force. This objective is not complete when only the operational features or ordinary rho backends work.
+
+## Acceptance requirements
+
+- Implement and validate native extension-field NFS for SS-128, including polynomial selection, relation collection/cofactorization, filtering, sparse modular linear algebra, logarithm reconstruction and descent. MOV plus finite-field rho does not satisfy this requirement.
+- Implement native pairing and appropriate exTNFS/SexTNFS paths for BN254 and BLS12-381, with explicit parameter and cost validation. Evaluate BN-128 against its G1 rho route instead of assuming a pairing attack is faster.
+- Extend and optimize GPU arithmetic for every applicable curve family, including scalar widths, curve-model conversion, automorphisms and cycle handling. Validate shared code against independent arithmetic and exercise real hardware before claiming GPU performance.
+- Benchmark representative workloads against appropriate native references on the same hardware. Report setup, kernel/search, communication, checkpoint and total costs. No universal speedup claim follows from a short kernel test or a theoretical quotient size.
+- Implement a shared distinguished-point coordinator and outbound workers, including multiple GPUs per host and multiple hosts. Workers must share the exact job identity, target, transition table, orbit and DP rule. Independent full solvers are not a cluster.
+- Persist and resume cluster progress with bounded, authenticated messages, durable acknowledgements, replay-safe retries, worker identities, status/metrics, graceful shutdown and final original-group verification. Provisioning and starting cloud resources must be explicit user actions.
+- Add an approachable daily runner, durable per-round status, verified beacon acquisition at UTC midnight, resource/time budgets, overlap prevention, proof verification, opt-in submission and safe retry behavior. Preserve pending proofs and avoid generating a new signature to resolve an ambiguous submission.
+- Provide native OS scheduling/startup integration, clear configuration and status commands, and a dry-run/offline path. Prewarm GPU contexts/kernels and reuse them across targets so startup does not unnecessarily delay first submissions.
+- Exercise midnight rollover, restart/crash recovery, duplicate launches, stale/malformed inputs, network interruption and cross-worker collisions. Test the complete daily and cluster workflows with known answers and without unintended live submissions.
+- Keep beginner documentation concise, put detailed operations/tuning in separate guides, package the required tools and documents, and preserve reproducible tagged releases.
+
+## Current verified baseline
+
+v0.4.0 has native CPU rho for all 18 challenges, verified cubic/negation quotients, supersingular Tate/Fp2 rho, seven experimental CUDA curves, bounded local checkpoints, proof verification and tagged releases. It has no native NFS/TNFS, cluster protocol, supported daily runner or demonstrated RTX hardware throughput. These missing items remain requirements even while useful intermediate changes land.
+
+## Work order and evidence
+
+1. Build supported daily execution and durable state while preserving the existing fast small-curve routes; verify offline end-to-end behavior and restart semantics.
+2. Separate collision storage and worker execution from local solver loops; add the coordinator protocol and real cross-worker CPU/CUDA collision tests.
+3. Add persistent GPU workers, device discovery, multi-device orchestration, deployment/scheduling integration and hardware measurements.
+4. Implement the native finite-field sieve pipeline and pairing/tower arithmetic with independent certificates and scaled complete solves, then integrate those workers with the same job lifecycle.
+5. Optimize and compare all routes, verify every requirement above against artifacts and runtime results, and only then audit goal completion.
+
+This order is an implementation dependency plan, not a reduction of the requested scope. Missing hardware or a difficult mathematical stage does not justify calling the objective complete.
+
+## Development progress after v0.4.0
+
+- The executable is named `ecdlp` (`ecdlp.exe` on Windows). Cargo's explicit binary target, CLI help/version, packaging, scripts and current walkthroughs use the shorter name. Historical schemas and existing proof/checkpoint formats retain their identifiers.
+
+- Daily configuration, durable budgets/status, proof/checkpoint OS locks, verified racing beacon retrieval, opt-in submission/retry and native login scheduling are implemented. Offline process tests exercise completed daily solves, unchanged proof reuse, parent crashes, duplicate launches and generated startup files. Persistent CUDA prewarming remains outstanding.
+- Shared GPU arithmetic/reference code is separated from the device driver. The initial seven-curve cluster job identity and binary collision journal are implemented, with bounded batches, per-worker sequences, checksums, fsync-before-ACK, replay, corruption rejection and original-group collision verification. Local batch import is development transport. Authenticated network workers, multi-GPU orchestration, compaction and throughput measurements remain outstanding.
+- Native NFS/TNFS and the other missing algorithms above are not implemented by these operational changes. Their acceptance requirements remain unchanged.

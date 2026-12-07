@@ -34,7 +34,7 @@ $state = [ordered]@{
 $state | ConvertTo-Json | Set-Content -LiteralPath $statePath -Encoding utf8
 try {
     if ($Date -ne '2026-12-06') { throw 'This runner is bound to the validated December 6 beacon; use the CLI for other dates.' }
-    & ./target/release/ecdlp-participant.exe solve --curve ecdlp-80 --handle $Handle --date $Date --beacon fixtures/beacon-2026-12-06.json --threads $Threads --max-seconds $MaxSeconds --checkpoint checkpoints/ecdlp-80-34570612.bin
+    & ./target/release/ecdlp.exe solve --curve ecdlp-80 --handle $Handle --date $Date --beacon fixtures/beacon-2026-12-06.json --threads $Threads --max-seconds $MaxSeconds --checkpoint checkpoints/ecdlp-80-34570612.bin
     $state.exit_code = $LASTEXITCODE
     $state.status = if ($LASTEXITCODE -eq 0) { 'solved' } else { 'stopped' }
 } catch {

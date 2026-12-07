@@ -1,7 +1,7 @@
 # Run on the NVIDIA workstation. Synthetic targets only; never submits.
 [CmdletBinding()]
 param(
-    [string]$Binary = (Join-Path $PSScriptRoot '../ecdlp-participant.exe'),
+    [string]$Binary = (Join-Path $PSScriptRoot '../ecdlp.exe'),
     [int]$Device = 0,
     [int]$Seconds = 30,
     [int]$GpuThreads = 32768,

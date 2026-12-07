@@ -1,0 +1,291 @@
+//! Shared exact 96-bit walk representation and CPU reference for CUDA jobs.
+use crate::{
+    general::{Group, Point},
+    Result,
+};
+use ecdlp_core::{
+    big_weierstrass::{BigPoint, BigWeierstrassCurve},
+    curves::CurveId,
+    rho::SplitMix64,
+};
+use num_bigint::BigUint;
+use num_traits::{One, Zero};
+use serde::{Deserialize, Serialize};
+pub const CURVES: [CurveId; 7] = [
+    CurveId::Ecdlp36,
+    CurveId::Ecdlp52,
+    CurveId::Ecdlp64,
+    CurveId::Ecdlp80,
+    CurveId::Ecdlp96,
+    CurveId::Ss36,
+    CurveId::Ss52,
+];
+#[cfg(feature = "cuda")]
+pub fn default_dp(id: CurveId) -> u32 {
+    match id {
+        CurveId::Ecdlp36 | CurveId::Ss36 => 4,
+        CurveId::Ecdlp52 | CurveId::Ss52 => 10,
+        CurveId::Ecdlp64 => 16,
+        CurveId::Ecdlp80 => 22,
+        _ => 30,
+    }
+}
+
+#[repr(C)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+pub(crate) struct U(pub(crate) [u32; 3]);
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub(crate) struct Walk {
+    pub(crate) x: U,
+    pub(crate) y: U,
+    pub(crate) a: U,
+    pub(crate) b: U,
+}
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Params {
+    pub(crate) p: U,
+    pub(crate) n: U,
+    pub(crate) one: U,
+    pub(crate) curve_a: U,
+    pub(crate) r2: U,
+    pub(crate) n0: u32,
+}
+
+pub(crate) fn limbs(n: &BigUint) -> U {
+    assert!(n.bits() <= 96);
+    let v = n.to_u32_digits();
+    U(std::array::from_fn(|i| v.get(i).copied().unwrap_or(0)))
+}
+pub(crate) fn integer(n: U) -> BigUint {
+    BigUint::new(n.0.to_vec())
+}
+
+type FInt = crypto_bigint::Uint<{ 128 / crypto_bigint::Word::BITS as usize }>;
+type F128 = crate::fixed::Field<{ 128 / crypto_bigint::Word::BITS as usize }>;
+fn raw128(v: U) -> FInt {
+    let mut bytes = [0; 16];
+    for (i, word) in v.0.iter().enumerate() {
+        bytes[i * 4..i * 4 + 4].copy_from_slice(&word.to_le_bytes());
+    }
+    FInt::from_le_slice(&bytes)
+}
+/// Allocation-free validation of raw GPU endpoints in the coordinator.
+/// Device coordinates use R=2^96; convert to the CPU field's R=2^128 once.
+pub(crate) struct Validator {
+    f: F128,
+    n: FInt,
+    scale: FInt,
+    a: FInt,
+    b: FInt,
+}
+impl Validator {
+    pub(crate) fn new(reference: &Reference) -> Self {
+        let f = F128::new(&reference.c.p);
+        Self {
+            n: raw128(reference.params.n),
+            scale: f.encode(&(BigUint::one() << 32usize)),
+            a: f.encode(&reference.c.a),
+            b: f.encode(&reference.c.b),
+            f,
+        }
+    }
+    pub(crate) fn valid(&self, w: Walk) -> bool {
+        if raw128(w.x) >= self.f.modulus
+            || raw128(w.y) >= self.f.modulus
+            || raw128(w.a) >= self.n
+            || raw128(w.b) >= self.n
+            || (w.x == U::default() && w.y == U::default())
+        {
+            return false;
+        }
+        let x = self.f.mul(raw128(w.x), self.scale);
+        let y = self.f.mul(raw128(w.y), self.scale);
+        self.f.square(y)
+            == self.f.add(
+                self.f
+                    .add(self.f.mul(self.f.square(x), x), self.f.mul(self.a, x)),
+                self.b,
+            )
+    }
+}
+pub(crate) struct Reference {
+    pub(crate) group: Group,
+    pub(crate) c: BigWeierstrassCurve,
+    r: BigUint,
+    #[cfg(any(feature = "cuda", test))]
+    rinv: BigUint,
+    pub(crate) params: Params,
+}
+impl Reference {
+    pub(crate) fn new(id: CurveId) -> Result<Self> {
+        if !CURVES.contains(&id) {
+            return Err("CUDA supports ecdlp-36/52/64/80/96 and ss-36/52; select a CPU backend for this curve".into());
+        }
+        let group = Group::for_curve(id);
+        let Group::Big(c) = &group else {
+            unreachable!()
+        };
+        let c = (**c).clone();
+        let r = (BigUint::one() << 96usize) % &c.p;
+        #[cfg(any(feature = "cuda", test))]
+        let rinv = r.modinv(&c.p).ok_or("invalid Montgomery radix")?;
+        let p0 = limbs(&c.p).0[0];
+        let mut inverse = 1u32;
+        for _ in 0..5 {
+            inverse = inverse.wrapping_mul(2u32.wrapping_sub(p0.wrapping_mul(inverse)));
+        }
+        let params = Params {
+            p: limbs(&c.p),
+            n: limbs(&c.n),
+            one: limbs(&r),
+            curve_a: limbs(&(&c.a * &r % &c.p)),
+            r2: limbs(&(&r * &r % &c.p)),
+            n0: inverse.wrapping_neg(),
+        };
+        Ok(Self {
+            group,
+            c,
+            r,
+            #[cfg(any(feature = "cuda", test))]
+            rinv,
+            params,
+        })
+    }
+    pub(crate) fn mont(&self, n: &BigUint) -> U {
+        limbs(&(n * &self.r % &self.c.p))
+    }
+    #[cfg(any(feature = "cuda", test))]
+    pub(crate) fn normal(&self, n: U) -> BigUint {
+        integer(n) * &self.rinv % &self.c.p
+    }
+    #[cfg(any(feature = "cuda", test))]
+    pub(crate) fn point(&self, w: Walk) -> Point {
+        if w.x == U::default() && w.y == U::default() {
+            Point::Big(BigPoint::Inf)
+        } else {
+            Point::Big(BigPoint::Affine(self.normal(w.x), self.normal(w.y)))
+        }
+    }
+    pub(crate) fn encode(&self, q: Point, a: BigUint, b: BigUint) -> Walk {
+        let (x, y) = match q {
+            Point::Big(BigPoint::Affine(x, y)) => (self.mont(&x), self.mont(&y)),
+            Point::Big(BigPoint::Inf) => (U::default(), U::default()),
+            _ => unreachable!(),
+        };
+        Walk {
+            x,
+            y,
+            a: limbs(&a),
+            b: limbs(&b),
+        }
+    }
+    #[cfg(test)]
+    pub(crate) fn expected(&self, w: Walk, target: &Point) -> Point {
+        self.group.plus(
+            &self.group.scale(&self.group.generator(), &integer(w.a)),
+            &self.group.scale(target, &integer(w.b)),
+        )
+    }
+    #[cfg(any(feature = "cuda", test))]
+    pub(crate) fn valid(&self, w: Walk) -> bool {
+        integer(w.x) < self.c.p
+            && integer(w.y) < self.c.p
+            && integer(w.a) < self.c.n
+            && integer(w.b) < self.c.n
+            && match self.point(w) {
+                Point::Big(BigPoint::Affine(x, y)) => {
+                    (&y * &y) % &self.c.p
+                        == ((&x * &x % &self.c.p) * &x + &self.c.a * &x + &self.c.b) % &self.c.p
+                }
+                _ => false,
+            }
+    }
+    pub(crate) fn table(&self, target: &Point, seed: u64) -> Vec<Walk> {
+        let mut rng = SplitMix64::new(seed);
+        (0..64)
+            .map(|_| loop {
+                let a = random(&mut rng) % &self.c.n;
+                let b = random(&mut rng) % &self.c.n;
+                let q = self.group.plus(
+                    &self.group.scale(&self.group.generator(), &a),
+                    &self.group.scale(target, &b),
+                );
+                if matches!(q, Point::Big(BigPoint::Affine(_, _))) {
+                    break self.encode(q, a, b);
+                }
+            })
+            .collect()
+    }
+    #[cfg(feature = "cuda")]
+    pub(crate) fn states(&self, target: &Point, seed: u64, n: usize) -> Vec<Walk> {
+        let mut rng = SplitMix64::new(seed);
+        let mut a = random(&mut rng) % &self.c.n;
+        let b = random(&mut rng) % &self.c.n;
+        let mut q = self.group.plus(
+            &self.group.scale(&self.group.generator(), &a),
+            &self.group.scale(target, &b),
+        );
+        (0..n)
+            .map(|_| {
+                let w = self.encode(q.clone(), a.clone(), b.clone());
+                a = (&a + BigUint::one()) % &self.c.n;
+                q = self.group.plus(&q, &self.group.generator());
+                w
+            })
+            .collect()
+    }
+    pub(crate) fn recover(&self, target: &Point, left: Walk, right: Walk) -> Option<BigUint> {
+        let n = &self.c.n;
+        let num = (integer(right.a) + n - integer(left.a)) % n;
+        let den = (integer(left.b) + n - integer(right.b)) % n;
+        let d = num * den.modinv(n)? % n;
+        (!d.is_zero() && self.group.scale(&self.group.generator(), &d) == *target).then_some(d)
+    }
+}
+pub(crate) fn random(rng: &mut SplitMix64) -> BigUint {
+    (BigUint::from(rng.next_u64()) << 64) + rng.next_u64()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn fixed_coordinator_validation_matches_independent_big_integer_arithmetic() {
+        for id in CURVES {
+            let r = Reference::new(id).unwrap();
+            let validator = Validator::new(&r);
+            let target = r
+                .group
+                .scale(&r.group.generator(), &BigUint::from(1234567u32));
+            for seed in 0..4 {
+                for w in r.table(&target, seed) {
+                    assert!(validator.valid(w));
+                    for variant in 0..6 {
+                        let mut bad = w;
+                        match variant {
+                            0 => bad.x = r.params.p,
+                            1 => bad.y = r.params.p,
+                            2 => bad.a = r.params.n,
+                            3 => bad.b = r.params.n,
+                            4 => bad.y.0[0] ^= 1,
+                            _ => {
+                                bad.x = U::default();
+                                bad.y = U::default();
+                            }
+                        }
+                        assert_eq!(
+                            validator.valid(bad),
+                            r.valid(bad),
+                            "{} variant {variant}",
+                            id.as_str()
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

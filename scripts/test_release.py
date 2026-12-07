@@ -40,17 +40,17 @@ class ReleaseTests(unittest.TestCase):
             check_version(self.root, "v0.1.0")
 
     def test_archives_include_only_supplied_files_and_preserve_unix_executable(self):
-        files = {"ecdlp-participant": b"binary", "README.md": b"instructions"}
+        files = {"ecdlp": b"binary", "README.md": b"instructions"}
         tar_path = self.root / "test.tar.gz"
         archive(tar_path, "package", files, False)
         with tarfile.open(tar_path) as bundle:
-            self.assertEqual(set(bundle.getnames()), {"package/ecdlp-participant", "package/README.md"})
-            self.assertEqual(bundle.getmember("package/ecdlp-participant").mode, 0o755)
-            self.assertEqual(bundle.extractfile("package/ecdlp-participant").read(), b"binary")
+            self.assertEqual(set(bundle.getnames()), {"package/ecdlp", "package/README.md"})
+            self.assertEqual(bundle.getmember("package/ecdlp").mode, 0o755)
+            self.assertEqual(bundle.extractfile("package/ecdlp").read(), b"binary")
         zip_path = self.root / "test.zip"
         archive(zip_path, "package", files, True)
         with zipfile.ZipFile(zip_path) as bundle:
-            self.assertEqual(bundle.read("package/ecdlp-participant"), b"binary")
+            self.assertEqual(bundle.read("package/ecdlp"), b"binary")
         with self.assertRaises(ValueError):
             archive(zip_path, "package", files, True)
 

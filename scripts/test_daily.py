@@ -1,0 +1,193 @@
+"""Offline process tests: python scripts/test_daily.py --binary PATH.
+
+Uses a signed historical beacon; never registers OS tasks or submits proofs.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+import unittest
+
+from audit_ecdsa import audit
+
+ROOT = Path(__file__).resolve().parents[1]
+BINARY = None
+DATE = "2026-12-06"
+BEACON = ROOT / "fixtures/beacon-2026-12-06.json"
+
+
+class DailyProcessTests(unittest.TestCase):
+    def test_short_executable_name_in_help_and_version(self):
+        self.assertTrue(self.call("--version").stdout.startswith("ecdlp "))
+        self.assertIn("Usage: ecdlp", self.call("--help").stdout)
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="ecdlp daily ' literal ")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.config = self.root / "daily config.json"
+
+    def call(self, *args, ok=True):
+        result = subprocess.run([str(BINARY), *map(str, args)], capture_output=True,
+                                text=True, encoding="utf-8", timeout=90)
+        if ok:
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        else:
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result
+
+    def init(self, curves, backend="auto", seconds=30):
+        self.call("daily", "init", "--handle", "daily_test", "--curves", curves,
+                  "--backend", backend, "--threads", 2, "--max-seconds", seconds,
+                  "--out", self.config)
+        self.assertFalse(json.loads(self.config.read_text(encoding="utf-8"))["submit"])
+
+    def run_args(self):
+        return ["daily", "run", "--once", "--date", DATE, "--beacon", str(BEACON),
+                "--config", str(self.config)]
+
+    def status(self):
+        return json.loads(self.call("daily", "status", "--config", self.config,
+                                    "--date", DATE).stdout)
+
+    def wait_for(self, predicate, seconds=60):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            value = predicate()
+            if value:
+                return value
+            time.sleep(0.1)
+        self.fail("condition did not become true before the deadline")
+
+    def test_complete_offline_run_and_reuse_immutable_proofs(self):
+        self.init("ecdlp-36,ss-36")
+        self.call(*self.run_args())
+        status = self.status()
+        self.assertTrue(all(j["status"] == "solved" and j["attempts"] == 1
+                            and not j["process_lock_held"] for j in status["jobs"]))
+        proofs = list((self.root / "daily-state/daily_test" / DATE).glob("*-daily_test.json"))
+        self.assertEqual(len(proofs), 2)
+        original = {p: p.read_bytes() for p in proofs}
+        for path in proofs:
+            self.call("verify", path)
+            audit(json.loads(path.read_text(encoding="utf-8")))
+        self.call(*self.run_args())
+        self.call("daily", "retry", "--config", self.config, "--date", DATE)
+        self.assertEqual(original, {p: p.read_bytes() for p in proofs})
+        self.assertTrue(all(j["attempts"] == 1 for j in self.status()["jobs"]))
+
+    def test_parent_crash_does_not_duplicate_a_live_worker_or_restore_budget(self):
+        self.init("p256", "native", seconds=10)
+        # These log handles and the Popen belong exclusively to this test.
+        with (self.root / "parent.log").open("wb") as log:
+            parent = subprocess.Popen([str(BINARY), *self.run_args()],
+                                      stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+            try:
+                def live_job():
+                    job = self.status()["jobs"][0]
+                    return job if job["process_id"] and job["process_lock_held"] else None
+                job = self.wait_for(live_job)
+                self.assertEqual(job["attempts"], 1)
+                self.assertEqual(job["budget_used_ms"], 10000)
+                duplicate = self.call(*self.run_args(), ok=False)
+                self.assertIn("another process owns", duplicate.stderr)
+                parent.kill()
+                parent.wait(timeout=10)
+                # A hard parent crash can leave its child alive. Its OS lock,
+                # rather than a stale PID, prevents a second mathematical search.
+                self.assertTrue(self.status()["jobs"][0]["process_lock_held"])
+                self.call(*self.run_args(), ok=False)
+                current = self.status()["jobs"][0]
+                self.assertEqual(current["attempts"], 1)
+                self.assertEqual(current["process_id"], job["process_id"])
+                self.assertEqual(current["budget_used_ms"], 10000)
+            finally:
+                if parent.poll() is None:
+                    parent.kill()
+                    parent.wait(timeout=10)
+                # Wait on the precise proof lock observed above. Never kill an
+                # unrelated PID, and never infer termination from a timeout.
+                self.wait_for(lambda: not self.status()["jobs"][0]["process_lock_held"])
+        self.call(*self.run_args(), ok=False)
+        final = self.status()["jobs"][0]
+        self.assertEqual(final["status"], "stopped")
+        self.assertIsNone(final["process_id"])
+        self.assertEqual(final["attempts"], 1)
+        self.assertEqual(final["budget_used_ms"], 10000)
+
+    def test_scheduler_generation_is_inert_and_preserves_paths(self):
+        self.init("ecdlp-36")
+        for platform, suffix in (("windows", ".ps1"), ("linux", ".service"), ("macos", ".plist")):
+            out = self.root / platform
+            self.call("daily", "schedule", "--config", self.config,
+                      "--out-dir", out, "--platform", platform)
+            files = list(out.glob("*" + suffix))
+            self.assertEqual(len(files), 1)
+            self.call("daily", "schedule", "--config", self.config,
+                      "--out-dir", out, "--platform", platform, ok=False)
+            if platform == "windows" and os.name == "nt":
+                # Parse the generated PowerShell without executing its contents.
+                script = ("$tokens=$null; $errors=$null; "
+                          "[System.Management.Automation.Language.Parser]::ParseFile("
+                          "'" + str(files[0]).replace("'", "''") + "', [ref]$tokens, [ref]$errors) | Out-Null; "
+                          "if ($errors.Count) { $errors | Out-String | Write-Error; exit 1 }")
+                result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive",
+                                         "-Command", script], capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            if platform == "macos":
+                import plistlib
+                plist = plistlib.loads(files[0].read_bytes())
+                self.assertEqual(Path(plist["ProgramArguments"][-1]), self.config.resolve())
+            if platform == "linux" and os.name == "posix":
+                import shutil
+                if shutil.which("systemd-analyze"):
+                    result = subprocess.run(["systemd-analyze", "verify", str(files[0])],
+                                            capture_output=True, text=True, timeout=30)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse((self.root / "daily-state").exists())
+
+    def test_cluster_preparation_and_durable_replay_without_network_workers(self):
+        import struct
+        directory = self.root / "cluster job"
+        self.call("cluster", "prepare", "--curve", "ecdlp-36", "--handle", "daily_test",
+                  "--date", DATE, "--beacon", BEACON, "--dp-bits", 8,
+                  "--directory", directory)
+        manifest = json.loads((directory / "job.json").read_text(encoding="utf-8"))
+        journal = directory / "points.log"
+        self.assertEqual(journal.stat().st_size, 40)
+        payload = (bytes.fromhex(manifest["job_id"]) + bytes([1])*16
+                   + struct.pack("<QQI", 1, 8192, 0))
+        batch = self.root / "batch.bin"
+        batch.write_bytes(bytes([0])*32 + payload[32:])
+        result = self.call("cluster", "ingest", "--directory", directory, "--batch", batch, ok=False)
+        self.assertIn("different cluster job", result.stderr)
+        self.assertEqual(journal.stat().st_size, 40)
+        batch.write_bytes(payload)
+        self.call("cluster", "ingest", "--directory", directory, "--batch", batch)
+        original = journal.read_bytes()
+        replay = self.call("cluster", "ingest", "--directory", directory, "--batch", batch)
+        self.assertTrue(json.loads(replay.stdout.splitlines()[0])["replayed"])
+        self.assertEqual(journal.read_bytes(), original)
+        status = json.loads(self.call("cluster", "status", "--directory", directory).stdout)
+        self.assertEqual(status["reported_operations"], 8192)
+        self.assertEqual(status["workers"], 1)
+        self.assertFalse(status["network_workers_available"])
+        self.assertFalse((directory / "proof.json").exists())
+        with journal.open("ab") as stream:
+            stream.write(b"\x01")
+        self.call("cluster", "status", "--directory", directory)
+        self.assertEqual(journal.read_bytes(), original)
+        manifest["job"]["public_key"] = "00"
+        (directory / "job.json").write_text(json.dumps(manifest), encoding="utf-8")
+        self.call("cluster", "status", "--directory", directory, ok=False)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--binary", required=True, type=Path)
+    args, rest = parser.parse_known_args()
+    BINARY = args.binary.resolve(strict=True)
+    unittest.main(argv=[__file__, *rest])

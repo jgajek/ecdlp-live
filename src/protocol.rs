@@ -59,6 +59,53 @@ pub fn validate_daily_round(round: u64) -> Result<()> {
     Ok(())
 }
 
+pub fn date_for_daily_round(round: u64) -> Result<NaiveDate> {
+    validate_daily_round(round)?;
+    let timestamp = DRAND_GENESIS_TIME + i64::try_from(round - 1)? * DRAND_PERIOD;
+    Ok(chrono::DateTime::from_timestamp(timestamp, 0)
+        .ok_or("round out of range")?
+        .date_naive())
+}
+
+/// Race independent beacon mirrors for midnight participation. Every result is
+/// still checked against the requested round and pinned quicknet public key.
+pub fn fetch_beacon_racing(round: u64) -> Result<Beacon> {
+    let agent = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(4))
+        .timeout_connect(Duration::from_secs(2))
+        .timeout_read(Duration::from_secs(3))
+        .redirects(0)
+        .user_agent(concat!("ecdlp-participant/", env!("CARGO_PKG_VERSION")))
+        .build();
+    let (send, receive) = std::sync::mpsc::channel();
+    for host in ["api.drand.sh", "drand.cloudflare.com"] {
+        let (agent, send) = (agent.clone(), send.clone());
+        std::thread::spawn(move || {
+            let attempt = || -> Result<Beacon> {
+                let response = agent
+                    .get(&format!("https://{host}/{DRAND_CHAIN_HASH}/public/{round}"))
+                    .call()?;
+                let beacon: Beacon = serde_json::from_str(&read_response(response)?)?;
+                if beacon.round != round {
+                    return Err("beacon mirror returned a different round".into());
+                }
+                verify_beacon(&beacon)?;
+                Ok(beacon)
+            };
+            let _ = send.send(attempt().map_err(|e| format!("{host}: {e}")));
+        });
+    }
+    drop(send);
+    let mut errors = Vec::new();
+    for result in receive {
+        match result {
+            Ok(beacon) => return Ok(beacon),
+            Err(error) => errors.push(error),
+        }
+    }
+    Err(format!("no verified beacon: {}", errors.join("; ")).into())
+}
+
 pub fn http_agent() -> ureq::Agent {
     ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(30))

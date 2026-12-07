@@ -498,7 +498,7 @@ fn save<const L: usize>(
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
-    let tmp = path.with_extension("native.tmp");
+    let tmp = crate::runtime::sidecar(path, ".native.tmp");
     let mut file = File::create(&tmp)?;
     serde_json::to_writer(
         &mut file,
@@ -602,6 +602,7 @@ fn solve_model(id: CurveId, model: Model, o: Options<'_>) -> Result<Stats> {
     }
 }
 fn solve_inner<const L: usize>(id: CurveId, model: Model, o: Options<'_>) -> Result<Stats> {
+    let _checkpoint_lock = crate::runtime::lock_checkpoint(o.checkpoint)?;
     let start = Instant::now();
     let engine = Engine::<L>::new(model, o.orbit)?;
     let target =

@@ -1,13 +1,17 @@
 mod protocol;
 #[macro_use]
 mod word_backend;
+mod cluster;
 #[cfg(feature = "cuda")]
 mod cuda;
+mod daily;
 mod fixed;
 mod general;
 mod native;
 mod native_model;
 mod pairing;
+mod runtime;
+mod walk96;
 mod wide;
 mod wide96;
 
@@ -37,6 +41,7 @@ const SCHEMA: &str = "ecdlp-participant/proof/v1";
 
 #[derive(Parser)]
 #[command(
+    name = "ecdlp",
     version,
     about = "Verified CPU and optional NVIDIA CUDA participation in ecdlp.live"
 )]
@@ -47,6 +52,16 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Prepare and inspect shared GPU jobs; network workers are under development
+    Cluster {
+        #[command(subcommand)]
+        command: cluster::Command,
+    },
+    /// Configure, run, and inspect opt-in daily participation
+    Daily {
+        #[command(subcommand)]
+        command: daily::Command,
+    },
     /// List every supported challenge and its automatic backend
     Curves,
     /// Benchmark the native fixed-width engine with verified automorphism orbits
@@ -116,7 +131,8 @@ enum Command {
     },
 }
 
-#[derive(Clone, Copy, ValueEnum)]
+#[derive(Clone, Copy, Debug, ValueEnum, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 enum Backend {
     Auto,
     Generic,
@@ -247,6 +263,7 @@ fn save_new(path: &Path, value: &impl Serialize) -> Result<()> {
     file.write_all(&bytes)?;
     file.write_all(b"\n")?;
     file.sync_all()?;
+    runtime::sync_parent(path)?;
     Ok(())
 }
 
@@ -297,6 +314,10 @@ fn solve(args: SolveArgs) -> Result<()> {
             path.display()
         )
         .into());
+    }
+    let _proof_lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
+    if path.exists() {
+        return Err(format!("{} already exists; verify or submit it", path.display()).into());
     }
     if matches!(backend, Backend::Cuda) {
         eprintln!("Verified beacon. Solving {curve}, round {round}, handle {handle}, CUDA device {device}, {gpu_threads} GPU threads.");
@@ -601,6 +622,19 @@ fn bench(
 }
 
 fn submit(proof: &Proof) -> Result<()> {
+    println!("Accepted: {}", submit_receipt(proof)?);
+    Ok(())
+}
+
+fn submit_receipt(proof: &Proof) -> Result<serde_json::Value> {
+    submit_receipt_at(proof, &http_agent(), "https://ecdlp.live")
+}
+
+fn submit_receipt_at(
+    proof: &Proof,
+    agent: &ureq::Agent,
+    origin: &str,
+) -> Result<serde_json::Value> {
     verify(proof)?;
     if proof.beacon.round > daily_round(None)? {
         return Err("cannot submit a future daily round".into());
@@ -609,16 +643,73 @@ fn submit(proof: &Proof) -> Result<()> {
         "handle":proof.handle,"signature_hex":proof.signature_hex,"compute_ms":proof.compute_ms,
         "client_meta":format!("ecdlp-participant/{} ({} threads)", env!("CARGO_PKG_VERSION"),proof.threads)});
     // Never re-sign on retry: the same saved proof is safe to send again after an ambiguous network error.
-    let response = http_agent()
-        .post("https://ecdlp.live/api/submissions")
+    let response = agent
+        .post(&format!("{origin}/api/submissions"))
         .send_json(payload);
     match response {
-        Ok(resp) if (200..300).contains(&resp.status()) => println!("Accepted: {}", read_response(resp)?),
-        Ok(resp) => return Err(format!("unexpected HTTP {}: {}", resp.status(), read_response(resp)?).into()),
-        Err(ureq::Error::Status(code, resp)) => return Err(format!("HTTP {code}: {}. Proof remains saved; 409 may mean this handle or nonce was already recorded.", read_response(resp)?).into()),
-        Err(err) => return Err(format!("Submission outcome unknown: {err}. Proof remains saved. Check the leaderboard before retrying this same file.").into()),
+        Ok(resp) if (200..300).contains(&resp.status()) => {
+            let receipt = serde_json::from_str(&read_response(resp)?)?;
+            validate_submission_receipt(proof, &receipt)?;
+            Ok(receipt)
+        },
+        Ok(resp) => Err(format!("unexpected HTTP {}: {}", resp.status(), read_response(resp)?).into()),
+        Err(ureq::Error::Status(409, resp)) => {
+            let message = read_response(resp)?;
+            if let Some(receipt) = lookup_saved_submission(proof, agent, origin)? { return Ok(receipt); }
+            Err(format!("HTTP 409: {message}. No matching saved signature was found on the daily leaderboard; proof remains saved.").into())
+        },
+        Err(ureq::Error::Status(code, resp)) => Err(format!("HTTP {code}: {}. Proof remains saved; 409 may mean this handle or nonce was already recorded.", read_response(resp)?).into()),
+        Err(err) => Err(format!("Submission outcome unknown: {err}. Proof remains saved. Check the leaderboard before retrying this same file.").into()),
+    }
+}
+
+fn validate_submission_receipt(proof: &Proof, receipt: &serde_json::Value) -> Result<()> {
+    let submission = &receipt["submission"];
+    if receipt["ok"] != true
+        || submission["id"].as_u64().is_none_or(|id| id == 0)
+        || submission["curveId"] != proof.curve_id
+        || submission["round"] != proof.beacon.round
+        || submission["handle"] != proof.handle
+        || submission["signatureHex"] != proof.signature_hex
+        || submission["publicKeyHex"] != proof.public_key_compressed
+    {
+        return Err("submission acknowledgement does not match the saved proof; outcome remains unconfirmed".into());
     }
     Ok(())
+}
+
+fn lookup_saved_submission(
+    proof: &Proof,
+    agent: &ureq::Agent,
+    origin: &str,
+) -> Result<Option<serde_json::Value>> {
+    use std::io::Read;
+    let date = date_for_daily_round(proof.beacon.round)?;
+    let response = agent
+        .get(&format!(
+            "{origin}/api/leaderboard?scope=daily&curve={}&date={date}",
+            proof.curve_id
+        ))
+        .call()?;
+    let mut data = Vec::new();
+    response
+        .into_reader()
+        .take(8 * 1024 * 1024 + 1)
+        .read_to_end(&mut data)?;
+    if data.len() > 8 * 1024 * 1024 {
+        return Err("leaderboard exceeds retry lookup size limit".into());
+    }
+    let leaderboard: serde_json::Value = serde_json::from_slice(&data)?;
+    for submission in leaderboard["entries"]
+        .as_array()
+        .ok_or("invalid leaderboard response")?
+    {
+        let receipt = serde_json::json!({"ok":true,"submission":submission,"reconciled":true});
+        if validate_submission_receipt(proof, &receipt).is_ok() {
+            return Ok(Some(receipt));
+        }
+    }
+    Ok(None)
 }
 
 fn require_cuda() -> Result<()> {
@@ -765,6 +856,8 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
 
 fn run() -> Result<()> {
     match Cli::parse().command {
+        Command::Daily { command } => daily::run(command),
+        Command::Cluster { command } => cluster::run(command),
         Command::BenchNative {
             curve,
             seconds,

@@ -45,17 +45,21 @@ There are three separate commands:
 
 Running `solve` does **not** submit anything. You choose when to publish your proof and handle by running `submit`.
 
+The development build also has an optional [daily runner](docs/daily.md): save your handle and resource preferences once, then let it attempt puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run.
+
 ## 1. Get the program
 
 The easiest route is a ready-made download from [GitHub Releases](https://github.com/jgajek/ecdlp-live/releases). Choose the archive for your operating system and processor, extract it, and open a terminal in the extracted folder. Windows downloads use `.zip`; Linux and macOS downloads use `.tar.gz`.
 
+New builds name the executable **`ecdlp`** (`ecdlp.exe` on Windows). Releases through v0.4.0 use `ecdlp-participant`; rename that extracted file to `ecdlp` (keeping `.exe` on Windows) to follow these examples.
+
 The examples below use **PowerShell on Windows**. First check that the program starts:
 
 ```powershell
-./ecdlp-participant.exe --version
+./ecdlp.exe --version
 ```
 
-On Linux or macOS, use `./ecdlp-participant` instead of `./ecdlp-participant.exe` in the commands below.
+On Linux or macOS, use `./ecdlp` instead of `./ecdlp.exe` in the commands below.
 
 If you prefer to build from source, install [Rust](https://rustup.rs/) and Git, then run:
 
@@ -65,7 +69,7 @@ cd ecdlp-live
 cargo build --release --locked
 ```
 
-For a source build, replace the executable path in the examples with `./target/release/ecdlp-participant.exe` on Windows or `./target/release/ecdlp-participant` on Linux/macOS. Windows source builds also need the Visual Studio C++ build tools and Windows SDK. More build details are in the [technical guide](docs/technical.md#build).
+For a source build, replace the executable path in the examples with `./target/release/ecdlp.exe` on Windows or `./target/release/ecdlp` on Linux/macOS. Windows source builds also need the Visual Studio C++ build tools and Windows SDK. More build details are in the [technical guide](docs/technical.md#build).
 
 ## 2. Start with a small puzzle
 
@@ -74,7 +78,7 @@ Begin with `ecdlp-36`. It is small enough to try the complete process before com
 Replace `YOUR_HANDLE` with your own name. Handles must be 1–15 characters, using only ASCII letters, digits, and underscores.
 
 ```powershell
-./ecdlp-participant.exe solve --curve ecdlp-36 --handle YOUR_HANDLE
+./ecdlp.exe solve --curve ecdlp-36 --handle YOUR_HANDLE
 ```
 
 The program downloads and verifies today's signed random data, constructs the puzzle, and starts searching. When it succeeds, it checks the recovered answer, creates the signature, verifies the proof, and prints the path of the saved file.
@@ -88,8 +92,8 @@ The program refuses to overwrite an existing proof. If a proof for that combinat
 Use the actual file path printed by `solve` in place of `PROOF_FILE.json`:
 
 ```powershell
-./ecdlp-participant.exe verify proofs/PROOF_FILE.json
-./ecdlp-participant.exe submit proofs/PROOF_FILE.json
+./ecdlp.exe verify proofs/PROOF_FILE.json
+./ecdlp.exe submit proofs/PROOF_FILE.json
 ```
 
 `verify` confirms that the saved proof is valid. `submit` repeats those checks and sends the proof to ecdlp.live. An accepted response means the site recorded it; your handle and submission become public.
@@ -115,7 +119,7 @@ Search time also depends on hardware, cooling, and chance. A benchmark measures 
 List the supported challenges with:
 
 ```powershell
-./ecdlp-participant.exe curves
+./ecdlp.exe curves
 ```
 
 The full [challenge and implementation reference](docs/technical.md#supported-challenges) explains which search methods are available and their limits.
@@ -127,7 +131,7 @@ The CPU is your computer's general-purpose processor. The program uses all avail
 For example, this attempts the 80-bit challenge with four CPU threads and a one-hour budget. The budget is in seconds:
 
 ```powershell
-./ecdlp-participant.exe solve --curve ecdlp-80 --handle YOUR_HANDLE --threads 4 --max-seconds 3600
+./ecdlp.exe solve --curve ecdlp-80 --handle YOUR_HANDLE --threads 4 --max-seconds 3600
 ```
 
 Keep the computer awake while it searches. Heavy computation can keep its fans running and reduce its responsiveness.
@@ -151,13 +155,13 @@ You need a CUDA-enabled build of this program, a compatible NVIDIA GPU and drive
 With the CUDA build and toolkit installed, start with its hardware check:
 
 ```powershell
-./ecdlp-participant.exe cuda-check --device 0
+./ecdlp.exe cuda-check --device 0
 ```
 
 `--device 0` selects the first NVIDIA device. If the checks pass, measure a short test run:
 
 ```powershell
-./ecdlp-participant.exe bench-cuda --curve ecdlp-80 --seconds 30 --device 0
+./ecdlp.exe bench-cuda --curve ecdlp-80 --seconds 30 --device 0
 ```
 
 This benchmark uses a test puzzle and does not submit anything. The included `scripts/test-cuda.ps1` runs a broader set of hardware checks, benchmarks, and a historical proof test; instructions are in the setup guide.
@@ -165,7 +169,7 @@ This benchmark uses a test puzzle and does not submit anything. The included `sc
 To select the GPU for an actual search, add `--backend cuda`:
 
 ```powershell
-./ecdlp-participant.exe solve --backend cuda --curve ecdlp-80 --handle YOUR_HANDLE --device 0 --max-seconds 3600
+./ecdlp.exe solve --backend cuda --curve ecdlp-80 --handle YOUR_HANDLE --device 0 --max-seconds 3600
 ```
 
 Without that option, the program uses the CPU. A GPU error stops the CUDA attempt rather than silently switching to CPU. Any recovered answer still goes through CPU verification before a proof is saved. Submission remains a separate `submit` command.

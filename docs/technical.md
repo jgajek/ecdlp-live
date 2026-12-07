@@ -19,7 +19,7 @@ A **backend** is the part of the program that performs the search. A **kernel** 
 
 Version tags such as `v0.1.0` trigger the [tagged release workflow](../.github/workflows/release.yml). A tag must exactly match the package version in both `Cargo.toml` and `Cargo.lock`. Stable and prerelease tags such as `v0.2.0-rc.1` are supported; build metadata in tags is not supported.
 
-The workflow tests and builds CPU binaries on Linux, Windows and macOS, plus separate CUDA variants on Linux and Windows. It packages each native host binary with the README, this technical guide, public validation reports, public beacon fixture, independent ECDSA audit and source commit information. Archive names include the tag and Rust target triple; CUDA archives also end in `-cuda`. Packaging checks the compiled feature so variants cannot be mislabeled. Windows uses ZIP and the other platforms use tar.gz. A combined `SHA256SUMS` file accompanies the downloads. Extract an archive and run `./ecdlp-participant --version` (or `./ecdlp-participant.exe --version` on Windows); replace `./target/release/` in the examples below with `./` when using a release binary. Published v0.2.0 archives contain only the CPU backend; CUDA is new development code.
+The workflow tests and builds CPU binaries on Linux, Windows and macOS, plus separate CUDA variants on Linux and Windows. It packages each native host binary with the walkthrough, technical/operations guides, public validation reports, public beacon fixture, independent ECDSA audit and source commit information. Archive names include the tag and Rust target triple; CUDA archives also end in `-cuda`. Packaging checks the compiled feature so variants cannot be mislabeled. Windows uses ZIP and the other platforms use tar.gz. A combined `SHA256SUMS` file accompanies the downloads. Extract an archive and run `./ecdlp --version` (or `./ecdlp.exe --version` on Windows); replace `./target/release/` in the examples below with `./` when using a release binary. Releases through v0.4.0 use the older filename `ecdlp-participant`; rename it to follow these examples. v0.4.0 includes experimental CUDA archives; v0.2.0 archives contain only the CPU backend.
 
 Publication starts only after every platform passes. Assets are uploaded to a draft, then the complete release is published with generated notes. Prerelease tags produce GitHub prereleases. Rerunning a failed publish can finish an existing draft; an already published release is never overwritten. The workflow uses the repository's built-in `GITHUB_TOKEN`; no personal token is required. CI runs the same test and static checks on pushes to `main` and pull requests.
 
@@ -57,7 +57,7 @@ cd ecdlp-live
 cargo build --release --locked
 ```
 
-The binary is `target/release/ecdlp-participant` on Linux/macOS and `target/release/ecdlp-participant.exe` on Windows. Examples below use PowerShell; omit `.exe` on other platforms.
+The binary is `target/release/ecdlp` on Linux/macOS and `target/release/ecdlp.exe` on Windows. Examples below use PowerShell; omit `.exe` on other platforms.
 
 ## NVIDIA CUDA (development)
 
@@ -65,9 +65,9 @@ Build the optional native backend on Windows x64 or Linux x86-64:
 
 ```powershell
 cargo build --release --locked --features cuda
-./target/release/ecdlp-participant.exe cuda-check --device 0
-./target/release/ecdlp-participant.exe bench-cuda --curve ecdlp-80 --seconds 30 --device 0
-./target/release/ecdlp-participant.exe solve --backend cuda --curve ecdlp-80 --handle YOUR_HANDLE --device 0 --max-seconds 86400
+./target/release/ecdlp.exe cuda-check --device 0
+./target/release/ecdlp.exe bench-cuda --curve ecdlp-80 --seconds 30 --device 0
+./target/release/ecdlp.exe solve --backend cuda --curve ecdlp-80 --handle YOUR_HANDLE --device 0 --max-seconds 86400
 ```
 
 Use a Turing-or-newer NVIDIA GPU (compute capability 7.5+), the NVIDIA driver, and [CUDA Toolkit 12.x](https://developer.nvidia.com/cuda-toolkit-archive). The driver must support the installed toolkit's PTX version. On Windows put the toolkit's `bin` directory on `PATH`, including NVRTC and its matching builtins DLL; on Linux expose the toolkit's `lib64` directory through `LD_LIBRARY_PATH`. An RTX 4090 is a supported target architecture. No CUDA toolkit is needed to compile the Rust binary: it loads the driver/NVRTC dynamically and embeds its kernel source. NVRTC compiles that source at startup. The ordinary CPU build has no CUDA runtime dependency. `--backend auto` continues to select CPU; CUDA is an explicit choice and failures never silently fall back.
@@ -81,7 +81,7 @@ CUDA checkpoints are saved every five minutes and on a normal budget/storage sto
 Validation so far covers the shared C++ kernel on CPU against arbitrary-precision arithmetic for all seven curves, a complete 36-bit known-answer recovery, and actual NVIDIA NVRTC compilation. **GPU execution and RTX 4090 throughput still require hardware validation.** No GPU speedup or daily solution is claimed from those CPU/compiler checks. On the workstation, collect hardware results with:
 
 ```powershell
-./scripts/test-cuda.ps1 -Binary ./target/release/ecdlp-participant.exe -Seconds 30
+./scripts/test-cuda.ps1 -Binary ./target/release/ecdlp.exe -Seconds 30
 ```
 
 This runs all seven device self-tests and bounded synthetic benchmarks, requires complete recovery of the two 36-bit known answers, then solves and verifies a historical 36-bit daily challenge using the included signed fixture and an explicit test handle. It saves device information, JSON results, the verified historical proof and logs under `benchmarks/cuda-workstation`. It never submits. In an extracted archive the default binary path works. From source, the additional ignored integration test exercises a GPU known-answer solve:
@@ -95,7 +95,7 @@ CI compiles and tests CUDA-feature builds on Windows/Linux without a GPU, includ
 ## Solve, verify and submit
 
 ```powershell
-./target/release/ecdlp-participant.exe solve --curve ecdlp-52 --handle YOUR_HANDLE
+./target/release/ecdlp.exe solve --curve ecdlp-52 --handle YOUR_HANDLE
 ```
 
 The solver fetches today's **UTC** drand quicknet anchor, verifies its BLS12-381 signature against a pinned public key, and checks that randomness equals SHA-256(signature). It derives the challenge using the project's RFC 9380 mapping, recovers a scalar, checks `d*G == Q`, signs the canonical handle-bound message, verifies the signature, and saves a self-contained JSON proof in `proofs/`.
@@ -105,8 +105,8 @@ The recovered scalar is never printed or saved. Each proof contains the signed b
 Use the path printed by `solve`:
 
 ```powershell
-./target/release/ecdlp-participant.exe verify proofs/PROOF_FILE.json
-./target/release/ecdlp-participant.exe submit proofs/PROOF_FILE.json
+./target/release/ecdlp.exe verify proofs/PROOF_FILE.json
+./target/release/ecdlp.exe submit proofs/PROOF_FILE.json
 ```
 
 `solve` saves locally. Only `submit` posts to the public leaderboard, after repeating local verification. Submission uses the fixed destination `https://ecdlp.live/api/submissions`, with redirects disabled. A timeout can leave the submission outcome unknown: check the leaderboard before retrying the same proof. HTTP 409 is reported as an error and can indicate an already recorded handle or nonce.
@@ -120,7 +120,7 @@ All available logical CPUs are used by default. Override with `--threads 16` to 
 A complete signed beacon is required; unauthenticated randomness is not accepted. A public December 6, 2026 fixture is included:
 
 ```powershell
-./target/release/ecdlp-participant.exe solve --curve ecdlp-36 --handle YOUR_HANDLE --date 2026-12-06 --beacon fixtures/beacon-2026-12-06.json
+./target/release/ecdlp.exe solve --curve ecdlp-36 --handle YOUR_HANDLE --date 2026-12-06 --beacon fixtures/beacon-2026-12-06.json
 ```
 
 The date must match the signed beacon's daily anchor round.
@@ -128,10 +128,10 @@ The date must match the signed beacon's daily anchor round.
 ## All-curve backends
 
 ```powershell
-./target/release/ecdlp-participant.exe curves
-./target/release/ecdlp-participant.exe solve --curve ecdlp-96 --handle YOUR_HANDLE --max-seconds 60
-./target/release/ecdlp-participant.exe solve --curve p256 --handle YOUR_HANDLE --threads 2 --max-seconds 60 --max-points 100000
-./target/release/ecdlp-participant.exe bench-kernel --curve ed25519 --seconds 10 --threads 2
+./target/release/ecdlp.exe curves
+./target/release/ecdlp.exe solve --curve ecdlp-96 --handle YOUR_HANDLE --max-seconds 60
+./target/release/ecdlp.exe solve --curve p256 --handle YOUR_HANDLE --threads 2 --max-seconds 60 --max-points 100000
+./target/release/ecdlp.exe bench-kernel --curve ed25519 --seconds 10 --threads 2
 ```
 
 Automatic selection preserves the fast upstream small-curve kernels and uses specialized half-width-limb Crandall arithmetic for 80 and 96 bits. Their common implementation lives in `src/word_backend.rs`; the 80-bit instance preserves the v0.1.0 checkpoint format and transition function. The 96-bit curve uses `p = 2^96 - 17` and its own checkpoint magic. Neither path uses arbitrary-precision arithmetic in its walk kernel.
@@ -152,8 +152,10 @@ Generic solves default to 24 hours and one million stored distinguished points. 
 
 ## ECDLP-80
 
+For configurable participation at every UTC midnight, see the [daily runner and native startup scheduling guide](daily.md). Daily budgets survive restarts, automatic submission is opt-in, and saved proofs are reused. Standalone `solve` commands and daily children acquire operating-system locks on their proof and checkpoint files. Lock files remain on disk after exit; the kernel lock, rather than file existence or a PID, establishes ownership. Sidecar names append to the complete filename so checkpoints with different extensions cannot collide while saving.
+
 ```powershell
-./target/release/ecdlp-participant.exe solve --curve ecdlp-80 --handle YOUR_HANDLE --threads 22 --max-seconds 86400
+./target/release/ecdlp.exe solve --curve ecdlp-80 --handle YOUR_HANDLE --threads 22 --max-seconds 86400
 ```
 
 The engine uses exact 40-bit limb products reduced modulo `p = 2^80 - 65`, 128 affine walks per thread, batch inversion, 64 deterministic r-adding branches, and 64 distinguished-point shards. It retains full points without a negation map.
@@ -176,8 +178,8 @@ It writes lifecycle status under `runs/`; output and error streams can be redire
 cargo fmt --check
 cargo test --release --locked
 cargo clippy --release --locked -- -D warnings
-./target/release/ecdlp-participant.exe bench --curve ecdlp-52 --threads 16 --trials 5
-./target/release/ecdlp-participant.exe bench80 --seconds 30 --threads 22
+./target/release/ecdlp.exe bench --curve ecdlp-52 --threads 16 --trials 5
+./target/release/ecdlp.exe bench80 --seconds 30 --threads 22
 python scripts/audit_ecdsa.py proofs/PROOF_FILE.json
 ```
 

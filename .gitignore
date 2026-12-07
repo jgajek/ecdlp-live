@@ -9,3 +9,7 @@ __pycache__/
 /runs/
 /target-public-check/
 /dist/
+/daily-state/
+/daily-schedule/
+/ecdlp-daily.json
+/cluster-job/

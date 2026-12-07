@@ -44,8 +44,8 @@ For SS-36/52/128, `src/pairing.rs` implements a reduced Tate pairing using the d
 The native Fp2 rho kernel uses three base-field multiplications per ordinary complex product and no batch inversion. Conjugation supplies the inverse/negation quotient in this norm-one subgroup. Original-curve validation remains mandatory after recovering a logarithm.
 
 ```powershell
-./target/release/ecdlp-participant.exe bench-native --curve ss-128 --mov --orbit negation --threads 1 --seconds 10
-./target/release/ecdlp-participant.exe solve --backend mov --curve ss-36 --handle YOUR_HANDLE --max-seconds 60
+./target/release/ecdlp.exe bench-native --curve ss-128 --mov --orbit negation --threads 1 --seconds 10
+./target/release/ecdlp.exe solve --backend mov --curve ss-36 --handle YOUR_HANDLE --max-seconds 60
 ```
 
 The reduction preserves the subgroup order, so finite-field rho still has square-root complexity. SS-128's roughly 126-bit subgroup therefore remains around 2^63 rho work before constant factors. The project's much lower NFS estimate cannot be used as this engine's work estimate.

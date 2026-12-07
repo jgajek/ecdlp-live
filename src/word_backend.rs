@@ -261,7 +261,7 @@ macro_rules! word_backend {
             if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
                 fs::create_dir_all(parent)?;
             }
-            let tmp = path.with_extension("checkpoint.tmp");
+            let tmp = crate::runtime::sidecar(path, ".checkpoint.tmp");
             let mut file = std::io::BufWriter::new(File::create(&tmp)?);
             file.write_all($magic)?;
             for value in [
@@ -330,6 +330,7 @@ macro_rules! word_backend {
         }
 
         pub fn solve(q: Point, options: Options<'_>) -> crate::Result<Stats> {
+            let _checkpoint_lock = crate::runtime::lock_checkpoint(options.checkpoint)?;
             if !on_curve(q) || point_mul(q, N) != Point::Infinity {
                 return Err("invalid Crandall subgroup target".into());
             }
