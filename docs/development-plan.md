@@ -17,7 +17,7 @@ The active objective is to close outstanding algorithm gaps for state-of-the-art
 
 ## Current verified baseline
 
-v0.5.0 retains native CPU rho for all 18 challenges, verified cubic/negation quotients, supersingular Tate/Fp2 rho, seven experimental CUDA curves, bounded local checkpoints and proof verification. It adds password-enrolled TLS clusters, an opt-in daily runner, the shorter `ecdlp` executable name and experimentally integrated sieve components through small smooth-target recovery. Complete NFS/TNFS, representative state-of-the-art comparisons and demonstrated RTX hardware throughput remain requirements. Publishing this milestone does not complete the objective above.
+v0.5.1 retains native CPU rho for all 18 challenges, verified cubic/negation quotients, supersingular Tate/Fp2 rho, seven experimental CUDA curves, bounded local checkpoints and proof verification. It adds password-enrolled TLS clusters, an opt-in daily runner, the shorter `ecdlp` executable name and experimentally integrated sieve components through small smooth-target recovery. Complete NFS/TNFS, representative state-of-the-art comparisons and demonstrated RTX hardware throughput remain requirements. Publishing this milestone does not complete the objective above.
 
 ## Work order and evidence
 

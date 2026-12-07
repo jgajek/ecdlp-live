@@ -1,8 +1,8 @@
 # Daily participation
 
-Starting with v0.5.0, the client includes a daily runner. It remembers your choices, runs the selected puzzles in order, and waits for the next **midnight UTC**. It verifies the signed daily random data before starting any search. Keep the computer awake and connected to the internet.
+Starting with v0.5.1, the client includes a daily runner. It remembers your choices, runs the selected puzzles in order, and waits for the next **midnight UTC**. It verifies the signed daily random data before starting any search. Keep the computer awake and connected to the internet.
 
-Download v0.5.0 or newer, or build with `cargo build --release --locked`. The source-build executable is `target/release/ecdlp.exe` on Windows or `target/release/ecdlp` on Linux/macOS. The examples assume you have extracted or copied the executable into the current folder.
+Download v0.5.1 or newer, or build with `cargo build --release --locked`. The source-build executable is `target/release/ecdlp.exe` on Windows or `target/release/ecdlp` on Linux. The examples assume you have extracted or copied the executable into the current folder.
 
 ## Set up once
 
@@ -58,7 +58,7 @@ This writes a file under `daily-schedule/` and does not register or start anythi
 | --- | --- | --- |
 | Windows | A limited-privilege Task Scheduler task named `ecdlp-live-YOUR_HANDLE`, triggered at login; hidden PowerShell captures output. | In Task Scheduler, end and disable/delete that task. |
 | Linux | A systemd user service named `ecdlp-live-YOUR_HANDLE.service`. | `systemctl --user disable --now ecdlp-live-YOUR_HANDLE.service`; remove its user-unit link. |
-| macOS | A login LaunchAgent at `~/Library/LaunchAgents/live.ecdlp.YOUR_HANDLE.plist`. | `launchctl bootout gui/$(id -u)/live.ecdlp.YOUR_HANDLE`, then remove that plist. |
+| macOS (source builds only; not part of CI or release downloads) | A login LaunchAgent at `~/Library/LaunchAgents/live.ecdlp.YOUR_HANDLE.plist`. | `launchctl bootout gui/$(id -u)/live.ecdlp.YOUR_HANDLE`, then remove that plist. |
 
 The runner manages UTC timing itself, so daylight-saving changes do not change puzzle dates. These jobs run in a user session; they do not wake a sleeping computer. Linux operation without a login session needs the administrator's usual user-service/linger configuration. After changing the executable's location, regenerate and replace the startup entry. Keep the installed executable and configuration at stable paths. Scheduler output is saved as `scheduler.stdout.log` and `scheduler.stderr.log` under the profile's state directory.
 

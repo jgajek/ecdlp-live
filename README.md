@@ -49,9 +49,9 @@ The optional [daily runner](docs/daily.md) remembers your handle and resource pr
 
 ## 1. Get the program
 
-The easiest route is a ready-made download from [GitHub Releases](https://github.com/jgajek/ecdlp-live/releases). Choose the archive for your operating system and processor, extract it, and open a terminal in the extracted folder. Windows downloads use `.zip`; Linux and macOS downloads use `.tar.gz`.
+The easiest route is a ready-made download from [GitHub Releases](https://github.com/jgajek/ecdlp-live/releases). Choose the archive for your operating system and processor, extract it, and open a terminal in the extracted folder. Release downloads cover Windows x64 (`.zip`) and Linux x64 (`.tar.gz`), with CPU and CUDA variants for each. macOS is no longer included in CI or release builds.
 
-Starting with v0.5.0, the executable is **`ecdlp`** (`ecdlp.exe` on Windows). Releases through v0.4.0 use `ecdlp-participant`; rename that extracted file to `ecdlp` (keeping `.exe` on Windows) to follow these examples.
+Starting with v0.5.1, the executable is **`ecdlp`** (`ecdlp.exe` on Windows). Releases through v0.4.0 use `ecdlp-participant`; rename that extracted file to `ecdlp` (keeping `.exe` on Windows) to follow these examples.
 
 The examples below use **PowerShell on Windows**. First check that the program starts:
 
@@ -59,7 +59,7 @@ The examples below use **PowerShell on Windows**. First check that the program s
 ./ecdlp.exe --version
 ```
 
-On Linux or macOS, use `./ecdlp` instead of `./ecdlp.exe` in the commands below.
+On Linux, use `./ecdlp` instead of `./ecdlp.exe` in the commands below.
 
 If you prefer to build from source, install [Rust](https://rustup.rs/) and Git, then run:
 
@@ -69,7 +69,7 @@ cd ecdlp-live
 cargo build --release --locked
 ```
 
-For a source build, replace the executable path in the examples with `./target/release/ecdlp.exe` on Windows or `./target/release/ecdlp` on Linux/macOS. Windows source builds also need the Visual Studio C++ build tools and Windows SDK. More build details are in the [technical guide](docs/technical.md#build).
+For a source build, replace the executable path in the examples with `./target/release/ecdlp.exe` on Windows or `./target/release/ecdlp` on Linux. Windows source builds also need the Visual Studio C++ build tools and Windows SDK. More build details are in the [technical guide](docs/technical.md#build).
 
 ## 2. Start with a small puzzle
 
@@ -176,7 +176,7 @@ Without that option, the program uses the CPU. A GPU error stops the CUDA attemp
 
 ## 7. Combine several GPUs or computers
 
-Password enrollment and automatic work assignment are included starting with v0.5.0. Download the same release on the coordinator and every worker: choose the CPU archive for the coordinator and the CUDA archive for GPU workers.
+Password enrollment and automatic work assignment are included starting with v0.5.1. Download the same release on the coordinator and every worker: choose the CPU archive for the coordinator and the CUDA archive for GPU workers.
 
 A **cluster** lets several GPUs search the same puzzle together. One computer acts as the **coordinator**: it assigns work, collects useful points, looks for matching paths, and saves verified proofs. Other computers are **workers**. The coordinator can use the ordinary CPU build; workers need the CUDA build and NVIDIA setup described above.
 
@@ -218,4 +218,4 @@ For implementation details, tuning, benchmarks, validation coverage, release mai
 
 The [solver guide](docs/solvers.md) explains which search methods apply to each curve. All searches run natively. Larger curves have a fixed-width CPU engine; supersingular curves also support a method that moves the puzzle into another mathematical system and uses a collision search there. An experimental [sieve pipeline](docs/sieve.md) can instead use certified precomputed field logarithms for small smooth targets. It has recovered a known SS-36 answer, but complete NFS/TNFS algorithms and practical solutions to the largest challenges remain unfinished.
 
-See the [v0.5.0 release notes](docs/releases/v0.5.0.md) for changes and validation limits.
+See the [v0.5.1 release notes](docs/releases/v0.5.1.md) for changes and validation limits.

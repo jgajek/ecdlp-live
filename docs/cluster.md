@@ -2,11 +2,11 @@
 
 A cluster lets several GPUs work on the same puzzle. **Workers** do the calculations. A **coordinator** remembers selected points from every worker, checks when paths meet, and saves the final verified proof. Workers make outbound connections, so they need to reach only the coordinator.
 
-v0.5.0 includes native TLS authentication, multiple device streams per worker process, durable batch replay and persistent per-job GPU contexts. The network workflow is tested with the production GPU arithmetic running on CPUs; real NVIDIA execution, multi-machine measurements and large-cluster capacity remain to be verified. It currently supports seven curves, not all eighteen. Automatic daily assignment scheduling, GPU prewarming across different jobs, journal compaction and distributed sieve computation remain development work.
+v0.5.1 includes native TLS authentication, multiple device streams per worker process, durable batch replay and persistent per-job GPU contexts. The network workflow is tested with the production GPU arithmetic running on CPUs; real NVIDIA execution, multi-machine measurements and large-cluster capacity remain to be verified. It currently supports seven curves, not all eighteen. Automatic daily assignment scheduling, GPU prewarming across different jobs, journal compaction and distributed sieve computation remain development work.
 
 ## Quick setup: download, join, and keep checking in
 
-Use the same release, v0.5.0 or newer, on every machine. The coordinator needs the ordinary CPU executable. Workers need the CUDA executable, compatible NVIDIA drivers and CUDA Toolkit 12.x; run `cuda-check --device 0` on each GPU machine first. Normal cluster operations require no Python, OpenSSL command line or external certificate service.
+Use the same release, v0.5.1 or newer, on every machine. The coordinator needs the ordinary CPU executable. Workers need the CUDA executable, compatible NVIDIA drivers and CUDA Toolkit 12.x; run `cuda-check --device 0` on each GPU machine first. Normal cluster operations require no Python, OpenSSL command line or external certificate service.
 
 On the coordinator, use an IP address or DNS name that workers can reach. Do not include a protocol, port or brackets in `--host`; supply IPv6 addresses bare.
 

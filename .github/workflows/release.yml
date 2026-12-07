@@ -33,7 +33,6 @@ jobs:
         include:
           - { os: ubuntu-latest, variant: cpu, flags: '' }
           - { os: windows-latest, variant: cpu, flags: '' }
-          - { os: macos-latest, variant: cpu, flags: '' }
           - { os: ubuntu-latest, variant: cuda, flags: '--features cuda' }
           - { os: windows-latest, variant: cuda, flags: '--features cuda' }
     runs-on: ${{ matrix.os }}
