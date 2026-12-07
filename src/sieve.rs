@@ -1,4 +1,5 @@
 //! Native sieve building blocks. No complete NFS or descent route exists yet.
+mod factor_base;
 mod linear;
 mod polynomial;
 use crate::{general::Group, Result};
@@ -22,6 +23,17 @@ const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Build ordinary simple degree-one prime ideals for certified SS polynomials
+    BuildFactorBase {
+        #[arg(long)]
+        polynomial: PathBuf,
+        #[arg(long, default_value_t = 10000, value_parser = clap::value_parser!(u32).range(2..=1000000))]
+        bound: u32,
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Verify every prime, ordinary root and exceptional-prime classification
+    VerifyFactorBase { factor_base: PathBuf },
     /// Select and certify native conjugation polynomials for an SS Fp2 target
     SelectFp2 {
         #[arg(long, default_value = "ss-128", value_parser = crate::parse_curve)]
@@ -183,6 +195,12 @@ impl System {
 }
 pub fn run(command: Command) -> Result<()> {
     match command {
+        Command::BuildFactorBase {
+            polynomial,
+            bound,
+            out,
+        } => factor_base::build(&polynomial, bound, &out)?,
+        Command::VerifyFactorBase { factor_base } => factor_base::verify_file(&factor_base)?,
         Command::SelectFp2 { curve, out } => polynomial::select(&curve, &out)?,
         Command::VerifyFp2 { certificate } => polynomial::verify_file(&certificate)?,
         Command::Linear {

@@ -91,6 +91,8 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-cuda.json": (root / "docs/validation-cuda.json").read_bytes(),
         "scripts/audit_ecdsa.py": (root / "scripts/audit_ecdsa.py").read_bytes(),
         "scripts/audit_polynomial.py": (root / "scripts/audit_polynomial.py").read_bytes(),
+        "scripts/audit_factor_base.py": (root / "scripts/audit_factor_base.py").read_bytes(),
+        "fixtures/sieve-factor-base-ss128-257.json": (root / "fixtures/sieve-factor-base-ss128-257.json").read_bytes(),
         "fixtures/sieve-fp2-ss128.json": (root / "fixtures/sieve-fp2-ss128.json").read_bytes(),
         "scripts/test_daily.py": (root / "scripts/test_daily.py").read_bytes(),
         "scripts/test_cluster.py": (root / "scripts/test_cluster.py").read_bytes(),

@@ -16,7 +16,7 @@ type Vector = [BigInt; 2];
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Certificate {
+pub(super) struct Certificate {
     schema: String,
     method: String,
     curve: String,
@@ -106,7 +106,7 @@ fn gauss(p: &BigUint, s: &BigUint) -> Result<[Vector; 2]> {
 
 // Generic fraction-free Sylvester determinant; validation does not trust the
 // selector's special-family resultant formula.
-fn resultant(f: &[BigInt], g: &[BigInt]) -> Result<BigInt> {
+pub(super) fn resultant(f: &[BigInt], g: &[BigInt]) -> Result<BigInt> {
     let (m, n) = (f.len() - 1, g.len() - 1);
     let size = m + n;
     let mut matrix = vec![vec![BigInt::zero(); size]; size];
@@ -233,6 +233,32 @@ fn construct(curve: &str, p: &BigUint, order: &BigUint) -> Result<Certificate> {
 }
 
 impl Certificate {
+    pub(super) fn for_curve(curve: &str) -> Result<Self> {
+        let reduction =
+            Supersingular::new(CurveId::from_str(curve).ok_or("unknown polynomial curve")?)?;
+        let certificate = construct(curve, &reduction.p, &reduction.n)?;
+        certificate.verify()?;
+        Ok(certificate)
+    }
+    pub(super) fn load(path: &Path) -> Result<Self> {
+        let certificate: Self = serde_json::from_str(&crate::protocol::read_bounded(path)?)?;
+        certificate.verify()?;
+        Ok(certificate)
+    }
+    pub(super) fn curve(&self) -> &str {
+        &self.curve
+    }
+    pub(super) fn polynomials(&self) -> Result<[Vec<BigInt>; 2]> {
+        self.verify()?;
+        Ok([
+            self.f.iter().map(|x| integer(x)).collect::<Result<_>>()?,
+            self.g.iter().map(|x| integer(x)).collect::<Result<_>>()?,
+        ])
+    }
+    pub(super) fn digest(&self) -> Result<String> {
+        use sha2::{Digest, Sha256};
+        Ok(hex::encode(Sha256::digest(serde_json::to_vec(self)?)))
+    }
     fn check(&self, p: &BigUint, order: &BigUint) -> Result<Selected> {
         if self.schema != SCHEMA
             || self.method != METHOD
@@ -359,10 +385,7 @@ pub(super) fn select(curve: &str, out: &Path) -> Result<()> {
     if out.try_exists()? {
         return Err("polynomial certificate already exists; refusing overwrite".into());
     }
-    let reduction =
-        Supersingular::new(CurveId::from_str(curve).ok_or("unknown polynomial curve")?)?;
-    let certificate = construct(curve, &reduction.p, &reduction.n)?;
-    certificate.verify()?;
+    let certificate = Certificate::for_curve(curve)?;
     crate::save_new(out, &certificate)?;
     println!(
         "Verified native Fp2 conjugation polynomials and field isomorphism: {}",

@@ -11,6 +11,7 @@ import tempfile
 import time
 import unittest
 from audit_polynomial import audit as audit_polynomial
+from audit_factor_base import audit as audit_factor_base
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -246,6 +247,94 @@ class SieveTests(unittest.TestCase):
             self.assertFalse(destination.exists())
         path.write_bytes(b" "*65537)
         self.call("sieve", "verify-fp2", path, ok=False)
+
+    def make_factor_base(self, curve="ss-128", bound=257):
+        polynomial = self.root / (curve+"-polynomial.json")
+        base = self.root / (curve+"-factor-base.json")
+        self.call("sieve", "select-fp2", "--curve", curve, "--out", polynomial)
+        result = self.call("sieve", "build-factor-base", "--polynomial", polynomial,
+                           "--bound", bound, "--out", base)
+        status = json.loads(result.stdout.splitlines()[0])
+        return polynomial, base, status
+
+    def test_factor_base_complete_ordinary_coverage_and_self_contained_reordered_json(self):
+        fixture = ROOT / "fixtures/sieve-factor-base-ss128-257.json"
+        self.call("sieve", "verify-factor-base", fixture)
+        self.assertTrue(audit_factor_base(json.loads(fixture.read_text(encoding="utf-8")), brute_force=True)["valid"])
+        for curve in ("ss-36", "ss-52", "ss-128"):
+            polynomial, path, status = self.make_factor_base(curve)
+            data = json.loads(path.read_text(encoding="utf-8"))
+            report = audit_factor_base(data, brute_force=True)
+            self.assertEqual(status["ordinary_ideals"], report["ordinary_ideals"])
+            self.assertEqual(status["exceptional_primes"], report["exceptional_primes"])
+            self.assertFalse(status["complete_nfs_factor_base"])
+            original = path.read_bytes()
+            self.call("sieve", "build-factor-base", "--polynomial", polynomial,
+                      "--bound", "1000", "--out", path, ok=False)
+            self.assertEqual(path.read_bytes(), original)
+            self.call("verify", path, ok=False)
+            polynomial.rename(polynomial.with_suffix(".saved"))
+
+            def reorder(value):
+                if isinstance(value, dict):
+                    return {key: reorder(item) for key, item in reversed(list(value.items()))}
+                if isinstance(value, list):
+                    return [reorder(item) for item in value]
+                return value
+
+            changed = reorder(data)
+            path.write_text(json.dumps(changed), encoding="utf-8")
+            self.call("sieve", "verify-factor-base", path)
+            self.assertTrue(audit_factor_base(changed, brute_force=True)["valid"])
+
+    def test_factor_base_omissions_bad_prime_roots_composites_and_forged_metadata_fail(self):
+        _, path, _ = self.make_factor_base("ss-36")
+        original = json.loads(path.read_text(encoding="utf-8"))
+
+        def missing_root(data):
+            data["sides"][0]["ordinary"][0]["roots"].pop()
+
+        def invalid_root(data):
+            data["sides"][0]["ordinary"][0]["roots"][0] = 4294967295
+
+        def missing_prime(data):
+            data["sides"][0]["ordinary"].pop(0)
+
+        def duplicate_prime(data):
+            data["sides"][0]["ordinary"].insert(0, data["sides"][0]["ordinary"][0])
+
+        def composite_prime(data):
+            data["sides"][0]["ordinary"][0]["prime"] = 15
+
+        def omitted_exception(data):
+            data["sides"][0]["exceptional"].clear()
+
+        def nonmonic_root(data):
+            side = data["sides"][1]
+            side["exceptional"] = [entry for entry in side["exceptional"] if entry["prime"] != 3]
+            side["ordinary"].append(dict(prime=3, roots=[0]))
+            side["ordinary"].sort(key=lambda entry: entry["prime"])
+
+        mutations = [missing_root, invalid_root, missing_prime, duplicate_prime, composite_prime,
+                     omitted_exception, nonmonic_root, lambda p: p.update(schema="future"),
+                     lambda p: p.update(coverage="complete-maximal-order"),
+                     lambda p: p.update(polynomial_sha256="00"*32),
+                     lambda p: p.update(bound=1000001), lambda p: p.update(unknown=True),
+                     lambda p: p["polynomial"]["g"].__setitem__(1, "0")]
+        for mutate in mutations:
+            changed = json.loads(json.dumps(original))
+            mutate(changed)
+            path.write_text(json.dumps(changed), encoding="utf-8")
+            self.call("sieve", "verify-factor-base", path, ok=False)
+            with self.assertRaises(ValueError):
+                audit_factor_base(changed)
+
+    def test_larger_factor_base_is_verified_beyond_small_proof_file_limits(self):
+        _, path, status = self.make_factor_base(bound=10000)
+        self.assertGreater(path.stat().st_size, 65536)
+        report = audit_factor_base(json.loads(path.read_text(encoding="utf-8")))
+        self.assertEqual(status["ordinary_ideals"], report["ordinary_ideals"])
+        self.call("sieve", "verify-factor-base", path)
 
 
 if __name__ == "__main__":

@@ -14,8 +14,9 @@ CURVES = {
     "ss-52": (2**54-1341, 0xffffffffffeb1),
     "ss-128": (0x91e871f6ce770231df3fcc62d6ef8a9b, 0x247a1c7db39dc08c77cff318b5bbe2a7),
 }
-KEYS = {"schema", "method", "curve", "characteristic", "subgroup_order", "quadratic_constant",
-        "sqrt_2c", "f", "g", "common_factor", "lattice_basis", "root_in_pairing_field", "resultant"}
+FIELDS = ("schema", "method", "curve", "characteristic", "subgroup_order", "quadratic_constant",
+          "sqrt_2c", "f", "g", "common_factor", "lattice_basis", "root_in_pairing_field", "resultant")
+KEYS = set(FIELDS)
 
 
 def require(condition, message):
