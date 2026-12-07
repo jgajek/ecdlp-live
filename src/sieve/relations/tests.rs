@@ -3,7 +3,7 @@ use std::{
     fs::OpenOptions,
     io::{Read, Seek, SeekFrom, Write},
 };
-fn job(curve: &str, bound: u32) -> Manifest {
+pub(super) fn job(curve: &str, bound: u32) -> Manifest {
     // Construct through the same verified public file boundary used by clients.
     let poly = polynomial::Certificate::for_curve(curve).unwrap();
     let base = FactorBase::construct(poly, bound).unwrap();
@@ -16,6 +16,7 @@ fn job(curve: &str, bound: u32) -> Manifest {
         b_max: 32,
         quadratic_denominator: denominator(&fields[1]),
         large_primes: None,
+        special_q: None,
     }
 }
 fn rows(job: &Manifest, ctx: &Context) -> Vec<Row> {

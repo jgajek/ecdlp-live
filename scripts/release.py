@@ -90,6 +90,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-unit-class-ss128.json": (root / "docs/validation-unit-class-ss128.json").read_bytes(),
         "docs/validation-selective-sieve.json": (root / "docs/validation-selective-sieve.json").read_bytes(),
         "docs/validation-batch-remainders.json": (root / "docs/validation-batch-remainders.json").read_bytes(),
+        "docs/validation-special-q.json": (root / "docs/validation-special-q.json").read_bytes(),
         "scripts/benchmark_selective.py": (root / "scripts/benchmark_selective.py").read_bytes(),
         "docs/validation.json": (root / "docs/validation.json").read_bytes(),
         "docs/validation-80.json": (root / "docs/validation-80.json").read_bytes(),

@@ -1,0 +1,138 @@
+{
+  "schema": "ecdlp-participant/validation-special-q/v1",
+  "host": "Windows 11 x64, Intel Core Ultra 7 155H",
+  "binary_sha256": "b3fccaa62a5db5d8abe10eb02166baa88429ee1a37c6222e8efaacc6c1998f54",
+  "base_sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58",
+  "scope": "one completed grid per geometry; different physical regions, not a speedup comparison; timing finished before audits; fully smooth; no full-rank NFS claim",
+  "radius": 4096,
+  "b_max": 4096,
+  "runs": [
+    {
+      "name": "rectangular",
+      "wall_seconds": 4.102286700042896,
+      "status": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-128",
+        "grid_finished": true,
+        "grid_points": 33558528,
+        "journal_bytes": 48596,
+        "large_prime_bound": null,
+        "large_primes_per_side": 0,
+        "next_index": 33558528,
+        "quadratic_only": false,
+        "rows": 58,
+        "special_q": null,
+        "stop_reason": "grid_finished"
+      },
+      "independently_audited_rows": 58,
+      "rows_sha256": "2ea77e0d277dba856527e5782188917bff47e9eb445682c66457c47e96de3020",
+      "distinct_pairs": 58
+    },
+    {
+      "name": "quadratic-7-2",
+      "wall_seconds": 5.95554890006315,
+      "status": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-128",
+        "grid_finished": true,
+        "grid_points": 33558528,
+        "journal_bytes": 17561,
+        "large_prime_bound": null,
+        "large_primes_per_side": 0,
+        "next_index": 33558528,
+        "quadratic_only": false,
+        "rows": 20,
+        "special_q": {
+          "basis": [
+            [
+              -2,
+              1
+            ],
+            [
+              1,
+              3
+            ]
+          ],
+          "prime": 7,
+          "root": 2,
+          "side": 1
+        },
+        "stop_reason": "grid_finished"
+      },
+      "independently_audited_rows": 20,
+      "rows_sha256": "cb875498bb8f3f5ebb397951d3d5aa44fb986806d36ebeb9d5eb5dd7ef01ec29",
+      "distinct_pairs": 20
+    },
+    {
+      "name": "quartic-17-2",
+      "wall_seconds": 6.02613819995895,
+      "status": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-128",
+        "grid_finished": true,
+        "grid_points": 33558528,
+        "journal_bytes": 8154,
+        "large_prime_bound": null,
+        "large_primes_per_side": 0,
+        "next_index": 33558528,
+        "quadratic_only": false,
+        "rows": 9,
+        "special_q": {
+          "basis": [
+            [
+              -2,
+              1
+            ],
+            [
+              3,
+              7
+            ]
+          ],
+          "prime": 17,
+          "root": 2,
+          "side": 0
+        },
+        "stop_reason": "grid_finished"
+      },
+      "independently_audited_rows": 9,
+      "rows_sha256": "47b3eaf8279c429b294199e176dce6d25df06a81aab49c9e7ef2315ef4977f92",
+      "distinct_pairs": 9
+    }
+  ],
+  "ss128_log_equations": {
+    "source": "quadratic-7-2",
+    "native_status": {
+      "columns": 197,
+      "complete_nfs": false,
+      "curve": "ss-128",
+      "duplicate_rows": 0,
+      "equations": 20,
+      "full_field_logs_certified": false,
+      "source_rows": 20,
+      "zero_rows": 0
+    },
+    "independent_audit": {
+      "valid": true,
+      "curve": "ss-128",
+      "equations": 20,
+      "columns": 197,
+      "duplicate_rows": 0,
+      "full_field_logs_certified": false,
+      "complete_nfs": false
+    }
+  },
+  "validation": {
+    "native_tests_passed": 133,
+    "optional_cuda_tests_ignored": 2,
+    "sieve_process_tests_passed": 53,
+    "clippy_all_targets_cuda": true,
+    "fmt": true
+  },
+  "limits": [
+    "special-q is inside the ordinary factor base",
+    "no multi-q scheduling or cross-job deduplication",
+    "no special-q recursive descent",
+    "SS-128 sample has 20 equations and 197 columns, not full rank",
+    "no end-to-end NFS or state-of-the-art performance claim"
+  ]
+}

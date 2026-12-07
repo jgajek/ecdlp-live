@@ -1,6 +1,7 @@
 //! Primitive linear-element relations, including the nonmonic denominator.
 //! Ordinary smooth rows are a subset, not a complete NFS logarithm system.
 mod journal;
+mod lattice;
 mod secondary;
 use super::{
     cofactor::{self, BatchResult},
@@ -31,6 +32,8 @@ const METHOD: &str = "primitive-ordinary-smooth-phi8-quadratic/v1";
 const LARGE_METHOD: &str = "primitive-large-prime-phi8-quadratic/v1";
 const QUADRATIC_METHOD: &str = "primitive-ordinary-smooth-quadratic-unit/v1";
 const QUADRATIC_LARGE_METHOD: &str = "primitive-large-prime-quadratic-unit/v1";
+const LATTICE_METHOD: &str = "primitive-special-q-smooth-phi8-quadratic/v1";
+const LATTICE_LARGE_METHOD: &str = "primitive-special-q-large-prime-phi8-quadratic/v1";
 const BLOCK: usize = 4096;
 const FRAME_ROWS: usize = 128;
 
@@ -53,6 +56,9 @@ pub(super) struct Args {
     pub factor_base: Option<PathBuf>,
     pub quadratic_only: bool,
     pub sieve_first: Option<FirstSide>,
+    pub special_q: Option<u32>,
+    pub special_q_root: Option<u32>,
+    pub special_q_side: Option<FirstSide>,
     pub radius: Option<u32>,
     pub b_max: Option<u32>,
     pub large_primes: Option<u32>,
@@ -83,6 +89,8 @@ pub(super) struct Manifest {
     // Omitted for legacy fully-smooth manifests, preserving their exact identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     large_primes: Option<LargePrimePlan>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    special_q: Option<lattice::Plan>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -117,6 +125,12 @@ impl Manifest {
         self.width() * u64::from(self.b_max)
     }
     fn pair(&self, index: u64) -> (i32, u32) {
+        let (i, j) = self.coordinates(index);
+        self.special_q
+            .as_ref()
+            .map_or((i, j), |plan| plan.pair(i, j))
+    }
+    fn coordinates(&self, index: u64) -> (i32, u32) {
         (
             (index % self.width()) as i32 - self.radius as i32,
             (index / self.width() + 1) as u32,
@@ -237,6 +251,7 @@ fn denominator(g: &[BigInt]) -> Denominator {
 struct Context {
     quadratic_only: bool,
     secondary: Option<(usize, secondary::ProductTree)>,
+    lattice: Option<lattice::SievePlan>,
     survivor_cap: u128,
     fields: [Vec<BigInt>; 2],
     u: i128,
@@ -252,11 +267,20 @@ impl Context {
     fn new(job: &Manifest) -> Result<Self> {
         if job.schema != SCHEMA
             || job.method
-                != match (job.quadratic_only(), job.large_primes.is_some()) {
-                    (false, false) => METHOD,
-                    (false, true) => LARGE_METHOD,
-                    (true, false) => QUADRATIC_METHOD,
-                    (true, true) => QUADRATIC_LARGE_METHOD,
+                != match (
+                    job.quadratic_only(),
+                    job.large_primes.is_some(),
+                    job.special_q.is_some(),
+                ) {
+                    (false, false, false) => METHOD,
+                    (false, true, false) => LARGE_METHOD,
+                    (true, false, false) => QUADRATIC_METHOD,
+                    (true, true, false) => QUADRATIC_LARGE_METHOD,
+                    (false, false, true) => LATTICE_METHOD,
+                    (false, true, true) => LATTICE_LARGE_METHOD,
+                    (true, _, true) => {
+                        return Err("special-q requires a two-sided collection".into())
+                    }
                 }
             || !(1..=1_000_000).contains(&job.radius)
             || !(1..=1_000_000).contains(&job.b_max)
@@ -311,6 +335,13 @@ impl Context {
             }
         }
         let entries = [job.factor_base.entries(0), job.factor_base.entries(1)];
+        if let Some(plan) = &job.special_q {
+            plan.verify(job, &entries)?;
+        }
+        let lattice = job
+            .special_q
+            .as_ref()
+            .map(|plan| lattice::SievePlan::new(plan, &entries));
         let ideals = entries.each_ref().map(|side| {
             side.iter()
                 .map(|&(q, r)| (u64::from(q), u64::from(r)))
@@ -320,6 +351,7 @@ impl Context {
         Ok(Self {
             quadratic_only: job.quadratic_only(),
             secondary: None,
+            lattice,
             survivor_cap: job
                 .large_primes
                 .as_ref()
@@ -336,7 +368,8 @@ impl Context {
         })
     }
     fn admissible(&self, a: i32, b: u32) -> bool {
-        gcd(u128::from(a.unsigned_abs()), u128::from(b)) == 1
+        b != 0
+            && gcd(u128::from(a.unsigned_abs()), u128::from(b)) == 1
             && gcd(u128::from(b), self.v as u128) == 1
     }
     fn vectors(&self, a: i32, b: u32) -> Result<[Vec<String>; 2]> {
@@ -577,10 +610,22 @@ fn block(ctx: &Context, lo: i32, b: u32, len: usize) -> [Sieve; 2] {
         });
         values[1].push(if active { forms[1].unsigned_abs() } else { 0 });
     }
-    let mut sieves = values.map(Sieve::new);
+    finish_sieves(
+        ctx,
+        values.map(Sieve::new),
+        |cell| (lo + cell as i32, b),
+        |sieve, side| sieve.divide(lo, b, &ctx.entries[side]),
+    )
+}
+fn finish_sieves(
+    ctx: &Context,
+    mut sieves: [Sieve; 2],
+    pair: impl Fn(usize) -> (i32, u32),
+    divide: impl Fn(&mut Sieve, usize),
+) -> [Sieve; 2] {
     if let Some((first, tree)) = &ctx.secondary {
         let (first, second) = (*first, 1 - *first);
-        sieves[first].divide(lo, b, &ctx.entries[first]);
+        divide(&mut sieves[first], first);
         let survivors: Vec<_> = sieves[first]
             .remaining
             .iter()
@@ -593,7 +638,7 @@ fn block(ctx: &Context, lo: i32, b: u32, len: usize) -> [Sieve; 2] {
             for cell in survivors {
                 let (remaining, factors) = tree.strip(sieves[second].remaining[cell]);
                 sieves[second].remaining[cell] = remaining;
-                let a = lo + cell as i32;
+                let (a, b) = pair(cell);
                 for (prime, exponent) in factors {
                     let q = u64::from(prime);
                     let negative = (-i64::from(a)).rem_euclid(i64::from(prime)) as u64;
@@ -604,13 +649,13 @@ fn block(ctx: &Context, lo: i32, b: u32, len: usize) -> [Sieve; 2] {
             }
             return sieves;
         }
-        sieves[second].divide(lo, b, &ctx.entries[second]);
+        divide(&mut sieves[second], second);
         return sieves;
     }
     if !ctx.quadratic_only {
-        sieves[0].divide(lo, b, &ctx.entries[0]);
+        divide(&mut sieves[0], 0);
     }
-    sieves[1].divide(lo, b, &ctx.entries[1]);
+    divide(&mut sieves[1], 1);
     sieves
 }
 fn load(directory: &Path) -> Result<Manifest> {
@@ -718,7 +763,7 @@ fn candidate(
     Ok(Candidate::Accepted(powers))
 }
 fn status(job: &Manifest, state: &journal::State, reason: &str) -> serde_json::Value {
-    serde_json::json!({"curve":job.factor_base.polynomial().curve(),"rows":state.rows,"next_index":state.cursor,"grid_points":job.total(),"grid_finished":state.cursor==job.total(),"journal_bytes":state.bytes,"stop_reason":reason,"quadratic_only":job.quadratic_only(),"large_prime_bound":job.large_primes.as_ref().map(|p|p.bound),"large_primes_per_side":job.large_primes.as_ref().map_or(0,|p|p.max_per_side),"complete_nfs_logarithm_system":false})
+    serde_json::json!({"curve":job.factor_base.polynomial().curve(),"rows":state.rows,"next_index":state.cursor,"grid_points":job.total(),"grid_finished":state.cursor==job.total(),"journal_bytes":state.bytes,"stop_reason":reason,"quadratic_only":job.quadratic_only(),"special_q":job.special_q,"large_prime_bound":job.large_primes.as_ref().map(|p|p.bound),"large_primes_per_side":job.large_primes.as_ref().map_or(0,|p|p.max_per_side),"complete_nfs_logarithm_system":false})
 }
 pub(super) fn collect(args: Args) -> Result<()> {
     fs::create_dir_all(&args.directory)?;
@@ -726,6 +771,9 @@ pub(super) fn collect(args: Args) -> Result<()> {
     let manifest_path = args.directory.join("manifest.json");
     let job = if manifest_path.try_exists()? {
         if args.factor_base.is_some()
+            || args.special_q.is_some()
+            || args.special_q_root.is_some()
+            || args.special_q_side.is_some()
             || args.quadratic_only
             || args.radius.is_some()
             || args.b_max.is_some()
@@ -749,6 +797,13 @@ pub(super) fn collect(args: Args) -> Result<()> {
                 .ok_or("new collection requires --factor-base")?,
         )?;
         let fields = factor_base.polynomial().polynomials()?;
+        let special_q = match (args.special_q_side, args.special_q, args.special_q_root) {
+            (None, None, None) => None,
+            (Some(side), Some(prime), Some(root)) => {
+                Some(lattice::Plan::new(side.index(), prime, root)?)
+            }
+            _ => return Err("special-q requires a side, prime and root".into()),
+        };
         let count = args.large_primes.unwrap_or(2);
         let large_primes = if count == 0 {
             if args.large_prime_bound.is_some() || args.cofactor_work.is_some() {
@@ -769,11 +824,18 @@ pub(super) fn collect(args: Args) -> Result<()> {
         };
         let job = Manifest {
             schema: SCHEMA.into(),
-            method: match (args.quadratic_only, large_primes.is_some()) {
-                (false, false) => METHOD,
-                (false, true) => LARGE_METHOD,
-                (true, false) => QUADRATIC_METHOD,
-                (true, true) => QUADRATIC_LARGE_METHOD,
+            method: match (
+                args.quadratic_only,
+                large_primes.is_some(),
+                special_q.is_some(),
+            ) {
+                (false, false, false) => METHOD,
+                (false, true, false) => LARGE_METHOD,
+                (true, false, false) => QUADRATIC_METHOD,
+                (true, true, false) => QUADRATIC_LARGE_METHOD,
+                (false, false, true) => LATTICE_METHOD,
+                (false, true, true) => LATTICE_LARGE_METHOD,
+                (true, _, true) => return Err("special-q requires a two-sided collection".into()),
             }
             .into(),
             radius: args.radius.unwrap_or(1024),
@@ -781,6 +843,7 @@ pub(super) fn collect(args: Args) -> Result<()> {
             quadratic_denominator: denominator(&fields[1]),
             factor_base,
             large_primes,
+            special_q,
         };
         Context::new(&job)?;
         crate::save_new(&manifest_path, &job)?;
@@ -820,9 +883,12 @@ pub(super) fn collect(args: Args) -> Result<()> {
     let mut pending = Vec::new();
     let mut reason = "grid_finished";
     'outer: while cursor < job.total() {
-        let (lo, b) = job.pair(cursor);
+        let (lo, b) = job.coordinates(cursor);
         let len = BLOCK.min((job.radius as i64 - i64::from(lo) + 1) as usize);
-        let sieves = block(&ctx, lo, b, len);
+        let sieves = match &job.special_q {
+            Some(plan) => lattice::block(&ctx, plan, lo, b, len),
+            None => block(&ctx, lo, b, len),
+        };
         for cell in 0..len {
             if stop.load(Ordering::Relaxed) {
                 reason = "interrupted";
@@ -843,7 +909,7 @@ pub(super) fn collect(args: Args) -> Result<()> {
                 }
                 Candidate::Rejected => {}
                 Candidate::Accepted(powers) => {
-                    let a = lo + cell as i32;
+                    let (a, b) = job.pair(cursor);
                     let row = Row {
                         index: cursor,
                         a,

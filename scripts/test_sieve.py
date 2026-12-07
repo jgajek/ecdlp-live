@@ -5,6 +5,7 @@ This tests a building block, not a complete NFS discrete-logarithm solver.
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 import subprocess
 import tempfile
@@ -30,6 +31,91 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_special_q_lattices_all_curves_resume_and_independent_audit(self):
+        for curve in ['ss-36', 'ss-52', 'ss-128']:
+            polynomial, base = self.root/(curve+'-poly.json'), self.root/(curve+'-base.json')
+            self.call('sieve','select-fp2','--curve',curve,'--out',polynomial)
+            self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound',
+                      '10000' if curve=='ss-36' else '1000','--out',base)
+            fb=json.loads(base.read_text(encoding='utf-8'))
+            for side, name in enumerate(['quartic','quadratic']):
+                entry=fb['sides'][side]['ordinary'][0]
+                q,r=entry['prime'],entry['roots'][0]
+                directory=self.root/(curve+'-'+name)
+                self.collect(directory,'--factor-base',base,'--radius','24','--b-max','24',
+                             '--special-q',str(q),'--special-q-root',str(r),'--special-q-side',name,'--rows','1')
+                self.collect(directory,'--special-q',str(q),'--special-q-root',str(r),'--special-q-side',name,ok=False)
+                manifest=(directory/'manifest.json').read_bytes()
+                journal=(directory/'relations.bin').read_bytes()
+                corrupted=json.loads(manifest)
+                corrupted['special_q']['basis'][0][0]+=1
+                (directory/'manifest.json').write_text(json.dumps(corrupted),encoding='utf-8')
+                self.call('sieve','verify-relations',directory,ok=False)
+                self.collect(directory,ok=False)
+                self.assertEqual((directory/'relations.bin').read_bytes(),journal)
+                (directory/'manifest.json').write_bytes(manifest)
+                with (directory/'relations.bin').open('ab') as f: f.write(b'\x01')
+                self.call('sieve','verify-relations',directory,ok=False)
+                result=self.collect(directory,'--sieve-first',name)
+                self.assertTrue(result['grid_finished'])
+                self.assertEqual(audit_relations(directory)['rows'],result['rows'])
+                self.call('sieve','verify-relations',directory)
+                rows=[row for frame in relation_frames(directory) for row in frame['rows']]
+                self.assertTrue(all(any(p['prime']==q and p['root']==r for p in row['powers'][side]) for row in rows))
+                if curve=='ss-36':
+                    self.assertGreater(len(rows),0,(curve,name))
+                    output=self.root/('log-'+name)
+                    self.call('sieve','build-log-system','--relations',directory,'--unit-maps',
+                              ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',output)
+                    self.assertTrue(audit_log_system(output)['valid'])
+
+    def test_special_q_collection_has_complete_primitive_smooth_grid_and_rejects_bad_jobs(self):
+        base=self.relation_base()
+        fb=json.loads(base.read_text(encoding='utf-8'))
+        entry=fb['sides'][0]['ordinary'][0]
+        q,r=entry['prime'],entry['roots'][0]
+        directory=self.root/'lattice'
+        result=self.collect(directory,'--factor-base',base,'--radius','24','--b-max','24',
+                            '--special-q',str(q),'--special-q-root',str(r),'--special-q-side','quartic')
+        self.assertTrue(result['grid_finished'])
+        job=json.loads((directory/'manifest.json').read_text(encoding='utf-8'))
+        x,y=job['special_q']['basis']
+        g=list(map(int,fb['polynomial']['g']))
+        v,u=g[2],g[1]
+        d=u*u-4*g[0]*v
+        primes=[{e['prime'] for e in side['ordinary']} for side in fb['sides']]
+        expected=set()
+        for j in range(1,25):
+            for i in range(-24,25):
+                a,b=x[0]*i+y[0]*j,x[1]*i+y[1]*j
+                if b<0: a,b=-a,-b
+                if b==0 or math.gcd(a,b)!=1 or math.gcd(b,v)!=1: continue
+                f=a**4+b**4
+                h=v*a*a-u*a*b+g[0]*b*b
+                if h==0 or math.gcd(h,v*d)!=1: continue
+                norms=[f//(2 if a%2 and b%2 else 1),abs(h)]
+                for side in range(2):
+                    for p in primes[side]:
+                        while norms[side]%p==0: norms[side]//=p
+                if norms==[1,1]: expected.add((a,b))
+        rows=[row for frame in relation_frames(directory) for row in frame['rows']]
+        self.assertEqual({(row['a'],row['b']) for row in rows},expected)
+        self.assertEqual(len(rows),len(expected))
+        large=self.root/'lattice-large'
+        self.collect(large,'--factor-base',base,'--radius','16','--b-max','16','--large-primes','2',
+                     '--cofactor-work','10000','--special-q',str(q),'--special-q-root',str(r),
+                     '--special-q-side','quartic','--sieve-first','quadratic')
+        report=audit_relations(large)
+        self.assertEqual(report['next_index'],33*16)
+        self.assertGreater(report['rows'],0)
+        for label,extra in [('bound',['--radius','1000000','--b-max','1000000']),
+                            ('root',['--special-q-root',str(q)]),('nonideal',['--special-q-root','0'])]:
+            options=['--radius','24','--b-max','24','--special-q',str(q),'--special-q-root',str(r),'--special-q-side','quartic']
+            for key,value in zip(extra[::2],extra[1::2]): options[options.index(key)+1]=value
+            invalid=self.root/label
+            self.collect(invalid,'--factor-base',base,*options,ok=False)
+            self.assertFalse((invalid/'manifest.json').exists())
+
     def test_selective_side_collection_preserves_rows_and_cross_strategy_resume(self):
         base=self.relation_base()
         normal=self.root/'normal'

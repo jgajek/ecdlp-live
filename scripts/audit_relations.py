@@ -24,11 +24,15 @@ def ordered(record, fields):
 
 def canonical_manifest(job):
     fields = ("schema", "method", "factor_base", "radius", "b_max", "quadratic_denominator")
-    job = ordered(job, fields + (("large_primes",) if "large_primes" in job else ()))
+    job = ordered(job, fields + tuple(key for key in ('large_primes', 'special_q') if key in job))
     if job.get("large_primes") is not None:
         job["large_primes"] = ordered(job["large_primes"], ("bound", "max_per_side", "cofactor_work"))
     else:
         job.pop("large_primes", None)
+    if job.get('special_q') is not None:
+        job['special_q'] = ordered(job['special_q'], ('side', 'prime', 'root', 'basis'))
+    else:
+        job.pop('special_q', None)
     base = ordered(job["factor_base"], ("schema", "coverage", "polynomial_sha256", "polynomial", "bound", "sides"))
     base["polynomial"] = ordered(base["polynomial"], FIELDS)
     base["sides"] = [dict(ordinary=[ordered(e, ("prime", "roots")) for e in side["ordinary"]],
@@ -48,8 +52,13 @@ def prepare(job):
     raw = canonical_manifest(job)
     plan = job.get("large_primes")
     quadratic_only = job['method'] in QUADRATIC_METHODS
+    special = job.get('special_q')
     method = (QUADRATIC_METHODS[int(plan is not None)] if quadratic_only else
               "primitive-large-prime-phi8-quadratic/v1" if plan is not None else "primitive-ordinary-smooth-phi8-quadratic/v1")
+    if special is not None:
+        require(not quadratic_only, 'special-q requires two-sided relations')
+        method = ('primitive-special-q-large-prime-phi8-quadratic/v1' if plan is not None else
+                  'primitive-special-q-smooth-phi8-quadratic/v1')
     require(job["schema"] == "ecdlp-participant/sieve-relations/v1" and job["method"] == method, "unsupported collection")
     radius = uint(job["radius"], 1, 1000000)
     b_max = uint(job["b_max"], 1, 1000000)
@@ -72,18 +81,44 @@ def prepare(job):
         uint(plan["cofactor_work"], 1, 1000000000)
     require(v % order and d % order, "ramified or nonintegral ell-adic input")
     ideals = [{(e["prime"], r) for e in side["ordinary"] for r in e["roots"]} for side in base["sides"]]
+    if special is not None:
+        side = uint(special['side'], 0, 1)
+        q = uint(special['prime'], 2, base['bound'])
+        r = uint(special['root'], 0, q-1)
+        require((q, r) in ideals[side], 'unrecognized special-q ideal')
+        basis = special['basis']
+        require(isinstance(basis, list) and len(basis) == 2 and
+                all(isinstance(v, list) and len(v) == 2 for v in basis), 'wrong lattice dimension')
+        for vector in basis:
+            for x in vector:
+                uint(x, -q, q)
+            require((vector[0]+r*vector[1]) % q == 0, 'basis misses special-q ideal')
+        x, y = basis
+        require(abs(x[0]*y[1]-x[1]*y[0]) == q, 'wrong special-q lattice determinant')
+        xx, yy, xy = sum(t*t for t in x), sum(t*t for t in y), sum(a*b for a,b in zip(x,y))
+        require(0 < xx <= yy and 2*abs(xy) <= xx, 'lattice basis is not Gauss reduced')
+        require(all(abs(x[k])*radius+abs(y[k])*b_max <= 1000000 for k in range(2)),
+                'transformed coefficient bound exceeds one million')
     degrees = [1 if order % 8 == 1 else 2, 1 if pow(d % order, (order-1)//2, order) == 1 else 2]
-    return raw, radius, b_max, [f, g], order, ideals, degrees, plan, base["bound"], quadratic_only
+    return raw, radius, b_max, [f, g], order, ideals, degrees, plan, base["bound"], quadratic_only, special
 
 
 def audit_row(row, context):
-    _, radius, b_max, fields, order, ideals, degrees, plan, bound, quadratic_only = context
+    _, radius, b_max, fields, order, ideals, degrees, plan, bound, quadratic_only, special = context
     ordered(row, ("index", "a", "b", "forms", "powers", "quartic_two_exponent",
                   "quadratic_denominator_exponent", "full_maps"))
-    a = uint(row["a"], -radius, radius)
-    b = uint(row["b"], 1, b_max)
     index = uint(row["index"], 0, (2*radius+1)*b_max-1)
-    require(index == (b-1)*(2*radius+1)+a+radius, "incorrect relation position")
+    i, j = index % (2*radius+1)-radius, index // (2*radius+1)+1
+    a = uint(row['a'], -1000000 if special else -radius, 1000000 if special else radius)
+    b = uint(row['b'], 1, 1000000 if special else b_max)
+    if special is None:
+        require((a, b) == (i, j), 'incorrect relation position')
+    else:
+        x, y = special['basis']
+        expected_a, expected_b = x[0]*i+y[0]*j, x[1]*i+y[1]*j
+        if expected_b < 0:
+            expected_a, expected_b = -expected_a, -expected_b
+        require((a, b) == (expected_a, expected_b), 'incorrect special-q relation position')
     v, u = fields[1][2], fields[1][1]
     d = u*u-4*fields[1][0]*v
     require(math.gcd(a, b) == math.gcd(b, v) == 1, "pair is not primitive or b meets denominator")
