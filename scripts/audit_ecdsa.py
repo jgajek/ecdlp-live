@@ -32,6 +32,7 @@ CURVES = {
     "ecdlp-96": (2**96-17, 2**96-20, 73, 0xffffffffffffc9e15e67db59, 2, 0x6eaad194bd901851b2f6cfaa, 12),
     "ss-36": (2**38-3213, 1, 0, 0xffffffcdd, 5, 0x12ef4e02f8, 5),
     "ss-52": (2**54-1341, 1, 0, 0x000f_ffff_ffff_feb1, 6, 0x12bd3ad70c8a42, 7),
+    "ss-128": (0x91e871f6ce770231df3fcc62d6ef8a9b, 1, 0, 0x247a1c7db39dc08c77cff318b5bbe2a7, 11, 0x144770100b24a018c5569eb310504222, 16),
 }
 
 

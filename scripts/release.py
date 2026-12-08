@@ -150,6 +150,8 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-cuda.json": (root / "docs/validation-cuda.json").read_bytes(),
         "scripts/audit_curve_vectors.py": (root / "scripts/audit_curve_vectors.py").read_bytes(),
         "fixtures/new-curves.json": (root / "fixtures/new-curves.json").read_bytes(),
+        "fixtures/field-logs-ss36.json": (root / "fixtures/field-logs-ss36.json").read_bytes(),
+        "fixtures/field-logs-ss36.zip": (root / "fixtures/field-logs-ss36.zip").read_bytes(),
         "scripts/audit_ecdsa.py": (root / "scripts/audit_ecdsa.py").read_bytes(),
         "scripts/audit_polynomial.py": (root / "scripts/audit_polynomial.py").read_bytes(),
         "scripts/audit_polynomial_search.py": (root / "scripts/audit_polynomial_search.py").read_bytes(),

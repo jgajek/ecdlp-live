@@ -1,0 +1,33 @@
+{
+  "schema": "ecdlp-participant/field-log-test-fixture/v1",
+  "curve": "ss-36",
+  "archive_sha256": "7d51d6dcd818caa98d72514ed318e94f79aad5c12daaa118a6f5bf44dce05c3c",
+  "files": {
+    "field-logs.json": {
+      "bytes": 162516,
+      "sha256": "6289fc35295d6d4bc96e3c6d61920abf678190511bcec06904c6b1c8919e6c3e"
+    },
+    "log-context.json": {
+      "bytes": 2458475,
+      "sha256": "a53f68db47dc29592a10e4859b6635e6fac71d30d5043ed168cdef414613adb7"
+    },
+    "rank.json": {
+      "bytes": 835593,
+      "sha256": "1f5c04d0bc294b45e2c42a3395a452425f16105e3eeb2e42c8856c8777cb40ed"
+    },
+    "solution.json": {
+      "bytes": 161956,
+      "sha256": "f2a4a7ca5837de1dcd1da3b4bcddab762bab22f391f514b631c6f7d8b0fcd8d4"
+    },
+    "source.json": {
+      "bytes": 15612983,
+      "sha256": "b2e75c4dfa7b6dd8e6b7995d52c69b77012a443f9ae26694774bdd4326594820"
+    },
+    "system.json": {
+      "bytes": 12329319,
+      "sha256": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd"
+    }
+  },
+  "provenance": "Previously certified compact-source SS-36 database documented in docs/validation-compact-sources.json. Original six files are preserved byte-for-byte.",
+  "scope": "Real relation, rank, residual and field-image evidence for participant replay regression. This database and known-scalar signing vectors are not laptop solve benchmarks."
+}
