@@ -6,6 +6,24 @@ This program runs on your computer. It can use your CPU, and an optional CUDA bu
 
 This walkthrough explains the ideas and takes you through your first submission. The [technical guide](docs/technical.md) contains the algorithms, tuning options, checkpoint formats, test results, and release instructions.
 
+## Current benchmarks
+
+**Actual daily curve solves on an Intel Core Ultra 7 155H laptop, Windows 11 x64, 22 CPU workers, v0.7.0.** Measured December 8, 2026, using the December 6–8 project challenges. Every completed proof passed the native verifier and an independent Python signature check.
+
+| Curve | Median complete solve time | Fastest method in this sample |
+| --- | ---: | --- |
+| `ecdlp-36` | 0.044 s | `auto` |
+| `ecdlp-52` | 0.248 s | `auto` |
+| `ecdlp-64` | 16.256 s | `auto` |
+| `ss-36` | 0.045 s | `auto` |
+| `ss-52` | 0.278 s | `auto` |
+
+Each median covers three completed daily challenges and includes process startup, setup, search, signing and proof output. The full comparison contains **57 verified solves** across the tested methods. Daily targets, search luck and laptop conditions affect the results; future solves can take longer.
+
+Two historical **ECDLP-80** proofs record **1 h 44 m 55 s** and **2 h 11 m 19 s** of solver compute time. Their original wall times and exact build hashes were not retained, so they remain separate historical evidence.
+
+See the [running benchmark record](docs/benchmarks.md) for all method comparisons, signed proofs, exact build details and reproduction commands. Only completed actual curve solves earn benchmark timings.
+
 ## What are we trying to solve?
 
 An elliptic curve is a mathematical system with its own rules for adding values called **points**. Pick a starting point and a whole number: that number tells you how many copies of the starting point to add together. The result is another point. Computers can calculate this efficiently using shortcuts, even when the number is very large.
