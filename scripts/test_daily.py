@@ -171,8 +171,12 @@ class DailyProcessTests(unittest.TestCase):
                           "[System.Management.Automation.Language.Parser]::ParseFile("
                           "'" + str(files[0]).replace("'", "''") + "', [ref]$tokens, [ref]$errors) | Out-Null; "
                           "if ($errors.Count) { $errors | Out-String | Write-Error; exit 1 }")
+                # Hosted Windows runners can spend over 30 seconds starting
+                # Windows PowerShell/.NET. Keep syntax validation bounded,
+                # without executing the generated scheduler or retrying it.
                 result = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive",
-                                         "-Command", script], capture_output=True, text=True, timeout=30)
+                                         "-Command", script], capture_output=True, text=True, timeout=90,
+                                        creationflags=subprocess.CREATE_NO_WINDOW)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             if platform == "macos":
                 import plistlib
