@@ -41,6 +41,9 @@ jobs:
       - run: python -m unittest discover -s scripts -p 'test_release.py'
       - name: Actual daily-solve benchmark evidence and independent proof checks
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
+      - name: Windows CUDA collection script contract (no GPU performance test)
+        if: runner.os == 'Windows'
+        run: python scripts/test_cuda_workstation.py --binary target/release/ecdlp.exe -v
       - name: Independent added-curve subgroup, key and deterministic signature vectors
         run: python scripts/audit_curve_vectors.py fixtures/new-curves.json
       - name: Independent quadratic exceptional-ideal local arithmetic oracle
@@ -76,3 +79,19 @@ jobs:
       - run: cargo clippy --release --locked --features cuda --all-targets -- -D warnings
       - name: Compile actual CUDA kernels without GPU hardware
         run: cargo test --release --locked --features cuda cuda::tests::nvrtc_compiles_device_kernels -- --ignored --exact
+      - name: Build trusted Windows CUDA pull-request candidate
+        if: runner.os == 'Windows' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: cargo build --release --locked --features cuda
+      - name: Package Windows CUDA candidate with source identity and checksums
+        if: runner.os == 'Windows' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          VERSION=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          python scripts/release.py package --tag "v$VERSION" --variant cuda --out dist/candidate
+          python scripts/release.py checksums dist/candidate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: runner.os == 'Windows' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        with:
+          name: windows-cuda-candidate-${{ github.event.pull_request.head.sha }}
+          path: dist/candidate/*
+          if-no-files-found: error
+          retention-days: 14

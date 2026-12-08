@@ -505,6 +505,7 @@ fn batch_vectors(r: &Reference, target: &Point) -> (Vec<Walk>, Vec<Walk>, Vec<Wa
 }
 
 pub fn diagnose(device: usize) -> Result<()> {
+    prewarm(&[device])?;
     let d = Device::new(device)?;
     println!(
         "{}",

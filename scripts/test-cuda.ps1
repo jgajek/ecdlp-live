@@ -1,49 +1,122 @@
-# Run on the NVIDIA workstation. Synthetic targets only; never submits.
+# Hardware diagnostics followed by actual signed daily solves. Never submits.
 [CmdletBinding()]
 param(
     [string]$Binary = (Join-Path $PSScriptRoot '../ecdlp.exe'),
     [int]$Device = 0,
     [int]$Seconds = 30,
     [int]$GpuThreads = 32768,
-    [string]$OutputDirectory = 'benchmarks/cuda-workstation'
+    [string]$OutputDirectory = 'benchmarks/cuda-workstation',
+    [ValidateSet('ecdlp-36','ecdlp-52','ecdlp-64','ecdlp-80','ecdlp-96','ss-36','ss-52')]
+    [string[]]$Curves = @('ecdlp-36','ecdlp-52','ecdlp-64','ss-36','ss-52'),
+    [string]$Date = '2026-12-08',
+    [string]$Beacon = (Join-Path $PSScriptRoot '../fixtures/beacon-2026-12-08.json'),
+    [ValidatePattern('^[A-Za-z0-9_]{1,15}$')][string]$Handle = 'CUDA_CHECK'
 )
 $ErrorActionPreference = 'Stop'
-if ($Seconds -lt 1 -or $GpuThreads -lt 128 -or $GpuThreads -gt 65536) {
-    throw 'Seconds must be positive and GpuThreads must be between 128 and 65536.'
+$Curves = @($Curves | ForEach-Object { $_.ToLowerInvariant() })
+function Invoke-CapturedNative {
+    param([string[]]$Arguments, [string]$Stdout, [string]$Stderr)
+    # Windows PowerShell can turn native stderr progress into ErrorRecords.
+    # Decide success from the native exit code, while retaining both log streams.
+    $PreviousPreference = $ErrorActionPreference
+    $global:LASTEXITCODE = -1
+    try {
+        $ErrorActionPreference = 'Continue'
+        & $Binary @Arguments 1> $Stdout 2> $Stderr
+        return $LASTEXITCODE
+    } finally { $ErrorActionPreference = $PreviousPreference }
 }
+if ($Seconds -lt 1 -or $Seconds -gt 86400 -or $Device -lt 0 -or $GpuThreads -lt 128 -or $GpuThreads -gt 65536) {
+    throw 'Seconds must be 1-86400, Device nonnegative, and GpuThreads 128-65536.'
+}
+if ($Curves.Count -eq 0 -or @($Curves | Select-Object -Unique).Count -ne $Curves.Count) {
+    throw 'Choose distinct curves.'
+}
+$null = [datetime]::ParseExact($Date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
 $Binary = (Resolve-Path -LiteralPath $Binary).Path
-if (Test-Path -LiteralPath $OutputDirectory) {
-    throw "Choose a new OutputDirectory; refusing to overwrite $OutputDirectory"
-}
-New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
-& $Binary --version | Set-Content (Join-Path $OutputDirectory 'version.txt')
+$Beacon = (Resolve-Path -LiteralPath $Beacon).Path
+$BeaconData = Get-Content -Raw -LiteralPath $Beacon | ConvertFrom-Json
+if (Test-Path -LiteralPath $OutputDirectory) { throw "Choose a new OutputDirectory: $OutputDirectory already exists" }
+$null = New-Item -ItemType Directory -Path $OutputDirectory
+$OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
+$Version = & $Binary --version
 if ($LASTEXITCODE -ne 0) { throw 'Cannot read executable version' }
-Get-FileHash -LiteralPath $Binary -Algorithm SHA256 |
-    Select-Object Algorithm, Hash |
-    ConvertTo-Json | Set-Content (Join-Path $OutputDirectory 'binary-sha256.json')
+$Report = [ordered]@{
+    schema = 'ecdlp-participant/gpu-actual-curve-solves/v1'
+    utc = [datetime]::UtcNow.ToString('o')
+    binary_version = [string]$Version
+    binary_sha256 = (Get-FileHash -LiteralPath $Binary -Algorithm SHA256).Hash.ToLowerInvariant()
+    os = [Environment]::OSVersion.VersionString
+    logical_cpus = [Environment]::ProcessorCount
+    device = $Device; gpu_threads = $GpuThreads; seconds_per_curve = $Seconds
+    date = $Date; handle = $Handle; curves = $Curves
+    beacon = $BeaconData
+    beacon_sha256 = (Get-FileHash -LiteralPath $Beacon -Algorithm SHA256).Hash.ToLowerInvariant()
+    conditions = 'Fresh client process and case directory per actual daily target, after hardware diagnostics. Driver caches, power, thermals and background activity uncontrolled. Timed launch through proof output; subsequent verification excluded. No submissions.'
+    independent_verification = 'Pending: independently audit the saved proofs before publishing comparisons.'
+    runs = @(); complete = $false
+}
+function Save-Results {
+    $Destination = Join-Path $OutputDirectory 'results.json'
+    $Pending = Join-Path $OutputDirectory 'results.pending.json'
+    $Report | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $Pending -Encoding UTF8
+    # Both absolute file paths are fixed children of the chosen output directory.
+    if ([IO.File]::Exists($Destination)) { [IO.File]::Replace($Pending, $Destination, $null) }
+    else { [IO.File]::Move($Pending, $Destination) }
+}
+Save-Results
 $SourceRecord = Join-Path (Split-Path -Parent $Binary) 'SOURCE.txt'
-if (Test-Path -LiteralPath $SourceRecord) {
-    Copy-Item -LiteralPath $SourceRecord -Destination (Join-Path $OutputDirectory 'SOURCE.txt')
-}
-& nvidia-smi | Set-Content (Join-Path $OutputDirectory 'nvidia-smi.txt')
+if (Test-Path -LiteralPath $SourceRecord) { Copy-Item -LiteralPath $SourceRecord -Destination (Join-Path $OutputDirectory 'SOURCE.txt') }
+& nvidia-smi | Set-Content -LiteralPath (Join-Path $OutputDirectory 'nvidia-smi.txt') -Encoding UTF8
 if ($LASTEXITCODE -ne 0) { throw 'nvidia-smi failed' }
-& $Binary cuda-check --device $Device 1> (Join-Path $OutputDirectory 'self-test.json') 2> (Join-Path $OutputDirectory 'self-test.log')
-if ($LASTEXITCODE -ne 0) { throw 'CUDA hardware self-test failed; see self-test.log' }
-foreach ($Curve in @('ecdlp-36', 'ecdlp-52', 'ecdlp-64', 'ecdlp-80', 'ecdlp-96', 'ss-36', 'ss-52')) {
-    $Report = Join-Path $OutputDirectory "$Curve.json"
-    & $Binary bench-cuda --curve $Curve --device $Device --gpu-threads $GpuThreads --seconds $Seconds 1> $Report 2> (Join-Path $OutputDirectory "$Curve.log")
-    if ($LASTEXITCODE -ne 0) { throw "CUDA benchmark failed for $Curve" }
-    $Result = Get-Content -Raw -LiteralPath $Report | ConvertFrom-Json
-    if ($Result.reason -notin @('solved', 'time budget')) { throw "CUDA benchmark stopped unexpectedly: $($Result.reason)" }
-    if ($Curve -in @('ecdlp-36', 'ss-36') -and -not $Result.recovered) {
-        throw "The small known-answer test did not finish for $Curve; inspect logs and increase Seconds"
+$SelfTestExit = Invoke-CapturedNative -Arguments @('cuda-check','--device',"$Device") -Stdout (Join-Path $OutputDirectory 'self-test.json') -Stderr (Join-Path $OutputDirectory 'self-test.log')
+if ($SelfTestExit -ne 0) { throw 'CUDA hardware self-test failed; see self-test.log' }
+$null = New-Item -ItemType Directory -Path (Join-Path $OutputDirectory 'cases')
+foreach ($Curve in $Curves) {
+    $Case = Join-Path $OutputDirectory "cases/$Curve"
+    $null = New-Item -ItemType Directory -Path $Case
+    $Proof = Join-Path $Case 'proof.json'
+    $Entry = [ordered]@{ curve = $Curve; round = $BeaconData.round; status = 'incomplete' }
+    Push-Location -LiteralPath $Case
+    $Timer = [Diagnostics.Stopwatch]::StartNew()
+    try {
+        $SolveExit = Invoke-CapturedNative -Arguments @('solve','--backend','cuda','--curve',$Curve,'--handle',$Handle,'--date',$Date,'--beacon',$Beacon,'--threads','1','--device',"$Device",'--gpu-threads',"$GpuThreads",'--max-seconds',"$Seconds",'--checkpoint','checkpoint.json','--out','proof.json') -Stdout 'solve.stdout.log' -Stderr 'solve.stderr.log'
+    } finally { $Timer.Stop(); Pop-Location }
+    try {
+        if ($SolveExit -eq 0) {
+            $Value = Get-Content -Raw -LiteralPath $Proof | ConvertFrom-Json
+            if ($Value.curve_id -cne $Curve -or $Value.handle -cne $Handle -or $Value.threads -ne $GpuThreads -or
+                $Value.beacon.round -ne $BeaconData.round -or $Value.beacon.randomness -cne $BeaconData.randomness -or
+                $Value.beacon.signature -cne $BeaconData.signature -or $Value.engine_revision -notmatch '\+cuda-mont96-v2(?:$|\+)') {
+                throw 'Proof identity, beacon, GPU thread count or engine does not match the exact case.'
+            }
+            $VerifyExit = Invoke-CapturedNative -Arguments @('verify',$Proof) -Stdout (Join-Path $Case 'verify.stdout.log') -Stderr (Join-Path $Case 'verify.stderr.log')
+            if ($VerifyExit -ne 0) { throw 'Native beacon, target and signature verification failed.' }
+            $Entry.status = 'verified-native'
+            $Entry.solve_wall_seconds = $Timer.Elapsed.TotalSeconds
+            $Entry.reported_compute_ms = $Value.compute_ms
+            $Entry.proof = "cases/$Curve/proof.json"
+            $Entry.proof_sha256 = (Get-FileHash -LiteralPath $Proof -Algorithm SHA256).Hash.ToLowerInvariant()
+            $Entry.native_beacon_target_signature_verified = $true
+            $Entry.independent_ecdsa_verified = $false
+        } else {
+            if (Test-Path -LiteralPath $Proof) { throw 'An unsuccessful solve left a proof; inspect before using its timing.' }
+            $Diagnostic = Get-Content -Raw -LiteralPath (Join-Path $Case 'solve.stderr.log')
+            $Diagnostic = [regex]::Replace($Diagnostic, '\s+', ' ')
+            if ($Diagnostic -notmatch 'CUDA solver stopped: (time budget|distinguished-point storage cap);') {
+                throw 'Unexpected solver failure; inspect solve.stderr.log.'
+            }
+            $Entry.reason = $Matches[1]
+        }
+    } catch {
+        $Entry.status = 'error'; $Entry.error = $_.Exception.Message
+        $Report.runs += $Entry; Save-Results
+        throw
     }
+    $Report.runs += $Entry; Save-Results
+    Write-Host "$Curve : $($Entry.status)"
 }
-$Fixture = Join-Path $PSScriptRoot '../fixtures/beacon-2026-12-06.json'
-$Proof = Join-Path $OutputDirectory 'historical-36-proof.json'
-$Checkpoint = Join-Path $OutputDirectory 'historical-36-checkpoint.json'
-& $Binary solve --backend cuda --curve ecdlp-36 --handle CUDA_SELFTEST --date 2026-12-06 --beacon $Fixture --device $Device --gpu-threads $GpuThreads --max-seconds 120 --checkpoint $Checkpoint --out $Proof 1> (Join-Path $OutputDirectory 'historical-36.stdout.log') 2> (Join-Path $OutputDirectory 'historical-36.stderr.log')
-if ($LASTEXITCODE -ne 0) { throw 'Historical daily solve/proof integration failed; inspect historical-36.stderr.log' }
-& $Binary verify $Proof
-if ($LASTEXITCODE -ne 0) { throw 'Historical daily proof verification failed' }
-Write-Host "Hardware checks complete. Results: $OutputDirectory"
+$Report.complete = $true
+$Report.all_curves_solved = @($Report.runs | Where-Object { $_.status -ne 'verified-native' }).Count -eq 0
+Save-Results
+Write-Host "Actual daily solve collection complete: $OutputDirectory. Independent proof audit pending; nothing submitted."
