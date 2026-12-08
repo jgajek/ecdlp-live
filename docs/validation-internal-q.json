@@ -1,0 +1,689 @@
+{
+  "schema": "ecdlp-participant/validation-internal-special-q/v1",
+  "version": "0.7.0-dev",
+  "source_commit": "dc4b71457938e8da812e10007945ce8f6b210f0a",
+  "binary_sha256": "f687193aa105a68fa42f0356103c2bfb58675ec965e928b28c85866226d291bd",
+  "machine": "Intel Core Ultra 7 155H, Windows x64; eight local collection workers.",
+  "factor_base": {
+    "bytes": 920003,
+    "sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58"
+  },
+  "polynomial": {
+    "bytes": 962,
+    "sha256": "1bf76038a8db25aa40faa23bce1163e1c366c9e52936dab664abdfc94cf7dc18"
+  },
+  "unit_witness": {
+    "bytes": 4549797,
+    "sha256": "6f8b853596dbe0f3977befbc96fa215288adc0989d14f1572d36cf50347ec05e"
+  },
+  "parameters": {
+    "curve": "ss-128",
+    "factor_base_bound": 100000,
+    "large_prime_bound": 300000,
+    "large_primes_per_side": 2,
+    "sampling": "Exact quadratic-root strips, adaptive geometry within the existing coefficient bound; all special-q primes lie inside the active factor base."
+  },
+  "collection_totals": {
+    "jobs": 3966,
+    "positions": 188020852,
+    "rows": 4727
+  },
+  "collections": [
+    {
+      "label": "quadratic-10007-20000",
+      "side": "quadratic",
+      "q_min": 10007,
+      "q_max": 20000,
+      "radius": 127,
+      "requested_b_max": 256,
+      "collection_seconds": 12.408373899990693,
+      "status": {
+        "planned_jobs": 1070,
+        "finished_jobs": 1070,
+        "rows": 2035,
+        "errors": [],
+        "plan_sha256": "e38ff51d9f9a3d373446bce10f8aa472b42102139d98cc4d16c560b7fe418404"
+      },
+      "grid_positions": 69754740,
+      "independently_verified_rows": 2035,
+      "selection": {
+        "valid": true,
+        "curve": "ss-128",
+        "side": 1,
+        "minimum": 10007,
+        "maximum": 20000,
+        "maximum_ideals": 4096,
+        "selected_ideals": 1070,
+        "plan_sha256": "e38ff51d9f9a3d373446bce10f8aa472b42102139d98cc4d16c560b7fe418404",
+        "complete_nfs": false,
+        "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+        "adaptive_q": true,
+        "trimmed_jobs": 4,
+        "planned_grid_points": 69754740
+      },
+      "saved_inputs": {
+        "files": 2141,
+        "sha256": "8e9e384e49f3d52a442475f80cca1f869cc3be6ea6ebbea685fb49e99b405536",
+        "method": "Sorted batch.json then each child manifest.json/relations.bin; length-prefixed UTF-8 relative name, u64-LE file length, raw SHA-256 digest."
+      },
+      "command": [
+        "ecdlp",
+        "sieve",
+        "collect-batch",
+        "--directory",
+        "quadratic-10007-20000",
+        "--factor-base",
+        "base-100000.json",
+        "--generate-q",
+        "--quadratic-root",
+        "--adaptive-q",
+        "--quadratic-exceptions",
+        "--q-min",
+        "10007",
+        "--q-max",
+        "20000",
+        "--side",
+        "quadratic",
+        "--jobs",
+        "4096",
+        "--radius",
+        "127",
+        "--b-max",
+        "256",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "300000",
+        "--cofactor-work",
+        "20000",
+        "--workers",
+        "8",
+        "--seconds",
+        "900",
+        "--rows",
+        "1000000"
+      ]
+    },
+    {
+      "label": "quartic-10007-20000",
+      "side": "quartic",
+      "q_min": 10007,
+      "q_max": 20000,
+      "radius": 127,
+      "requested_b_max": 256,
+      "collection_seconds": 32.68942609988153,
+      "status": {
+        "planned_jobs": 1044,
+        "finished_jobs": 1044,
+        "rows": 1170,
+        "errors": [],
+        "plan_sha256": "91b7a21978827168098dcdb02b5f49914a4e55b10a33c8cc1c3ef596b738f98d"
+      },
+      "grid_positions": 68152320,
+      "independently_verified_rows": 1170,
+      "selection": {
+        "valid": true,
+        "curve": "ss-128",
+        "side": 0,
+        "minimum": 10007,
+        "maximum": 20000,
+        "maximum_ideals": 4096,
+        "selected_ideals": 1044,
+        "plan_sha256": "91b7a21978827168098dcdb02b5f49914a4e55b10a33c8cc1c3ef596b738f98d",
+        "complete_nfs": false,
+        "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+        "adaptive_q": true,
+        "trimmed_jobs": 0,
+        "planned_grid_points": 68152320
+      },
+      "saved_inputs": {
+        "files": 2089,
+        "sha256": "62d2d19748673eead767614cb023289040fdbfd9fd46de4cc26c624c2ee16f3d",
+        "method": "Sorted batch.json then each child manifest.json/relations.bin; length-prefixed UTF-8 relative name, u64-LE file length, raw SHA-256 digest."
+      },
+      "command": [
+        "ecdlp",
+        "sieve",
+        "collect-batch",
+        "--directory",
+        "quartic-10007-20000",
+        "--factor-base",
+        "base-100000.json",
+        "--generate-q",
+        "--quadratic-root",
+        "--adaptive-q",
+        "--quadratic-exceptions",
+        "--q-min",
+        "10007",
+        "--q-max",
+        "20000",
+        "--side",
+        "quartic",
+        "--jobs",
+        "4096",
+        "--radius",
+        "127",
+        "--b-max",
+        "256",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "300000",
+        "--cofactor-work",
+        "20000",
+        "--workers",
+        "8",
+        "--seconds",
+        "900",
+        "--rows",
+        "1000000"
+      ]
+    },
+    {
+      "label": "quadratic-30011-40000",
+      "side": "quadratic",
+      "q_min": 30011,
+      "q_max": 40000,
+      "radius": 95,
+      "requested_b_max": 192,
+      "collection_seconds": 8.614076300058514,
+      "status": {
+        "planned_jobs": 980,
+        "finished_jobs": 980,
+        "rows": 1042,
+        "errors": [],
+        "plan_sha256": "c40dbd7aab24a68b21f75216197ca02195169c1ad9681f87d5840e137c4febe0"
+      },
+      "grid_positions": 35938560,
+      "independently_verified_rows": 1042,
+      "selection": {
+        "valid": true,
+        "curve": "ss-128",
+        "side": 1,
+        "minimum": 30011,
+        "maximum": 40000,
+        "maximum_ideals": 4096,
+        "selected_ideals": 980,
+        "plan_sha256": "c40dbd7aab24a68b21f75216197ca02195169c1ad9681f87d5840e137c4febe0",
+        "complete_nfs": false,
+        "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+        "adaptive_q": true,
+        "trimmed_jobs": 0,
+        "planned_grid_points": 35938560
+      },
+      "saved_inputs": {
+        "files": 1961,
+        "sha256": "a1ab28f3f5169be6ca3116f25854afd06beda141e0f895fa46aacc9bffb2ab41",
+        "method": "Sorted batch.json then each child manifest.json/relations.bin; length-prefixed UTF-8 relative name, u64-LE file length, raw SHA-256 digest."
+      },
+      "command": [
+        "ecdlp",
+        "sieve",
+        "collect-batch",
+        "--directory",
+        "quadratic-30011-40000",
+        "--factor-base",
+        "base-100000.json",
+        "--generate-q",
+        "--quadratic-root",
+        "--adaptive-q",
+        "--quadratic-exceptions",
+        "--q-min",
+        "30011",
+        "--q-max",
+        "40000",
+        "--side",
+        "quadratic",
+        "--jobs",
+        "4096",
+        "--radius",
+        "95",
+        "--b-max",
+        "192",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "300000",
+        "--cofactor-work",
+        "20000",
+        "--workers",
+        "8",
+        "--seconds",
+        "900",
+        "--rows",
+        "1000000"
+      ]
+    },
+    {
+      "label": "quadratic-60013-70000",
+      "side": "quadratic",
+      "q_min": 60013,
+      "q_max": 70000,
+      "radius": 63,
+      "requested_b_max": 128,
+      "collection_seconds": 6.251653699902818,
+      "status": {
+        "planned_jobs": 872,
+        "finished_jobs": 872,
+        "rows": 480,
+        "errors": [],
+        "plan_sha256": "74549500236d6f6025347b398ef7899ceb736f55d322ce5b3e4559b004cf23c5"
+      },
+      "grid_positions": 14175232,
+      "independently_verified_rows": 480,
+      "selection": {
+        "valid": true,
+        "curve": "ss-128",
+        "side": 1,
+        "minimum": 60013,
+        "maximum": 70000,
+        "maximum_ideals": 4096,
+        "selected_ideals": 872,
+        "plan_sha256": "74549500236d6f6025347b398ef7899ceb736f55d322ce5b3e4559b004cf23c5",
+        "complete_nfs": false,
+        "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+        "adaptive_q": true,
+        "trimmed_jobs": 0,
+        "planned_grid_points": 14175232
+      },
+      "saved_inputs": {
+        "files": 1745,
+        "sha256": "b6bed8724c7ac21bf9cb79a32ba054b805aa5a68b26836375f1e156bbaf38fa1",
+        "method": "Sorted batch.json then each child manifest.json/relations.bin; length-prefixed UTF-8 relative name, u64-LE file length, raw SHA-256 digest."
+      },
+      "command": [
+        "ecdlp",
+        "sieve",
+        "collect-batch",
+        "--directory",
+        "quadratic-60013-70000",
+        "--factor-base",
+        "base-100000.json",
+        "--generate-q",
+        "--quadratic-root",
+        "--adaptive-q",
+        "--quadratic-exceptions",
+        "--q-min",
+        "60013",
+        "--q-max",
+        "70000",
+        "--side",
+        "quadratic",
+        "--jobs",
+        "4096",
+        "--radius",
+        "63",
+        "--b-max",
+        "128",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "300000",
+        "--cofactor-work",
+        "20000",
+        "--workers",
+        "8",
+        "--seconds",
+        "900",
+        "--rows",
+        "1000000"
+      ]
+    }
+  ],
+  "reused_inputs": {
+    "snapshots": {
+      "benchmarks\\small-base-validation\\pool-300000\\source.json": {
+        "bytes": 16183989,
+        "sha256": "e8846a11d6f21aee332f05c379a6d4a118d38c3c10f181edf810e9ce121519d9"
+      },
+      "benchmarks\\small-base-validation\\thin-core-3-100000\\source.json": {
+        "bytes": 4496219,
+        "sha256": "8f006c0f89b6fcc82054cece549531a8919a13b7f93984a4e9f41db538586ca1"
+      }
+    },
+    "batches": [
+      "benchmarks/small-base-validation/triple-10000-quadratic",
+      "benchmarks/small-base-validation/triple-10000-quartic",
+      "benchmarks/small-base-validation/triple-30000-quadratic",
+      "benchmarks/small-base-validation/triple-30000-quartic",
+      "benchmarks/small-base-validation/thin-3"
+    ],
+    "scope": "Reuses the prior bounded pool and explicitly includes every prior retained equation. It does not reimport every historical discarded row. New rows use no prime above the pool bound."
+  },
+  "cores": [
+    {
+      "seconds": 29.275407599983737,
+      "status": {
+        "columns": 12,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1,
+        "full_field_logs_certified": false,
+        "source_rows": 1,
+        "stream_filter": {
+          "discarded_equations": 14679,
+          "duplicate_equations": 6789,
+          "input_rows": 21469,
+          "input_sources": 2883,
+          "input_supplied_terms": 316151,
+          "large_prime_columns": 25081,
+          "large_prime_incidences": 80083,
+          "mathematical_input_sha256": "c4071f2bb7fcc5e6b804cad4482844c68987264fe562201de61ba48db6efff7e",
+          "protected_prime_bound": 10000,
+          "retained_equations": 1,
+          "retained_supplied_terms": 13,
+          "spool_bytes": 29498429,
+          "unique_equations": 14680,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "protected_bound": 10000,
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1,
+        "columns": 12,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 1,
+      "free_variables": 11
+    },
+    {
+      "seconds": 28.549595499876887,
+      "status": {
+        "columns": 381,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 39,
+        "full_field_logs_certified": false,
+        "source_rows": 39,
+        "stream_filter": {
+          "discarded_equations": 14641,
+          "duplicate_equations": 6789,
+          "input_rows": 21469,
+          "input_sources": 2883,
+          "input_supplied_terms": 316151,
+          "large_prime_columns": 23064,
+          "large_prime_incidences": 58877,
+          "mathematical_input_sha256": "c4071f2bb7fcc5e6b804cad4482844c68987264fe562201de61ba48db6efff7e",
+          "protected_prime_bound": 30000,
+          "retained_equations": 39,
+          "retained_supplied_terms": 632,
+          "spool_bytes": 29498429,
+          "unique_equations": 14680,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "protected_bound": 30000,
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 39,
+        "columns": 381,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 39,
+      "free_variables": 342
+    },
+    {
+      "seconds": 29.890305599896237,
+      "status": {
+        "columns": 5950,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1589,
+        "full_field_logs_certified": false,
+        "source_rows": 1589,
+        "stream_filter": {
+          "discarded_equations": 13091,
+          "duplicate_equations": 6789,
+          "input_rows": 21469,
+          "input_sources": 2883,
+          "input_supplied_terms": 316151,
+          "large_prime_columns": 16960,
+          "large_prime_incidences": 34105,
+          "mathematical_input_sha256": "c4071f2bb7fcc5e6b804cad4482844c68987264fe562201de61ba48db6efff7e",
+          "protected_prime_bound": 100000,
+          "retained_equations": 1589,
+          "retained_supplied_terms": 24524,
+          "spool_bytes": 29498429,
+          "unique_equations": 14680,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "protected_bound": 100000,
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1589,
+        "columns": 5950,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 1589,
+      "free_variables": 4361,
+      "all_previous_1573_equations_preserved": true
+    }
+  ],
+  "projected_information": {
+    "formula": "rank of constraints on the protected columns = rank(A) - rank(A_auxiliary)",
+    "scope": "Exact modular elimination on previously audited matrices; not a portable rank certificate or recovered field logarithm.",
+    "comparisons": [
+      {
+        "directory": "benchmarks\\small-base-validation\\thin-core-2-100000",
+        "protected_bound": 100000,
+        "fixed_protected_universe": 9539,
+        "observed_protected_columns": 5297,
+        "auxiliary_columns": 597,
+        "full_rank": 1563,
+        "auxiliary_rank": 597,
+        "projected_protected_rank": 966,
+        "fixed_protected_deficit": 8573,
+        "observed_total_deficit": 4331,
+        "elapsed_seconds": 2.2659817000385374,
+        "files": {
+          "source.json": {
+            "bytes": 4486900,
+            "sha256": "d008e24fbbfd6254c36da2443f12cf0c18a8402effe97f81f24a23d17c63fed2"
+          },
+          "log-context.json": {
+            "bytes": 12937070,
+            "sha256": "1b3b944d01de174cfbaf678849c64a54c1ed86ab9505575841d2f7149be365a0"
+          },
+          "system.json": {
+            "bytes": 1396318,
+            "sha256": "4fab5740e0fd9c8ce69dfb6b7b58d8902324d0bcd4145f3786de7b66312c8263"
+          }
+        }
+      },
+      {
+        "directory": "benchmarks\\small-base-validation\\thin-core-3-100000",
+        "protected_bound": 100000,
+        "fixed_protected_universe": 9539,
+        "observed_protected_columns": 5311,
+        "auxiliary_columns": 604,
+        "full_rank": 1573,
+        "auxiliary_rank": 604,
+        "projected_protected_rank": 969,
+        "fixed_protected_deficit": 8570,
+        "observed_total_deficit": 4342,
+        "elapsed_seconds": 2.6390136999543756,
+        "files": {
+          "source.json": {
+            "bytes": 4496219,
+            "sha256": "8f006c0f89b6fcc82054cece549531a8919a13b7f93984a4e9f41db538586ca1"
+          },
+          "log-context.json": {
+            "bytes": 12939554,
+            "sha256": "a027f931c37a1d7d2181071b7b5ee9022b1d81a66cb511437cf816115c92dcf0"
+          },
+          "system.json": {
+            "bytes": 1405264,
+            "sha256": "4b438121142646663ade892cf2678fafc6406b427b804e9790593ebd781f11e5"
+          }
+        }
+      },
+      {
+        "directory": "benchmarks\\internal-q-validation\\core-100000",
+        "protected_bound": 100000,
+        "fixed_protected_universe": 9539,
+        "observed_protected_columns": 5335,
+        "auxiliary_columns": 615,
+        "full_rank": 1589,
+        "auxiliary_rank": 615,
+        "projected_protected_rank": 974,
+        "fixed_protected_deficit": 8565,
+        "observed_total_deficit": 4361,
+        "elapsed_seconds": 2.1805133000016212,
+        "files": {
+          "source.json": {
+            "bytes": 4511294,
+            "sha256": "878212458528f3118c7b133dbbbe1b3b5158f7eb3da33abb3ab1c3c6bcd910e3"
+          },
+          "log-context.json": {
+            "bytes": 12943914,
+            "sha256": "3951c169b70cdc5856490b5490cd03f63e54e8a74d1731db8b281e4b115e9874"
+          },
+          "system.json": {
+            "bytes": 1419825,
+            "sha256": "bdcb88e12b33c9d2aa80da10b6bdb03c77f5335f74202fffda216225ca3a2da9"
+          }
+        }
+      }
+    ],
+    "fixed_universe": "Every ordinary Frobenius orbit in the verified bound-100000 factor base, every nonzero quadratic exceptional branch in that base, plus the quadratic-unit column.",
+    "oracle": {
+      "valid": true,
+      "projection_cases": 6920,
+      "fields": [
+        2,
+        3,
+        5
+      ],
+      "oracle": "Enumerate every row combination, intersect the row space with zero auxiliary coordinates, and compare its exact dimension to rank(A)-rank(A_auxiliary).",
+      "limitations": "Small exhaustive coefficient tests, not field logarithm certification."
+    }
+  },
+  "all_column_singleton_diagnostic": {
+    "directory": "benchmarks\\internal-q-validation\\core-100000",
+    "rows": 1589,
+    "columns": 5950,
+    "original_incidence_histogram": {
+      "1": 2749,
+      "2": 1740,
+      "3": 529,
+      "4": 239,
+      "5": 164,
+      "6": 99,
+      "7": 73,
+      "8": 55,
+      "9": 43,
+      "10": 24,
+      "11": 16,
+      "12": 23,
+      "13": 17,
+      "14": 15,
+      "15": 12,
+      "16": 8,
+      "17": 12,
+      "18": 7,
+      "19": 10,
+      "20": 6,
+      "21": 12,
+      "22": 2,
+      "23": 4,
+      "24": 1,
+      "25": 2,
+      "26": 3,
+      "27": 5,
+      "28": 6,
+      "29": 2,
+      "30": 1,
+      "31": 1,
+      "32": 8,
+      "33": 1,
+      "34": 2,
+      "35": 3,
+      "36": 1,
+      "37": 2,
+      "38": 2,
+      "39": 2,
+      "42": 2,
+      "43": 1,
+      "46": 1,
+      "47": 1,
+      "48": 5,
+      "50": 1,
+      "51": 1,
+      "52": 2,
+      "54": 1,
+      "55": 1,
+      "60": 1,
+      "61": 1,
+      "64": 1,
+      "73": 1,
+      "74": 1,
+      "75": 1,
+      "76": 2,
+      "77": 2,
+      "80": 1,
+      "84": 1,
+      "86": 1,
+      "91": 1,
+      "93": 1,
+      "94": 1,
+      "103": 1,
+      "109": 1,
+      "126": 1,
+      "131": 1,
+      "133": 1,
+      "140": 1,
+      "151": 1,
+      "167": 1,
+      "170": 1,
+      "184": 1,
+      "208": 1,
+      "259": 1,
+      "269": 1,
+      "307": 1,
+      "567": 1,
+      "937": 1,
+      "1589": 1
+    },
+    "all_column_singleton_core_rows": 0,
+    "all_column_singleton_core_columns": 0,
+    "row_minus_column_excess": 0,
+    "scope": "Incidence only; peeling does not prove rank or identify field logarithms."
+  },
+  "interpretation": {
+    "prior_three_prime_projected_rank": 969,
+    "new_projected_rank": 974,
+    "additional_fixed_base_constraints": 5,
+    "target_columns": 9539,
+    "remaining_fixed_base_deficit": 8565,
+    "all_previous_1573_equations_preserved": true,
+    "earlier_two_vs_three_prime_comparison": "Observed-support deficits 4331/4342 are arithmetically correct but do not compare a fixed target. On the common 9539-column base, projected constraints grow from 966 to 969. Keep the two-prime default pending representative cost comparisons; the third-prime sample has a small positive information gain, not a demonstrated regression.",
+    "decision": "Do not scale this sampled region blindly. Assess polynomial quality, side balance and connected relation yield against a fixed base before larger collection campaigns."
+  },
+  "limits": [
+    "All recovered constraints are still far short of a complete SS-128 logarithm database. No SS-128 field log, daily curve solution or complete NFS/TNFS performance was established.",
+    "Coefficient ranks are independently calculated by exact Python modular elimination on the native and independently audited matrices. They are diagnostics, not portable native rank certificates or field-log proofs.",
+    "The exhaustive projection oracle checks 6920 small-field cases. It does not replace the separate full-width matrix calculations or certify large-field precomputation.",
+    "Supplied-row and saved-plan audits check the declared data and identities, not exhaustive collector acceptance or completeness of all useful sampling regions.",
+    "Collection times include the native CLI setup, collection and durable journal/status writes, but exclude subsequent Python audits, filtering and rank calculations. Caches and CPU affinity were uncontrolled; no speedup or external-reference claim.",
+    "Raw rows, matrices and journals remain in local benchmark workspaces; only their validation summary and hashes are packaged.",
+    "All solvers remain native. Python is used here only as an independent mathematical auditor and research diagnostic.",
+    "Large-field NFS/TNFS completion, scalable linear algebra, broader descent/tower support and real NVIDIA validation remain required."
+  ]
+}

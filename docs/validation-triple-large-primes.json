@@ -886,7 +886,14 @@
       "columns": 21,
       "free_variables": 11
     },
-    "decision": "Keep two-prime default. The third factor is opt-in: it adds verified rows but worsens the rank deficit on these matched samples."
+    "decision": "Keep the two-prime default pending representative cost comparisons. The third factor adds verified rows. The observed-support rank deficit grows, but that alone does not compare information about the same fixed base.",
+    "fixed_base_reanalysis": {
+      "report": "validation-internal-q.json",
+      "target_columns": 9539,
+      "two_prime_projected_constraints": 966,
+      "three_prime_projected_constraints": 969,
+      "scope": "After eliminating auxiliary large-prime columns, this treatment adds three independent constraints on the same fixed bound-100000 base. It remains far short of a complete precomputation."
+    }
   },
   "limits": [
     "Supplied-row audits and cursor completion do not certify exhaustive collector acceptance.",
