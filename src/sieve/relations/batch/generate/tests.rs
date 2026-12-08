@@ -1,6 +1,27 @@
 use super::*;
 
 #[test]
+fn candidate_filter_precedes_the_job_cap_and_propagates_errors() {
+    let template = crate::sieve::relations::tests::job("ss-128", 1000);
+    let all = select(&template, 1, 3, 1000, 16, false).unwrap();
+    let mut visited = 0;
+    let selected = select_where(&template, 1, 3, 1000, 3, false, |_| {
+        visited += 1;
+        Ok(visited > 2)
+    })
+    .unwrap();
+    assert_eq!(visited, 5);
+    assert_eq!(
+        serde_json::to_value(&selected).unwrap(),
+        serde_json::to_value(&all[2..5]).unwrap()
+    );
+    assert!(select_where(&template, 1, 3, 1000, 3, false, |_| Err(
+        "selection failed".into()
+    ))
+    .is_err());
+}
+
+#[test]
 fn word_primality_matches_trial_division_and_wide_big_integer_reference() {
     for n in 0u64..20000 {
         let trial = n >= 2
@@ -150,6 +171,7 @@ fn bounded_selection_matches_catalog_order_and_refuses_invalid_intervals() {
     assert_eq!(selected.len(), 2);
     let plan = Plan {
         row_bands: None,
+        q_b_max: None,
         schema: super::super::SCHEMA.into(),
         template,
         ideals: selected,

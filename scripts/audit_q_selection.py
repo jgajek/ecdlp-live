@@ -8,6 +8,7 @@ not certify collector effort, matrix rank or a complete NFS solution.
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 from audit_cofactor import prime64
 from audit_ecdsa import modular_sqrt
@@ -54,15 +55,51 @@ def keep_frobenius(q, r):
     return not all(v == [-b,a] or v == [b,-a] for v,(a,b) in zip(actual,other))
 
 
+def adaptive_end(fields, basis, radius, first, last):
+    """Invert each rational envelope directly (native code uses binary search)."""
+    g = fields[1]
+    def norm(i,j):
+        a,b = (basis[0][k]*i+basis[1][k]*j for k in range(2))
+        return g[2]*a*a-g[1]*a*b+g[0]*b*b
+    a,c = norm(1,0),norm(0,1)
+    b = norm(1,1)-a-c
+    delta = b*b-4*a*c
+    require(a and delta>0, 'adaptive q requires a real nondegenerate norm')
+    scale = 2**32
+    linear = -b*(1 if a>0 else -1)
+    root = math.isqrt(delta*scale*scale)
+    radical = root if linear<=0 else -root-int(root*root!=delta*scale*scale)
+    slope = (linear*scale+radical)//(2*abs(a))
+    lattice_room = 2**31-1-radius
+    if slope>0:
+        last = min(last, ((lattice_room+1)*scale-1)//slope)
+    elif slope<0:
+        last = min(last, lattice_room*scale//-slope)
+    for x,y in zip(*basis):
+        room = 1000000-abs(x)*(radius+1)
+        if room<0: return None
+        coefficient = abs(x*slope+y*scale)
+        if coefficient:
+            last = min(last,room*scale//coefficient)
+    return last if last>=first else None
+
+
 def audit(directory, minimum, maximum, limit, frobenius=False):
     require(type(minimum) is int and type(maximum) is int and 3 <= minimum <= maximum <= 10**12 and
             maximum-minimum < 1000000 and type(limit) is int and 1 <= limit <= 4096, 'invalid bounded selection request')
     with (Path(directory)/'batch.json').open('rb') as stream:
         raw = stream.read(64*1024*1024+1)
     require(len(raw) <= 64*1024*1024, 'batch plan exceeds 64 MiB')
-    plan = ordered(json.loads(raw), ('schema','template','ideals'))
-    require(plan['schema']=='ecdlp-participant/sieve-batch/v1', 'unsupported batch schema')
-    context = prepare(plan['template'])
+    saved = json.loads(raw)
+    adaptive = saved.get('schema')=='ecdlp-participant/sieve-batch/v3'
+    plan = ordered(saved, ('schema','template','ideals')+(('q_b_max',) if adaptive else ()))
+    require(plan['schema'] in ('ecdlp-participant/sieve-batch/v1','ecdlp-participant/sieve-batch/v3'), 'unsupported batch schema')
+    template = dict(plan['template'])
+    if adaptive:
+        require(template.get('quadratic_root') is True and not frobenius, 'invalid adaptive mode')
+        require(template.get('large_primes') is None or template.get('cofactor_seed')=='norm-v1', 'adaptive cofactors require norm-based seeds')
+        template['quadratic_root'] = False
+    context = prepare(template)
     _, radius, b_max, fields, _, small_ideals, _, large, bound, quadratic_only, special, _ = context[:12]
     shaped=plan['template'].get('quadratic_root',False)
     if frobenius:
@@ -71,10 +108,13 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
         require(large is None or plan['template'].get('cofactor_seed')=='norm-v1', 'Frobenius grid suppression requires norm-based cofactor seeds')
     require(not quadratic_only and special is None, 'expected two-sided batch template')
     require(isinstance(plan['ideals'],list) and 0 < len(plan['ideals']) <= limit, 'wrong selected ideal count')
+    ends = plan.get('q_b_max')
+    if adaptive:
+        require(isinstance(ends,list) and len(ends)==len(plan['ideals']), 'wrong adaptive end count')
     side = uint(plan['ideals'][0]['side'],0,1)
     chosen = []
     canonical_ideals = []
-    for ideal in plan['ideals']:
+    for index,ideal in enumerate(plan['ideals']):
         canonical_ideals.append(ordered(ideal, ('side','prime','root','basis')))
         require(uint(ideal['side'],0,1)==side, 'selection changes polynomial side')
         q = uint(ideal['prime'],minimum,maximum)
@@ -97,10 +137,14 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
         require(abs(x[0]*y[1]-x[1]*y[0])==q and 0 < xx <= yy and 2*abs(xy)<=xx, 'incorrect reduced lattice')
         if shaped:
             from audit_relations import sampling_slope
-            sampling_slope(fields,basis,radius,b_max,True)
+            end = b_max
+            if adaptive:
+                end = uint(ends[index],context[13],b_max)
+                require(end==adaptive_end(fields,basis,radius,context[13],b_max), 'noncanonical adaptive end')
+            sampling_slope(fields,basis,radius,end,True)
         else:
             require(all(abs(x[k])*radius+abs(y[k])*b_max <= 1000000 for k in range(2)), 'transformed coordinates exceed the limit')
-        if frobenius:
+        if frobenius or adaptive:
             require(basis == reduced_basis(q,r), 'unexpected canonical q grid for Frobenius selection')
         chosen.append((q,r))
     expected = []
@@ -112,6 +156,7 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
             require(all(-pow(r,-1,q) % q in candidates for r in candidates), 'root set is not Frobenius closed')
         for r in candidates:
             if frobenius and not keep_frobenius(q,r): continue
+            if adaptive and adaptive_end(fields,reduced_basis(q,r),radius,context[13],b_max) is None: continue
             expected.append((q,r))
             if len(expected)==limit:
                 break
@@ -119,11 +164,15 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
             break
     require(chosen==expected, 'generated ideals differ from the complete ordered prefix')
     canonical = dict(schema=plan['schema'], template=json.loads(canonical_manifest(plan['template'])), ideals=canonical_ideals)
+    if adaptive: canonical['q_b_max'] = ends
     result = dict(valid=True, curve=canonical['template']['factor_base']['polynomial']['curve'], side=side,
         minimum=minimum, maximum=maximum, maximum_ideals=limit, selected_ideals=len(chosen),
         plan_sha256=hashlib.sha256(json.dumps(canonical,separators=(',',':')).encode()).hexdigest(),
         complete_nfs=False, scope='Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.')
     if frobenius: result['frobenius_q'] = True
+    if adaptive:
+        result.update(adaptive_q=True, trimmed_jobs=sum(end<b_max for end in ends),
+                      planned_grid_points=(2*radius+1)*sum(end-context[13]+1 for end in ends))
     return result
 
 

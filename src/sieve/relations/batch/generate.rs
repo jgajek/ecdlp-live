@@ -163,6 +163,17 @@ pub(super) fn select(
     limit: usize,
     frobenius: bool,
 ) -> Result<Vec<lattice::Plan>> {
+    select_where(template, side, lo, hi, limit, frobenius, |_| Ok(true))
+}
+pub(super) fn select_where(
+    template: &Manifest,
+    side: usize,
+    lo: u64,
+    hi: u64,
+    limit: usize,
+    frobenius: bool,
+    mut accept: impl FnMut(&lattice::Plan) -> Result<bool>,
+) -> Result<Vec<lattice::Plan>> {
     if side > 1
         || lo < 3
         || lo > hi
@@ -196,6 +207,9 @@ pub(super) fn select(
         for root in roots(&fields[side], side, q)? {
             let ideal = lattice::Plan::new(side, q, root)?;
             if frobenius && !super::orbits::keep(&ideal)? {
+                continue;
+            }
+            if !accept(&ideal)? {
                 continue;
             }
             out.push(ideal);

@@ -35,6 +35,97 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_adaptive_q_trims_before_collection_and_skips_before_the_job_cap(self):
+        polynomial,base=self.root/'ss128.json',self.root/'ss128-base.json'
+        self.call('sieve','select-fp2','--curve','ss-128','--out',polynomial)
+        self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound','10000','--out',base)
+        for first in (1,300):
+            folders=[]
+            for generated in (False,True):
+                batch=self.root/f'adaptive-{first}-{generated}'
+                result=self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,
+                    '--quadratic-root','--adaptive-q','--quadratic-exceptions','--side','quadratic',
+                    '--q-min','9901','--q-max','10000','--radius','255','--b-min',str(first),'--b-max','512',
+                    '--jobs','4','--workers','2','--rows','1000000','--large-primes','0',
+                    *(['--generate-q'] if generated else []))
+                status=json.loads(result.stdout);self.assertEqual(status['finished_jobs'],4)
+                checked=audit_q_selection(batch,9901,10000,4)
+                self.assertEqual(checked['plan_sha256'],status['plan_sha256'])
+                plan=json.loads((batch/'batch.json').read_text())
+                if first==1:
+                    self.assertEqual(plan['q_b_max'][:2],[267,267])
+                    self.assertEqual(checked['trimmed_jobs'],2)
+                else:
+                    self.assertGreater(plan['ideals'][0]['prime'],9901)
+                for child in (batch/'jobs').iterdir(): audit_relations(child)
+                folders.append(batch)
+            self.assertEqual((folders[0]/'batch.json').read_bytes(),(folders[1]/'batch.json').read_bytes())
+            for i in range(4):
+                rows=lambda directory:[r for f in relation_frames(directory) for r in f['rows']]
+                child=folders[0]/'jobs'/f'{i:06}'
+                self.assertEqual(rows(child),rows(folders[1]/'jobs'/f'{i:06}'))
+                job=json.loads((child/'manifest.json').read_text());ideal=job['special_q']
+                serial=self.root/f'serial-{first}-{i}'
+                self.collect(serial,'--factor-base',base,'--quadratic-root','--quadratic-exceptions',
+                    '--special-q-side','quadratic','--special-q',str(ideal['prime']),
+                    '--special-q-root',str(ideal['root']),'--radius','255','--b-min',str(first),
+                    '--b-max',str(job['b_max']),'--rows','1000000','--large-primes','0')
+                self.assertEqual(rows(child),rows(serial))
+
+    def test_adaptive_q_relocation_resume_and_canonical_end_tampering(self):
+        base=self.relation_base();batch=self.root/'adaptive'
+        self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,'--quadratic-root',
+            '--adaptive-q','--q-min','9000','--q-max','10000','--radius','32','--b-max','1000000',
+            '--jobs','3','--workers','2','--rows','1','--large-primes','2','--large-prime-bound','100000',
+            '--cofactor-work','1000')
+        first=json.loads(self.call('sieve','batch-status',batch).stdout)
+        self.assertEqual(first['rows'],3)
+        moved=self.root/'moved adaptive';batch.rename(moved);base.unlink()
+        self.call('sieve','collect-batch','--directory',moved,'--workers','2','--rows','2')
+        status=json.loads(self.call('sieve','batch-status',moved).stdout)
+        self.assertEqual(status['rows'],9);self.assertTrue(status['journals_verified'])
+        self.assertEqual(audit_q_selection(moved,9000,10000,3)['plan_sha256'],status['plan_sha256'])
+        path=moved/'batch.json';raw=path.read_bytes()
+        for kind in ('lower','upper','missing','schema','unshaped','seed'):
+            changed=json.loads(raw)
+            if kind=='lower':changed['q_b_max'][0]-=1
+            elif kind=='upper':changed['q_b_max'][0]+=1
+            elif kind=='missing':changed['q_b_max'].pop()
+            elif kind=='schema':changed['schema']='ecdlp-participant/sieve-batch/v1'
+            elif kind=='unshaped':changed['template']['quadratic_root']=False
+            else:changed['template'].pop('cofactor_seed')
+            path.write_text(json.dumps(changed))
+            self.call('sieve','batch-status',moved,ok=False)
+            self.call('sieve','collect-batch','--directory',moved,ok=False)
+            with self.assertRaises(ValueError):audit_q_selection(moved,9000,10000,3)
+        path.write_bytes(raw)
+        self.call('sieve','collect-batch','--directory',moved,'--adaptive-q','--quadratic-root',ok=False)
+
+    def test_adaptive_q_conflicts_and_empty_fitting_selection_do_not_publish_a_plan(self):
+        base=self.relation_base()
+        cases=[['--adaptive-q'],['--adaptive-q','--quadratic-root','--grid'],
+               ['--adaptive-q','--quadratic-root','--frobenius-q'],
+               ['--adaptive-q','--quadratic-root','--radius','1000000','--b-max','2']]
+        for index,extra in enumerate(cases):
+            directory=self.root/f'bad-adaptive-{index}'
+            self.call('sieve','collect-batch','--directory',directory,'--factor-base',base,
+                      '--q-min','9901','--q-max','10000','--large-primes','0',*extra,ok=False)
+            self.assertFalse((directory/'batch.json').exists())
+
+    def test_adaptive_q_wide_ideals_have_independently_maximal_small_strips(self):
+        base=self.relation_base();lo,hi=34359738460,34359739460
+        for side in ('quartic','quadratic'):
+            directory=self.root/f'adaptive-wide-{side}'
+            result=self.call('sieve','collect-batch','--directory',directory,'--factor-base',base,
+                '--generate-q','--quadratic-root','--adaptive-q','--q-min',str(lo),'--q-max',str(hi),
+                '--side',side,'--jobs','4','--radius','1','--b-max','64','--large-primes','2',
+                '--large-prime-bound','50000000000','--cofactor-work','1000','--workers','2')
+            status=json.loads(result.stdout);self.assertEqual(status['finished_jobs'],4)
+            checked=audit_q_selection(directory,lo,hi,4)
+            self.assertEqual(checked['trimmed_jobs'],4)
+            self.assertEqual(checked['plan_sha256'],status['plan_sha256'])
+            for child in (directory/'jobs').iterdir():audit_relations(child)
+
     def test_grid_bands_match_serial_collection_and_resume_after_relocation(self):
         base=self.relation_base();serial=self.root/'serial'
         common=['--factor-base',base,'--radius','32','--b-min','7','--b-max','64','--large-primes','0','--quadratic-exceptions']

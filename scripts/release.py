@@ -121,6 +121,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-quadratic-exceptions.json": (root / "docs/validation-quadratic-exceptions.json").read_bytes(),
         "docs/validation-grid-batches.json": (root / "docs/validation-grid-batches.json").read_bytes(),
         "docs/validation-external-ss256.json": (root / "docs/validation-external-ss256.json").read_bytes(),
+        "docs/validation-adaptive-q.json": (root / "docs/validation-adaptive-q.json").read_bytes(),
         "scripts/audit_q_selection.py": (root / "scripts/audit_q_selection.py").read_bytes(),
         "docs/validation-generated-q.json": (root / "docs/validation-generated-q.json").read_bytes(),
         "docs/validation-compact-sources.json": (root / "docs/validation-compact-sources.json").read_bytes(),

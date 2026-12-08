@@ -1,0 +1,402 @@
+{
+  "schema": "ecdlp-participant/validation-adaptive-q/v1",
+  "version": "0.7.0-dev",
+  "source_base_commit": "221325b087c46aabd6a2353d0336f0c7e69f89af",
+  "scope": "Opt-in native geometry fitting before the special-q cap. Exact supplied-row and retained-equation checks; no complete NFS or performance superiority claim.",
+  "binary": {
+    "path": "target-public-check/release/ecdlp.exe",
+    "sha256": "bd3ecd8c3d6ce30fc5fe632cfce4a086ca231a30b6b7b827e6040b16c5952204",
+    "bytes": 11524096
+  },
+  "before_sha256": "2595ea588bd936236617d6bf8a3b40d90e18505c24bb2a6dd1be2799939b91b1",
+  "host": {
+    "os": "Windows 11 x64",
+    "cpu": "Intel Core Ultra 7 155H",
+    "logical_processors": 22,
+    "rustc": "1.98.1"
+  },
+  "method": {
+    "flag": "--quadratic-root --adaptive-q",
+    "schema": "ecdlp-participant/sieve-batch/v3",
+    "rule": "Largest per-ideal row end admitted by the existing conservative exact rational coordinate envelope, at or below requested b_max. Radius and first row stay fixed.",
+    "selection": "Skip only candidates that cannot fit the first requested row; apply this predicate before the ideal cap. Catalog and generated order preserved.",
+    "saved": "q_b_max parallel to ideals; mode, length and every canonical end rechecked on load. Existing child manifest/journal formats unchanged.",
+    "seeds": "Large-prime plans automatically use norm-v1; absent seed is rejected on load.",
+    "independent": "Python directly inverts each rational inequality; native code uses monotone binary search.",
+    "compatibility": "v1 and v2 parents remain byte-compatible when the option is absent. Older clients reject v3 parents and can verify the ordinary child journals."
+  },
+  "gates": {
+    "native_tests": {
+      "passed": 184,
+      "failed": 0,
+      "ignored": 0,
+      "seconds": 8.46
+    },
+    "sieve_cli": {
+      "passed": 99,
+      "failed": 0,
+      "seconds": 273.058
+    },
+    "adaptive_cli_initial": {
+      "passed": 4,
+      "seconds": 4.344
+    },
+    "release_helpers": {
+      "passed": 6
+    },
+    "cpu_all_target_clippy": "passed",
+    "cuda_all_target_clippy": "passed",
+    "rustfmt": "passed",
+    "recovery": "Per-child row-budget resume after relocation, immutable creation inputs, end/mode/seed tampering, wide ideals above 32 bits, pre-publication refusal and selection-before-cap."
+  },
+  "compatibility": [
+    {
+      "mode": "v1",
+      "byte_identical_files": 9,
+      "rows": 32
+    },
+    {
+      "mode": "v2",
+      "byte_identical_files": 9,
+      "rows": 23
+    }
+  ],
+  "inputs": {
+    "active_base_sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58",
+    "manual_root_catalog_sha256": "6c96ec435292ed90a85b56113ec13fd61eda3315107082258eacabeda17e7790",
+    "curve": "ss-128",
+    "active_bound": 100000,
+    "large_primes_per_side": 2,
+    "large_prime_bound": 1000000,
+    "cofactor_work": 20000,
+    "radius": 255,
+    "b_min": 1,
+    "b_max": 512,
+    "quadratic_exceptions": "maximal-order-anti-v1"
+  },
+  "manual_pilots": [
+    {
+      "name": "large-q-quadratic",
+      "jobs": 96,
+      "raw_rows": 484,
+      "observation_seconds": 2.1921699999365956,
+      "independent": {
+        "name": "large-q-quadratic",
+        "raw_rows_independently_audited": 484,
+        "manual_selection_replayed": true,
+        "geometry_skips": 0,
+        "last_prime": 101207
+      }
+    },
+    {
+      "name": "large-q-quartic",
+      "jobs": 96,
+      "raw_rows": 425,
+      "observation_seconds": 5.789822499966249,
+      "independent": {
+        "name": "large-q-quartic",
+        "raw_rows_independently_audited": 425,
+        "manual_selection_replayed": true,
+        "geometry_skips": 2,
+        "last_prime": 101209
+      }
+    }
+  ],
+  "manual_pilot_combined": {
+    "status": {
+      "columns": 5691,
+      "complete_nfs": false,
+      "curve": "ss-128",
+      "duplicate_rows": 0,
+      "equations": 1466,
+      "full_field_logs_certified": false,
+      "source_rows": 1466,
+      "stream_filter": {
+        "discarded_equations": 35871,
+        "duplicate_equations": 758,
+        "input_rows": 38095,
+        "input_sources": 194,
+        "input_supplied_terms": 549997,
+        "large_prime_columns": 48551,
+        "large_prime_incidences": 104086,
+        "mathematical_input_sha256": "2015dbf904df571de1cebb86172093a36384ea0fea4934573ea1b1169cf4c8ab",
+        "protected_prime_bound": 100000,
+        "retained_equations": 1466,
+        "retained_supplied_terms": 22595,
+        "spool_bytes": 73776652,
+        "unique_equations": 37337,
+        "zero_equations": 0
+      },
+      "zero_rows": 0
+    },
+    "seconds": 17.964021699968725,
+    "independent": {
+      "valid": true,
+      "curve": "ss-128",
+      "equations": 1466,
+      "columns": 5691,
+      "duplicate_rows": 0,
+      "full_field_logs_certified": false,
+      "complete_nfs": false
+    },
+    "row_rank": 1466,
+    "free_variables": 4225
+  },
+  "pool_equivalence": {
+    "valid": true,
+    "status": {
+      "columns": 5691,
+      "complete_nfs": false,
+      "curve": "ss-128",
+      "duplicate_rows": 0,
+      "equations": 1466,
+      "full_field_logs_certified": false,
+      "source_rows": 1466,
+      "stream_filter": {
+        "discarded_equations": 60302,
+        "duplicate_equations": 102450,
+        "input_rows": 164218,
+        "input_sources": 1053,
+        "input_supplied_terms": 2258185,
+        "large_prime_columns": 96373,
+        "large_prime_incidences": 183439,
+        "mathematical_input_sha256": "bb9382f76660425797b177100c9da7973526f6ab5ec65f304829e77930139947",
+        "protected_prime_bound": 100000,
+        "retained_equations": 1466,
+        "retained_supplied_terms": 22595,
+        "spool_bytes": 116215379,
+        "unique_equations": 61768,
+        "zero_equations": 0
+      },
+      "zero_rows": 0
+    },
+    "seconds": 76.41490279999562,
+    "named_equations_equal_to_pooled_import": true,
+    "scope": "Full original raw sources plus both manual pilots compared with pool plus those same pilots; exact named equations and affine RHS."
+  },
+  "retained_equation_comparison": {
+    "previous_core": {
+      "equations": 1456,
+      "all_named_equations_preserved": true
+    },
+    "manual_pilot_core": {
+      "equations": 1466,
+      "all_named_equations_preserved": true
+    }
+  },
+  "retained_core_accepted_by_before": true,
+  "tighter_protected_bounds": [
+    {
+      "bound": 257,
+      "equations": 0,
+      "independent_peeling_equal": true
+    },
+    {
+      "bound": 1000,
+      "equations": 0,
+      "independent_peeling_equal": true
+    },
+    {
+      "bound": 4096,
+      "equations": 0,
+      "independent_peeling_equal": true
+    },
+    {
+      "bound": 10000,
+      "status": {
+        "columns": 12,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1,
+        "full_field_logs_certified": false,
+        "source_rows": 1,
+        "stream_filter": {
+          "discarded_equations": 1537,
+          "duplicate_equations": 0,
+          "input_rows": 1538,
+          "input_sources": 2,
+          "input_supplied_terms": 23718,
+          "large_prime_columns": 4692,
+          "large_prime_incidences": 7521,
+          "mathematical_input_sha256": "c734743157fd13ff5feb812c1931081619dae5590d937799d9a041c21728cbb7",
+          "protected_prime_bound": 10000,
+          "retained_equations": 1,
+          "retained_supplied_terms": 13,
+          "spool_bytes": 3180342,
+          "unique_equations": 1538,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1,
+        "columns": 12,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "independent_peeling_equal": true,
+      "free_variables_lower_bound": 11
+    },
+    {
+      "bound": 30000,
+      "status": {
+        "columns": 381,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 39,
+        "full_field_logs_certified": false,
+        "source_rows": 39,
+        "stream_filter": {
+          "discarded_equations": 1499,
+          "duplicate_equations": 0,
+          "input_rows": 1538,
+          "input_sources": 2,
+          "input_supplied_terms": 23718,
+          "large_prime_columns": 3221,
+          "large_prime_incidences": 4696,
+          "mathematical_input_sha256": "c734743157fd13ff5feb812c1931081619dae5590d937799d9a041c21728cbb7",
+          "protected_prime_bound": 30000,
+          "retained_equations": 39,
+          "retained_supplied_terms": 632,
+          "spool_bytes": 3180342,
+          "unique_equations": 1538,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 39,
+        "columns": 381,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "independent_peeling_equal": true,
+      "free_variables_lower_bound": 342
+    }
+  ],
+  "previous_core": {
+    "row_rank": 1456,
+    "columns": 5668,
+    "free_variables": 4212
+  },
+  "change_from_previous_core": {
+    "row_rank": 82,
+    "columns": 182,
+    "free_variables": 100,
+    "interpretation": "More retained independent equations, but a larger deficit. This interval does not improve full-rank readiness."
+  },
+  "campaigns": [
+    {
+      "side": "quadratic",
+      "workers": 8,
+      "all_grids_finished": true,
+      "planned_jobs": 512,
+      "raw_rows": 2511,
+      "independently_audited_rows": 2511,
+      "collection_observation_seconds": 6.730598000111058,
+      "selection": {
+        "valid": true,
+        "curve": "ss-128",
+        "side": 1,
+        "minimum": 100003,
+        "maximum": 200000,
+        "maximum_ideals": 512,
+        "selected_ideals": 512,
+        "plan_sha256": "2de77958b082a800b5bc416dd133c33a0ba3e773af1907eef767c223a85a1551",
+        "complete_nfs": false,
+        "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+        "adaptive_q": true,
+        "trimmed_jobs": 12,
+        "planned_grid_points": 132553400
+      },
+      "minimum_end": 142,
+      "maximum_end": 512,
+      "all_child_identities_checked": true,
+      "first_child_accepted_by_before": true
+    },
+    {
+      "side": "quartic",
+      "workers": 8,
+      "all_grids_finished": true,
+      "planned_jobs": 512,
+      "raw_rows": 2020,
+      "independently_audited_rows": 2020,
+      "collection_observation_seconds": 30.9352363999933,
+      "selection": {
+        "valid": true,
+        "curve": "ss-128",
+        "side": 0,
+        "minimum": 100003,
+        "maximum": 200000,
+        "maximum_ideals": 512,
+        "selected_ideals": 512,
+        "plan_sha256": "6bf20eff8b4afb95cb41cd949f173c2f2e06e6830b0a8cacd86c3cd9f7468a71",
+        "complete_nfs": false,
+        "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+        "adaptive_q": true,
+        "trimmed_jobs": 24,
+        "planned_grid_points": 132149710
+      },
+      "minimum_end": 153,
+      "maximum_end": 512,
+      "all_child_identities_checked": true,
+      "first_child_accepted_by_before": true
+    }
+  ],
+  "combined": {
+    "status": {
+      "columns": 5850,
+      "complete_nfs": false,
+      "curve": "ss-128",
+      "duplicate_rows": 0,
+      "equations": 1538,
+      "full_field_logs_certified": false,
+      "source_rows": 1538,
+      "stream_filter": {
+        "discarded_equations": 36447,
+        "duplicate_equations": 3732,
+        "input_rows": 41717,
+        "input_sources": 994,
+        "input_supplied_terms": 604090,
+        "large_prime_columns": 48834,
+        "large_prime_incidences": 106097,
+        "mathematical_input_sha256": "68c5d2d68082043c07653bc4d44f6466470368a3e4e77667e2efb42d5bc5de7f",
+        "protected_prime_bound": 100000,
+        "retained_equations": 1538,
+        "retained_supplied_terms": 23718,
+        "spool_bytes": 75136049,
+        "unique_equations": 37985,
+        "zero_equations": 0
+      },
+      "zero_rows": 0
+    },
+    "filter_observation_seconds": 24.896042299922556,
+    "independent": {
+      "valid": true,
+      "curve": "ss-128",
+      "equations": 1538,
+      "columns": 5850,
+      "duplicate_rows": 0,
+      "full_field_logs_certified": false,
+      "complete_nfs": false
+    },
+    "row_rank": 1538,
+    "free_variables": 4312
+  },
+  "limits": [
+    "Coordinate fitting is not yield optimization and need not maximize the physically feasible region; it preserves the existing conservative envelope.",
+    "Cursor completion and supplied-row audits do not prove exhaustive collector acceptance.",
+    "Collection/filter observations overlap other validation and builds; no affinity, cold-cache or same-workload reference control. No speedup claim follows.",
+    "The SS-128 matrix remains underconstrained. There are no certified full SS-128 logs, recursive large-prime descent or complete SS-128/192/256 NFS/TNFS solves.",
+    "No NVIDIA hardware or cross-host NFS throughput was exercised.",
+    "The manual pilots skipped whole oversized q grids; native adaptive campaigns instead trim them. Their counts and times are not matched-workload comparisons."
+  ]
+}

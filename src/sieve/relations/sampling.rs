@@ -13,6 +13,14 @@ impl Plan {
         if !job.quadratic_root {
             return Ok(Self::default());
         }
+        let slope = Self::slope(job, model)?
+            .to_i128()
+            .ok_or("quadratic-root slope exceeds native coordinate bounds")?;
+        let plan = Self { slope };
+        plan.check_bounds(job, job.b_max)?;
+        Ok(plan)
+    }
+    fn slope(job: &Manifest, model: &norms::Model) -> Result<BigInt> {
         let basis = job.special_q.as_ref().map_or([[1, 0], [0, 1]], |q| q.basis);
         let v = BigInt::from(model.v);
         let u = BigInt::from_biguint(
@@ -57,11 +65,12 @@ impl Plan {
         if numerator.sign() == num_bigint::Sign::Minus && !(&numerator % &denominator).is_zero() {
             slope -= 1;
         }
-        let slope = slope
-            .to_i128()
-            .ok_or("quadratic-root slope exceeds native coordinate bounds")?;
+        Ok(slope)
+    }
+    fn check_bounds(&self, job: &Manifest, last: u32) -> Result<()> {
+        let slope = self.slope;
         let end = slope
-            .checked_mul(i128::from(job.b_max))
+            .checked_mul(i128::from(last))
             .ok_or("quadratic-root slope overflow")?;
         if end.div_euclid(SCALE).unsigned_abs() + u128::from(job.radius) > i32::MAX as u128 {
             return Err("quadratic-root strip exceeds native lattice coordinates".into());
@@ -69,20 +78,46 @@ impl Plan {
         // center(j)=slope*j/SCALE-e, 0<=e<1. This conservative rational
         // envelope proves BOTH physical coefficients for the entire strip,
         // including every intermediate j and every rounding discontinuity.
+        let basis = job.special_q.as_ref().map_or([[1, 0], [0, 1]], |q| q.basis);
         for (&x, &y) in basis[0].iter().zip(&basis[1]) {
             let x = BigInt::from(x);
             let y = BigInt::from(y);
             let linear = (&x * BigInt::from(slope) + y * BigInt::from(SCALE))
                 .magnitude()
                 .clone();
-            let bound = (linear * job.b_max + BigUint::from((SCALE - 1) as u128))
+            let bound = (linear * last + BigUint::from((SCALE - 1) as u128))
                 / BigUint::from(SCALE as u128)
                 + x.magnitude() * BigUint::from(u64::from(job.radius) + 1);
             if bound > 1_000_000u32.into() {
                 return Err("quadratic-root transformed coefficients exceed one million; reduce --radius/--b-max".into());
             }
         }
-        Ok(Self { slope })
+        Ok(())
+    }
+    /// Largest end admitted by the existing conservative whole-strip proof.
+    /// No rounding, radius or coordinate limit is relaxed. A monotone search
+    /// also handles a requested end whose fixed-width slope product overflows.
+    pub fn fit_b_max(job: &Manifest, model: &norms::Model) -> Result<Option<u32>> {
+        if !job.quadratic_root || job.first_b() == 0 || job.first_b() > job.b_max {
+            return Err("adaptive q requires a quadratic-root strip and valid row range".into());
+        }
+        let Some(slope) = Self::slope(job, model)?.to_i128() else {
+            return Ok(None);
+        };
+        let plan = Self { slope };
+        let (mut low, mut high) = (job.first_b(), job.b_max);
+        if plan.check_bounds(job, low).is_err() {
+            return Ok(None);
+        }
+        while low < high {
+            let middle = low + (high - low).div_ceil(2);
+            if plan.check_bounds(job, middle).is_ok() {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+        Ok(Some(low))
     }
     pub fn shift(&self, j: u32) -> i32 {
         // Whole-grid bounds were proved at setup.
@@ -185,6 +220,46 @@ mod tests {
                 exact_floor(&job, &model, &plan);
             }
         }
+    }
+    #[test]
+    fn adaptive_ends_are_maximal_and_preserve_exact_physical_bounds() {
+        for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
+            let mut job = super::super::tests::job(curve, 257);
+            job.quadratic_root = true;
+            job.b_max = 256;
+            let fields = job.polynomial().polynomials().unwrap();
+            let model = norms::Model::new(&fields[1]).unwrap();
+            for (q, r) in [(101, 37), (113, 112), (9901, 73), (999999999989, 17)] {
+                job.special_q = Some(lattice::Plan::new(1, q, r).unwrap());
+                for radius in [1, 4, 64, 4096, 1_000_000] {
+                    job.radius = radius;
+                    for first in [1, 127, 256] {
+                        job.b_min = Some(first);
+                        let mut expected = None;
+                        for last in first..=job.b_max {
+                            let mut candidate = job.clone();
+                            candidate.b_max = last;
+                            if Plan::new(&candidate, &model).is_ok() {
+                                expected = Some(last);
+                            }
+                        }
+                        let actual = Plan::fit_b_max(&job, &model).unwrap();
+                        assert_eq!(actual, expected, "{curve} q={q} R={radius} first={first}");
+                        if let Some(last) = actual {
+                            let mut candidate = job.clone();
+                            candidate.b_max = last;
+                            let plan = Plan::new(&candidate, &model).unwrap();
+                            exact_floor(&candidate, &model, &plan);
+                        }
+                    }
+                }
+            }
+        }
+        let mut job = super::super::tests::job("ss-128", 257);
+        let model = norms::Model::new(&[1.into(), 1.into(), 1.into()]).unwrap();
+        assert!(Plan::fit_b_max(&job, &model).is_err());
+        job.quadratic_root = true;
+        assert!(Plan::fit_b_max(&job, &model).is_err());
     }
     #[test]
     fn default_is_zero_shift_and_invalid_geometry_is_refused() {
