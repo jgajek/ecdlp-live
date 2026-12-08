@@ -1,0 +1,340 @@
+{
+  "schema": "ecdlp-participant/validation-block-linear/v1",
+  "version": "0.7.0",
+  "utc_date": "2026-12-08",
+  "source_parent": "32c01576f9839e11acfd4068411369968dac7bb1",
+  "platform": "x86_64-pc-windows-msvc",
+  "cpu": "Intel Core Ultra 7 155H",
+  "binary_sha256": "9e9c3633e4022b70397a946a3fee92bde14acbb8a456b85635464febc1a93c35",
+  "baseline_binary_sha256": "c9c405d3481265b61baa8ff54ee5972eec4262837c7a519f6782441362443960",
+  "correctness_test_cli_binary_sha256": "7cbe75af033d49dc53ad32720d6c8ffdd4b93b6f2d28dfc1b2d33023cf4c2157",
+  "correctness_tests_before_version_bump": true,
+  "scope": "Opt-in native blocked conjugate directions for affine sparse systems. Not block Wiedemann or a complete NFS solver.",
+  "checks": {
+    "native_tests": 218,
+    "sieve_cli_tests": 125,
+    "final_version_block_cli_tests": 3,
+    "release_helper_tests": 6,
+    "cpu_clippy": true,
+    "cuda_feature_clippy": true,
+    "fmt": true,
+    "powershell_script_parses": true,
+    "old_client_reads_new_certificate": true,
+    "complete_existing_field_bundle_replayed": {
+      "complete_nfs": false,
+      "curve": "ss-36",
+      "factor_base_logs_certified": true,
+      "virtual_ideal_logs": 9545
+    },
+    "certified_inputs_unchanged": true
+  },
+  "moduli": "All 22 published subgroup orders in native known-answer checks; 1,2,3,4,6-limb sparse product comparisons.",
+  "benchmark": {
+    "system_sha256": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd",
+    "original_rows": 26757,
+    "original_columns": 9546,
+    "original_nonzeros": 248593,
+    "filtered_rows": 26175,
+    "filtered_columns": 8964,
+    "filtered_nonzeros": 245749,
+    "seed": 42,
+    "process_affinity_mask": 1,
+    "profile": "Unmodified Cargo release profile: opt-level 3, thin LTO, one codegen unit.",
+    "order": "baseline/scalar/block8; reversed; forward",
+    "measurement": "native_seconds includes setup/filter/search/residual checking and excludes final file output; wall_seconds includes command process lifetime.",
+    "concurrency": "No compilation during timed runs. Existing CLI checks completed during the first repetition; their active arithmetic child was pinned to logical CPU 16.",
+    "all_9546_canonical_values_equal_certified_solution": true,
+    "all_original_residuals_independently_checked_with_python": true,
+    "medians": {
+      "baseline_block_1": {
+        "native_median_seconds": 40.02,
+        "wall_median_seconds": 40.16187800001353
+      },
+      "new_block_1": {
+        "native_median_seconds": 40.336,
+        "wall_median_seconds": 40.49008939997293
+      },
+      "new_block_8": {
+        "native_median_seconds": 15.937,
+        "wall_median_seconds": 16.097099300008267
+      }
+    },
+    "block8_speedup_vs_previous_scalar_medians": 2.5111376043169984,
+    "runs": [
+      {
+        "repeat": 0,
+        "variant": "baseline",
+        "width": 1,
+        "wall_seconds": 41.588551399996504,
+        "native_seconds": 40.469,
+        "vector_equivalent_applications": 17931,
+        "attempts": 1,
+        "independent_verified": true,
+        "filter": {
+          "used": true,
+          "original_rows": 26757,
+          "original_columns": 9546,
+          "original_nonzeros": 248593,
+          "core_rows": 26175,
+          "core_columns": 8964,
+          "core_nonzeros": 245749,
+          "singletons": 167,
+          "degree_two": 415,
+          "zero_rows": 0,
+          "free_columns": 0,
+          "trace_coefficients": 4492,
+          "trace_limit_reached": false
+        }
+      },
+      {
+        "repeat": 0,
+        "variant": "new",
+        "width": 1,
+        "wall_seconds": 40.294504600111395,
+        "native_seconds": 40.14,
+        "vector_equivalent_applications": 17931,
+        "attempts": 1,
+        "independent_verified": true,
+        "filter": {
+          "used": true,
+          "original_rows": 26757,
+          "original_columns": 9546,
+          "original_nonzeros": 248593,
+          "core_rows": 26175,
+          "core_columns": 8964,
+          "core_nonzeros": 245749,
+          "singletons": 167,
+          "degree_two": 415,
+          "zero_rows": 0,
+          "free_columns": 0,
+          "trace_coefficients": 4492,
+          "trace_limit_reached": false
+        }
+      },
+      {
+        "repeat": 0,
+        "variant": "new",
+        "width": 8,
+        "wall_seconds": 16.097549099940807,
+        "native_seconds": 15.937,
+        "vector_equivalent_applications": 17939,
+        "attempts": 1,
+        "independent_verified": true,
+        "filter": {
+          "used": true,
+          "original_rows": 26757,
+          "original_columns": 9546,
+          "original_nonzeros": 248593,
+          "core_rows": 26175,
+          "core_columns": 8964,
+          "core_nonzeros": 245749,
+          "singletons": 167,
+          "degree_two": 415,
+          "zero_rows": 0,
+          "free_columns": 0,
+          "trace_coefficients": 4492,
+          "trace_limit_reached": false
+        },
+        "block": {
+          "width": 8,
+          "steps": 1121,
+          "independent_directions": 8964,
+          "deflations": 1,
+          "block_scans": 2242,
+          "equivalent_applications": 17938,
+          "verified": true
+        }
+      },
+      {
+        "repeat": 1,
+        "variant": "new",
+        "width": 8,
+        "wall_seconds": 16.097099300008267,
+        "native_seconds": 15.95,
+        "vector_equivalent_applications": 17939,
+        "attempts": 1,
+        "independent_verified": true,
+        "filter": {
+          "used": true,
+          "original_rows": 26757,
+          "original_columns": 9546,
+          "original_nonzeros": 248593,
+          "core_rows": 26175,
+          "core_columns": 8964,
+          "core_nonzeros": 245749,
+          "singletons": 167,
+          "degree_two": 415,
+          "zero_rows": 0,
+          "free_columns": 0,
+          "trace_coefficients": 4492,
+          "trace_limit_reached": false
+        },
+        "block": {
+          "width": 8,
+          "steps": 1121,
+          "independent_directions": 8964,
+          "deflations": 1,
+          "block_scans": 2242,
+          "equivalent_applications": 17938,
+          "verified": true
+        }
+      },
+      {
+        "repeat": 1,
+        "variant": "new",
+        "width": 1,
+        "wall_seconds": 40.49008939997293,
+        "native_seconds": 40.336,
+        "vector_equivalent_applications": 17931,
+        "attempts": 1,
+        "independent_verified": true,
+        "filter": {
+          "used": true,
+          "original_rows": 26757,
+          "original_columns": 9546,
+          "original_nonzeros": 248593,
+          "core_rows": 26175,
+          "core_columns": 8964,
+          "core_nonzeros": 245749,
+          "singletons": 167,
+          "degree_two": 415,
+          "zero_rows": 0,
+          "free_columns": 0,
+          "trace_coefficients": 4492,
+          "trace_limit_reached": false
+        }
+      },
+      {
+        "repeat": 1,
+        "variant": "baseline",
+        "width": 1,
+        "wall_seconds": 40.16187800001353,
+        "native_seconds": 40.02,
+        "vector_equivalent_applications": 17931,
+        "attempts": 1,
+        "independent_verified": true,
+        "filter": {
+          "used": true,
+          "original_rows": 26757,
+          "original_columns": 9546,
+          "original_nonzeros": 248593,
+          "core_rows": 26175,
+          "core_columns": 8964,
+          "core_nonzeros": 245749,
+          "singletons": 167,
+          "degree_two": 415,
+          "zero_rows": 0,
+          "free_columns": 0,
+          "trace_coefficients": 4492,
+          "trace_limit_reached": false
+        }
+      },
+      {
+        "repeat": 2,
+        "variant": "baseline",
+        "width": 1,
+        "wall_seconds": 40.03515849984251,
+        "native_seconds": 39.89,
+        "vector_equivalent_applications": 17931,
+        "attempts": 1,
+        "independent_verified": true,
+        "filter": {
+          "used": true,
+          "original_rows": 26757,
+          "original_columns": 9546,
+          "original_nonzeros": 248593,
+          "core_rows": 26175,
+          "core_columns": 8964,
+          "core_nonzeros": 245749,
+          "singletons": 167,
+          "degree_two": 415,
+          "zero_rows": 0,
+          "free_columns": 0,
+          "trace_coefficients": 4492,
+          "trace_limit_reached": false
+        }
+      },
+      {
+        "repeat": 2,
+        "variant": "new",
+        "width": 1,
+        "wall_seconds": 40.66083690011874,
+        "native_seconds": 40.517,
+        "vector_equivalent_applications": 17931,
+        "attempts": 1,
+        "independent_verified": true,
+        "filter": {
+          "used": true,
+          "original_rows": 26757,
+          "original_columns": 9546,
+          "original_nonzeros": 248593,
+          "core_rows": 26175,
+          "core_columns": 8964,
+          "core_nonzeros": 245749,
+          "singletons": 167,
+          "degree_two": 415,
+          "zero_rows": 0,
+          "free_columns": 0,
+          "trace_coefficients": 4492,
+          "trace_limit_reached": false
+        }
+      },
+      {
+        "repeat": 2,
+        "variant": "new",
+        "width": 8,
+        "wall_seconds": 16.08450090000406,
+        "native_seconds": 15.937,
+        "vector_equivalent_applications": 17939,
+        "attempts": 1,
+        "independent_verified": true,
+        "filter": {
+          "used": true,
+          "original_rows": 26757,
+          "original_columns": 9546,
+          "original_nonzeros": 248593,
+          "core_rows": 26175,
+          "core_columns": 8964,
+          "core_nonzeros": 245749,
+          "singletons": 167,
+          "degree_two": 415,
+          "zero_rows": 0,
+          "free_columns": 0,
+          "trace_coefficients": 4492,
+          "trace_limit_reached": false
+        },
+        "block": {
+          "width": 8,
+          "steps": 1121,
+          "independent_directions": 8964,
+          "deflations": 1,
+          "block_scans": 2242,
+          "equivalent_applications": 17938,
+          "verified": true
+        }
+      }
+    ]
+  },
+  "method": {
+    "operator": "A^T D A for tall systems; A D A^T for wide systems",
+    "recurrence": "three-term block conjugate directions",
+    "block_size_range": [
+      1,
+      16
+    ],
+    "default_block_size": 1,
+    "deflation": "exact linear dependence removal",
+    "acceptance": "exact original Ax=b, including existing independent BigUint verification after filter reconstruction",
+    "fallback": "one failed block attempt counts against the total budget; scalar CG/Wiedemann use remaining attempts",
+    "reference": "https://pages.cpsc.ucalgary.ca/~eberly/Research/Papers/nullspace_and_rank.pdf"
+  },
+  "limits": [
+    "One real SS-36 matrix on one laptop; no universal or external-library speedup claim.",
+    "No rank claim follows from block diagnostic direction counts.",
+    "No lookahead for degenerate finite-field Gram forms.",
+    "No block kernel mode, parallel products, block Wiedemann or Krylov checkpoints.",
+    "Default and internal unit/rank solvers remain scalar.",
+    "No complete large-field NFS/TNFS recovery or GPU hardware execution validated.",
+    "Final published binaries are independently rebuilt and checked by tagged CI; local hashes identify measured builds only."
+  ]
+}

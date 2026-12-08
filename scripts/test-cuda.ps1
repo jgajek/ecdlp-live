@@ -17,6 +17,14 @@ if (Test-Path -LiteralPath $OutputDirectory) {
 }
 New-Item -ItemType Directory -Path $OutputDirectory | Out-Null
 & $Binary --version | Set-Content (Join-Path $OutputDirectory 'version.txt')
+if ($LASTEXITCODE -ne 0) { throw 'Cannot read executable version' }
+Get-FileHash -LiteralPath $Binary -Algorithm SHA256 |
+    Select-Object Algorithm, Hash |
+    ConvertTo-Json | Set-Content (Join-Path $OutputDirectory 'binary-sha256.json')
+$SourceRecord = Join-Path (Split-Path -Parent $Binary) 'SOURCE.txt'
+if (Test-Path -LiteralPath $SourceRecord) {
+    Copy-Item -LiteralPath $SourceRecord -Destination (Join-Path $OutputDirectory 'SOURCE.txt')
+}
 & nvidia-smi | Set-Content (Join-Path $OutputDirectory 'nvidia-smi.txt')
 if ($LASTEXITCODE -ne 0) { throw 'nvidia-smi failed' }
 & $Binary cuda-check --device $Device 1> (Join-Path $OutputDirectory 'self-test.json') 2> (Join-Path $OutputDirectory 'self-test.log')

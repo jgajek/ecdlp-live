@@ -37,6 +37,45 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_block_krylov_solves_original_filtered_and_unfiltered_systems_with_portable_certificates(self):
+        n=7
+        dense=[[1+int(i==j) for j in range(n)] for i in range(n)]+[[i+j+2 for j in range(n)] for i in range(3)]
+        expected=list(range(2,n+2))
+        rows=[list(enumerate(row)) for row in dense]
+        rhs=[format(sum(a*b for a,b in zip(row,expected))%ORDER,'x') for row in dense]
+        system=self.save(n,rows,rhs)
+        for filtered in [False,True]:
+            for width in [2,3,4,16]:
+                self.certificate=self.root/f'block-{width}-{filtered}.json'
+                result=self.linear('solve','--block-size',str(width),*(['--filter'] if filtered else []))
+                self.assertEqual(self.independent(system),expected)
+                self.call('sieve','verify-linear','--system',self.system,'--certificate',self.certificate)
+                stats=json.loads(next(line.split(': ',1)[1] for line in result.stderr.splitlines() if line.startswith('Sparse block search: ')))
+                self.assertTrue(stats['verified']);self.assertEqual(stats['width'],min(n,width))
+                self.assertLessEqual(stats['block_scans'],2*math.ceil(n/width))
+                original=self.certificate.read_bytes()
+                self.linear('solve','--block-size',str(width),ok=False)
+                self.assertEqual(self.certificate.read_bytes(),original)
+
+    def test_block_krylov_rejects_bad_flags_and_exhausted_or_inconsistent_searches_without_output(self):
+        for width in ['0','17']:
+            self.linear('solve','--block-size',width,ok=False)
+            self.assertFalse(self.certificate.exists())
+        self.save(2,[[(0,1)],[(1,1)]])
+        result=self.linear('kernel','--block-size','2',ok=False)
+        self.assertIn('requires affine solve mode',result.stderr)
+        self.save(2,[[],[]],['1','0'])
+        result=self.linear('solve','--block-size','4','--attempts','1',ok=False)
+        self.assertIn('block Krylov search exhausted',result.stderr)
+        self.assertFalse(self.certificate.exists())
+
+    def test_block_krylov_budget_stops_inside_a_large_sparse_pass(self):
+        n=960
+        self.save(n,[[(j,1+int(i==j)) for j in range(n)] for i in range(n)],['1']*n)
+        result=self.linear('solve','--block-size','16','--seconds','1',ok=False)
+        self.assertIn('stopped before a verified result',result.stderr)
+        self.assertFalse(self.certificate.exists())
+
     def test_quadratic_target_logs_match_independent_maps_hensel_and_field_powers(self):
         from audit_quadratic_targets import audit
         result=audit(ROOT)

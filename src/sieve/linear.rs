@@ -1,5 +1,6 @@
-//! Exact conjugate gradients and scalar Wiedemann with linear sparse storage.
+//! Exact scalar/block conjugate directions and Wiedemann with sparse storage.
 //! Every randomized answer is checked; an exhausted search proves nothing about rank.
+mod block;
 mod conjugate;
 mod filter;
 pub(super) mod rank;
@@ -21,6 +22,7 @@ pub(super) struct Control {
     deadline: Instant,
     stop: Arc<AtomicBool>,
     pub applications: u64,
+    block_size: usize,
 }
 impl Control {
     pub(in crate::sieve) fn deadline(&self) -> Instant {
@@ -34,7 +36,15 @@ impl Control {
             deadline,
             stop,
             applications: 0,
+            block_size: 1,
         }
+    }
+    pub(in crate::sieve) fn set_block_size(&mut self, size: usize) -> Result<()> {
+        if !(1..=16).contains(&size) {
+            return Err("native sparse block size must be between one and sixteen".into());
+        }
+        self.block_size = size;
+        Ok(())
     }
     pub(in crate::sieve) fn check(&self) -> Result<()> {
         if self.stop.load(Ordering::Relaxed) || Instant::now() >= self.deadline {
@@ -118,18 +128,18 @@ impl<const L: usize> Matrix<L> {
                 let col = self.indices[entry];
                 let input = if transpose { input[row] } else { input[col] };
                 // Most relation exponents are +/-1: avoid a Montgomery multiply.
-                let product = if self.values[entry] == self.f.one {
-                    input
-                } else if self.values[entry] == negative_one {
-                    self.f.neg(input)
+                let target = if transpose {
+                    &mut out[col]
                 } else {
-                    self.f.mul(self.values[entry], input)
+                    &mut out[row]
                 };
-                if transpose {
-                    out[col] = self.f.add(out[col], product);
+                *target = if self.values[entry] == self.f.one {
+                    self.f.add(*target, input)
+                } else if self.values[entry] == negative_one {
+                    self.f.sub(*target, input)
                 } else {
-                    out[row] = self.f.add(out[row], product);
-                }
+                    self.f.add(*target, self.f.mul(self.values[entry], input))
+                };
             }
         }
         control.applications = control
@@ -381,6 +391,30 @@ fn solve_core<const L: usize>(
     seed: u64,
     control: &mut Control,
 ) -> Result<Answer> {
+    let mut spent = 0;
+    if mode == Mode::Solve && control.block_size > 1 {
+        let right = rhs
+            .as_deref()
+            .ok_or("affine solve requires a right-hand side")?;
+        let outcome = block::solve(matrix, right, modulus, seed, control)?;
+        eprintln!(
+            "Sparse block search: {}",
+            serde_json::to_string(&outcome.stats)?
+        );
+        if let Some(answer) = outcome.answer {
+            return Ok(answer);
+        }
+        spent = 1;
+        if attempts <= spent {
+            return Err(
+                "block Krylov search exhausted its attempt budget without a verified result".into(),
+            );
+        }
+        eprintln!(
+            "Sparse search: block Krylov breakdown; using the remaining scalar attempt budget"
+        );
+    }
+    let attempts = attempts - spent;
     // Reserve the rest of the attempt budget for the established Wiedemann
     // route. A finite-field CG breakdown is not an inconsistency/rank proof.
     if mode == Mode::Solve && attempts > 1 {
@@ -389,7 +423,10 @@ fn solve_core<const L: usize>(
             .ok_or("affine solve requires a right-hand side")?;
         if let Some(answer) = conjugate::solve(matrix, right, modulus, seed, control)? {
             eprintln!("Sparse search: conjugate gradients verified the original affine system");
-            return Ok(answer);
+            return Ok(Answer {
+                attempts: answer.attempts + spent,
+                ..answer
+            });
         }
         eprintln!("Sparse search: conjugate gradients did not certify a result; using Wiedemann");
         let mut answer = wiedemann_core(
@@ -401,10 +438,12 @@ fn solve_core<const L: usize>(
             seed ^ 0x7769_6564_656d_616e,
             control,
         )?;
-        answer.attempts += 1;
+        answer.attempts += 1 + spent;
         return Ok(answer);
     }
-    wiedemann_core(matrix, rhs, modulus, mode, attempts, seed, control)
+    let mut answer = wiedemann_core(matrix, rhs, modulus, mode, attempts, seed, control)?;
+    answer.attempts += spent;
+    Ok(answer)
 }
 fn wiedemann_core<const L: usize>(
     matrix: &Matrix<L>,

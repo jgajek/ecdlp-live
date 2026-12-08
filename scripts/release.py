@@ -111,6 +111,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-thin-q.json": (root / "docs/validation-thin-q.json").read_bytes(),
         "docs/validation-shared-disk.json": (root / "docs/validation-shared-disk.json").read_bytes(),
         "docs/validation-dual-side-descent.json": (root / "docs/validation-dual-side-descent.json").read_bytes(),
+        "docs/validation-block-linear.json": (root / "docs/validation-block-linear.json").read_bytes(),
         "docs/validation-log-cycles.json": (root / "docs/validation-log-cycles.json").read_bytes(),
         "docs/validation-multi-source.json": (root / "docs/validation-multi-source.json").read_bytes(),
         "docs/validation-special-q-batch.json": (root / "docs/validation-special-q-batch.json").read_bytes(),

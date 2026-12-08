@@ -330,6 +330,9 @@ pub enum Command {
         /// Remove degree-one/two columns and reconstruct the original vector
         #[arg(long)]
         filter: bool,
+        /// Affine solve: share sparse passes across 2–16 Krylov vectors; one keeps the scalar route
+        #[arg(long, default_value_t=1,value_parser=clap::value_parser!(u32).range(1..=16))]
+        block_size: u32,
     },
     /// Independently verify every original equation in a saved linear certificate
     VerifyLinear {
@@ -716,6 +719,7 @@ pub fn run(command: Command) -> Result<()> {
             attempts,
             seed,
             filter,
+            block_size,
         } => {
             if out.try_exists()? {
                 return Err("certificate already exists; refusing overwrite".into());
@@ -728,11 +732,15 @@ pub fn run(command: Command) -> Result<()> {
             if mode == Mode::Kernel && system.rhs.is_some() {
                 return Err("kernel mode requires an absent/null right-hand side".into());
             }
+            if mode != Mode::Solve && block_size != 1 {
+                return Err("block Krylov currently requires affine solve mode".into());
+            }
             let stop = Arc::new(AtomicBool::new(false));
             let signal = stop.clone();
             ctrlc::set_handler(move || signal.store(true, std::sync::atomic::Ordering::Relaxed))?;
             let start = Instant::now();
             let mut control = linear::Control::new(start + Duration::from_secs(seconds), stop);
+            control.set_block_size(block_size as usize)?;
             macro_rules! solve_width {
                 ($limbs:literal) => {{
                     let solver = if filter {

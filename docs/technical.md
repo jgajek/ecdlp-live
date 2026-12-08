@@ -87,7 +87,18 @@ Validation so far covers the shared C++ kernel on CPU against arbitrary-precisio
 ./scripts/test-cuda.ps1 -Binary ./target/release/ecdlp.exe -Seconds 30
 ```
 
-This runs all seven device self-tests and bounded synthetic benchmarks, requires complete recovery of the two 36-bit known answers, then solves and verifies a historical 36-bit daily challenge using the included signed fixture and an explicit test handle. It saves device information, JSON results, the verified historical proof and logs under `benchmarks/cuda-workstation`. It never submits. In an extracted archive the default binary path works. From source, the additional ignored integration test exercises a GPU known-answer solve:
+This runs all seven device self-tests and bounded synthetic benchmarks, requires complete recovery of the two 36-bit known answers, then solves and verifies a historical 36-bit daily challenge using the included signed fixture and an explicit test handle. It saves device information, JSON results, the executable hash, any packaged source record, the verified historical proof and logs under `benchmarks/cuda-workstation`. It never submits.
+
+For a Windows RTX 4090 workstation, download the release's `x86_64-pc-windows-msvc-cuda.zip` archive, extract it, and open PowerShell in the extracted folder containing `ecdlp.exe`. Install CUDA Toolkit **12.x** and a compatible NVIDIA driver as described above; the ready-made executable needs no Rust or C++ compiler. Run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/test-cuda.ps1 -Binary ./ecdlp.exe -Seconds 30
+Compress-Archive -Path ./benchmarks/cuda-workstation -DestinationPath ./cuda-workstation-results.zip
+```
+
+The execution-policy setting applies to that PowerShell process. The test normally needs a few minutes and stops on the first failed check, preserving its logs. If it fails, the same archive command collects the partial results. Keep the terminal error with those results. For another attempt, choose a fresh `-OutputDirectory`, because the script refuses to overwrite an existing run. Hardware results are required before reporting RTX 4090 speed or device correctness.
+
+From source, the additional ignored integration test exercises a GPU known-answer solve:
 
 ```powershell
 cargo test --release --locked --features cuda cuda::tests::hardware_self_test_and_small_known_answer -- --ignored --exact

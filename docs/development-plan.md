@@ -2,6 +2,10 @@
 
 The active objective is to close outstanding algorithm gaps for state-of-the-art performance across all challenge curves, make participation easier, support distributed GPU clusters, and support opt-in scheduled daily runs aimed at the first valid submission. The earlier decision to keep every solver native remains in force. This objective is not complete when only the operational features or ordinary rho backends work.
 
+## Next CPU priority after v0.7.0
+
+Establish a complete native SS-128 solve on laptop resources before scaling the same attack to SS-192/256. First measure which stages prevent a full-rank reusable logarithm database; optimize collection, cofactorization, filtering and linear algebra according to those measurements, then validate original-curve recovery and total resource cost. Benchmark cold precomputation separately from daily online descent. Extend to larger fields only when measured CPU time, memory and disk use support doing so. Ordinary rho on large prime-order curves and unmeasured competitor online timings are not feasibility evidence. Hardware CUDA validation can continue independently when workstation results arrive.
+
 ## Acceptance requirements
 
 - Implement and validate native extension-field NFS for SS-128/192/256, including polynomial selection, relation collection/cofactorization, filtering, sparse modular linear algebra, logarithm reconstruction and descent. MOV plus finite-field rho does not satisfy this requirement.
@@ -17,6 +21,10 @@ The active objective is to close outstanding algorithm gaps for state-of-the-art
 - Keep beginner documentation concise, put detailed operations/tuning in separate guides, package the required tools and documents, and preserve reproducible tagged releases.
 
 ## Current verified baseline
+
+Native affine solves now also offer `--block-size 2..16`, sharing sparse scans across conjugate directions while retaining exact original-equation verification, bounded scalar fallback and the portable certificate format. The default stays scalar. Tests cover all subgroup widths, exhaustive tiny rectangular systems, independent global block conjugacy, deflation, inconsistent normal projections and interrupted CLI runs. Block Wiedemann, parallel products, lookahead and Krylov checkpoints remain unfinished. See the [guide](sieve.md#solve-several-directions-in-one-sparse-pass) and [validation](validation-block-linear.json).
+
+v0.7.0 adds native blocked affine linear algebra, dual-sided initial descent, reusable verified field answers, shared batch storage, wider relation collection and polynomial alternatives. The [release notes](releases/v0.7.0.md) describe the scope and hardware-validation limits. After publication, the immediate priority is the fastest native CPU methods that can recover the largest feasible challenges on a laptop similar to the local Intel Core Ultra 7 155H. Measure complete precomputation, recovery, memory and storage costs before selecting a larger target; a short online descent or an implemented rho fallback does not establish laptop feasibility. This prioritization retains the broader acceptance requirements above.
 
 v0.6.0 extends native CPU support to all 22 project challenges, adds independently audited MNT4 Tate/ate pairing foundations, and improves verified relation collection, source storage and bounded descent. The [release notes](releases/v0.6.0.md) record the measurements and implementation limits. Complete NFS/TNFS and hardware-validated GPU performance remain outstanding; this release does not complete the objective above.
 
