@@ -62,11 +62,15 @@ impl Supersingular {
     pub fn new(id: CurveId) -> Result<Self> {
         if !matches!(
             id,
-            CurveId::Ss36 | CurveId::Ss52 | CurveId::Ss128 | CurveId::Ss192 | CurveId::Ss256
+            CurveId::Ss36
+                | CurveId::Ss52
+                | CurveId::Ss128
+                | CurveId::Ss192
+                | CurveId::Ss256
+                | CurveId::Ss320
+                | CurveId::Ss384
         ) {
-            return Err(
-                "native Tate reduction supports ss-36, ss-52, ss-128, ss-192 and ss-256".into(),
-            );
+            return Err("native Tate reduction requires a supported SS curve".into());
         }
         let group = Group::for_curve(id);
         let Group::Big(c) = group else { unreachable!() };
@@ -195,6 +199,8 @@ mod tests {
             CurveId::Ss128,
             CurveId::Ss192,
             CurveId::Ss256,
+            CurveId::Ss320,
+            CurveId::Ss384,
         ] {
             let r = Supersingular::new(id).unwrap();
             let group = Group::for_curve(id);

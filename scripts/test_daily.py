@@ -42,20 +42,26 @@ class DailyProcessTests(unittest.TestCase):
 
     def test_all_current_curves_can_be_configured_and_new_mov_routes_are_validated(self):
         catalog = json.loads(self.call('curves').stdout)
-        self.assertEqual(len(catalog), 22)
-        added = {'eccp-109', 'ss-192', 'ss-256', 'mnt4-126'}
+        self.assertEqual(len(catalog), 33)
+        added = {'eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'curve125', 'eccp-131',
+                 'secp144k1', 'brainpoolp256r1', 'p521', 'ed448', 'fourq',
+                 'ss-320', 'ss-384', 'cp3-240', 'mnt6-159'}
         self.assertTrue(added <= {row['curve'] for row in catalog})
         self.init(','.join(row['curve'] for row in catalog))
-        self.assertEqual(len(self.status()['jobs']), 22)
-        for curve in ('ss-192', 'ss-256', 'mnt4-126'):
+        self.assertEqual(len(self.status()['jobs']), 33)
+        for curve in ('ss-192', 'ss-256', 'ss-320', 'ss-384', 'mnt4-126'):
             output = self.root / (curve+'.json')
             self.call('daily', 'init', '--handle', 'daily_test', '--curves', curve,
                       '--backend', 'mov', '--out', output, ok=curve != 'mnt4-126')
         for row in catalog:
             if row['curve'] in added:
-                self.assertTrue(row['native_supported'])
+                self.assertEqual(row['native_supported'], row['curve'] not in ('ed448', 'fourq'))
                 self.assertFalse(row['cuda_supported'])
-                self.assertEqual(row['mov_supported'], row['curve'] in ('ss-192', 'ss-256'))
+                self.assertEqual(row['mov_supported'], row['curve'] in ('ss-192', 'ss-256', 'ss-320', 'ss-384'))
+                self.assertEqual(row['endomorphism_orbit_size'], 6 if row['curve'] == 'secp144k1'
+                                 else 1 if row['curve'] in ('ed448', 'fourq') else 2)
+                if row['curve'] in ('ed448', 'fourq'):
+                    self.assertEqual(row['backend'], 'generic-rho')
 
     def test_short_executable_name_in_help_and_version(self):
         self.assertTrue(self.call("--version").stdout.startswith("ecdlp "))

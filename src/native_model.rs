@@ -28,6 +28,10 @@ impl Model {
         let group = Group::for_curve(id);
         group.validate(target)?;
         match &group {
+            Group::Ed448 | Group::FourQ => Err(
+                "this curve uses the generic native CPU backend; select --backend generic or auto"
+                    .into(),
+            ),
             Group::Big(c) => {
                 let Point::Big(BigPoint::Affine(x, y)) = target else {
                     return Err("invalid Weierstrass target".into());
@@ -93,6 +97,9 @@ impl Model {
                 &486662u32.into(),
                 self.ed_scale.as_ref().ok_or("missing Edwards scale")?,
             )?)),
+            Point::Ed448(_) | Point::FourQ(_) => {
+                Err("point has no prime-field Weierstrass model".into())
+            }
         }
     }
     pub fn mov(id: CurveId, target: &Point) -> Result<Self> {

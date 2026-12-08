@@ -759,7 +759,10 @@ pub fn run(command: Command) -> Result<()> {
                 2 => solve_width!(2)?,
                 3 => solve_width!(3)?,
                 4 => solve_width!(4)?,
+                5 => solve_width!(5)?,
                 6 => solve_width!(6)?,
+                7 => solve_width!(7)?,
+                9 => solve_width!(9)?,
                 _ => {
                     return Err(
                         "unsupported subgroup width for native sparse linear algebra".into(),

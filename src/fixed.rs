@@ -223,6 +223,8 @@ mod tests {
             let p = match group {
                 Group::Big(c) => c.p,
                 Group::Ed => (BigUint::one() << 255usize) - 19u32,
+                Group::Ed448 => ecdlp_core::ed448::field_p(),
+                Group::FourQ => ecdlp_core::fourq::field_p(),
             };
             for modulus in [p, n] {
                 match modulus.bits().div_ceil(u64::from(Word::BITS)) {
@@ -230,7 +232,10 @@ mod tests {
                     2 => check::<2, 0>(&modulus),
                     3 => check::<3, 0>(&modulus),
                     4 => check::<4, 0>(&modulus),
+                    5 => check::<5, 0>(&modulus),
                     6 => check::<6, 0>(&modulus),
+                    7 => check::<7, 0>(&modulus),
+                    9 => check::<9, 0>(&modulus),
                     _ => panic!("unexpected field width"),
                 }
             }

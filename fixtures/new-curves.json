@@ -26,5 +26,68 @@
     "public_key_compressed": "022645650a13b94b2ba1337801cfa2f442",
     "message": "ecdlp.live|v1|mnt4-126|34570612|curve_test",
     "signature_hex": "18858dc8e141630e868137993b6fb61c1550261e04e6b022862854c05361ee36"
+  },
+  {
+    "curve": "curve125",
+    "scalar": "11",
+    "public_key_compressed": "030b3ea0dcef12a2619976108a58ee881b",
+    "message": "ecdlp.live|v1|curve125|34570612|curve_test",
+    "signature_hex": "04ec95433e2b324c1755974ad41c096100029762068940c25b86e722ee2bbecb"
+  },
+  {
+    "curve": "eccp-131",
+    "scalar": "11",
+    "public_key_compressed": "030131f28e96100c8afe1448cd13dc247436",
+    "message": "ecdlp.live|v1|eccp-131|34570612|curve_test",
+    "signature_hex": "047d13667e7855ba39d636cbd82a01a8d7014cd29f007415035f5f173a47c2a2bd25"
+  },
+  {
+    "curve": "secp144k1",
+    "scalar": "11",
+    "public_key_compressed": "02f9adc8e1ea166df63e4308d98e79eaee2ddc",
+    "message": "ecdlp.live|v1|secp144k1|34570612|curve_test",
+    "signature_hex": "c4fb363104993fc10ec5123ab5259e4ad3dd4da95ad1e6f5b44c80b52b84fbec73dde45f"
+  },
+  {
+    "curve": "brainpoolp256r1",
+    "scalar": "11",
+    "public_key_compressed": "03884d1f975768ce45c3663e5f98b9dafada7b65585bfbaada0b73fcb1a0c86824",
+    "message": "ecdlp.live|v1|brainpoolp256r1|34570612|curve_test",
+    "signature_hex": "91d9fc3d682743f585a39cfc09efbc565ea92aa67a7bb61a0b75eee3047fdc2a0139747c88eef7cef7e331955baff7ace58c4b41c1fd09b8bf5aa1b15d4ec0bc"
+  },
+  {
+    "curve": "p521",
+    "scalar": "11",
+    "public_key_compressed": "0301b00ddb707f130eda13a0b874645923906a99ee9e269fa2b3b4d66524f269250858760a69e674fe0287df4e799b5681380ff8c3042af0d1a41076f817a853110ae0",
+    "message": "ecdlp.live|v1|p521|34570612|curve_test",
+    "signature_hex": "017200103e9e1a745806b36967cb544b0354d15efc24d7ec1f72ae3a2d94673f73cdb24997503fd680c8aabf6a6909aa3c00dde20dbc10e61d6da5f86f2112138150005477ec9ef1202037e53360af5bc44269fed06e3c99d0bb3ee3a36cb6240d86165f97136b5de01d0b47b719375be61bcab5561ab9f018c35481d36da4418b29b7b1"
+  },
+  {
+    "curve": "ss-320",
+    "scalar": "11",
+    "public_key_compressed": "026b75aa17b488fc00f4000ebfbbe7fea061593fe9a84bc826e113a017061e9b8e2863925d38199eaf",
+    "message": "ecdlp.live|v1|ss-320|34570612|curve_test",
+    "signature_hex": "0a1ff35d24c18d915d0917509654bb61d61dd46a030323974c1d45075a6679349e06f06aee6d21610990bd3a2ac43eee49f8346ba4bbd87f89d83336e56953a63753802f585386d215eb3284f57b47ba"
+  },
+  {
+    "curve": "ss-384",
+    "scalar": "11",
+    "public_key_compressed": "021baacd38d555b95f42e156cd30d7471d977cb3b0c0d11489490693f909f54a24ac4ae62ebe43c5b57a51f1a555305751",
+    "message": "ecdlp.live|v1|ss-384|34570612|curve_test",
+    "signature_hex": "2beb2d3f4915ee0e40c286092773b0b79fd5a2ae3d8bc5e2af66a698a99182aefafd9a64bf4b0c0255c30ecebdba52530f959d874626e0894335c8fd19957d45599254b34ded0e71ffe1701517d89dc274964be3e9407a860e7e1f1938a82b51"
+  },
+  {
+    "curve": "cp3-240",
+    "scalar": "11",
+    "public_key_compressed": "02a7f4ef1b00194310ae1043f3a140bc49ee75116dfcf920145818fca215c9",
+    "message": "ecdlp.live|v1|cp3-240|34570612|curve_test",
+    "signature_hex": "02a69bb8570508f2eeb5f06047137b010a73b863f0f3785b1d6e85939fa1"
+  },
+  {
+    "curve": "mnt6-159",
+    "scalar": "11",
+    "public_key_compressed": "035a5ec03f5641fe80845e5e80d977f6c9e1a3dd7e",
+    "message": "ecdlp.live|v1|mnt6-159|34570612|curve_test",
+    "signature_hex": "10054d4f78d65992ab0cb54ad4033dcbf42894b00f7d2035e5594929f5f86181c8db82cba9b98c96"
   }
 ]

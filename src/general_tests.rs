@@ -9,7 +9,7 @@ fn fixture_randomness() -> [u8; 32] {
 
 #[test]
 fn all_catalog_groups_validate_generators_live_targets_and_projective_arithmetic() {
-    assert_eq!(ALL_CURVES.len(), 22);
+    assert_eq!(ALL_CURVES.len(), 33);
     for spec in ALL_CURVES {
         let group = Group::for_curve(spec.id);
         let g = group.generator();
@@ -183,6 +183,58 @@ fn cofactor_torsion_and_noncanonical_points_are_rejected() {
     assert!(bls
         .validate(&Point::Big(BigPoint::Affine(1u32.into(), 2u32.into())))
         .is_err());
+}
+
+#[test]
+fn ed448_projective_arithmetic_matches_affine_and_rejects_torsion() {
+    let group = Group::Ed448;
+    let p = ecdlp_core::ed448::field_p();
+    let d = &p - 39081u32;
+    let g = ecdlp_core::ed448::basepoint();
+    for k in [0u32, 1, 2, 17, 29] {
+        assert_eq!(
+            group.scale(&Point::Ed448(g.clone()), &k.into()),
+            Point::Ed448(ecdlp_core::ed448::ed448_scalar_mul(&g, &k.into(), &p, &d))
+        );
+    }
+    assert_eq!(
+        group.scale(&group.generator(), &group.order()),
+        group.identity()
+    );
+    assert!(group
+        .validate(&Point::Ed448((0u32.into(), &p - 1u32)))
+        .is_err());
+    assert!(group.validate(&group.identity()).is_err());
+    assert!(group.decode(&[255u8; 57]).is_err());
+    let fourq = Group::FourQ;
+    assert!(fourq.validate(&fourq.identity()).is_err());
+    assert!(fourq.decode(&[255u8; 32]).is_err());
+}
+
+#[test]
+fn new_edwards_groups_sign_for_the_exact_scalar_and_message() {
+    for id in [CurveId::Ed448, CurveId::FourQ] {
+        let group = Group::for_curve(id);
+        let key = group.key(&group.scale(&group.generator(), &17u32.into()));
+        let message = ecdlp_core::curves::canonical_message(id, 34570612, "curve_test");
+        let signature =
+            hex::decode(ecdlp_core::sign_with_scalar(id, 34570612, "curve_test", "11").unwrap())
+                .unwrap();
+        let check = |msg: &[u8], sig: &[u8]| match id {
+            CurveId::Ed448 => {
+                ecdlp_core::ed448::verify_strict_ed448(&key, msg, sig).unwrap_or(false)
+            }
+            CurveId::FourQ => {
+                ecdlp_core::fourq::verify_strict_schnorrq(&key, msg, sig).unwrap_or(false)
+            }
+            _ => unreachable!(),
+        };
+        assert!(check(message.as_bytes(), &signature));
+        assert!(!check(b"changed message", &signature));
+        let mut corrupt = signature;
+        corrupt[0] ^= 1;
+        assert!(!check(message.as_bytes(), &corrupt));
+    }
 }
 
 #[test]
