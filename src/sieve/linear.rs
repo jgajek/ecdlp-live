@@ -3,6 +3,7 @@
 mod block;
 mod conjugate;
 mod filter;
+mod parallel;
 pub(super) mod rank;
 use super::{Mode, System};
 use crate::{fixed::Field, Result};
@@ -23,6 +24,7 @@ pub(super) struct Control {
     stop: Arc<AtomicBool>,
     pub applications: u64,
     block_size: usize,
+    pool: Option<rayon::ThreadPool>,
 }
 impl Control {
     pub(in crate::sieve) fn deadline(&self) -> Instant {
@@ -37,7 +39,25 @@ impl Control {
             stop,
             applications: 0,
             block_size: 1,
+            pool: None,
         }
+    }
+    pub(in crate::sieve) fn set_threads(&mut self, threads: usize) -> Result<()> {
+        if !(1..=256).contains(&threads) {
+            return Err("native sparse thread count must be between one and 256".into());
+        }
+        self.check()?;
+        self.pool = if threads == 1 {
+            None
+        } else {
+            Some(
+                rayon::ThreadPoolBuilder::new()
+                    .num_threads(threads)
+                    .thread_name(|i| format!("ecdlp-sparse-{i}"))
+                    .build()?,
+            )
+        };
+        self.check()
     }
     pub(in crate::sieve) fn set_block_size(&mut self, size: usize) -> Result<()> {
         if !(1..=16).contains(&size) {
@@ -47,13 +67,16 @@ impl Control {
         Ok(())
     }
     pub(in crate::sieve) fn check(&self) -> Result<()> {
-        if self.stop.load(Ordering::Relaxed) || Instant::now() >= self.deadline {
+        if self.cancelled() {
             return Err(
                 "native sieve computation stopped before a verified result; no certificate written"
                     .into(),
             );
         }
         Ok(())
+    }
+    fn cancelled(&self) -> bool {
+        self.stop.load(Ordering::Relaxed) || Instant::now() >= self.deadline
     }
 }
 pub(super) struct Answer {
@@ -67,6 +90,7 @@ struct Matrix<const L: usize> {
     offsets: Vec<usize>,
     indices: Vec<usize>,
     values: Vec<Uint<L>>,
+    transpose: std::sync::OnceLock<parallel::Transpose<L>>,
 }
 impl<const L: usize> Matrix<L> {
     fn new(system: &System, modulus: &BigUint, control: &Control) -> Result<Self> {
@@ -78,6 +102,7 @@ impl<const L: usize> Matrix<L> {
             offsets: vec![0],
             indices: vec![],
             values: vec![],
+            transpose: std::sync::OnceLock::new(),
         };
         for entries in &system.rows {
             control.check()?;
@@ -115,7 +140,22 @@ impl<const L: usize> Matrix<L> {
         control: &mut Control,
     ) -> Result<()> {
         control.check()?;
+        let (source, target) = if transpose {
+            (self.rows(), self.columns)
+        } else {
+            (self.columns, self.rows())
+        };
+        if input.len() != source || out.len() != target {
+            return Err("invalid sparse vector dimensions".into());
+        }
         out.fill(Uint::ZERO);
+        if self.apply_parallel(input, out, 1, transpose, control)? {
+            control.applications = control
+                .applications
+                .checked_add(1)
+                .ok_or("matrix application counter overflow")?;
+            return Ok(());
+        }
         let negative_one = self.f.neg(self.f.one);
         for row in 0..self.rows() {
             if row % 256 == 0 {
@@ -481,6 +521,7 @@ fn wiedemann_core<const L: usize>(
     // [A|-b] (y,t)=0 only represents an affine solution when t is nonzero.
     // A null vector with t=0 is never accepted as a solution of A*x=b.
     let mut augmented = Matrix {
+        transpose: std::sync::OnceLock::new(),
         f: matrix.f,
         columns: matrix.columns + 1,
         offsets: vec![0],

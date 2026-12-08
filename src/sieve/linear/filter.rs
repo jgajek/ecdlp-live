@@ -242,6 +242,7 @@ fn reduce_with_limits<const L: usize>(
         offsets: vec![0],
         indices: vec![],
         values: vec![],
+        transpose: std::sync::OnceLock::new(),
     };
     let mut core_rhs = Vec::new();
     for (r, row) in rows.into_iter().enumerate() {

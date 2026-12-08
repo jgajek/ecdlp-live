@@ -26,6 +26,7 @@ num-bigint = "0.4"
 num-traits = "0.2"
 curve25519-dalek = "4"
 crypto-bigint = "=0.5.5"
+rayon = "=1.12.0"
 rustls = { version = "=0.23.48", default-features = false, features = ["std", "ring"] }
 rcgen = { version = "=0.14.10", default-features = false, features = ["ring"] }
 getrandom = "=0.2.17"
