@@ -4,7 +4,7 @@ use super::*;
 
 const SCALE: i128 = 1 << 32;
 
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub(super) struct Plan {
     slope: i128,
 }

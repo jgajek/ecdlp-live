@@ -271,6 +271,50 @@ impl Snapshot {
         let ctx = Context::new(&self.manifest)?;
         self.verify_rows(&ctx)
     }
+    pub(super) fn verify_controlled(&self, control: &super::linear::Control) -> Result<()> {
+        control.check()?;
+        self.bounds()?;
+        let ctx = Context::new(&self.manifest)?;
+        self.verify_rows_controlled(&ctx, control)
+    }
+    fn verify_rows_controlled(
+        &self,
+        ctx: &Context,
+        control: &super::linear::Control,
+    ) -> Result<()> {
+        control.check()?;
+        // Ordering is a source-wide invariant, including task boundaries.
+        for (index, pair) in self.rows.windows(2).enumerate() {
+            if index % 1024 == 0 {
+                control.check()?;
+            }
+            if pair[0].index >= pair[1].index {
+                return Err("duplicate or unordered snapshot rows".into());
+            }
+        }
+        let workers = control.thread_limit().min(self.rows.len().div_ceil(64));
+        if workers <= 1 {
+            for row in &self.rows {
+                control.check()?;
+                ctx.verify(&self.manifest, row)?;
+            }
+            return control.check();
+        }
+        let chunk = self.rows.len().div_ceil(workers);
+        let count = self.rows.len().div_ceil(chunk);
+        let seed = ctx.replay_seed();
+        control.run_workers(count, |worker| {
+            // Rc/RefCell caches are constructed and remain inside this task.
+            let local = seed.context().map_err(|e| e.to_string())?;
+            for row in &self.rows[worker * chunk..((worker + 1) * chunk).min(self.rows.len())] {
+                control.check().map_err(|e| e.to_string())?;
+                local
+                    .verify(&self.manifest, row)
+                    .map_err(|e| format!("relation row {}: {e}", row.index))?;
+            }
+            Ok(())
+        })
+    }
     fn verify_rows(&self, ctx: &Context) -> Result<()> {
         let mut previous = None;
         for row in &self.rows {
@@ -298,6 +342,16 @@ impl VerifiedBase {
         let ctx = self.context(&source.manifest)?;
         source.bounds()?;
         source.verify_rows(&ctx)
+    }
+    pub(super) fn verify_controlled(
+        &self,
+        source: &Snapshot,
+        control: &super::linear::Control,
+    ) -> Result<()> {
+        control.check()?;
+        let ctx = self.context(&source.manifest)?;
+        source.bounds()?;
+        source.verify_rows_controlled(&ctx, control)
     }
     fn context(&self, manifest: &Manifest) -> Result<Context> {
         if !Arc::ptr_eq(&self.0, manifest.base()) {
@@ -382,16 +436,79 @@ struct Context {
     large_plan: Option<(u64, u32)>,
     fields: [Vec<BigInt>; 2],
     model: norms::Model,
-    entries: [Vec<(u32, u32)>; 2],
-    ideals: [BTreeSet<(u64, u64)>; 2],
+    entries: Arc<[Vec<(u32, u32)>; 2]>,
+    ideals: Arc<[BTreeSet<(u64, u64)>; 2]>,
     prime_cache: RefCell<BTreeSet<u64>>,
-    maps: Evaluator,
+    maps: Arc<Evaluator>,
+}
+// Only immutable, Sync components cross the worker boundary. The original
+// collector context has lazy sieve tables and non-Sync primality/rule caches.
+struct ReplaySeed<'a> {
+    quadratic_only: bool,
+    exceptions: bool,
+    exceptional_primes: &'a Vec<(u32, u64)>,
+    lattice: &'a Option<lattice::Plan>,
+    grid: (u32, u32),
+    sampling: sampling::Plan,
+    forced_special: bool,
+    survivor_cap: u128,
+    large_plan: Option<(u64, u32)>,
+    fields: &'a [Vec<BigInt>; 2],
+    model: &'a norms::Model,
+    entries: &'a Arc<[Vec<(u32, u32)>; 2]>,
+    ideals: &'a Arc<[BTreeSet<(u64, u64)>; 2]>,
+    maps: &'a Arc<Evaluator>,
+}
+impl ReplaySeed<'_> {
+    fn context(&self) -> Result<Context> {
+        Ok(Context {
+            quadratic_only: self.quadratic_only,
+            exceptions: if self.exceptions {
+                Some(exceptional::Rules::new(&self.fields[1])?)
+            } else {
+                None
+            },
+            exceptional_primes: self.exceptional_primes.clone(),
+            secondary: None,
+            lattice: self.lattice.clone(),
+            sieve: OnceCell::new(),
+            grid: self.grid,
+            sampling: self.sampling,
+            forced_special: self.forced_special,
+            survivor_cap: self.survivor_cap,
+            large_plan: self.large_plan,
+            fields: self.fields.clone(),
+            model: self.model.clone(),
+            entries: self.entries.clone(),
+            ideals: self.ideals.clone(),
+            prime_cache: RefCell::new(BTreeSet::new()),
+            maps: self.maps.clone(),
+        })
+    }
 }
 struct SieveCache {
     inverse: [Vec<u64>; 2],
     lattice: Option<lattice::SievePlan>,
 }
 impl Context {
+    fn replay_seed(&self) -> ReplaySeed<'_> {
+        ReplaySeed {
+            quadratic_only: self.quadratic_only,
+            exceptions: self.exceptions.is_some(),
+            exceptional_primes: &self.exceptional_primes,
+            lattice: &self.lattice,
+            grid: self.grid,
+            sampling: self.sampling,
+            forced_special: self.forced_special,
+            survivor_cap: self.survivor_cap,
+            large_plan: self.large_plan,
+            fields: &self.fields,
+            model: &self.model,
+            entries: &self.entries,
+            ideals: &self.ideals,
+            maps: &self.maps,
+        }
+    }
     fn sieve(&self) -> &SieveCache {
         self.sieve.get_or_init(|| {
             let inverse = self.entries.each_ref().map(|entries| {
@@ -480,7 +597,7 @@ impl Context {
         let ideals = entries.each_ref().map(|side| {
             side.iter()
                 .map(|&(q, r)| (u64::from(q), u64::from(r)))
-                .collect()
+                .collect::<BTreeSet<_>>()
         });
         let maps = Evaluator::new(job.factor_base.polynomial())?;
         let ctx = Self {
@@ -515,10 +632,10 @@ impl Context {
                 .map_or(1, |p| u128::from(p.bound).pow(p.max_per_side)),
             fields,
             model,
-            entries,
-            ideals,
+            entries: Arc::new(entries),
+            ideals: Arc::new(ideals),
             prime_cache: RefCell::new(BTreeSet::new()),
-            maps,
+            maps: Arc::new(maps),
         };
         if let Some(plan) = &job.special_q {
             if ctx.forced_special && !ctx.large_ideal(plan.side, plan.prime, plan.root) {

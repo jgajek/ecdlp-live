@@ -123,11 +123,18 @@ impl Witness {
             Self::Relation(p) => p.polynomial(),
         }
     }
-    pub(super) fn into_anti(self) -> Result<AntiUnits> {
-        match self {
-            Self::Pell(p) => (*p).into_anti(),
+    pub(super) fn into_anti(self, control: Option<&super::linear::Control>) -> Result<AntiUnits> {
+        if let Some(control) = control {
+            control.check()?;
+        }
+        let answer = match self {
+            Self::Pell(p) => (*p).into_anti(control),
             Self::Relation(p) => {
-                p.verify_for_use()?;
+                if let Some(control) = control {
+                    p.verify_for_use_controlled(control)?;
+                } else {
+                    p.verify_for_use()?;
+                }
                 let polynomial = p.polynomial();
                 let fields = polynomial.polynomials()?;
                 let epsilon = [1.into(), 1.into(), 0.into(), (-1).into()];
@@ -138,12 +145,19 @@ impl Witness {
                 let quadratic = p.full_vector().to_vec();
                 anti(Self::Relation(p), [quartic, quadratic])
             }
+        }?;
+        if let Some(control) = control {
+            control.check()?;
         }
+        Ok(answer)
     }
-    pub(super) fn quadratic_field_image(&self) -> Result<crate::pairing::Fp2> {
+    pub(super) fn quadratic_field_image(
+        &self,
+        control: Option<&super::linear::Control>,
+    ) -> Result<crate::pairing::Fp2> {
         match self {
-            Self::Pell(p) => p.quadratic_field_image(),
-            Self::Relation(p) => p.field_image(),
+            Self::Pell(p) => p.quadratic_field_image(control),
+            Self::Relation(p) => p.field_image(control),
         }
     }
 }
@@ -156,8 +170,11 @@ pub(super) struct AntiUnits {
     pub alpha: BigUint,
 }
 impl Certificate {
-    pub(super) fn quadratic_field_image(&self) -> Result<crate::pairing::Fp2> {
-        let mut plan = self.verify()?;
+    pub(super) fn quadratic_field_image(
+        &self,
+        control: Option<&super::linear::Control>,
+    ) -> Result<crate::pairing::Fp2> {
+        let mut plan = self.verify_inner(control)?;
         if !self.complete {
             return Err("field image requires a complete unit witness".into());
         }
@@ -167,7 +184,7 @@ impl Certificate {
         // Replay the global witness modulo p. Its saved residues modulo ell^2
         // are insufficient to evaluate the unit in the finite field.
         plan.modulus = group.p.clone();
-        let (state, steps, complete) = walk(&plan, &plan.initial(), 0, self.steps, None)?;
+        let (state, steps, complete) = walk_checked(&plan, &plan.initial(), self.steps, control)?;
         if !complete || steps != self.steps {
             return Err("incomplete field-unit replay".into());
         }
@@ -191,10 +208,13 @@ impl Certificate {
         if norm != expected {
             return Err("quadratic unit field norm mismatch".into());
         }
+        if let Some(control) = control {
+            control.check()?;
+        }
         Ok(image)
     }
-    pub(super) fn into_anti(self) -> Result<AntiUnits> {
-        self.verify()?;
+    pub(super) fn into_anti(self, control: Option<&super::linear::Control>) -> Result<AntiUnits> {
+        self.verify_inner(control)?;
         if !self.complete {
             return Err("logarithm equations require both certified unit maps".into());
         }
@@ -487,8 +507,34 @@ fn walk(
         _ => Err("unsupported unit-map modular width".into()),
     }
 }
+fn walk_checked(
+    plan: &Plan,
+    state: &State,
+    target: u64,
+    control: Option<&super::linear::Control>,
+) -> Result<(State, u64, bool)> {
+    if let Some(control) = control {
+        control.check()?;
+    }
+    let mut bridge = control.map(|c| Control {
+        deadline: c.deadline(),
+        stop: c.stop_flag(),
+        reason: None,
+    });
+    let result = walk(plan, state, 0, target, bridge.as_mut())?;
+    if let Some(control) = control {
+        control.check()?;
+    }
+    Ok(result)
+}
 impl Certificate {
     fn verify(&self) -> Result<Plan> {
+        self.verify_inner(None)
+    }
+    fn verify_inner(&self, control: Option<&super::linear::Control>) -> Result<Plan> {
+        if let Some(control) = control {
+            control.check()?;
+        }
         if self.schema != SCHEMA
             || self.method != METHOD
             || self.steps > MAX_STEPS
@@ -499,7 +545,8 @@ impl Certificate {
         let plan = Plan::new(&self.polynomial)?;
         // Verification starts at the exact initial state. A forged prefix or
         // inflated period count is never trusted as a valid Pell identity.
-        let (state, steps, period_complete) = walk(&plan, &plan.initial(), 0, self.steps, None)?;
+        let (state, steps, period_complete) =
+            walk_checked(&plan, &plan.initial(), self.steps, control)?;
         if state != self.state || steps != self.steps || period_complete != self.period_complete {
             return Err("continued-fraction prefix or first period mismatch".into());
         }
@@ -545,6 +592,9 @@ impl Certificate {
         };
         if !reason_valid {
             return Err("invalid unit-map stop reason".into());
+        }
+        if let Some(control) = control {
+            control.check()?;
         }
         Ok(plan)
     }

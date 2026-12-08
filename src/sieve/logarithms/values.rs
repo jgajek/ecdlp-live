@@ -64,7 +64,7 @@ fn assemble(
         .position(|c| *c == Column::QuadraticUnit {})
         .ok_or("missing quadratic unit column")?;
     let kappa = &values[unit_column];
-    let unit = context.unit_maps.quadratic_field_image()?;
+    let unit = context.unit_maps.quadratic_field_image(Some(control))?;
     let generator = Fp2 {
         re: crate::sieve::number(&context.field_generator[0], &group.p)?,
         im: crate::sieve::number(&context.field_generator[1], &group.p)?,
@@ -149,7 +149,7 @@ pub(in crate::sieve) fn certify(
         return Err("field-log output directory already exists; refusing overwrite".into());
     }
     let mut control = cpu.control(seconds)?;
-    let (source, system, context) = load_verified(directory)?;
+    let (source, system, context) = load_verified_controlled(directory, &control)?;
     let solution: Solution = crate::sieve::read(solution)?;
     let rank: rank::Certificate = crate::sieve::read(rank)?;
     let record = assemble(&system, &context, &solution, &rank, &mut control)?;
@@ -195,7 +195,7 @@ fn exceptional_primes(sources: &[Snapshot]) -> Vec<u64> {
     primes.into_iter().collect()
 }
 fn load(directory: &Path, control: &mut linear::Control) -> Result<Verified> {
-    let (sources, system, context) = load_verified(directory)?;
+    let (sources, system, context) = load_verified_controlled(directory, control)?;
     let exceptional_primes = exceptional_primes(sources.sources());
     // Keep the same memory lifetime as the old loader: rank replay needs the
     // exported system, not the much larger relation snapshots behind it.

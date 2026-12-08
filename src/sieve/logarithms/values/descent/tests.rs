@@ -59,7 +59,7 @@ fn runtime() -> Runtime {
     let evaluator = Evaluator::new(proof.polynomial()).unwrap();
     let quadratic = proof.polynomial().polynomials().unwrap()[1].clone();
     let exceptions = relations::exceptional::Rules::new(&quadratic).unwrap();
-    let units = proof.into_anti().unwrap();
+    let units = proof.into_anti(None).unwrap();
     // Reference virtual logs are checked below through actual field powers,
     // rather than trusting their origin in the larger precomputation.
     let mut logs: BTreeMap<_, _> = [(2, "a8781bec4"), (9, "fa55e85a1")]

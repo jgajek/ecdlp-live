@@ -176,11 +176,17 @@ fn derive(
         if bytes as u64 > crate::sieve::MAX_BYTES || rows > MAX_ROWS || terms > MAX_TERMS {
             return Err("descent source byte, row or term budget exceeded".into());
         }
-        source.verify()?;
+        source.verify_controlled(control)?;
         if source.manifest.polynomial().digest()? != polynomial {
             return Err("descent and base logarithms use different polynomials".into());
         }
-        let (system, context) = construct(source, base.context.unit_maps.clone())?;
+        let (system, context) = construct_many_controlled(
+            std::slice::from_ref(source),
+            base.context.unit_maps.clone(),
+            false,
+            None,
+            control,
+        )?;
         for (index, (row, rhs)) in system
             .rows
             .iter()

@@ -17,7 +17,19 @@ pub(super) struct Normalizer {
 }
 impl Normalizer {
     pub fn new(proof: units::Witness) -> Result<Self> {
-        let units = proof.into_anti()?;
+        let units = proof.into_anti(None)?;
+        Self::from_units(units)
+    }
+    pub fn new_controlled(
+        proof: units::Witness,
+        control: &crate::sieve::linear::Control,
+    ) -> Result<Self> {
+        control.check()?;
+        let result = Self::from_units(proof.into_anti(Some(control))?)?;
+        control.check()?;
+        Ok(result)
+    }
+    fn from_units(units: units::AntiUnits) -> Result<Self> {
         let p = &units.order;
         let polynomial = units.proof.polynomial().digest()?;
         let field_generator = generator(units.proof.polynomial(), p)?;

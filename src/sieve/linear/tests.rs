@@ -10,6 +10,48 @@ fn control() -> Control {
         Arc::new(AtomicBool::new(false)),
     )
 }
+#[test]
+fn replay_tasks_obey_the_private_pool_budget_and_join_before_returning() {
+    use std::sync::atomic::AtomicUsize;
+    for threads in [1, 3] {
+        let mut c = control();
+        c.set_threads(threads).unwrap();
+        let visits: Vec<_> = (0..threads).map(|_| AtomicUsize::new(0)).collect();
+        c.run_workers(threads, |index| {
+            visits[index].fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        })
+        .unwrap();
+        assert!(visits.iter().all(|v| v.load(Ordering::Relaxed) == 1));
+        assert!(c.run_workers(0, |_| panic!("invalid count ran")).is_err());
+        assert!(c
+            .run_workers(threads + 1, |_| panic!("over budget ran"))
+            .is_err());
+        let stopped = c.stop_flag();
+        assert!(c
+            .run_workers(threads, |index| {
+                visits[index].fetch_add(1, Ordering::Relaxed);
+                stopped.store(true, Ordering::Relaxed);
+                Ok(())
+            })
+            .is_err());
+        assert!(c
+            .run_workers(threads, |_| panic!("stopped task ran"))
+            .is_err());
+        assert_eq!(c.applications, 0);
+    }
+    let c = control();
+    assert_eq!(
+        c.run_workers(1, |_| Err("worker failure".into()))
+            .unwrap_err()
+            .to_string(),
+        "worker failure"
+    );
+    let expired = Control::new(Instant::now(), Arc::new(AtomicBool::new(false)));
+    assert!(expired
+        .run_workers(1, |_| panic!("expired task ran"))
+        .is_err());
+}
 fn system(columns: usize, rows: Vec<Vec<(usize, i64)>>, rhs: Option<Vec<String>>) -> System {
     System {
         schema: super::super::SYSTEM.into(),

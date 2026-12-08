@@ -1,4 +1,5 @@
 use super::*;
+mod replay;
 use std::{
     fs::OpenOptions,
     io::{Read, Seek, SeekFrom, Write},

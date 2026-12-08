@@ -164,6 +164,19 @@ impl Bundle {
         }
         Ok(())
     }
+    pub(super) fn verify_controlled(&self, control: &crate::sieve::linear::Control) -> Result<()> {
+        control.check()?;
+        self.check_structure()?;
+        let mut verified = Vec::with_capacity(self.bases.len());
+        for base in &self.bases {
+            control.check()?;
+            verified.push(VerifiedBase::new(base.clone())?);
+        }
+        for source in &self.sources {
+            verified[self.index(source)?].verify_controlled(source, control)?;
+        }
+        control.check()
+    }
 }
 pub(super) struct Builder {
     bundle: Bundle,
