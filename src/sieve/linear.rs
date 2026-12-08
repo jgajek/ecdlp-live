@@ -5,6 +5,7 @@ mod conjugate;
 mod filter;
 mod parallel;
 pub(super) mod rank;
+mod vectors;
 use super::{Mode, System};
 use crate::{fixed::Field, Result};
 use crypto_bigint::{Limb, Uint};
@@ -18,6 +19,7 @@ use std::{
     },
     time::Instant,
 };
+use vectors::dot;
 
 pub(super) struct Control {
     deadline: Instant,
@@ -221,9 +223,14 @@ impl<const L: usize> Operator<'_, L> {
             control,
         )?;
         if let Some(diagonal) = &self.diagonal {
-            for (x, d) in self.scratch.iter_mut().zip(diagonal) {
-                *x = self.matrix.f.mul(*x, *d);
+            if diagonal.len() != self.scratch.len() {
+                return Err("operator diagonal dimensions differ".into());
             }
+            vectors::update(&mut self.scratch, 1, 1, control, |base, part| {
+                for (i, x) in part.iter_mut().enumerate() {
+                    *x = self.matrix.f.mul(*x, diagonal[base + i]);
+                }
+            })?;
             self.matrix.apply(&self.scratch, out, true, control)?;
         }
         Ok(())
@@ -246,12 +253,6 @@ fn random<const L: usize>(
         }
     }
 }
-fn dot<const L: usize>(f: &Field<L>, a: &[Uint<L>], b: &[Uint<L>]) -> Uint<L> {
-    a.iter()
-        .zip(b)
-        .fold(Uint::ZERO, |sum, (&x, &y)| f.add(sum, f.mul(x, y)))
-}
-
 // C[0]=1 and sum_i C[i] s[t-i]=0. Reverse C to obtain f(A)v=0.
 fn minimal<const L: usize>(
     f: &Field<L>,
@@ -264,9 +265,10 @@ fn minimal<const L: usize>(
     for t in 0..sequence.len() {
         control.check()?;
         let mut discrepancy = sequence[t];
-        for i in 1..=degree {
-            discrepancy = f.add(discrepancy, f.mul(c[i], sequence[t - i]));
-        }
+        discrepancy = f.add(
+            discrepancy,
+            vectors::dot_reverse(f, &c[1..degree + 1], &sequence[t - degree..t], control)?,
+        );
         if discrepancy == Uint::ZERO {
             shift += 1;
             continue;
@@ -278,9 +280,17 @@ fn minimal<const L: usize>(
             None
         };
         c.resize(c.len().max(b.len() + shift), Uint::ZERO);
-        for i in 0..b.len() {
-            c[i + shift] = f.sub(c[i + shift], f.mul(scale, b[i]));
-        }
+        vectors::update(
+            &mut c[shift..shift + b.len()],
+            1,
+            1,
+            control,
+            |base, part| {
+                for (i, x) in part.iter_mut().enumerate() {
+                    *x = f.sub(*x, f.mul(scale, b[base + i]));
+                }
+            },
+        )?;
         if let Some(old) = old {
             degree = t + 1 - degree;
             b = old;
@@ -313,23 +323,28 @@ fn tail<const L: usize>(
     if leading == f.one {
         out.copy_from_slice(v);
     } else {
-        for (x, &value) in out.iter_mut().zip(v) {
-            *x = f.mul(leading, value);
-        }
+        vectors::update(&mut out, 1, 1, control, |base, part| {
+            for (i, x) in part.iter_mut().enumerate() {
+                *x = f.mul(leading, v[base + i]);
+            }
+        })?;
     }
     for &coefficient in polynomial[1..polynomial.len() - 1].iter().rev() {
         operator.apply(&out, &mut next, control)?;
         if coefficient != Uint::ZERO {
-            for i in 0..v.len() {
-                next[i] = f.add(
-                    next[i],
-                    if coefficient == f.one {
-                        v[i]
-                    } else {
-                        f.mul(coefficient, v[i])
-                    },
-                );
-            }
+            vectors::update(&mut next, 1, 1, control, |base, part| {
+                for (i, x) in part.iter_mut().enumerate() {
+                    let value = v[base + i];
+                    *x = f.add(
+                        *x,
+                        if coefficient == f.one {
+                            value
+                        } else {
+                            f.mul(coefficient, value)
+                        },
+                    );
+                }
+            })?;
         }
         std::mem::swap(&mut out, &mut next);
     }
@@ -627,7 +642,7 @@ fn search<const L: usize>(
         let mut sequence = Vec::with_capacity(2 * matrix.columns);
         for i in 0..2 * matrix.columns {
             control.check()?;
-            sequence.push(dot(&f, &u, &state));
+            sequence.push(dot(&f, &u, &state, control)?);
             if i + 1 == 2 * matrix.columns {
                 break;
             }
@@ -645,9 +660,11 @@ fn search<const L: usize>(
                 f.inverse(polynomial[0])
                     .ok_or("noninvertible recurrence constant")?,
             );
-            for x in &mut vector {
-                *x = f.mul(*x, scale);
-            }
+            vectors::update(&mut vector, 1, 1, control, |_, part| {
+                for x in part {
+                    *x = f.mul(*x, scale);
+                }
+            })?;
         }
         let mut residual = vec![Uint::ZERO; matrix.rows()];
         matrix.apply(&vector, &mut residual, false, control)?;

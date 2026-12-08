@@ -11,7 +11,20 @@ struct Block<const L: usize> {
     width: usize,
     data: Vec<Uint<L>>,
 }
+#[derive(Clone, Copy)]
+struct View<'a, const L: usize> {
+    rows: usize,
+    width: usize,
+    data: &'a [Uint<L>],
+}
 impl<const L: usize> Block<L> {
+    fn view(&self) -> View<'_, L> {
+        View {
+            rows: self.rows,
+            width: self.width,
+            data: &self.data,
+        }
+    }
     fn zero(rows: usize, width: usize) -> Self {
         Self {
             rows,
@@ -121,15 +134,22 @@ impl<const L: usize> Normal<'_, L> {
     ) -> Result<()> {
         self.matrix
             .apply_block(input, &mut self.scratch, self.dual, control)?;
-        for (row, &diagonal) in self.diagonal.iter().enumerate() {
-            if row % 256 == 0 {
-                control.check()?;
-            }
-            for lane in 0..input.width {
-                let v = &mut self.scratch.data[row * input.width + lane];
-                *v = self.matrix.f.mul(*v, diagonal);
-            }
+        if self.diagonal.len() != self.scratch.rows {
+            return Err("block operator diagonal dimensions differ".into());
         }
+        vectors::update(
+            &mut self.scratch.data,
+            input.width,
+            input.width,
+            control,
+            |base, part| {
+                for (row, values) in part.chunks_exact_mut(input.width).enumerate() {
+                    for value in values {
+                        *value = self.matrix.f.mul(*value, self.diagonal[base + row]);
+                    }
+                }
+            },
+        )?;
         self.matrix
             .apply_block(&self.scratch, output, !self.dual, control)
     }
@@ -141,7 +161,7 @@ fn gram<const L: usize>(
     f: &Field<L>,
     control: &Control,
 ) -> Result<Vec<Uint<L>>> {
-    gram_inner(a, b, f, control, false)
+    gram_inner(a.view(), b.view(), f, control, false)
 }
 fn symmetric_gram<const L: usize>(
     a: &Block<L>,
@@ -152,16 +172,23 @@ fn symmetric_gram<const L: usize>(
     if a.width != b.width {
         return Err("symmetric Gram width mismatch".into());
     }
-    gram_inner(a, b, f, control, true)
+    gram_inner(a.view(), b.view(), f, control, true)
 }
 fn gram_inner<const L: usize>(
-    a: &Block<L>,
-    b: &Block<L>,
+    a: View<'_, L>,
+    b: View<'_, L>,
     f: &Field<L>,
     control: &Control,
     symmetric: bool,
 ) -> Result<Vec<Uint<L>>> {
-    if a.rows != b.rows {
+    control.check()?;
+    if a.rows != b.rows
+        || a.width > 16
+        || b.width > 16
+        || a.rows.checked_mul(a.width) != Some(a.data.len())
+        || b.rows.checked_mul(b.width) != Some(b.data.len())
+        || (symmetric && a.width != b.width)
+    {
         return Err("block Gram row mismatch".into());
     }
     let mut out = vec![Uint::ZERO; a.width * b.width];
@@ -230,6 +257,7 @@ fn gram_inner<const L: usize>(
             }
         }
     }
+    control.check()?;
     Ok(out)
 }
 fn inverse<const L: usize>(
@@ -303,24 +331,35 @@ fn subtract_product<const L: usize>(
     f: &Field<L>,
     control: &Control,
 ) -> Result<()> {
-    for row in 0..out.rows {
-        if row % 256 == 0 {
-            control.check()?;
-        }
-        for i in 0..basis.width {
-            for j in 0..out.width {
-                let at = row * out.width + j;
-                out.data[at] = f.sub(
-                    out.data[at],
-                    f.mul(
-                        basis.data[row * basis.width + i],
-                        coefficients[i * out.width + j],
-                    ),
-                );
-            }
-        }
+    if out.rows != basis.rows
+        || basis.width > 16
+        || out.rows.checked_mul(out.width) != Some(out.data.len())
+        || basis.rows.checked_mul(basis.width) != Some(basis.data.len())
+        || basis.width.checked_mul(out.width) != Some(coefficients.len())
+    {
+        return Err("block update dimensions differ".into());
     }
-    Ok(())
+    vectors::update(
+        &mut out.data,
+        out.width,
+        basis.width * out.width,
+        control,
+        |base, part| {
+            for (row, values) in part.chunks_exact_mut(out.width).enumerate() {
+                for i in 0..basis.width {
+                    for (j, value) in values.iter_mut().enumerate() {
+                        *value = f.sub(
+                            *value,
+                            f.mul(
+                                basis.data[(base + row) * basis.width + i],
+                                coefficients[i * out.width + j],
+                            ),
+                        );
+                    }
+                }
+            }
+        },
+    )
 }
 fn independent<const L: usize>(
     block: &Block<L>,
@@ -432,25 +471,33 @@ fn krylov<const L: usize>(
             return Ok(None);
         }
         observe(&direction, &product);
-        let mut c = vec![Uint::ZERO; size];
-        for (row, &b) in right.iter().enumerate() {
-            if row % 256 == 0 {
-                control.check()?;
-            }
-            for (i, c) in c.iter_mut().enumerate() {
-                *c = f.add(*c, f.mul(direction.data[row * size + i], b));
-            }
-        }
+        let c = gram_inner(
+            direction.view(),
+            View {
+                rows: n,
+                width: 1,
+                data: right,
+            },
+            &f,
+            control,
+            false,
+        )?;
         let alpha = multiply(&inverse, &c, size, size, 1, &f);
-        for row in 0..n {
-            if row % 256 == 0 {
-                control.check()?;
-            }
-            for (i, &a) in alpha.iter().enumerate() {
-                x[row] = f.add(x[row], f.mul(direction.data[row * size + i], a));
-                residual[row] = f.sub(residual[row], f.mul(product.data[row * size + i], a));
-            }
-        }
+        vectors::update_pair(
+            &mut x,
+            &mut residual,
+            2 * size,
+            control,
+            |base, x, residual| {
+                for (row, (x, residual)) in x.iter_mut().zip(residual).enumerate() {
+                    for (i, &a) in alpha.iter().enumerate() {
+                        *x = f.add(*x, f.mul(direction.data[(base + row) * size + i], a));
+                        *residual =
+                            f.sub(*residual, f.mul(product.data[(base + row) * size + i], a));
+                    }
+                }
+            },
+        )?;
         stats.steps += 1;
         stats.independent_directions += size;
         if residual.iter().all(|&v| v == Uint::ZERO) {
@@ -523,13 +570,15 @@ pub(super) fn solve<const L: usize>(
     let right = if dual {
         rhs.to_vec()
     } else {
-        let weighted: Vec<_> = rhs
-            .iter()
-            .zip(&operator.diagonal)
-            .map(|(&b, &d)| f.mul(b, d))
-            .collect();
+        // Reuse the first scalar panel; apply_block resets the full workspace.
+        let weighted = &mut operator.scratch.data[..workspace];
+        vectors::update(weighted, 1, 1, control, |base, part| {
+            for (i, value) in part.iter_mut().enumerate() {
+                *value = f.mul(rhs[base + i], operator.diagonal[base + i]);
+            }
+        })?;
         let mut right = vec![Uint::ZERO; n];
-        matrix.apply(&weighted, &mut right, true, control)?;
+        matrix.apply(weighted, &mut right, true, control)?;
         right
     };
     let candidate = krylov(
@@ -546,12 +595,11 @@ pub(super) fn solve<const L: usize>(
         let vector = if dual {
             let mut out = vec![Uint::ZERO; matrix.columns];
             matrix.apply(&x, &mut out, true, control)?;
-            for (i, (v, &d)) in out.iter_mut().zip(&operator.diagonal).enumerate() {
-                if i % 4096 == 0 {
-                    control.check()?;
+            vectors::update(&mut out, 1, 1, control, |base, part| {
+                for (i, value) in part.iter_mut().enumerate() {
+                    *value = f.mul(*value, operator.diagonal[base + i]);
                 }
-                *v = f.mul(*v, d);
-            }
+            })?;
             out
         } else {
             x

@@ -18,12 +18,14 @@ impl<const L: usize> Normal<'_, L> {
         // Wide A: A*D*A^T in row space. Tall/square A: A^T*D*A.
         self.matrix
             .apply(input, &mut self.scratch, self.dual, control)?;
-        for (i, (value, &d)) in self.scratch.iter_mut().zip(&self.diagonal).enumerate() {
-            if i % 4096 == 0 {
-                control.check()?;
-            }
-            *value = self.matrix.f.mul(*value, d);
+        if self.scratch.len() != self.diagonal.len() {
+            return Err("normal operator diagonal dimensions differ".into());
         }
+        vectors::update(&mut self.scratch, 1, 1, control, |base, part| {
+            for (i, value) in part.iter_mut().enumerate() {
+                *value = self.matrix.f.mul(*value, self.diagonal[base + i]);
+            }
+        })?;
         self.matrix
             .apply(&self.scratch, output, !self.dual, control)
     }
@@ -66,17 +68,16 @@ pub(super) fn solve<const L: usize>(
     if dual {
         r.copy_from_slice(rhs);
     } else {
-        for (i, (&b, &d)) in rhs.iter().zip(&operator.diagonal).enumerate() {
-            if i % 4096 == 0 {
-                control.check()?;
+        vectors::update(&mut operator.scratch, 1, 1, control, |base, part| {
+            for (i, value) in part.iter_mut().enumerate() {
+                *value = f.mul(rhs[base + i], operator.diagonal[base + i]);
             }
-            operator.scratch[i] = f.mul(b, d);
-        }
+        })?;
         matrix.apply(&operator.scratch, &mut r, true, control)?;
     }
     let mut direction = r.clone();
     let mut product = vec![Uint::ZERO; n];
-    let mut norm = dot(&f, &r, &r);
+    let mut norm = dot(&f, &r, &r, control)?;
     // A nonzero isotropic residual or a vanished projected RHS is not success.
     // The all-zero original RHS was handled above; all other cases need Ax=b.
     if norm == Uint::ZERO {
@@ -85,33 +86,27 @@ pub(super) fn solve<const L: usize>(
     for _ in 0..n {
         control.check()?;
         operator.apply(&direction, &mut product, control)?;
-        let denominator = dot(&f, &direction, &product);
+        let denominator = dot(&f, &direction, &product, control)?;
         let Some(inverse) = f.inverse(denominator) else {
             return Ok(None);
         };
         let alpha = f.mul(norm, inverse);
-        for i in 0..n {
-            if i % 4096 == 0 {
-                control.check()?;
+        vectors::update_pair(&mut x, &mut r, 2, control, |base, x, r| {
+            for (j, (x, r)) in x.iter_mut().zip(r).enumerate() {
+                let i = base + j;
+                *x = f.add(*x, f.mul(alpha, direction[i]));
+                *r = f.sub(*r, f.mul(alpha, product[i]));
             }
-            x[i] = f.add(x[i], f.mul(alpha, direction[i]));
-            r[i] = f.sub(r[i], f.mul(alpha, product[i]));
-        }
+        })?;
         if r.iter().all(|&v| v == Uint::ZERO) {
             let solution = if dual {
                 // y solves A*D*A^T*y=b; x=D*A^T*y solves the original system.
                 matrix.apply(&x, &mut operator.scratch, true, control)?;
-                for (i, (v, &d)) in operator
-                    .scratch
-                    .iter_mut()
-                    .zip(&operator.diagonal)
-                    .enumerate()
-                {
-                    if i % 4096 == 0 {
-                        control.check()?;
+                vectors::update(&mut operator.scratch, 1, 1, control, |base, part| {
+                    for (i, value) in part.iter_mut().enumerate() {
+                        *value = f.mul(*value, operator.diagonal[base + i]);
                     }
-                    *v = f.mul(*v, d);
-                }
+                })?;
                 operator.scratch
             } else {
                 x
@@ -123,7 +118,7 @@ pub(super) fn solve<const L: usize>(
                 attempts: 1,
             }));
         }
-        let next_norm = dot(&f, &r, &r);
+        let next_norm = dot(&f, &r, &r, control)?;
         if next_norm == Uint::ZERO {
             return Ok(None);
         }
@@ -133,12 +128,11 @@ pub(super) fn solve<const L: usize>(
             f.inverse(norm)
                 .ok_or("lost nonzero conjugate-gradient norm")?,
         );
-        for i in 0..n {
-            if i % 4096 == 0 {
-                control.check()?;
+        vectors::update(&mut direction, 1, 1, control, |base, part| {
+            for (i, value) in part.iter_mut().enumerate() {
+                *value = f.add(r[base + i], f.mul(beta, *value));
             }
-            direction[i] = f.add(r[i], f.mul(beta, direction[i]));
-        }
+        })?;
         norm = next_norm;
     }
     Ok(None)

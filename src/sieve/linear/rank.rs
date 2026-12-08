@@ -77,7 +77,7 @@ fn replay<const L: usize>(
     let mut residual = start;
     let mut direction = residual.clone();
     let mut product = vec![Uint::ZERO; n];
-    let mut norm = dot(&f, &residual, &residual);
+    let mut norm = dot(&f, &residual, &residual, control)?;
     let mut gram = Vec::with_capacity(n);
     for step in 0..n {
         control.check()?;
@@ -85,7 +85,7 @@ fn replay<const L: usize>(
             return Ok(None);
         }
         operator.apply(&direction, &mut product, control)?;
-        let denominator = dot(&f, &direction, &product);
+        let denominator = dot(&f, &direction, &product, control)?;
         let Some(inverse) = f.inverse(denominator) else {
             return Ok(None);
         };
@@ -95,28 +95,26 @@ fn replay<const L: usize>(
         }
         gram.push(entry);
         let alpha = f.mul(norm, inverse);
-        for i in 0..n {
-            if i % 4096 == 0 {
-                control.check()?;
+        vectors::update(&mut residual, 1, 1, control, |base, part| {
+            for (i, value) in part.iter_mut().enumerate() {
+                *value = f.sub(*value, f.mul(alpha, product[base + i]));
             }
-            residual[i] = f.sub(residual[i], f.mul(alpha, product[i]));
-        }
+        })?;
         if step + 1 == n {
             return Ok(residual.iter().all(|&x| x == Uint::ZERO).then_some(gram));
         }
         // Early zero residual or an isotropic residual cannot certify n
         // independent directions. In particular, solving B*x=c is insufficient.
-        let next_norm = dot(&f, &residual, &residual);
+        let next_norm = dot(&f, &residual, &residual, control)?;
         let beta = f.mul(
             next_norm,
             f.inverse(norm).ok_or("lost nonzero rank recurrence norm")?,
         );
-        for i in 0..n {
-            if i % 4096 == 0 {
-                control.check()?;
+        vectors::update(&mut direction, 1, 1, control, |base, part| {
+            for (i, value) in part.iter_mut().enumerate() {
+                *value = f.add(residual[base + i], f.mul(beta, *value));
             }
-            direction[i] = f.add(residual[i], f.mul(beta, direction[i]));
-        }
+        })?;
         norm = next_norm;
     }
     unreachable!()
