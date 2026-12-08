@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 import time
 import unittest
+import zipfile
+from audit_ecdsa import audit as audit_signature
 from audit_polynomial import audit as audit_polynomial
 from audit_polynomial_search import audit as audit_polynomial_search
 from audit_factor_base import audit as audit_factor_base
@@ -37,6 +39,40 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_participant_recovers_a_daily_target_from_a_complete_certified_database(self):
+        # This is a correctness regression on CI hardware, not a laptop benchmark.
+        archive = ROOT/'fixtures/field-logs-ss36.zip'
+        manifest = json.loads((ROOT/'fixtures/field-logs-ss36.json').read_text())
+        self.assertEqual(hashlib.sha256(archive.read_bytes()).hexdigest(), manifest['archive_sha256'])
+        logs = self.root/'certified-logs'
+        logs.mkdir()
+        names = {'field-logs.json', 'log-context.json', 'rank.json',
+                 'solution.json', 'source.json', 'system.json'}
+        self.assertEqual(set(manifest['files']), names)
+        with zipfile.ZipFile(archive) as saved:
+            self.assertEqual(set(saved.namelist()), names)
+            self.assertEqual(len(saved.infolist()), len(names))
+            for name in names:
+                metadata = manifest['files'][name]
+                self.assertLessEqual(metadata['bytes'], 64*1024*1024)
+                self.assertEqual(saved.getinfo(name).file_size, metadata['bytes'])
+                data = saved.read(name)
+                self.assertEqual(hashlib.sha256(data).hexdigest(), metadata['sha256'])
+                (logs/name).write_bytes(data)
+        proof_path = self.root/'daily-proof.json'
+        self.call('solve', '--curve', 'ss-36', '--handle', 'CPU_BENCH',
+                  '--date', '2026-12-08', '--beacon', ROOT/'fixtures/beacon-2026-12-08.json',
+                  '--field-logs', logs, '--threads', '3', '--max-seconds', '600',
+                  '--out', proof_path, timeout=630)
+        proof = json.loads(proof_path.read_text())
+        self.assertEqual(proof['threads'], 3)
+        self.assertEqual(proof['total_ops'], 0)
+        self.call('verify', proof_path)
+        audit_signature(proof)
+        for name in names:
+            self.assertEqual(hashlib.sha256((logs/name).read_bytes()).hexdigest(),
+                             manifest['files'][name]['sha256'])
+
     def test_parallel_sparse_solve_kernel_and_rank_replay_preserve_exact_answers(self):
         n = 128
         rows = [[(j, 5 if j == i else 1+j % 3) for j in range(i, min(n, i+48))]

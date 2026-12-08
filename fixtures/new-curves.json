@@ -89,5 +89,12 @@
     "public_key_compressed": "035a5ec03f5641fe80845e5e80d977f6c9e1a3dd7e",
     "message": "ecdlp.live|v1|mnt6-159|34570612|curve_test",
     "signature_hex": "10054d4f78d65992ab0cb54ad4033dcbf42894b00f7d2035e5594929f5f86181c8db82cba9b98c96"
+  },
+  {
+    "curve": "ss-128",
+    "scalar": "11",
+    "public_key_compressed": "02333c98dbdea31ebb26a27285aaadddde",
+    "message": "ecdlp.live|v1|ss-128|34570612|curve_test",
+    "signature_hex": "1aa35d8842715566b586765cd16ea1ec039dc86425499e37a76d94e82ec127e4"
   }
 ]

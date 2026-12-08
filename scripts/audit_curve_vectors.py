@@ -1,4 +1,4 @@
-"""Regenerate independent affine/RFC6979 vectors for the added Weierstrass curves.
+"""Regenerate independent affine/RFC6979 vectors for selected Weierstrass curves.
 
 Uses only Python integers and the standard library. These known scalar vectors
 are arithmetic/signing checks, not solved daily challenge keys or submissions.
@@ -11,7 +11,7 @@ from pathlib import Path
 from audit_ecdsa import CURVES, audit, require
 
 NAMES = ('eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'curve125', 'eccp-131',
-         'secp144k1', 'brainpoolp256r1', 'p521', 'ss-320', 'ss-384', 'cp3-240', 'mnt6-159')
+         'secp144k1', 'brainpoolp256r1', 'p521', 'ss-320', 'ss-384', 'cp3-240', 'mnt6-159', 'ss-128')
 
 
 def vectors():
