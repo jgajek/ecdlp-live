@@ -576,6 +576,20 @@ The filter's peak memory is slightly higher on this portable-input sample. Times
 
 [Validation](validation-stream-filter.json) records every sample, process CPU/memory measurements, large-input checks, independent graph oracles, corruption rejection and compatibility evidence. Singleton-free equations can still be dependent or underconstrained. Full-rank field logarithms, larger retained artifacts, resumable filtering and complete NFS/TNFS remain unfinished.
 
+### What the larger SS-128 campaign established
+
+An additional 1,920 completed shaped jobs scanned 468,844,544 positions and produced 17,889 raw rows. Every new row passed independent integer norm, ideal-branch and Schirokauer-map checks. A larger active base and a manual refinement aimed at rare quadratic columns were also tested. These are offline field-precomputation experiments; they did not recover or submit a daily answer.
+
+| Combined retained system | Independent row rank | Columns | Free variables |
+| --- | ---: | ---: | ---: |
+| Earlier campaigns | 161 | 1,274 | 1,113 |
+| Broader shaped collection | 185 | 1,424 | 1,239 |
+| After degree-targeted refinement | 192 | 1,468 | 1,276 |
+
+The additional rows increase the number of unknowns faster than the rank. The native rank command correctly refuses to certify the final system. The manual refinement uses existing verified batch plans; it is a research experiment, not an automatic adaptive-scheduling feature. [Measurements and validation scope](validation-connected-ss128.json) distinguish original collection records from derived mathematical witnesses.
+
+One remaining arithmetic exclusion is particularly costly here. The quadratic leading coefficient is divisible by 3, and current coprimality rules exclude half of the primitive coordinate pairs modulo 3. Accepting them requires explicit finite/projective ideal branches and consistent denominator corrections. Discriminant primes also require ramified, inert and conductor handling. The [exceptional-ideal design](quadratic-exceptions-design.md) and `python scripts/audit_quadratic_local.py` give the proposed formulas and an independent local oracle. Native exceptional-factor acceptance and the new log columns are still unimplemented; removing the exclusions alone would invalidate the equations.
+
 ## Linear systems and certificates
 
 Relations give equations between unknown logarithms, modulo the curve's prime subgroup order. The linear component accepts sparse signed integers or full-width modular coefficients, uses fixed-width Montgomery arithmetic, and either solves `A*x=b` or finds a nonzero vector with `A*x=0`. Both modes accept rectangular matrices. The `curve` selects a published subgroup modulus, rather than accepting an unverified user-supplied prime.

@@ -41,6 +41,10 @@ jobs:
       - run: python -m unittest discover -s scripts -p 'test_release.py'
       - name: Independent added-curve subgroup, key and deterministic signature vectors
         run: python scripts/audit_curve_vectors.py fixtures/new-curves.json
+      - name: Independent quadratic exceptional-ideal local arithmetic oracle
+        run: |
+          python scripts/audit_quadratic_local.py
+          python -O scripts/audit_quadratic_local.py
       - name: Check current release version
         run: |
           VERSION=$(python -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')

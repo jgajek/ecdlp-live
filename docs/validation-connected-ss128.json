@@ -1,0 +1,742 @@
+{
+  "schema": "ecdlp-participant/validation-connected-ss128/v1",
+  "version": "0.7.0-dev",
+  "scope": "Offline SS-128 relation-connectivity experiments and proposed quadratic exceptional-ideal formulas. No new native arithmetic acceptance, full-rank field logs, discrete logarithm recovery or submission.",
+  "source_commit": "d381b32946d793c1935ff27a0b5b640114fbae6c",
+  "binary": {
+    "path": "target-public-check/release/ecdlp.exe",
+    "bytes": 11429888,
+    "sha256": "c64f9b63205d8814f9af68a715ac33b5626238117d0fbaa729fbbd768bc58de4"
+  },
+  "host": {
+    "os": "Windows 11 x64",
+    "cpu": "Intel Core Ultra 7 155H",
+    "logical_processors": 22,
+    "rustc": "1.98.1 (48a229cea 2026-09-01)"
+  },
+  "method": {
+    "workers": 8,
+    "side": "quadratic",
+    "region": "quadratic-root/v1",
+    "radius": 255,
+    "b_max": "512 for the first three campaigns; 256 for targeted refinement",
+    "protected_prime_bound": 100000,
+    "selection": "Complete ordinary ideal interval prefixes for the first three campaigns; first 256 eligible quadratic degree-one columns above 30000 for the manually prepared refinement.",
+    "elapsed_scope": "Single observations of native collection subprocess wall time. Different regions/bases and overlapping validation mean these are not matched speedup measurements."
+  },
+  "totals": {
+    "planned_and_finished_jobs": 1920,
+    "scanned_positions": 468844544,
+    "raw_rows": 17889,
+    "raw_rows_independently_verified": 17889,
+    "collection_seconds": 56.49324360000901
+  },
+  "collections": [
+    {
+      "name": "batch",
+      "args": [
+        "sieve",
+        "collect-batch",
+        "--directory",
+        "benchmarks/connected-ss128-shaped-campaign/batch",
+        "--factor-base",
+        "benchmarks/connected-precomputation-validation/base-100000.json",
+        "--side",
+        "quadratic",
+        "--q-min",
+        "3001",
+        "--q-max",
+        "9859",
+        "--jobs",
+        "4096",
+        "--quadratic-root",
+        "--radius",
+        "255",
+        "--b-max",
+        "512",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "1000000",
+        "--cofactor-work",
+        "20000",
+        "--norm-cofactor-seeds",
+        "--workers",
+        "8",
+        "--seconds",
+        "600",
+        "--rows",
+        "1000000"
+      ],
+      "seconds": 19.683829700108618,
+      "input_hashes": {
+        "binary": "c64f9b63205d8814f9af68a715ac33b5626238117d0fbaa729fbbd768bc58de4",
+        "base": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58"
+      },
+      "rows": 6391,
+      "planned_jobs": 754,
+      "finished_jobs": 754,
+      "errors": [],
+      "positions": 197270528
+    },
+    {
+      "name": "small-q",
+      "args": [
+        "sieve",
+        "collect-batch",
+        "--directory",
+        "benchmarks/connected-ss128-shaped-campaign/small-q",
+        "--factor-base",
+        "benchmarks/connected-precomputation-validation/base-100000.json",
+        "--side",
+        "quadratic",
+        "--q-min",
+        "3",
+        "--q-max",
+        "999",
+        "--jobs",
+        "4096",
+        "--quadratic-root",
+        "--radius",
+        "255",
+        "--b-max",
+        "512",
+        "--workers",
+        "8",
+        "--seconds",
+        "600",
+        "--rows",
+        "1000000",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "1000000",
+        "--cofactor-work",
+        "20000",
+        "--norm-cofactor-seeds"
+      ],
+      "seconds": 5.009634400019422,
+      "rows": 2958,
+      "planned_jobs": 156,
+      "finished_jobs": 156,
+      "base_sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58",
+      "binary_sha256": "c64f9b63205d8814f9af68a715ac33b5626238117d0fbaa729fbbd768bc58de4",
+      "positions": 40814592
+    },
+    {
+      "name": "smooth-million",
+      "args": [
+        "sieve",
+        "collect-batch",
+        "--directory",
+        "benchmarks/connected-ss128-shaped-campaign/smooth-million",
+        "--factor-base",
+        "benchmarks/shared-batch-base-validation/ss128-roots-1000000.json",
+        "--side",
+        "quadratic",
+        "--q-min",
+        "3001",
+        "--q-max",
+        "9859",
+        "--jobs",
+        "4096",
+        "--quadratic-root",
+        "--radius",
+        "255",
+        "--b-max",
+        "512",
+        "--workers",
+        "8",
+        "--seconds",
+        "600",
+        "--rows",
+        "1000000",
+        "--large-primes",
+        "0"
+      ],
+      "seconds": 27.907787799835205,
+      "rows": 7635,
+      "planned_jobs": 754,
+      "finished_jobs": 754,
+      "base_sha256": "6c96ec435292ed90a85b56113ec13fd61eda3315107082258eacabeda17e7790",
+      "binary_sha256": "c64f9b63205d8814f9af68a715ac33b5626238117d0fbaa729fbbd768bc58de4",
+      "positions": 197270528
+    },
+    {
+      "name": "targeted-rare",
+      "seconds": 3.8919917000457644,
+      "rows": 905,
+      "planned_jobs": 256,
+      "finished_jobs": 256,
+      "errors": [],
+      "positions": 33488896,
+      "selection": "Quadratic canonical ideal columns of verified core with exactly one equation incidence, prime>30000 and<=100000, sorted by prime/root; retain only exact whole-grid geometry; first256.",
+      "source_system_file_sha256": "1f02688b52cf6b35c04f3289aeaa80fa5385625892245ccb19a22b3f8f753b66",
+      "source_context_file_sha256": "afd77f5bdf3ccea6a6ebf5d8c0262a883dbbc9de6ec3cfe7c0ffe966df88962a",
+      "plan_file_sha256": "12f434aae5ed156876a5bef5351076d2e889999e3e2ce4862cde728c1f5d8144"
+    }
+  ],
+  "selection_checks": [
+    {
+      "valid": true,
+      "curve": "ss-128",
+      "side": 1,
+      "minimum": 3001,
+      "maximum": 9859,
+      "maximum_ideals": 4096,
+      "selected_ideals": 754,
+      "plan_sha256": "54a3b25065555e3e946719cc071439e3b8d75709c16b02536fc9ceabf746ac74",
+      "complete_nfs": false,
+      "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+    },
+    {
+      "valid": true,
+      "curve": "ss-128",
+      "side": 1,
+      "minimum": 3,
+      "maximum": 999,
+      "maximum_ideals": 4096,
+      "selected_ideals": 156,
+      "plan_sha256": "188dae2e008257dfd4de529063f17e3b1d4aff1ba7da1471ed5f9f13974b6c03",
+      "complete_nfs": false,
+      "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+    },
+    {
+      "valid": true,
+      "curve": "ss-128",
+      "side": 1,
+      "minimum": 3001,
+      "maximum": 9859,
+      "maximum_ideals": 4096,
+      "selected_ideals": 754,
+      "plan_sha256": "f3084a8c1ce8364833557fd9a3511c34354e982bce4f2592cbbc7ea50838a256",
+      "complete_nfs": false,
+      "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+    },
+    {
+      "refinement_selection_replayed": true,
+      "selected_ideals": 256
+    }
+  ],
+  "native_filters": [
+    {
+      "status": {
+        "columns": 591,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 63,
+        "full_field_logs_certified": false,
+        "source_rows": 63,
+        "stream_filter": {
+          "discarded_equations": 2533,
+          "duplicate_equations": 3795,
+          "input_rows": 6391,
+          "input_sources": 752,
+          "input_supplied_terms": 87487,
+          "large_prime_columns": 5828,
+          "large_prime_incidences": 6189,
+          "mathematical_input_sha256": "70e45342eeb8cdf2fb62bc3a874d442e2cc0c3a2c6e231cf8412462f385bd98e",
+          "protected_prime_bound": 100000,
+          "retained_equations": 63,
+          "retained_supplied_terms": 917,
+          "spool_bytes": 4913757,
+          "unique_equations": 2596,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "seconds": 8.009754800004885,
+      "name": "new-core"
+    },
+    {
+      "status": {
+        "columns": 1413,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 183,
+        "full_field_logs_certified": false,
+        "source_rows": 183,
+        "stream_filter": {
+          "discarded_equations": 32533,
+          "duplicate_equations": 7158,
+          "input_rows": 39874,
+          "input_sources": 754,
+          "input_supplied_terms": 505920,
+          "large_prime_columns": 69938,
+          "large_prime_incidences": 100224,
+          "mathematical_input_sha256": "a0d672a4687bf10cd8446831239839fbbef2956a1212eb18b6ea25c149a77319",
+          "protected_prime_bound": 100000,
+          "retained_equations": 183,
+          "retained_supplied_terms": 2758,
+          "spool_bytes": 58723642,
+          "unique_equations": 32716,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "seconds": 21.073116899933666,
+      "name": "combined-core"
+    },
+    {
+      "name": "small-q-core",
+      "seconds": 5.533208900131285,
+      "status": {
+        "columns": 326,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 36,
+        "full_field_logs_certified": false,
+        "source_rows": 36,
+        "stream_filter": {
+          "discarded_equations": 958,
+          "duplicate_equations": 1964,
+          "input_rows": 2958,
+          "input_sources": 156,
+          "input_supplied_terms": 38490,
+          "large_prime_columns": 2140,
+          "large_prime_incidences": 2182,
+          "mathematical_input_sha256": "2ecaab61d4bae3f794d75ac629dd4f695800049d2f91db56af0ef6d30704dd0e",
+          "protected_prime_bound": 100000,
+          "retained_equations": 36,
+          "retained_supplied_terms": 498,
+          "spool_bytes": 1799807,
+          "unique_equations": 994,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      }
+    },
+    {
+      "name": "million-core",
+      "seconds": 57.879614900099114,
+      "status": {
+        "columns": 591,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 63,
+        "full_field_logs_certified": false,
+        "source_rows": 63,
+        "stream_filter": {
+          "discarded_equations": 3102,
+          "duplicate_equations": 4470,
+          "input_rows": 7635,
+          "input_sources": 752,
+          "input_supplied_terms": 103423,
+          "large_prime_columns": 7856,
+          "large_prime_incidences": 8532,
+          "mathematical_input_sha256": "13e7856409a82d8ce70f4e6b182fb78a51a556fbd8d42e7d0a7dce32d518cf8f",
+          "protected_prime_bound": 100000,
+          "retained_equations": 63,
+          "retained_supplied_terms": 917,
+          "spool_bytes": 5943433,
+          "unique_equations": 3165,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      }
+    },
+    {
+      "name": "all-shaped-core",
+      "seconds": 90.38727680011652,
+      "status": {
+        "columns": 1424,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 185,
+        "full_field_logs_certified": false,
+        "source_rows": 185,
+        "stream_filter": {
+          "discarded_equations": 33175,
+          "duplicate_equations": 17107,
+          "input_rows": 50467,
+          "input_sources": 1662,
+          "input_supplied_terms": 647833,
+          "large_prime_columns": 71173,
+          "large_prime_incidences": 102715,
+          "mathematical_input_sha256": "a34e550c1d0d886829a1ed2ec9966f9d2164e909b2c43b1a07ff5b791c663299",
+          "protected_prime_bound": 100000,
+          "retained_equations": 185,
+          "retained_supplied_terms": 2784,
+          "spool_bytes": 59921656,
+          "unique_equations": 33360,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      }
+    },
+    {
+      "name": "derived-before-refinement",
+      "seconds": 26.23340060003102,
+      "status": {
+        "columns": 1424,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 185,
+        "full_field_logs_certified": false,
+        "source_rows": 185,
+        "stream_filter": {
+          "discarded_equations": 33175,
+          "duplicate_equations": 13625,
+          "input_rows": 46985,
+          "input_sources": 5,
+          "input_supplied_terms": 601252,
+          "large_prime_columns": 71173,
+          "large_prime_incidences": 102715,
+          "mathematical_input_sha256": "dadd0757036d752063de1da6325282106048b48ac2e14b1cf2887dd94d5237b2",
+          "protected_prime_bound": 100000,
+          "retained_equations": 185,
+          "retained_supplied_terms": 2784,
+          "spool_bytes": 59843833,
+          "unique_equations": 33360,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      }
+    },
+    {
+      "name": "refined-core",
+      "seconds": 26.741888700053096,
+      "status": {
+        "columns": 1468,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 192,
+        "full_field_logs_certified": false,
+        "source_rows": 192,
+        "stream_filter": {
+          "discarded_equations": 33531,
+          "duplicate_equations": 14126,
+          "input_rows": 47849,
+          "input_sources": 6,
+          "input_supplied_terms": 613303,
+          "large_prime_columns": 71685,
+          "large_prime_incidences": 103642,
+          "mathematical_input_sha256": "07d784567df73adfa5d148ff5e7e17dadef5053e353c565e1a6c47acca0cc858",
+          "protected_prime_bound": 100000,
+          "retained_equations": 192,
+          "retained_supplied_terms": 2893,
+          "spool_bytes": 60554433,
+          "unique_equations": 33723,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      }
+    }
+  ],
+  "retained_systems": [
+    {
+      "name": "benchmarks/coalesced-source-validation/combined-core",
+      "equations": 161,
+      "columns": 1274,
+      "row_rank": 161,
+      "free_variables": 1113,
+      "previous_and_current_native": true,
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 161,
+        "columns": 1274,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      }
+    },
+    {
+      "name": "benchmarks/connected-ss128-shaped-campaign/new-core",
+      "equations": 63,
+      "columns": 591,
+      "row_rank": 63,
+      "free_variables": 528,
+      "previous_and_current_native": true,
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 63,
+        "columns": 591,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      }
+    },
+    {
+      "name": "benchmarks/connected-ss128-shaped-campaign/combined-core",
+      "equations": 183,
+      "columns": 1413,
+      "row_rank": 183,
+      "free_variables": 1230,
+      "previous_and_current_native": true,
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 183,
+        "columns": 1413,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      }
+    },
+    {
+      "name": "small-q-core",
+      "equations": 36,
+      "columns": 326,
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 36,
+        "columns": 326,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 36,
+      "free_variables": 290,
+      "old_and_current_native": true
+    },
+    {
+      "name": "million-core",
+      "equations": 63,
+      "columns": 591,
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 63,
+        "columns": 591,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 63,
+      "free_variables": 528,
+      "old_and_current_native": true
+    },
+    {
+      "name": "all-shaped-core",
+      "equations": 185,
+      "columns": 1424,
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 185,
+        "columns": 1424,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 185,
+      "free_variables": 1239,
+      "old_and_current_native": true
+    },
+    {
+      "name": "derived-before-refinement",
+      "equations": 185,
+      "columns": 1424,
+      "row_rank": 185,
+      "free_variables": 1239,
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 185,
+        "columns": 1424,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "named_equations_sha256": "b88147c85d78e76d07743e7f0e2d7244d078f879de1357232990494e97cab91f"
+    },
+    {
+      "name": "refined-core",
+      "equations": 192,
+      "columns": 1468,
+      "row_rank": 192,
+      "free_variables": 1276,
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 192,
+        "columns": 1468,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "named_equations_sha256": "73b4278cbf88e148e8bb7cfa4e0383901e1271842d4069c3100e050f00f9be4b"
+    }
+  ],
+  "derived_snapshots": [
+    {
+      "name": "batch",
+      "raw_rows": 6391,
+      "derived_rows": 5189,
+      "bytes": 4801949,
+      "sha256": "ccc1da1021b83687755dbe9c90cb4f2d2726c0d95c0b68bfe5e443ce155411a3",
+      "provenance": "Derived physical-grid mathematical witness; original collection provenance is not retained. Validation scopes are recorded separately."
+    },
+    {
+      "name": "small-q",
+      "raw_rows": 2958,
+      "derived_rows": 1986,
+      "bytes": 1949569,
+      "sha256": "6dbadc6239d9d795a7c9a7b66878ac645c57ee738931ff3c77ef5cb6fd0f178c",
+      "provenance": "Derived physical-grid mathematical witness; original collection provenance is not retained. Validation scopes are recorded separately."
+    },
+    {
+      "name": "smooth-million",
+      "raw_rows": 7635,
+      "derived_rows": 6327,
+      "bytes": 8076379,
+      "sha256": "8bca642b176840351aeaae480284642139289284947a00388a7050aab5eb68ce",
+      "provenance": "Derived physical-grid mathematical witness; original collection provenance is not retained. Validation scopes are recorded separately."
+    },
+    {
+      "name": "targeted-rare",
+      "raw_rows": 905,
+      "derived_rows": 864,
+      "bytes": 1054590,
+      "sha256": "24fd460a209d1d440ed44f1ca7ac4b4b21fced5fd94d82e8331c70b687e2c2f6",
+      "provenance": "Derived physical-grid mathematical witness; original collection provenance is not retained. Validation scopes are recorded separately."
+    }
+  ],
+  "derived_row_verification": [
+    {
+      "name": "batch",
+      "rows": 5189,
+      "all_mathematical_rows_verified": true
+    },
+    {
+      "name": "small-q",
+      "rows": 1986,
+      "all_mathematical_rows_verified": true
+    },
+    {
+      "name": "smooth-million",
+      "rows": 6327,
+      "all_mathematical_rows_verified": true
+    },
+    {
+      "name": "targeted-rare",
+      "rows": 864,
+      "all_mathematical_rows_verified": true
+    }
+  ],
+  "derived_core_equations_equal": true,
+  "native_rank_refusal": "Error: free columns prevent a full-column-rank certificate",
+  "exceptional_arithmetic": {
+    "native_support": false,
+    "polynomial": {
+      "v": "4868845840118456901",
+      "u": "-12105109008043928083"
+    },
+    "leading_factors": {
+      "3": 2,
+      "181": 1,
+      "2988855641570569": 1
+    },
+    "discriminant_valuations": {
+      "53": 1,
+      "3797": 1
+    },
+    "primitive_mod3": {
+      "total": 8,
+      "currently_accepted": 4
+    },
+    "local_oracle": {
+      "primitive_local_cases": 126150,
+      "branches": {
+        "two-split": 5046,
+        "odd-ramified": 32538,
+        "two-ramified": 10266,
+        "two-inert": 5220,
+        "odd-inert-conductor": 2610,
+        "leading": 69252,
+        "odd-split-conductor": 1218
+      },
+      "hensel_levels": 20,
+      "coefficient_range": {
+        "v": [
+          1,
+          24
+        ],
+        "u": [
+          -24,
+          24
+        ]
+      },
+      "physical_range": {
+        "a": [
+          -8,
+          8
+        ],
+        "b": [
+          1,
+          8
+        ]
+      },
+      "scope": "Independent integer/Hensel oracle for proposed exceptional quadratic ideal decomposition; native support is not implemented yet."
+    }
+  },
+  "evidence_files": [
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/collection.json",
+      "sha256": "6d72a626d66be62364a0f1eb4ad966223267142d0873023d61bac0272eaac590"
+    },
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/collection-status.json",
+      "sha256": "3b9565cdae4be9ffceefcc8d9ad6d681fb1636c8a6d75559496142aff3ecfea9"
+    },
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/verification.json",
+      "sha256": "d625c0c430f0882221358c9a8adb651fa56172ee62ebeb6928eba99aa9b0f851"
+    },
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/profiles.json",
+      "sha256": "c8cb612da8e4cc429b21ba42ea42cd7cd113566b01f18e0832a29a67c9f05b88"
+    },
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/profile-collections.json",
+      "sha256": "9e1e9ccabbd2e6cf903b7ea334b4c41afb916476c8875772f525121d156dde21"
+    },
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/profiles-verification.json",
+      "sha256": "742d7ff49f74a69a31a171b0cce3c1c230a3203fed1c8b77c01e2413bc0ae9f1"
+    },
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/profile-filter-results.json",
+      "sha256": "c6c705f78dad3ed02dc6d6f68a33c5c0783c8c36114d26c32b6e3dc88a790138"
+    },
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/refinement-plan.json",
+      "sha256": "f6529ed49d784dd0aac3a7e8b64a7b1a0c9166a81acd08cbbe65166ce39b343c"
+    },
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/refinement-collection.json",
+      "sha256": "a5a54d19facd31d83030cebb74a1bd7392fc73b35f2e4a50499affc10d0c4f84"
+    },
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/refinement-verification.json",
+      "sha256": "05a707b23e45b630621e2721fda4a9d29b64ccaed4a517259114c3a8f6e337ed"
+    },
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/refinement-filter-results.json",
+      "sha256": "cfda15f49ae9f057c50966b1b9820b10e567dc31dba2b6a2ae0ca5abb3913593"
+    },
+    {
+      "path": "benchmarks/connected-ss128-shaped-campaign/derived-snapshots.json",
+      "sha256": "2ee5089defb96d8659fce6ab921747e81a08bdcde8f82ab76c708c99e1be365e"
+    }
+  ],
+  "limits": [
+    "The free-variable deficit increases from 1113 to 1276; rank growth is not a completed precomputation.",
+    "All original new journal rows are audited; derived snapshots preserve mathematics but replace original collection indexes and provenance.",
+    "Some jobs have no rows; nonempty filter source counts can differ from planned and completed job counts.",
+    "The first shaped region ends at the proved whole-grid coordinate envelope. No omitted invalid job is counted as scanned.",
+    "The Python local oracle checks bounded formulas independently; it is neither a native implementation nor a field-log certificate.",
+    "Exceptional finite/projective and conductor arithmetic, corresponding log columns and full native replay must be integrated together before new factors are accepted.",
+    "No cold-start SS-256 comparison or state-of-the-art performance claim follows from this SS-128 experiment."
+  ]
+}
