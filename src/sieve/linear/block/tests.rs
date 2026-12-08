@@ -207,7 +207,10 @@ fn published_subgroup_widths_solve_tall_and_wide_systems_and_deflate_partial_blo
                         2 => published::<2>(&p, n, width, wide),
                         3 => published::<3>(&p, n, width, wide),
                         4 => published::<4>(&p, n, width, wide),
+                        5 => published::<5>(&p, n, width, wide),
                         6 => published::<6>(&p, n, width, wide),
+                        7 => published::<7>(&p, n, width, wide),
+                        9 => published::<9>(&p, n, width, wide),
                         _ => unreachable!(),
                     };
                 }

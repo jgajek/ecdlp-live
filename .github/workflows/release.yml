@@ -60,6 +60,9 @@ jobs:
         run: python scripts/test_sieve.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: Check actual daily-solve benchmark evidence and independent proofs
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
+      - name: Check Windows CUDA collection script contract without GPU hardware
+        if: runner.os == 'Windows'
+        run: python scripts/test_cuda_workstation.py --binary target/release/ecdlp.exe -v
       - name: Package and check binary version
         env:
           RELEASE_TAG: ${{ github.ref_name }}

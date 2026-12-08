@@ -79,17 +79,27 @@ fn mul(a: &BigUint, b: &BigUint, p: &BigUint) -> BigUint {
 pub enum Point {
     Big(BigPoint),
     Ed(EdwardsPoint),
+    Ed448((BigUint, BigUint)),
+    FourQ(ecdlp_core::fourq::FourQPoint),
 }
 #[derive(Clone)]
 pub enum Group {
     Big(Box<BigWeierstrassCurve>),
     Ed,
+    Ed448,
+    FourQ,
 }
 
 impl Group {
     pub fn for_curve(id: CurveId) -> Self {
         if id == CurveId::Ed25519 {
             return Self::Ed;
+        }
+        if id == CurveId::Ed448 {
+            return Self::Ed448;
+        }
+        if id == CurveId::FourQ {
+            return Self::FourQ;
         }
         if let Some(c) = BigWeierstrassCurve::for_curve(id) {
             return Self::Big(Box::new(c));
@@ -139,18 +149,27 @@ impl Group {
         match self {
             Self::Big(c) => c.n.clone(),
             Self::Ed => (BigUint::one() << 252) + hexnum("14def9dea2f79cd65812631a5cf5d3ed"),
+            Self::Ed448 => ecdlp_core::ed448::order_l(),
+            Self::FourQ => ecdlp_core::fourq::order_n(),
         }
     }
     pub fn generator(&self) -> Point {
         match self {
             Self::Big(c) => Point::Big(c.generator()),
             Self::Ed => Point::Ed(ED25519_BASEPOINT_POINT),
+            Self::Ed448 => Point::Ed448(ecdlp_core::ed448::basepoint()),
+            Self::FourQ => Point::FourQ(ecdlp_core::fourq::basepoint()),
         }
     }
     fn identity(&self) -> Point {
         match self {
             Self::Big(_) => Point::Big(BigPoint::Inf),
             Self::Ed => Point::Ed(EdwardsPoint::default()),
+            Self::Ed448 => Point::Ed448((BigUint::zero(), BigUint::one())),
+            Self::FourQ => Point::FourQ((
+                (BigUint::zero(), BigUint::zero()),
+                (BigUint::one(), BigUint::zero()),
+            )),
         }
     }
     pub fn key(&self, q: &Point) -> Vec<u8> {
@@ -162,11 +181,15 @@ impl Group {
             }
             (Self::Big(_), Point::Big(BigPoint::Inf)) => vec![0],
             (Self::Ed, Point::Ed(p)) => p.compress().to_bytes().to_vec(),
+            (Self::Ed448, Point::Ed448(p)) => ecdlp_core::ed448::encode_point(p).to_vec(),
+            (Self::FourQ, Point::FourQ(p)) => ecdlp_core::fourq::encode_point(p).to_vec(),
             _ => unreachable!("group point type mismatch"),
         }
     }
     pub(crate) fn decode(&self, key: &[u8]) -> crate::Result<Point> {
         match self {
+            Self::Ed448 => Ok(Point::Ed448(ecdlp_core::ed448::decode_point(key)?)),
+            Self::FourQ => Ok(Point::FourQ(ecdlp_core::fourq::decode_point_strict(key)?)),
             Self::Ed => {
                 let raw: [u8; 32] = key.try_into().map_err(|_| "bad Edwards encoding length")?;
                 let q = CompressedEdwardsY(raw)
@@ -210,6 +233,8 @@ impl Group {
         let expected = match self {
             Self::Big(c) => c.id,
             Self::Ed => CurveId::Ed25519,
+            Self::Ed448 => CurveId::Ed448,
+            Self::FourQ => CurveId::FourQ,
         };
         if pk.curve_id != expected {
             return Err("public key curve mismatch".into());
@@ -227,6 +252,12 @@ impl Group {
                 c.is_on_curve(x, y) && self.scale(q, &c.n) == self.identity()
             }
             (Self::Ed, Point::Ed(p)) => p.is_torsion_free(),
+            (Self::Ed448, Point::Ed448(p)) => {
+                let prime = ecdlp_core::ed448::field_p();
+                ecdlp_core::ed448::is_on_curve(p, &prime, &(&prime - 39081u32))
+                    && self.scale(q, &self.order()) == self.identity()
+            }
+            (Self::FourQ, Point::FourQ(p)) => ecdlp_core::fourq::is_prime_order_point(p),
             _ => false,
         };
         if !valid {
@@ -237,6 +268,10 @@ impl Group {
     pub fn plus(&self, left: &Point, right: &Point) -> Point {
         match (self, left, right) {
             (Self::Ed, Point::Ed(a), Point::Ed(b)) => Point::Ed(a + b),
+            (Self::Ed448, Point::Ed448(a), Point::Ed448(b)) => Point::Ed448(edwards448::plus(a, b)),
+            (Self::FourQ, Point::FourQ(a), Point::FourQ(b)) => {
+                Point::FourQ(ecdlp_core::fourq::fourq_add(a, b))
+            }
             (Self::Big(c), Point::Big(a), Point::Big(b)) => Point::Big(affine_add(c, a, b)),
             _ => unreachable!("group point type mismatch"),
         }
@@ -244,6 +279,10 @@ impl Group {
     pub fn scale(&self, q: &Point, k: &BigUint) -> Point {
         match (self, q) {
             (Self::Big(c), Point::Big(p)) => Point::Big(projective_mul(c, p, k)),
+            (Self::Ed448, Point::Ed448(p)) => Point::Ed448(edwards448::scale(p, k)),
+            (Self::FourQ, Point::FourQ(p)) => {
+                Point::FourQ(ecdlp_core::fourq::fourq_scalar_mul(p, k))
+            }
             (Self::Ed, Point::Ed(p)) => {
                 let mut raw = [0u8; 32];
                 let bytes = (k % self.order()).to_bytes_le();
@@ -262,6 +301,11 @@ impl Group {
             Point::Big(BigPoint::Inf) => 0,
             Point::Ed(p) => {
                 let key = p.compress().to_bytes();
+                u64::from_le_bytes(key[..8].try_into().unwrap())
+                    ^ u64::from_le_bytes(key[16..24].try_into().unwrap()).rotate_left(31)
+            }
+            Point::Ed448(_) | Point::FourQ(_) => {
+                let key = self.key(q);
                 u64::from_le_bytes(key[..8].try_into().unwrap())
                     ^ u64::from_le_bytes(key[16..24].try_into().unwrap()).rotate_left(31)
             }
@@ -442,7 +486,7 @@ fn batch(
 ) {
     let indices: Vec<_> = walks.iter().map(|w| branch(w.selector)).collect();
     let next: Vec<Point> = match group {
-        Group::Ed => walks
+        Group::Ed | Group::Ed448 | Group::FourQ => walks
             .iter()
             .zip(&indices)
             .map(|(w, &i)| group.plus(&w.q, &table[i].q))
@@ -819,3 +863,6 @@ pub fn catalog() -> serde_json::Value {
 #[cfg(test)]
 #[path = "general_tests.rs"]
 mod tests;
+
+#[path = "general/edwards448.rs"]
+mod edwards448;

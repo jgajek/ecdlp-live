@@ -1,6 +1,23 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.6.0. Earlier releases do not contain every component described here.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes the development build; release-specific limits are noted below.
+
+## Current curve catalog
+
+The development build pins upstream core revision [`f134690b`](https://github.com/grittygrease/ecdlp.live/tree/f134690b80da10a3e97715ffa25f137ef9ac3865), containing 33 curves. The website's page counts and text are currently inconsistent; `ecdlp curves` lists the exact supported IDs and backend capabilities. The released v0.7.0 client retains its 22-curve catalog.
+
+| Additions after v0.7.0 | Automatic CPU route | Additional support and limits |
+| --- | --- | --- |
+| Curve125, ECCp-131, BrainpoolP256r1 | Fixed-width batched rho | Strict subgroup and encoding checks; Curve125 uses the project's short Weierstrass model and cleared subgroup |
+| secp144k1 | Fixed-width batched rho | Verified six-way cubic/negation symmetry |
+| P-521 | Nine-limb batched rho | Project SHA-512 message hashing and 66-byte coordinates/scalars |
+| SS-320, SS-384 | Five/six-limb batched rho | Native Tate/Fp2 rho via `--backend mov`; full NFS recovery remains missing |
+| CP3-240, MNT6-159 | Fixed-width batched rho | Coordinate and scalar widths differ on CP3; k=3/k=6 pairing and TNFS methods remain missing |
+| Ed448, FourQ | Generic native CPU rho | Ed448 uses complete projective scalar multiplication; FourQ uses the pinned core's GF(p²) arithmetic. `--backend native` and its symmetry modes do not apply; use `auto` or `generic` |
+
+All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for these eleven additions. CUDA and network cluster compute remain limited to their existing seven small curves. The actual-solve benchmark history is unchanged by this catalog update.
+
+Independent Python integer arithmetic checks the nine new Weierstrass generators, subgroup orders, compressed keys and deterministic signatures, including CP3's separate scalar width and P-521's SHA-512 message hash. The two new Edwards groups additionally have point arithmetic, encoding, subgroup, collision and signature tests. These known-scalar checks are correctness tests, not curve-solve benchmarks.
 
 ## Choosing a method
 
@@ -77,9 +94,9 @@ From a source checkout, reproduce the audit without a GPU using the standard NVR
 python scripts/cuda_resources.py --library C:/path/to/CUDA/bin/nvrtc64_120_0.dll --arch sm_89 --arch sm_120
 ```
 
-Use a toolkit that supports each requested architecture. NVIDIA documents [NVRTC compilation and resource options](https://docs.nvidia.com/cuda/nvrtc/index.html). Actual GPU execution and RTX 4090 throughput still need hardware validation. `cuda-check` reports the driver's register and local-memory usage; `scripts/test-cuda.ps1` collects correctness checks and benchmarks. Compare 32,768 and 65,536 GPU threads with separate output directories. More concurrent walks also increase distinguished-point detection delay, so the largest grid is not automatically the fastest complete solver.
+Use a toolkit that supports each requested architecture. NVIDIA documents [NVRTC compilation and resource options](https://docs.nvidia.com/cuda/nvrtc/index.html). Actual GPU execution and complete RTX 4090 solves still need hardware validation. `cuda-check` runs arithmetic, batch, prewarming and session-reuse diagnostics. Development `scripts/test-cuda.ps1` collects actual signed daily solves, timing only complete native-verified proofs and leaving independent auditing pending. Compare 32,768 and 65,536 GPU threads with fresh output directories. More concurrent walks also increase distinguished-point detection delay, so the largest grid is not automatically the fastest complete solver.
 
-CUDA benchmark JSON now separates setup time, search-loop time/rate and end-to-end rate. Search time includes transfers and distinguished-point processing; it excludes compilation, initial self-tests and the final checkpoint. The solve budget still includes setup. Use a sufficiently long benchmark to get past startup and compare equivalent rate definitions.
+Legacy `bench-cuda` JSON exposes engineering setup and kernel/search diagnostics. Those rates are excluded from the actual-solve benchmark record. The workstation collector measures the complete solve process, including setup and proof output; interrupted searches contribute no solve time.
 
 ## External comparison
 

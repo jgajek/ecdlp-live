@@ -87,7 +87,9 @@ Validation so far covers the shared C++ kernel on CPU against arbitrary-precisio
 ./scripts/test-cuda.ps1 -Binary ./target/release/ecdlp.exe -Seconds 30
 ```
 
-This runs all seven device self-tests and bounded synthetic benchmarks, requires complete recovery of the two 36-bit known answers, then solves and verifies a historical 36-bit daily challenge using the included signed fixture and an explicit test handle. It saves device information, JSON results, the executable hash, any packaged source record, the verified historical proof and logs under `benchmarks/cuda-workstation`. It never submits.
+Development versions after v0.7.0 run the hardware self-tests, then attempt actual December 8, 2026 daily challenges for ECDLP-36/52/64 and SS-36/52 using the included signed beacon and the explicit test handle `CUDA_CHECK`. Each case starts a fresh process and directory. A solve earns a wall time only after its exact curve, handle, beacon, GPU settings and native proof verification pass. Setup, search, signing and proof output are timed together; later verification is separate. An unfinished search has no solve-time field. No submissions occur.
+
+The script saves `results.json`, signed proofs, device information, executable/source identities, logs and any checkpoints under `benchmarks/cuda-workstation`. Its results await independent proof auditing before entering the benchmark record. Keep the workstation awake and stop other compute jobs. The diagnostics include known-answer arithmetic and state checks; these supply correctness evidence rather than performance timings. Released scripts through v0.7.0 retain their older synthetic diagnostic loop.
 
 For a Windows RTX 4090 workstation, download the release's `x86_64-pc-windows-msvc-cuda.zip` archive, extract it, and open PowerShell in the extracted folder containing `ecdlp.exe`. Install CUDA Toolkit **12.x** and a compatible NVIDIA driver as described above; the ready-made executable needs no Rust or C++ compiler. Run:
 
@@ -95,6 +97,10 @@ For a Windows RTX 4090 workstation, download the release's `x86_64-pc-windows-ms
 powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/test-cuda.ps1 -Binary ./ecdlp.exe -Seconds 30
 Compress-Archive -Path ./benchmarks/cuda-workstation -DestinationPath ./cuda-workstation-results.zip
 ```
+
+For a longer actual target, use a fresh output directory and an explicit budget, for example `-Curves ecdlp-80 -Seconds 3600 -OutputDirectory benchmarks/cuda-80`. `-Date` and `-Beacon` can select another signed daily challenge together. Existing output directories are refused. Temporary budget/storage stops preserve checkpoints; unexpected errors stop the collection and preserve the partial report.
+
+Trusted repository pull requests also produce a Windows CUDA candidate artifact in their CI run, with a source record and SHA-256 checksums. This lets the workstation run the same checks before a tagged release. Candidate artifacts are development builds; real GPU results remain necessary for hardware and performance claims.
 
 The execution-policy setting applies to that PowerShell process. The test normally needs a few minutes and stops on the first failed check, preserving its logs. If it fails, the same archive command collects the partial results. Keep the terminal error with those results. For another attempt, choose a fresh `-OutputDirectory`, because the script refuses to overwrite an existing run. Hardware results are required before reporting RTX 4090 speed or device correctness.
 
@@ -192,35 +198,24 @@ It writes lifecycle status under `runs/`; output and error streams can be redire
 cargo fmt --check
 cargo test --release --locked
 cargo clippy --release --locked -- -D warnings
-./target/release/ecdlp.exe bench --curve ecdlp-52 --threads 16 --trials 5
-./target/release/ecdlp.exe bench80 --seconds 30 --threads 22
+python scripts/benchmark_cpu.py run --binary ./target/release/ecdlp.exe --threads 22 --seconds 180 --out benchmarks/my-actual-solves
 python scripts/audit_ecdsa.py proofs/PROOF_FILE.json
 ```
 
-The small-curve benchmark uses seeded synthetic targets and checks every recovered scalar against the known answer. The 80-bit benchmark measures the actual walk kernel for a bounded duration; it is not a completed discrete-log solve. Multithread scheduling makes trajectories nondeterministic even with a fixed target and branch seed. `--dp-bits` accepts 1–30; change defaults only after measuring.
+The [running benchmark record](benchmarks.md) uses completed actual daily curve solves, with native and independent proof verification. The legacy `bench`, `bench-native`, `bench80`, `bench-kernel` and `bench-cuda` commands remain engineering diagnostics for known targets or bounded kernels; their rates do not enter that record. Multithread scheduling and random walks affect complete solve times. `--dp-bits` accepts 1–30; compare complete actual solves before changing defaults.
 
 Tests cover a published live proof, tampered signatures/messages/keys/handles/beacons, invalid dates and rounds, file overwrite protection, bounded inputs, and the required handle. The 80-bit field and scalar arithmetic are checked against `num-bigint`, point multiplication against upstream's BigUint implementation, and batched walk coefficients against the curve equation. Additional checks cover exceptional additions, both collision signs, and checkpoint round trips. The participant suite also covers all 22 generators and daily targets, native RustCrypto/BLS parameter comparisons, unreduced subgroup checks, generic collision recovery across every group, an end-to-end generic 36-bit solve, and checkpoint limits, resume and corruption rejection.
 
-The Python audit covers the 36/52/64/80-bit prime curves and SS-36/SS-52, independently checking low-s P1363 ECDSA and curve/subgroup membership using Python integer arithmetic. It does **not** verify BLS or rederive the public key with hash-to-curve; use it alongside the Rust verifier.
+The Python auditor independently checks low-s P1363 ECDSA and curve/subgroup membership for the curves in its parameter table, including the seven small CPU/CUDA curves. It does **not** verify BLS or rederive the public key with hash-to-curve; use it alongside the Rust verifier.
 
-Measurements on an Intel Core Ultra 7 155H (16 cores, 22 logical processors):
-
-| Workload | Threads | Measured result |
-| --- | ---: | ---: |
-| ECDLP-52 benchmark, median of 3 trials | 1 | 32.6 million ops/s |
-| ECDLP-52 benchmark, median of 3 trials | 16 | 266.6 million ops/s |
-| ECDLP-52 benchmark, median of 5 trials | 22 | 274.6 million ops/s |
-| ECDLP-64 daily challenge | 16 | 19.619 seconds |
-| ECDLP-80 kernel, 30-second benchmark | 22 | 140.7 million ops/s |
-
-These are short measurements, not thermal steady-state guarantees. At the measured 80-bit throughput, the random-walk expected-work estimate `sqrt(pi*n/2)` gives about 2.7 hours. This estimate does not guarantee completion; sustained performance and collision timing vary. Five small-curve proofs passed the live site's stateless verifier and were accepted on its leaderboard. See [initial validation](validation.json) [80-bit validation](validation-80.json), and [all-curve validation](validation-all-curves.json).
+Current laptop solve times, the exact build, signed proofs and historical completed ECDLP-80 evidence are in the [actual-solve record](benchmarks.md) and the README's current benchmarks section. Historical engineering checks remain in [initial validation](validation.json), [80-bit validation](validation-80.json), and [all-curve validation](validation-all-curves.json); their kernel rates and projections are excluded from current benchmark comparisons.
 
 ## Upstream and provenance
 
-This is a separate participation tool built on [grittygrease/ecdlp.live](https://github.com/grittygrease/ecdlp.live), pinned to commit [`d87a6bfe46c4e41c23e859f67e1228a6ed9235f4`](https://github.com/grittygrease/ecdlp.live/tree/d87a6bfe46c4e41c23e859f67e1228a6ed9235f4). Cargo.lock pins transitive dependencies.
+This is a separate participation tool built on [grittygrease/ecdlp.live](https://github.com/grittygrease/ecdlp.live). The development build pins its 33-curve core to commit [`f134690b80da10a3e97715ffa25f137ef9ac3865`](https://github.com/grittygrease/ecdlp.live/tree/f134690b80da10a3e97715ffa25f137ef9ac3865); v0.7.0 used `d87a6bfe46c4e41c23e859f67e1228a6ed9235f4`. Cargo.lock pins transitive dependencies. See [current curve support](solvers.md#current-curve-catalog) for the CPU routes and unfinished pairing methods.
 
 - Upstream `ecdlp-core` supplies small-curve solving, challenge derivation, deterministic signing, and signature verification.
-- `src/protocol.rs` adapts beacon verification from that revision's native solver CLI.
+- `src/protocol.rs` adapts beacon verification from the earlier pinned native solver CLI; beacon and proof compatibility are checked against saved project proofs.
 - `src/word_backend.rs`, instantiated by `src/wide.rs` and `src/wide96.rs`, implements the specialized 80/96-bit arithmetic and walk engines.
 - `src/general.rs` supplies the all-curve generic backend and native Edwards adapter.
 - `src/fixed.rs`, `src/native_model.rs`, and `src/native.rs` supply fixed-width arithmetic, exact model conversion, verified automorphisms, and parallel native rho.

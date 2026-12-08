@@ -291,7 +291,10 @@ pub(in crate::sieve) fn create_file(
         2 => prove!(2),
         3 => prove!(3),
         4 => prove!(4),
+        5 => prove!(5),
         6 => prove!(6),
+        7 => prove!(7),
+        9 => prove!(9),
         _ => return Err("unsupported native rank modulus width".into()),
     };
     crate::save_new(out, &proof)?;
@@ -331,7 +334,10 @@ pub(in crate::sieve) fn verify_certificate(
         2 => replay!(2),
         3 => replay!(3),
         4 => replay!(4),
+        5 => replay!(5),
         6 => replay!(6),
+        7 => replay!(7),
+        9 => replay!(9),
         _ => return Err("unsupported native rank modulus width".into()),
     }
     Ok(())

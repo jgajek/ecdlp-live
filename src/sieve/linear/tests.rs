@@ -86,7 +86,10 @@ fn wide_modular_coefficients_solve_rectangular_systems_for_all_subgroup_widths()
             2 => check::<2>(&input, &p, &expected),
             3 => check::<3>(&input, &p, &expected),
             4 => check::<4>(&input, &p, &expected),
+            5 => check::<5>(&input, &p, &expected),
             6 => check::<6>(&input, &p, &expected),
+            7 => check::<7>(&input, &p, &expected),
+            9 => check::<9>(&input, &p, &expected),
             _ => unreachable!(),
         }
     }
@@ -243,7 +246,10 @@ fn sparse_solves_and_transposes_match_independent_elimination_for_every_subgroup
             2 => check_square::<2>(&modulus),
             3 => check_square::<3>(&modulus),
             4 => check_square::<4>(&modulus),
+            5 => check_square::<5>(&modulus),
             6 => check_square::<6>(&modulus),
+            7 => check_square::<7>(&modulus),
+            9 => check_square::<9>(&modulus),
             _ => panic!("unexpected subgroup width"),
         }
     }

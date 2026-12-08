@@ -1,4 +1,4 @@
-"""Regenerate independent affine/RFC6979 vectors for the four added curves.
+"""Regenerate independent affine/RFC6979 vectors for the added Weierstrass curves.
 
 Uses only Python integers and the standard library. These known scalar vectors
 are arithmetic/signing checks, not solved daily challenge keys or submissions.
@@ -10,13 +10,15 @@ import json
 from pathlib import Path
 from audit_ecdsa import CURVES, audit, require
 
-NAMES = ('eccp-109', 'ss-192', 'ss-256', 'mnt4-126')
+NAMES = ('eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'curve125', 'eccp-131',
+         'secp144k1', 'brainpoolp256r1', 'p521', 'ss-320', 'ss-384', 'cp3-240', 'mnt6-159')
 
 
 def vectors():
     result = []
     for name in NAMES:
         p, a, b, n, gx, gy, width = CURVES[name]
+        scalar_width = 15 if name == 'cp3-240' else width
         require((4*a*a*a+27*b*b) % p != 0, 'singular published curve')
         if name.startswith('ss-'):
             require(p % 4 == 3 and p+1 == 4*n and pow(p, 2, n) == 1 and p % n != 1,
@@ -24,6 +26,15 @@ def vectors():
         elif name == 'mnt4-126':
             require(pow(p, 4, n) == 1 and pow(p, 2, n) != 1 and (p+1-n)**2 <= 4*p,
                     'invalid MNT4 embedding degree or Hasse bound')
+        elif name in ('curve125', 'cp3-240', 'mnt6-159'):
+            cofactor = {'curve125': 4, 'cp3-240': 0x03ef543e4f5d9f4197dd10d3e3d2c218,
+                        'mnt6-159': 3}[name]
+            require((p+1-cofactor*n)**2 <= 4*p, 'invalid cofactored Hasse bound')
+            if name == 'cp3-240':
+                require(pow(p, 3, n) == 1 and p % n != 1, 'invalid CP3 embedding degree')
+            if name == 'mnt6-159':
+                require(pow(p, 6, n) == 1 and pow(p, 3, n) != 1 and pow(p, 2, n) != 1,
+                        'invalid MNT6 embedding degree')
         else:
             require((p+1-n)**2 <= 4*p, 'invalid prime-order Hasse bound')
 
@@ -61,8 +72,10 @@ def vectors():
         digest = hashlib.sha256(message.encode()).digest()
         bits = n.bit_length()
         size = (bits+7)//8
-        z = int.from_bytes(digest, 'big') >> max(0, 256-bits)
-        seed = d.to_bytes(size, 'big') + (z % n).to_bytes(size, 'big')
+        nonce_hash = int.from_bytes(digest, 'big') >> max(0, 256-bits)
+        message_digest = hashlib.sha512(message.encode()).digest() if name == 'p521' else digest
+        z = int.from_bytes(message_digest, 'big') >> max(0, len(message_digest)*8-bits)
+        seed = d.to_bytes(size, 'big') + (nonce_hash % n).to_bytes(size, 'big')
         key, value = bytes(32), bytes([1])*32
 
         def mac(k, v):
@@ -87,7 +100,7 @@ def vectors():
             value = mac(key, value)
         s = min(s, n-s)
         compressed = bytes([2+(q[1] & 1)])+q[0].to_bytes(width, 'big')
-        signature = r.to_bytes(width, 'big')+s.to_bytes(width, 'big')
+        signature = r.to_bytes(scalar_width, 'big')+s.to_bytes(scalar_width, 'big')
         proof = dict(curve_id=name, public_key_compressed=compressed.hex(),
                      signature_hex=signature.hex(), message=message,
                      beacon=dict(round=34570612), handle='curve_test')
@@ -111,4 +124,4 @@ if __name__ == '__main__':
     else:
         require(json.loads(args.fixture.read_text(encoding='utf-8')) == expected,
                 'curve vector mismatch')
-    print('Independent subgroup, compressed-key and RFC6979/ECDSA checks passed for four curves.')
+    print(f'Independent subgroup, compressed-key and RFC6979/ECDSA checks passed for {len(expected)} curves.')

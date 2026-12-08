@@ -242,7 +242,7 @@ struct Proof {
     threads: usize,
     engine_revision: String,
 }
-const ENGINE_REVISION: &str = "d87a6bfe46c4e41c23e859f67e1228a6ed9235f4";
+const ENGINE_REVISION: &str = "f134690b80da10a3e97715ffa25f137ef9ac3865";
 
 fn verify(proof: &Proof) -> Result<()> {
     if proof.schema != SCHEMA {
@@ -318,6 +318,11 @@ fn solve(args: SolveArgs) -> Result<()> {
     if matches!(backend, Backend::Cuda) {
         require_cuda()?;
     }
+    if matches!(backend, Backend::Native)
+        && !native::supported(CurveId::from_str(&curve).ok_or("unknown curve")?)
+    {
+        return Err("this curve requires --backend auto or generic".into());
+    }
     if matches!(backend, Backend::Crandall)
         && !native::crandall_supported(CurveId::from_str(&curve).ok_or("unknown curve")?)
     {
@@ -379,6 +384,7 @@ fn solve(args: SolveArgs) -> Result<()> {
     let use_crandall = matches!(backend, Backend::Crandall);
     let use_native = matches!(backend, Backend::Native | Backend::Mov | Backend::Crandall)
         || (matches!(backend, Backend::Auto)
+            && native::supported(cid)
             && get_small_curve(cid).is_none()
             && !matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96));
     let use_generic = !use_cuda
@@ -1006,24 +1012,30 @@ fn run() -> Result<()> {
                 );
                 row["cuda_compiled"] = serde_json::json!(cfg!(feature = "cuda"));
                 row["cuda_supported"] = serde_json::json!(supported);
-                row["native_supported"] = serde_json::json!(true);
+                let native_supported = row["curve"]
+                    .as_str()
+                    .and_then(CurveId::from_str)
+                    .is_some_and(native::supported);
+                row["native_supported"] = serde_json::json!(native_supported);
                 row["crandall_supported"] = serde_json::json!(row["curve"]
                     .as_str()
                     .and_then(CurveId::from_str)
                     .is_some_and(native::crandall_supported));
                 row["mov_supported"] = serde_json::json!(matches!(
                     row["curve"].as_str(),
-                    Some("ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256")
+                    Some("ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256" | "ss-320" | "ss-384")
                 ));
                 row["endomorphism_orbit_size"] = serde_json::json!(if matches!(
                     row["curve"].as_str(),
-                    Some("secp256k1" | "bn-128" | "bn254" | "bls12-381")
+                    Some("secp144k1" | "secp256k1" | "bn-128" | "bn254" | "bls12-381")
                 ) {
                     6
-                } else {
+                } else if native_supported {
                     2
+                } else {
+                    1
                 });
-                if row["backend"] == "generic-rho" {
+                if native_supported && row["backend"] == "generic-rho" {
                     row["backend"] = serde_json::json!("native-montgomery-rho-v1");
                 }
             }

@@ -75,6 +75,11 @@ fn check_engine<const L: usize, const C: u32>(model: Model) {
 #[test]
 fn all_catalog_native_models_batches_and_orbits_match_reference() {
     for spec in ALL_CURVES {
+        if !supported(spec.id) {
+            let group = general::Group::for_curve(spec.id);
+            assert!(Model::new(spec.id, &group.generator()).is_err());
+            continue;
+        }
         let group = general::Group::for_curve(spec.id);
         let target = group.scale(&group.generator(), &1234567u32.into());
         let model = Model::new(spec.id, &target).unwrap();
@@ -87,7 +92,11 @@ fn all_catalog_native_models_batches_and_orbits_match_reference() {
             cubic.is_some(),
             matches!(
                 spec.id,
-                CurveId::Secp256k1 | CurveId::Bn128 | CurveId::Bn254 | CurveId::Bls12381
+                CurveId::Secp144k1
+                    | CurveId::Secp256k1
+                    | CurveId::Bn128
+                    | CurveId::Bn254
+                    | CurveId::Bls12381
             )
         );
         match model
@@ -100,7 +109,9 @@ fn all_catalog_native_models_batches_and_orbits_match_reference() {
             2 => check_engine::<2, 0>(model),
             3 => check_engine::<3, 0>(model),
             4 => check_engine::<4, 0>(model),
+            5 => check_engine::<5, 0>(model),
             6 => check_engine::<6, 0>(model),
+            9 => check_engine::<9, 0>(model),
             _ => panic!("unsupported width"),
         }
     }
@@ -195,6 +206,8 @@ fn native_mov_fields_batches_and_coefficients_match_pairing_reference() {
         CurveId::Ss128,
         CurveId::Ss192,
         CurveId::Ss256,
+        CurveId::Ss320,
+        CurveId::Ss384,
     ] {
         let group = general::Group::for_curve(id);
         let target = group.scale(&group.generator(), &1234567u32.into());
@@ -209,6 +222,8 @@ fn native_mov_fields_batches_and_coefficients_match_pairing_reference() {
             2 => check_engine::<2, 0>(model),
             3 => check_engine::<3, 0>(model),
             4 => check_engine::<4, 0>(model),
+            5 => check_engine::<5, 0>(model),
+            6 => check_engine::<6, 0>(model),
             _ => panic!("unexpected supersingular field width"),
         }
     }

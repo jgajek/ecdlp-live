@@ -9,7 +9,7 @@ fn fixture_randomness() -> [u8; 32] {
 
 #[test]
 fn all_catalog_groups_validate_generators_live_targets_and_projective_arithmetic() {
-    assert_eq!(ALL_CURVES.len(), 22);
+    assert_eq!(ALL_CURVES.len(), 33);
     for spec in ALL_CURVES {
         let group = Group::for_curve(spec.id);
         let g = group.generator();
@@ -183,6 +183,96 @@ fn cofactor_torsion_and_noncanonical_points_are_rejected() {
     assert!(bls
         .validate(&Point::Big(BigPoint::Affine(1u32.into(), 2u32.into())))
         .is_err());
+}
+
+#[test]
+fn ed448_projective_arithmetic_matches_affine_and_rejects_torsion() {
+    let group = Group::Ed448;
+    let p = ecdlp_core::ed448::field_p();
+    let d = &p - 39081u32;
+    let g = ecdlp_core::ed448::basepoint();
+    for k in [0u32, 1, 2, 17, 29] {
+        assert_eq!(
+            group.scale(&Point::Ed448(g.clone()), &k.into()),
+            Point::Ed448(ecdlp_core::ed448::ed448_scalar_mul(&g, &k.into(), &p, &d))
+        );
+    }
+    assert_eq!(
+        group.scale(&group.generator(), &group.order()),
+        group.identity()
+    );
+    assert!(group
+        .validate(&Point::Ed448((0u32.into(), &p - 1u32)))
+        .is_err());
+    assert!(group.validate(&group.identity()).is_err());
+    assert!(group.decode(&[255u8; 57]).is_err());
+    let fourq = Group::FourQ;
+    assert!(fourq.validate(&fourq.identity()).is_err());
+    assert!(fourq.decode(&[255u8; 32]).is_err());
+}
+
+#[test]
+fn new_edwards_groups_sign_for_the_exact_scalar_and_message() {
+    for id in [CurveId::Ed448, CurveId::FourQ] {
+        let group = Group::for_curve(id);
+        let key = group.key(&group.scale(&group.generator(), &17u32.into()));
+        let message = ecdlp_core::curves::canonical_message(id, 34570612, "curve_test");
+        let signature =
+            hex::decode(ecdlp_core::sign_with_scalar(id, 34570612, "curve_test", "11").unwrap())
+                .unwrap();
+        let check = |msg: &[u8], sig: &[u8]| match id {
+            CurveId::Ed448 => {
+                ecdlp_core::ed448::verify_strict_ed448(&key, msg, sig).unwrap_or(false)
+            }
+            CurveId::FourQ => {
+                ecdlp_core::fourq::verify_strict_schnorrq(&key, msg, sig).unwrap_or(false)
+            }
+            _ => unreachable!(),
+        };
+        assert!(check(message.as_bytes(), &signature));
+        assert!(!check(b"changed message", &signature));
+        let mut corrupt = signature;
+        corrupt[0] ^= 1;
+        assert!(!check(message.as_bytes(), &corrupt));
+    }
+}
+
+#[test]
+fn ed448_matches_rfc8032_blank_vector_and_fourq_canonical_generator() {
+    // RFC 8032 section 7.4, Blank. Expanded/pruned scalar computed independently
+    // from the published seed with Python hashlib.shake_256 (section 5.2.5).
+    let scalar = BigUint::from_bytes_le(&hex::decode("e83930a0cea0808ec7ed6667f472a588b411f0545ba4f3ee75025e1d38519cb905c036d81eeed17483f9f56615ceee4fa70501a71fc0bbb700").unwrap());
+    let key = hex::decode(concat!(
+        "5fd7449b59b461fd2ce787ec616ad46a",
+        "1da1342485a70e1f8a0ea75d80e96778",
+        "edf124769b46c7061bd6783df1e50f6c",
+        "d1fa1abeafe8256180"
+    ))
+    .unwrap();
+    let signature = hex::decode(concat!(
+        "533a37f6bbe457251f023c0d88f976ae",
+        "2dfb504a843e34d2074fd823d41a591f",
+        "2b233f034f628281f2fd7a22ddd47d78",
+        "28c59bd0a21bfd3980ff0d2028d4b18a",
+        "9df63e006c5d1c2d345b925d8dc00b41",
+        "04852db99ac5c7cdda8530a113a0f4db",
+        "b61149f05a7363268c71d95808ff2e65",
+        "2600"
+    ))
+    .unwrap();
+    let group = Group::Ed448;
+    assert_eq!(group.key(&group.scale(&group.generator(), &scalar)), key);
+    group.validate(&group.decode(&key).unwrap()).unwrap();
+    assert!(ecdlp_core::ed448::verify_strict_ed448(&key, b"", &signature).unwrap());
+    assert!(!ecdlp_core::ed448::verify_strict_ed448(&key, b"changed", &signature).unwrap());
+    let fourq = Group::FourQ;
+    assert_eq!(
+        hex::encode(fourq.key(&fourq.generator())),
+        "87b2cb2b46a224b95a7820a19bee3f0e5c8b4c8444c3a74942020e63f84a1c6e"
+    );
+    let p = ecdlp_core::fourq::field_p();
+    let torsion = Point::FourQ(((0u32.into(), 0u32.into()), (p - 1u32, 0u32.into())));
+    assert!(fourq.validate(&torsion).is_err());
 }
 
 #[test]

@@ -100,10 +100,17 @@ impl Config {
         crate::parse_handle(&self.handle)?;
         let mut seen = HashSet::new();
         if self.curves.is_empty() || self.curves.len() > ecdlp_core::curves::ALL_CURVES.len() {
-            return Err("choose between one and twenty-two daily curves".into());
+            return Err("choose between one and thirty-three daily curves".into());
         }
         for curve in &self.curves {
             crate::parse_curve(curve)?;
+            if matches!(self.backend, Backend::Native)
+                && !crate::native::supported(
+                    ecdlp_core::curves::CurveId::from_str(curve).ok_or("invalid curve")?,
+                )
+            {
+                return Err(format!("{curve} requires the auto or generic CPU backend").into());
+            }
             if matches!(self.backend, Backend::Crandall)
                 && !crate::native::crandall_supported(
                     ecdlp_core::curves::CurveId::from_str(curve).ok_or("invalid curve")?,
@@ -117,7 +124,7 @@ impl Config {
             if matches!(self.backend, Backend::Mov)
                 && !matches!(
                     curve.as_str(),
-                    "ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256"
+                    "ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256" | "ss-320" | "ss-384"
                 )
             {
                 return Err("MOV requires supersingular curves".into());

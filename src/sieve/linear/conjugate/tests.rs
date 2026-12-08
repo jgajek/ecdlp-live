@@ -81,7 +81,10 @@ fn full_width_tall_systems_recover_known_answers_at_every_published_subgroup_wid
             2 => check::<2>(&system, &modulus, &expected),
             3 => check::<3>(&system, &modulus, &expected),
             4 => check::<4>(&system, &modulus, &expected),
+            5 => check::<5>(&system, &modulus, &expected),
             6 => check::<6>(&system, &modulus, &expected),
+            7 => check::<7>(&system, &modulus, &expected),
+            9 => check::<9>(&system, &modulus, &expected),
             _ => unreachable!(),
         }
     }
@@ -146,7 +149,10 @@ fn wide_full_row_rank_systems_use_row_dimension_at_all_subgroup_widths() {
             2 => wide::<2>(&system, &modulus),
             3 => wide::<3>(&system, &modulus),
             4 => wide::<4>(&system, &modulus),
+            5 => wide::<5>(&system, &modulus),
             6 => wide::<6>(&system, &modulus),
+            7 => wide::<7>(&system, &modulus),
+            9 => wide::<9>(&system, &modulus),
             _ => unreachable!(),
         }
     }

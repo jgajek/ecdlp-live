@@ -267,7 +267,6 @@ fn nvrtc_compiles_device_kernels() {
 #[test]
 #[ignore = "requires an NVIDIA GPU and CUDA Toolkit; run cuda-check on the target workstation"]
 fn hardware_self_test_and_small_known_answer() {
-    prewarm(&[0]).unwrap();
     diagnose(0).unwrap();
     let r = Reference::new(CurveId::Ecdlp36).unwrap();
     let secret = BigUint::from(0x123456789u64);

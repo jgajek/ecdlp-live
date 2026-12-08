@@ -149,7 +149,10 @@ fn rank_witnesses_cover_all_subgroup_widths_and_are_limb_width_independent() {
             2 => check::<2>(&input, &p),
             3 => check::<3>(&input, &p),
             4 => check::<4>(&input, &p),
+            5 => check::<5>(&input, &p),
             6 => check::<6>(&input, &p),
+            7 => check::<7>(&input, &p),
+            9 => check::<9>(&input, &p),
             _ => unreachable!(),
         }
     }
