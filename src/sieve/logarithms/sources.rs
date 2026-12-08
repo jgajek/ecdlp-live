@@ -132,7 +132,34 @@ impl Data {
         journals: &[PathBuf],
         snapshots: &[PathBuf],
         compact: bool,
-    ) -> Result<Self> {
+        coalesce: bool,
+    ) -> Result<(Self, Option<relations::coalesce::Stats>)> {
+        if coalesce {
+            if !compact {
+                return Err("source coalescing requires --compact-sources".into());
+            }
+            if !(1..=100000).contains(&(journals.len() + snapshots.len())) {
+                return Err("source coalescing requires 1–100000 input paths".into());
+            }
+            let mut combined = relations::coalesce::Coalescer::new();
+            for (snapshot, path) in journals
+                .iter()
+                .map(|p| (false, p))
+                .chain(snapshots.iter().map(|p| (true, p)))
+            {
+                if snapshot {
+                    let input: Self = crate::sieve::read(path)?;
+                    input.verify()?;
+                    for source in input.into_sources() {
+                        combined.push(source)?;
+                    }
+                } else {
+                    combined.push(relations::snapshot(path)?)?;
+                }
+            }
+            let (sources, stats) = combined.finish();
+            return Ok((Self::from_selected(sources, true)?, Some(stats)));
+        }
         let max = if compact {
             shared::MAX_SOURCES
         } else {
@@ -185,6 +212,6 @@ impl Data {
             })
         };
         data.verify()?;
-        Ok(data)
+        Ok((data, None))
     }
 }

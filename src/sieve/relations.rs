@@ -1,6 +1,7 @@
 //! Primitive linear-element relations, including the nonmonic denominator.
 //! Ordinary smooth rows are a subset, not a complete NFS logarithm system.
 pub(super) mod batch;
+pub(super) mod coalesce;
 mod journal;
 mod lattice;
 mod norms;
@@ -201,7 +202,7 @@ pub(super) struct Power {
     pub root: u64,
     pub exponent: u32,
 }
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Row {
     pub index: u64,

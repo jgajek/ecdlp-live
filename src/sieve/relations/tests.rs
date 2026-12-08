@@ -64,7 +64,7 @@ fn verified_batch_base_is_object_bound_and_preserves_all_job_validation() {
         assert!(proof.context(&invalid).is_err(), "invalid job kind {kind}");
     }
 }
-fn rows(job: &Manifest, ctx: &Context) -> Vec<Row> {
+pub(super) fn rows(job: &Manifest, ctx: &Context) -> Vec<Row> {
     let mut out = Vec::new();
     for b in 1..=job.b_max {
         let lo = -(job.radius as i32);

@@ -507,6 +507,26 @@ The compact source is 98.9% smaller; construction and replay medians are about 1
 
 On the local Intel Core Ultra 7 155H, the saved SS-36 large-prime sample's 4,618 rows produced 2,309 distinct equations and 5,043 columns. Construction took about 0.38 seconds and independent Python auditing 4.56 seconds. Degree-one/two filtering eliminated all equations, leaving 2,734 free variables; an exact affine model took about 0.04 seconds including verification and output. SS-52's 4,784 rows similarly gave 2,392 equations, 5,828 columns and 3,436 free variables; construction took 0.74 seconds, Python auditing 9.89 seconds, and model recovery 0.04 seconds. These are single process measurements on saved samples, not NFS solves or comparisons with another implementation.
 
+### Coalesce mathematical witnesses across many batches
+
+Development builds can combine more than 4,096 logical input sources when their rows share factor bases. This is useful when individual batches already occupy the compact source-count limit:
+
+```powershell
+./ecdlp.exe sieve build-log-system --compact-sources --coalesce-sources --snapshots first/source.json second/source.json --unit-maps fixtures/sieve-unit-class-ss128.json --directory combined-system
+./ecdlp.exe sieve verify-log-system combined-system
+python scripts/audit_log_system.py combined-system
+```
+
+Every original manifest and row is checked before rewriting or deduplication. Exact canonical factor-base values define groups; equal root tables with different bounds remain distinct bases. Within a group, rows at the same physical `(a,b)` position must have exactly equal factors, norms and maps. The builder discards duplicate physical rows, chooses a rectangular grid containing the retained positions, recalculates their indexes, and orders them by `b` then `a`. A group's large-prime bound, multiplicity and cofactor-work allowance become the maxima of its verified inputs. This only widens admissible metadata; it supplies no factors or logarithms. The ordinary source verifier then checks the derived rows under the new manifests.
+
+The output is a **new mathematical witness**, not preserved collection provenance. Special-q, root-strip and cofactor-seed settings are removed from the derived manifests. Original journal indexes and source hashes are replaced, and the original input journals/files remain available for collection history and resume. The existing portable source/system/context schemas are used. Normalized equations and their constants are preserved, while row order and artifact hashes can change. Certificates bound to a changed system hash must be regenerated. Recoalescing a derived bundle is deterministic and idempotent.
+
+JSON status adds `coalescing` counts for input sources/rows/terms, duplicate physical rows and retained sources/rows/terms. Supplied-term counts include the usual two exceptional terms per row. The 100,000-row and one-million-term limits apply to **all original input rows before deduplication**; each input and output artifact remains bounded to 64 MiB. Output still permits at most 4,096 exact base groups. This option does not provide unlimited streaming or establish matrix rank.
+
+Coalescing can precede `--prune-singletons`. When mixing base bounds, default pruning protects the largest bound; choose `--core-bound` explicitly if a lower protected base is intended. [Validation](validation-coalesced-sources.json) records source-cap, mixed-region, mathematical forgery and large SS-128 combination checks. Full-rank field logarithms and complete NFS/TNFS remain unfinished.
+
+In the recorded SS-128 merge, 6,732 original manifests with 35,661 rows become two derived sources with 33,483 physical rows. Their 31,778 distinct equations exactly match the union of the original systems. Both the current and previous executable verify the result, and the independent auditor reconstructs every equation. Pruning above 100,000 retains 161 equations with 1,274 columns; independent exact elimination proves row rank 161, leaving 1,113 free variables. The native full-column-rank prover correctly refuses a certificate. Combining the three earlier campaigns increases retained row rank from 155 to 161; the added fully smooth pilot supplies no further surviving core equations. This removes an aggregation barrier, while the full-rank precomputation remains open.
+
 ## Linear systems and certificates
 
 Relations give equations between unknown logarithms, modulo the curve's prime subgroup order. The linear component accepts sparse signed integers or full-width modular coefficients, uses fixed-width Montgomery arithmetic, and either solves `A*x=b` or finds a nonzero vector with `A*x=0`. Both modes accept rectangular matrices. The `curve` selects a published subgroup modulus, rather than accepting an unverified user-supplied prime.

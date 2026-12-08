@@ -34,6 +34,84 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_coalescing_crosses_logical_source_cap_with_checked_physical_deduplication(self):
+        original=self.core_fixture();source=json.loads((original/'source.json').read_text())
+        single=dict(manifest=source['manifest'],rows=source['rows'][:1])
+        one=self.root/'one.json';one.write_text(json.dumps(single))
+        manifest=dict(source['manifest']);base=manifest['factor_base'];manifest['factor_base']=0
+        full=self.root/'4096-sources.json'
+        full.write_text(json.dumps(dict(schema='ecdlp-participant/sieve-relation-sources/v2',factor_bases=[base],
+            sources=[dict(manifest=manifest,rows=source['rows'][:1]) for _ in range(4096)])))
+        reference=self.root/'ordinary-cap'
+        self.call('sieve','build-log-system','--compact-sources','--snapshots',full,one,
+            '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',reference,ok=False)
+        self.assertFalse(reference.exists())
+        out=self.root/'coalesced-cap'
+        result=json.loads(self.call('sieve','build-log-system','--compact-sources','--coalesce-sources',
+            '--snapshots',full,one,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',out).stdout)
+        stats=result['coalescing']
+        self.assertEqual((stats['input_sources'],stats['input_source_rows'],stats['duplicate_physical_rows'],
+            stats['retained_source_rows'],stats['output_sources']),(4097,4097,4096,1,1))
+        self.call('sieve','verify-log-system',out);self.assertTrue(audit_log_system(out)['valid'])
+        missing=self.root/'missing-compact'
+        self.call('sieve','build-log-system','--coalesce-sources','--snapshots',one,
+            '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',missing,ok=False)
+        self.assertFalse(missing.exists())
+
+    def test_coalescing_mixed_regions_preserves_equations_and_replays_idempotently(self):
+        base=self.relation_base();rect=self.root/'rect';root=self.root/'strip';special=self.root/'special'
+        self.collect(rect,'--factor-base',base,'--radius','16','--b-max','16')
+        self.collect(root,'--factor-base',base,'--quadratic-root','--radius','16','--b-max','16',
+            '--large-primes','1','--large-prime-bound','100000','--cofactor-work','10000')
+        catalog=json.loads(base.read_text());entry=next(e for e in catalog['sides'][1]['ordinary'] if e['prime']>100)
+        self.collect(special,'--factor-base',base,'--special-q-side','quadratic','--special-q',entry['prime'],
+            '--special-q-root',entry['roots'][0],'--radius','16','--b-max','16',
+            '--large-primes','2','--large-prime-bound','1000000','--cofactor-work','20000')
+        original=self.root/'mixed-original'
+        self.call('sieve','build-log-system','--compact-sources','--relations',rect,root,special,
+            '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',original)
+        wire=json.loads((original/'source.json').read_text());all_rows=[r for s in wire['sources'] for r in s['rows']]
+        positions={(r['b'],r['a']) for r in all_rows}
+        out=self.root/'mixed-coalesced'
+        status=json.loads(self.call('sieve','build-log-system','--compact-sources','--coalesce-sources',
+            '--relations',rect,root,special,'--snapshots',original/'source.json',
+            '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',out).stdout)
+        self.assertEqual(status['coalescing']['input_source_rows'],2*len(all_rows))
+        self.assertEqual(status['coalescing']['retained_source_rows'],len(positions))
+        merged=json.loads((out/'source.json').read_text());self.assertEqual(len(merged['sources']),1)
+        item=merged['sources'][0];manifest=item['manifest'];rows=item['rows']
+        self.assertNotIn('special_q',manifest);self.assertNotIn('quadratic_root',manifest);self.assertNotIn('cofactor_seed',manifest)
+        self.assertEqual(manifest['large_primes'],dict(bound=1000000,max_per_side=2,cofactor_work=20000))
+        self.assertEqual([(r['b'],r['a']) for r in rows],sorted(positions))
+        for row in rows:self.assertEqual(row['index'],(row['b']-1)*(2*manifest['radius']+1)+row['a']+manifest['radius'])
+        self.assertTrue(any(r['index']!=(r['b']-1)*(2*manifest['radius']+1)+r['a']+manifest['radius'] for r in all_rows))
+        def named(directory):
+            s=json.loads((directory/'system.json').read_text());c=json.loads((directory/'log-context.json').read_text())
+            return {json.dumps(dict(terms=[(c['columns'][k],v) for k,v in row],rhs=rhs),sort_keys=True) for row,rhs in zip(s['rows'],s['rhs'])}
+        self.assertEqual(named(original),named(out))
+        self.call('sieve','verify-log-system',out);self.assertTrue(audit_log_system(out)['valid'])
+        replay=self.root/'mixed-replayed'
+        self.call('sieve','build-log-system','--compact-sources','--coalesce-sources','--snapshots',out/'source.json',
+            '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',replay)
+        for name in ['source.json','system.json','log-context.json']:self.assertEqual((out/name).read_bytes(),(replay/name).read_bytes())
+        pruned=self.root/'mixed-pruned'
+        self.call('sieve','build-log-system','--compact-sources','--coalesce-sources','--prune-singletons',
+            '--snapshots',original/'source.json','--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',pruned)
+        self.call('sieve','verify-log-system',pruned);self.assertTrue(audit_log_system(pruned)['valid'])
+
+    def test_coalescing_refuses_forged_original_positions_and_duplicate_mathematics(self):
+        original=self.core_fixture();raw=(original/'source.json').read_bytes()
+        for kind in ['position','norm','map']:
+            source=json.loads(raw)
+            if kind=='position':source['rows'][0]['index']+=1
+            elif kind=='norm':source['rows'][0]['forms'][0]='0'
+            else:source['rows'][0]['full_maps'][0][0]='1' if source['rows'][0]['full_maps'][0][0]=='0' else '0'
+            bad=self.root/(kind+'.json');bad.write_text(json.dumps(source));out=self.root/('bad-'+kind)
+            self.call('sieve','build-log-system','--compact-sources','--coalesce-sources',
+                '--snapshots',original/'source.json',bad,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json',
+                '--directory',out,ok=False)
+            self.assertFalse(out.exists());self.assertEqual((original/'source.json').read_bytes(),raw)
+
     def test_quadratic_root_strip_has_exact_coverage_and_portable_replay(self):
         base=self.relation_base();directory=self.root/'root-strip'
         first=self.collect(directory,'--factor-base',base,'--quadratic-root','--radius','16','--b-max','48','--rows','1')

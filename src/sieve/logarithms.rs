@@ -309,12 +309,16 @@ fn save(path: &Path, value: &impl Serialize) -> Result<()> {
 fn status(system: &System, context: &Context) -> serde_json::Value {
     serde_json::json!({"curve":system.curve,"source_rows":context.source_rows,"equations":system.rows.len(),"columns":system.columns,"duplicate_rows":context.duplicate_rows,"zero_rows":context.zero_rows,"full_field_logs_certified":false,"complete_nfs":false})
 }
+pub(super) struct SourceOptions {
+    pub compact: bool,
+    pub coalesce: bool,
+}
 pub(super) fn build(
     relations: &[std::path::PathBuf],
     snapshots: &[std::path::PathBuf],
     unit_maps: &Path,
     directory: &Path,
-    compact: bool,
+    options: SourceOptions,
     prune: bool,
     core_bound: Option<u32>,
 ) -> Result<()> {
@@ -322,7 +326,8 @@ pub(super) fn build(
         return Err("logarithm output directory already exists; refusing overwrite".into());
     }
     let proof: units::Witness = super::read(unit_maps)?;
-    let source = sources::Data::from_inputs(relations, snapshots, compact)?;
+    let (source, coalescing) =
+        sources::Data::from_inputs(relations, snapshots, options.compact, options.coalesce)?;
     let (source, mut pruning) = if prune {
         let (s, stats) = core::select(source, proof.clone(), core_bound)?;
         (s, Some(stats))
@@ -343,6 +348,9 @@ pub(super) fn build(
     // Publish the context last. A partial folder is never a verified bundle.
     save(&directory.join("log-context.json"), &context)?;
     let mut result = status(&system, &context);
+    if let Some(stats) = coalescing {
+        result["coalescing"] = serde_json::to_value(stats)?;
+    }
     if let Some(stats) = pruning {
         result["pruning"] = serde_json::to_value(stats)?;
     }

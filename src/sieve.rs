@@ -130,6 +130,9 @@ pub enum Command {
         /// Pool identical factor bases; supports up to 4096 sources within shared row/byte limits
         #[arg(long)]
         compact_sources: bool,
+        /// Rewitness checked rows on shared physical grids; changes source identities
+        #[arg(long, requires = "compact_sources")]
+        coalesce_sources: bool,
         /// Retain the normalized large-prime core; protect the largest input factor-base bound
         #[arg(long)]
         prune_singletons: bool,
@@ -558,6 +561,7 @@ pub fn run(command: Command) -> Result<()> {
             snapshots,
             batch,
             compact_sources,
+            coalesce_sources,
             prune_singletons,
             core_bound,
             unit_maps,
@@ -571,7 +575,10 @@ pub fn run(command: Command) -> Result<()> {
                 &snapshots,
                 &unit_maps,
                 &directory,
-                compact_sources,
+                logarithms::SourceOptions {
+                    compact: compact_sources,
+                    coalesce: coalesce_sources,
+                },
                 prune_singletons,
                 core_bound,
             )?;
