@@ -22,6 +22,8 @@ ORDERS.update({name: int(value, 16) for name, value in {
     'secp256k1': 'fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141',
     'p256': 'ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551',
     'ed25519': '1000000000000000000000000000000014def9dea2f79cd65812631a5cf5d3ed',
+    'ed448': '3fffffffffffffffffffffffffffffffffffffffffffffffffffffff7cca23e9c44edb49aed63690216cc2728dc58f552378c292ab5844f3',
+    'fourq': '0029cbc14e5e0a72f05397829cbc14e5dfbd004dfe0f79992fb2540ec7768ce7',
     'p384': 'ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973',
     'bn-128': '800035859fb80c8fb88fe477193955c1',
     'bn254': '30644e72e131a029b85045b68181585d2833e84879b9709143e1f593f0000001',

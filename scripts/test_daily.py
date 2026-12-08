@@ -62,6 +62,8 @@ class DailyProcessTests(unittest.TestCase):
                                  else 1 if row['curve'] in ('ed448', 'fourq') else 2)
                 if row['curve'] in ('ed448', 'fourq'):
                     self.assertEqual(row['backend'], 'generic-rho')
+                    self.call('daily', 'init', '--handle', 'daily_test', '--curves', row['curve'],
+                              '--backend', 'native', '--out', self.root/(row['curve']+'-native.json'), ok=False)
 
     def test_short_executable_name_in_help_and_version(self):
         self.assertTrue(self.call("--version").stdout.startswith("ecdlp "))

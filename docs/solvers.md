@@ -1,6 +1,6 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.6.0. Earlier releases do not contain every component described here.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes the development build; release-specific limits are noted below.
 
 ## Current curve catalog
 

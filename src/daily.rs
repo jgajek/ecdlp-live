@@ -104,6 +104,13 @@ impl Config {
         }
         for curve in &self.curves {
             crate::parse_curve(curve)?;
+            if matches!(self.backend, Backend::Native)
+                && !crate::native::supported(
+                    ecdlp_core::curves::CurveId::from_str(curve).ok_or("invalid curve")?,
+                )
+            {
+                return Err(format!("{curve} requires the auto or generic CPU backend").into());
+            }
             if matches!(self.backend, Backend::Crandall)
                 && !crate::native::crandall_supported(
                     ecdlp_core::curves::CurveId::from_str(curve).ok_or("invalid curve")?,

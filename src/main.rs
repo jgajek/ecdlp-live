@@ -318,6 +318,11 @@ fn solve(args: SolveArgs) -> Result<()> {
     if matches!(backend, Backend::Cuda) {
         require_cuda()?;
     }
+    if matches!(backend, Backend::Native)
+        && !native::supported(CurveId::from_str(&curve).ok_or("unknown curve")?)
+    {
+        return Err("this curve requires --backend auto or generic".into());
+    }
     if matches!(backend, Backend::Crandall)
         && !native::crandall_supported(CurveId::from_str(&curve).ok_or("unknown curve")?)
     {
