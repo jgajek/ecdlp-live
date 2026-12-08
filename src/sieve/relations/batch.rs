@@ -1,10 +1,11 @@
-//! Parallel native special-q jobs. Child journals, not a summary cache, certify work.
+//! Parallel native special-q or disjoint row-band jobs, with child journals.
 use super::*;
 use std::sync::{atomic::AtomicUsize, Mutex};
 pub(super) mod generate;
 mod orbits;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-batch/v1";
+const GRID_SCHEMA: &str = "ecdlp-participant/sieve-batch/v2";
 const STATUS: &str = "ecdlp-participant/sieve-batch-status/v1";
 const MAX_JOBS: usize = 4096;
 
@@ -12,6 +13,9 @@ const MAX_JOBS: usize = 4096;
 pub struct Args {
     #[arg(long)]
     directory: PathBuf,
+    /// Creation only; partition one physical grid into disjoint row bands
+    #[arg(long, conflicts_with_all=["side", "q_factor_base", "generate_q", "q_min", "q_max", "frobenius_q"])]
+    grid: bool,
     /// Creation only; saved in the batch for portable resume
     #[arg(long)]
     factor_base: Option<PathBuf>,
@@ -39,11 +43,14 @@ pub struct Args {
     q_min: Option<u64>,
     #[arg(long,value_parser=clap::value_parser!(u64).range(3..=1000000000000))]
     q_max: Option<u64>,
-    /// Creation only; maximum selected ordinary ideals (default 32)
+    /// Creation only; maximum jobs (default 32 ideals, or one grid band per worker)
     #[arg(long,value_parser=clap::value_parser!(u32).range(1..=4096))]
     jobs: Option<u32>,
     #[arg(long,value_parser=clap::value_parser!(u32).range(1..=1000000))]
     radius: Option<u32>,
+    /// Creation only; first grid row, inclusive (default 1)
+    #[arg(long,value_parser=clap::value_parser!(u32).range(1..=1000000))]
+    b_min: Option<u32>,
     #[arg(long,value_parser=clap::value_parser!(u32).range(1..=1000000))]
     b_max: Option<u32>,
     #[arg(long,value_parser=clap::value_parser!(u32).range(0..=2))]
@@ -64,16 +71,91 @@ pub struct Args {
     #[arg(long,default_value_t=67108864,value_parser=clap::value_parser!(u64).range(4096..=1099511627776))]
     max_bytes: u64,
 }
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+    #[test]
+    fn row_partitions_cover_boundaries_and_reject_gaps_overlaps_and_wrong_modes() {
+        for (first, last) in [(1, 1), (7, 38), (999_999, 1_000_000), (1, 1_000_000)] {
+            for count in [1, 2, 3, 64, 4096] {
+                let bands = partition(first, last, count).unwrap();
+                assert_eq!(bands.first().unwrap()[0], first);
+                assert_eq!(bands.last().unwrap()[1], last);
+                assert!(bands.windows(2).all(|b| b[0][1] + 1 == b[1][0]));
+                assert_eq!(
+                    bands
+                        .iter()
+                        .map(|b| u64::from(b[1] - b[0]) + 1)
+                        .sum::<u64>(),
+                    u64::from(last - first) + 1
+                );
+            }
+        }
+        assert!(partition(0, 10, 1).is_err());
+        assert!(partition(2, 1, 1).is_err());
+        assert!(partition(1, 1_000_001, 1).is_err());
+        assert!(partition(1, 10, 0).is_err());
+        let mut template = crate::sieve::relations::tests::job("ss-36", 257);
+        template.b_min = Some(7);
+        let bands = partition(7, template.b_max, 8).unwrap();
+        let original = Plan {
+            schema: GRID_SCHEMA.into(),
+            template,
+            ideals: Vec::new(),
+            row_bands: Some(bands),
+        };
+        original.verify().unwrap();
+        for kind in 0..6 {
+            let mut changed: Plan =
+                serde_json::from_value(serde_json::to_value(&original).unwrap()).unwrap();
+            match kind {
+                0 => changed.row_bands.as_mut().unwrap()[0][0] += 1,
+                1 => changed.row_bands.as_mut().unwrap()[1][0] -= 1,
+                2 => changed.row_bands.as_mut().unwrap().swap(0, 1),
+                3 => changed.schema = SCHEMA.into(),
+                4 => changed.row_bands.as_mut().unwrap().clear(),
+                _ => changed.ideals.push(lattice::Plan::new(1, 101, 73).unwrap()),
+            }
+            assert!(changed.verify().is_err());
+        }
+    }
+}
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Plan {
     schema: String,
     template: Manifest,
     ideals: Vec<lattice::Plan>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    row_bands: Option<Vec<[u32; 2]>>,
+}
+fn partition(first: u32, last: u32, maximum: usize) -> Result<Vec<[u32; 2]>> {
+    if first == 0 || first > last || last > 1_000_000 || !(1..=MAX_JOBS).contains(&maximum) {
+        return Err("invalid batch grid row range or job count".into());
+    }
+    let span = u64::from(last - first) + 1;
+    let count = (maximum as u64).min(span);
+    Ok((0..count)
+        .map(|i| {
+            [
+                first + (span * i / count) as u32,
+                first + (span * (i + 1) / count) as u32 - 1,
+            ]
+        })
+        .collect())
 }
 impl Plan {
+    fn len(&self) -> usize {
+        self.row_bands.as_ref().map_or(self.ideals.len(), Vec::len)
+    }
     fn job(&self, index: usize) -> Manifest {
         let mut job = self.template.clone();
+        if let Some(bands) = &self.row_bands {
+            job.b_min = Some(bands[index][0]);
+            job.b_max = bands[index][1];
+            return job;
+        }
         job.method = if job.large_primes.is_some() {
             LATTICE_LARGE_METHOD
         } else {
@@ -84,6 +166,22 @@ impl Plan {
         job
     }
     fn verify(&self) -> Result<VerifiedBase> {
+        if let Some(bands) = &self.row_bands {
+            if self.schema != GRID_SCHEMA
+                || !self.ideals.is_empty()
+                || self.template.quadratic_only()
+                || self.template.special_q.is_some()
+                || (self.template.large_primes.is_some() && self.template.cofactor_seed.is_none())
+                || *bands != partition(self.template.first_b(), self.template.b_max, bands.len())?
+            {
+                return Err("invalid grid batch schema, template or complete row partition".into());
+            }
+            let base = VerifiedBase::new(self.template.base().clone())?;
+            base.context(&self.template)?;
+            // The verified whole-template coordinate envelope contains every
+            // exact subrange. Each worker still validates its full child job.
+            return Ok(base);
+        }
         if self.schema != SCHEMA
             || self.ideals.is_empty()
             || self.ideals.len() > MAX_JOBS
@@ -135,6 +233,7 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
         special_q_side: None,
         special_q_root: None,
         radius: args.radius,
+        b_min: args.b_min,
         b_max: args.b_max,
         large_primes: args.large_primes,
         large_prime_bound: args.large_prime_bound,
@@ -146,8 +245,25 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
     if args.norm_cofactor_seeds && template.large_primes.is_none() {
         return Err("--norm-cofactor-seeds requires --large-primes 1 or 2".into());
     }
-    if (args.norm_cofactor_seeds || args.frobenius_q) && template.large_primes.is_some() {
+    if (args.norm_cofactor_seeds || args.frobenius_q || args.grid)
+        && template.large_primes.is_some()
+    {
         template.cofactor_seed = Some(CofactorSeed::NormV1);
+    }
+    if args.grid {
+        let bands = partition(
+            template.first_b(),
+            template.b_max,
+            args.jobs.map_or(usize::from(args.workers), |n| n as usize),
+        )?;
+        let plan = Plan {
+            schema: GRID_SCHEMA.into(),
+            template,
+            ideals: Vec::new(),
+            row_bands: Some(bands),
+        };
+        let proof = plan.verify()?;
+        return Ok((plan, proof));
     }
     let side = args.side.unwrap_or(FirstSide::Quadratic).index();
     let limit = args.jobs.unwrap_or(32) as usize;
@@ -200,6 +316,7 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
         schema: SCHEMA.into(),
         template,
         ideals,
+        row_bands: None,
     };
     let base = plan.verify()?;
     Ok((plan, base))
@@ -213,13 +330,14 @@ fn summary(
 ) -> Result<serde_json::Value> {
     Ok(
         serde_json::json!({"schema":STATUS,"plan_sha256":identity,"curve":plan.template.polynomial().curve(),
-        "planned_jobs":plan.ideals.len(),"finished_jobs":states.iter().flatten().filter(|s|s["grid_finished"]==true).count(),
+        "planned_jobs":plan.len(),"finished_jobs":states.iter().flatten().filter(|s|s["grid_finished"]==true).count(),
         "rows":states.iter().flatten().filter_map(|s|s["rows"].as_u64()).sum::<u64>(),
         "jobs":states,"errors":errors,"journals_verified":verified,"complete_nfs":false}),
     )
 }
 fn creation_options(args: &Args) -> bool {
-    args.generate_q
+    args.grid
+        || args.generate_q
         || args.frobenius_q
         || args.norm_cofactor_seeds
         || args.quadratic_root
@@ -232,6 +350,7 @@ fn creation_options(args: &Args) -> bool {
         || args.jobs.is_some()
         || args.radius.is_some()
         || args.b_max.is_some()
+        || args.b_min.is_some()
         || args.large_primes.is_some()
         || args.large_prime_bound.is_some()
         || args.cofactor_work.is_some()
@@ -260,13 +379,13 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     let deadline = Instant::now() + Duration::from_secs(args.seconds);
     let next = AtomicUsize::new(0);
     let identity = plan.digest()?;
-    let results = Mutex::new((vec![None; plan.ideals.len()], Vec::<String>::new()));
+    let results = Mutex::new((vec![None; plan.len()], Vec::<String>::new()));
     runtime::atomic_json(
         &args.directory.join("status.json"),
-        &summary(&plan, &identity, &vec![None; plan.ideals.len()], &[], false)?,
+        &summary(&plan, &identity, &vec![None; plan.len()], &[], false)?,
     )?;
     std::thread::scope(|scope| {
-        for _ in 0..usize::from(args.workers).min(plan.ideals.len()) {
+        for _ in 0..usize::from(args.workers).min(plan.len()) {
             let (args, plan, base, stop, next, results, identity) = (
                 &args,
                 &plan,
@@ -279,7 +398,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
             scope.spawn(move || {
                 while !stop.load(Ordering::Relaxed) && Instant::now() < deadline {
                     let index = next.fetch_add(1, Ordering::Relaxed);
-                    if index >= plan.ideals.len() {
+                    if index >= plan.len() {
                         break;
                     }
                     let expected = plan.job(index);
@@ -290,15 +409,18 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
                             quadratic_only: false,
                             quadratic_root: false,
                             quadratic_exceptions: false,
-                            sieve_first: Some(if plan.ideals[index].side == 0 {
-                                FirstSide::Quartic
-                            } else {
-                                FirstSide::Quadratic
+                            sieve_first: plan.ideals.get(index).map(|ideal| {
+                                if ideal.side == 0 {
+                                    FirstSide::Quartic
+                                } else {
+                                    FirstSide::Quadratic
+                                }
                             }),
                             special_q: None,
                             special_q_root: None,
                             special_q_side: None,
                             radius: None,
+                            b_min: None,
                             b_max: None,
                             large_primes: None,
                             large_prime_bound: None,
@@ -337,7 +459,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     runtime::atomic_json(&args.directory.join("status.json"), &report)?;
     println!("{report}");
     if !state.1.is_empty() {
-        return Err("special-q batch failed; valid journals are retained for resume".into());
+        return Err("relation batch failed; valid journals are retained for resume".into());
     }
     Ok(())
 }
@@ -347,7 +469,7 @@ fn inspect(
     base: &VerifiedBase,
 ) -> Result<Vec<Option<serde_json::Value>>> {
     let mut states = Vec::new();
-    for index in 0..plan.ideals.len() {
+    for index in 0..plan.len() {
         let directory = child(directory, index);
         let _lock = runtime::JobLock::acquire(&directory.join("collection.lock"))?;
         if !directory.join("manifest.json").try_exists()? {
@@ -381,7 +503,7 @@ pub(in crate::sieve) fn status_file(directory: &Path) -> Result<()> {
             true,
         )?
     } else if !directory.join("status.json").try_exists()? {
-        summary(&plan, &identity, &vec![None; plan.ideals.len()], &[], false)?
+        summary(&plan, &identity, &vec![None; plan.len()], &[], false)?
     } else {
         let mut cache: serde_json::Value = crate::sieve::read(&directory.join("status.json"))?;
         if cache["schema"] != STATUS || cache["plan_sha256"] != identity {
@@ -414,10 +536,12 @@ pub(in crate::sieve) fn visit_sources(
 ) -> Result<()> {
     let _lock = runtime::JobLock::acquire(&directory.join("batch.lock"))?;
     let (plan, _base) = load(directory)?;
-    for i in 0..plan.ideals.len() {
+    for i in 0..plan.len() {
         let path = child(directory, i);
-        if path.try_exists()? {
+        if path.join("manifest.json").try_exists()? {
             visitor(&path, &plan.job(i))?;
+        } else if path.join("relations.bin").try_exists()? {
+            return Err("batch journal has no manifest".into());
         }
     }
     Ok(())

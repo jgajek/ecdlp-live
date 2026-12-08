@@ -176,6 +176,39 @@ Matched trials on the Intel Core Ultra 7 155H preserved every canonical manifest
 
 The larger case includes one unexplained 38.038-second new-build run. Keeping that sample makes its average collection time worse: 10.015 seconds versus 5.626 seconds before. Three additional matched trials did not reproduce the delay; median process CPU time across those trials fell from 40.422 to 30.109 seconds, summed across threads. Caches were not flushed and CPU affinity was not pinned. The much shorter SS-36 and SS-256 cases showed slightly worse new-build medians. These measurements establish neither a general latency improvement nor end-to-end NFS performance. The [validation record](validation-exact-sieve.json) includes every sample, ranges, CPU accounting, exact-copy checks and independent mathematical audits.
 
+### Parallel physical-grid batches
+
+`collect-batch --grid` divides one physical search into disjoint row bands and runs them on local CPU workers. Each band has its own verified manifest and durable journal. The saved plan proves that the bands cover the requested row interval exactly, without overlap or gaps.
+
+```powershell
+./ecdlp.exe sieve collect-batch --grid --directory grid-batch --factor-base base.json --radius 8192 --b-max 8192 --jobs 32 --workers 8 --quadratic-exceptions --large-primes 2 --large-prime-bound 1000000 --cofactor-work 20000 --seconds 600 --rows 1000000
+./ecdlp.exe sieve batch-status grid-batch
+./ecdlp.exe sieve collect-batch --directory grid-batch --workers 8 --seconds 600 --rows 1000000
+python scripts/audit_grid_batch.py grid-batch
+```
+
+The initial `b` interval is `1..b-max`; creation-only `--b-min` chooses another positive starting row. The radius gives the inclusive `a` interval `-radius..radius`. `--quadratic-root` instead uses the existing exact root-strip shift for each global row. Each bound is at most one million, and the collector checks the complete physical-coordinate envelope before publishing a plan.
+
+`--jobs` is the maximum number of bands. It defaults to one band per requested worker, with at most one band per row. Extra bands let workers take another job when they finish. Worker count, time budget, additional row budget and journal byte budget can change on resume; creation parameters are immutable. `--rows` still applies per child per invocation. Changing worker count resumes the saved bands rather than repartitioning the grid.
+
+Grid batches automatically use norm-derived cofactor seeds when large primes are enabled. The same residual norm receives the same seed independently of its band-relative index. Each child checks its exact saved range and factor base before replay. Standalone `collect-relations` also supports `--b-min`, including lattice/root-strip jobs; its journal index starts at zero for the declared interval.
+
+The grid plan uses schema `ecdlp-participant/sieve-batch/v2`, with an empty ideal list and explicit `row_bands`. Children record `b_min` in their manifests; older readers reject that unsupported field. Existing v1 special-q plans retain their original canonical identity. The independent grid auditor reconstructs the balanced partition through a carried remainder, checks every existing child identity, and audits every supplied row. It checks declared coverage and mathematics, rather than certifying that no candidate was missed or that a matrix has full rank.
+
+Stopped batches can be imported through the same `--batch` arguments used by equation construction and `filter-relations`. Unstarted directories contain no data and are skipped; a journal without its manifest is an error. Coalescing replaces band-relative indexes with generic physical-grid indexes and drops the sampling range after checking the original rows. Unit-associate rows can still normalize to the same equation even when their physical coordinates differ.
+
+The native recovery path retains child journals after time limits, forced process exit or worker errors. Tests cover relocation, exact serial/grid row agreement, range tampering, gaps/overlaps, parent locks, torn-tail recovery and importing a stopped batch with unstarted children.
+
+For a matched local measurement, use the same partition with one worker and several workers:
+
+```powershell
+python scripts/benchmark_grid.py --binary ./ecdlp.exe --factor-base base.json --out grid-measurements --radius 4096 --b-max 4096 --jobs 8 --workers 8 --quadratic-exceptions --large-primes 2 --large-prime-bound 1000000 --cofactor-work 20000
+```
+
+The script alternates method order, refuses incomplete grids, compares exact decoded rows and runs independent audits after timing. Its measurements include setup, search and durable writes. They measure this client's CPU collection workload, not a complete NFS solve or an external solver comparison.
+
+A matched SS-128 check on the Intel Core Ultra 7 155H uses radius 4,096, rows 1–4,096, eight saved bands, base bound 100,000, two large primes per side bounded by one million, and exceptional-factor arithmetic. Three alternating-order repeats give median complete collection times of **15.360 seconds with one worker** and **3.776 seconds with eight workers**. Every run produces the same 3,810 decoded rows, with independent partition and mathematical replay. Caches and CPU affinity were uncontrolled. [Validation](validation-grid-batches.json) records all samples and the larger campaigns; these figures do not establish complete-precomputation throughput.
+
 ### Run and resume a special-q batch
 
 `collect-batch` selects ordinary special-q ideals and runs their collectors on native CPU threads. You choose the worker count and a shared time budget. Start with a short run, inspect its verified progress, and repeat the same command to continue unfinished jobs:

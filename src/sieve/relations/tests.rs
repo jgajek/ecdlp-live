@@ -20,6 +20,41 @@ pub(super) fn job(curve: &str, bound: u32) -> Manifest {
         cofactor_seed: None,
         quadratic_root: false,
         quadratic_exceptions: None,
+        b_min: None,
+    }
+}
+#[test]
+fn row_band_positions_equal_the_original_grid_at_every_supported_width() {
+    for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
+        for mode in 0..3 {
+            let mut whole = job(curve, 257);
+            if mode == 1 {
+                let entries = whole.factor_base.entries(1);
+                let (q, r) = entries[0];
+                whole.special_q = Some(lattice::Plan::new(1, q.into(), r.into()).unwrap());
+                whole.method = LATTICE_METHOD.into();
+            }
+            if mode == 2 {
+                whole.quadratic_root = true;
+            }
+            let all = Context::new(&whole).unwrap();
+            let mut band = whole.clone();
+            band.b_min = Some(17);
+            band.b_max = 24;
+            let selected = Context::new(&band).unwrap();
+            assert_eq!(band.total(), 8 * whole.width());
+            for index in 0..band.total() {
+                assert_eq!(
+                    selected.pair(&band, index),
+                    all.pair(&whole, index + 16 * whole.width())
+                );
+            }
+            assert_ne!(band.digest().unwrap(), whole.digest().unwrap());
+            for invalid in [0, 25, 1_000_001] {
+                band.b_min = Some(invalid);
+                assert!(Context::new(&band).is_err());
+            }
+        }
     }
 }
 #[test]

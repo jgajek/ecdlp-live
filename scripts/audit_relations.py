@@ -45,7 +45,9 @@ class VerifiedFactorBase:
 
 def canonical_manifest_object(job, base_override=None):
     fields = ("schema", "method", "factor_base", "radius", "b_max", "quadratic_denominator")
-    job = ordered(job, fields + tuple(key for key in ('large_primes', 'special_q', 'cofactor_seed', 'quadratic_root', 'quadratic_exceptions') if key in job))
+    job = ordered(job, fields + tuple(key for key in ('large_primes', 'special_q', 'cofactor_seed', 'quadratic_root', 'quadratic_exceptions', 'b_min') if key in job))
+    if job.get('b_min') is None: job.pop('b_min', None)
+    else: uint(job['b_min'], 1, job['b_max'])
     if job.get('quadratic_exceptions') is None:
         job.pop('quadratic_exceptions', None)
     else:
@@ -117,6 +119,7 @@ def prepare(job, verified_base=None):
     require(job["schema"] == "ecdlp-participant/sieve-relations/v1" and job["method"] == method, "unsupported collection")
     radius = uint(job["radius"], 1, 1000000)
     b_max = uint(job["b_max"], 1, 1000000)
+    b_min = uint(job.get('b_min', 1), 1, b_max)
     base = job["factor_base"]
     if verified_base is None:
         audit_factor_base(base)
@@ -172,15 +175,15 @@ def prepare(job, verified_base=None):
                     'transformed coefficient bound exceeds one million')
     slope=sampling_slope([f,g],special['basis'] if special else [[1,0],[0,1]],radius,b_max,job.get('quadratic_root',False))
     degrees = [1 if order % 8 == 1 else 2, 1 if pow(d % order, (order-1)//2, order) == 1 else 2]
-    return raw, radius, b_max, [f, g], order, ideals, degrees, plan, base["bound"], quadratic_only, special, slope, exceptions
+    return raw, radius, b_max, [f, g], order, ideals, degrees, plan, base["bound"], quadratic_only, special, slope, exceptions, b_min
 
 
 def audit_row(row, context):
-    _, radius, b_max, fields, order, ideals, degrees, plan, bound, quadratic_only, special, slope, exceptions = context
+    _, radius, b_max, fields, order, ideals, degrees, plan, bound, quadratic_only, special, slope, exceptions, b_min = context
     ordered(row, ("index", "a", "b", "forms", "powers", "quartic_two_exponent",
                   "quadratic_denominator_exponent", "full_maps"))
-    index = uint(row["index"], 0, (2*radius+1)*b_max-1)
-    i, j = index % (2*radius+1)-radius, index // (2*radius+1)+1
+    index = uint(row["index"], 0, (2*radius+1)*(b_max-b_min+1)-1)
+    i, j = index % (2*radius+1)-radius, index // (2*radius+1)+b_min
     if slope is not None: i+=slope*j//2**32
     a = uint(row['a'], -1000000 if special or slope is not None else -radius, 1000000 if special or slope is not None else radius)
     b = uint(row['b'], 1, 1000000 if special else b_max)
@@ -250,7 +253,7 @@ def frames(directory, context=None):
         context = prepare(json.loads(raw))
     identity = hashlib.sha256(context[0]).digest()
     cursor = 0
-    total = (2*context[1]+1)*context[2]
+    total = (2*context[1]+1)*(context[2]-context[13]+1)
     with (directory / "relations.bin").open("rb") as stream:
         require(stream.read(40) == b"ECDREL01"+identity, "wrong or truncated journal identity")
         while True:

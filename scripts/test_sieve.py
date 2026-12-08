@@ -26,6 +26,7 @@ from audit_curve_target import audit as audit_curve_target
 from audit_unit_class import audit as audit_unit_class
 from audit_mnt4_pairing import audit as audit_mnt4
 from audit_q_selection import audit as audit_q_selection
+from audit_grid_batch import audit as audit_grid_batch
 
 ROOT = Path(__file__).resolve().parents[1]
 BINARY = None
@@ -34,6 +35,97 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_grid_bands_match_serial_collection_and_resume_after_relocation(self):
+        base=self.relation_base();serial=self.root/'serial'
+        common=['--factor-base',base,'--radius','32','--b-min','7','--b-max','64','--large-primes','0','--quadratic-exceptions']
+        self.collect(serial,*common)
+        reference=[r for f in relation_frames(serial) for r in f['rows']]
+        batch=self.root/'grid'
+        self.call('sieve','collect-batch','--grid','--directory',batch,*common,'--jobs','7','--workers','3','--rows','1')
+        self.call('sieve','collect-batch','--directory',batch,'--b-min','7',ok=False)
+        relocated=self.root/'moved grid';batch.rename(relocated)
+        base.unlink();(self.root/'polynomial.json').unlink()
+        self.call('sieve','collect-batch','--directory',relocated,'--workers','4','--rows','1000000')
+        status=json.loads(self.call('sieve','batch-status',relocated).stdout)
+        self.assertEqual(status['finished_jobs'],7);self.assertTrue(status['journals_verified'])
+        checked=audit_grid_batch(relocated)
+        self.assertEqual(checked['planned_grid_points'],65*58)
+        self.assertEqual(checked['plan_sha256'],status['plan_sha256'])
+        self.assertEqual(checked['independently_verified_rows'],len(reference))
+        rows=[r for child in sorted((relocated/'jobs').iterdir()) for f in relation_frames(child) for r in f['rows']]
+        physical=lambda items:sorted(({k:v for k,v in r.items() if k!='index'} for r in items),key=lambda r:(r['b'],r['a']))
+        self.assertEqual(physical(rows),physical(reference))
+        for name,extra in [('serial-system',['--relations',serial]),('grid-system',['--batch',relocated])]:
+            self.call('sieve','build-log-system',*extra,'--compact-sources','--coalesce-sources',
+                '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',self.root/name)
+            self.assertTrue(audit_log_system(self.root/name)['valid'])
+            source=json.loads((self.root/name/'source.json').read_text())
+            for item in source['sources']:self.assertNotIn('b_min',item['manifest'])
+        self.assertEqual(self.named_equations(self.root/'serial-system'),self.named_equations(self.root/'grid-system'))
+        # A range belongs to the manifest identity, independently of valid norms.
+        path=next((relocated/'jobs').glob('*/manifest.json'));raw=path.read_bytes();changed=json.loads(raw)
+        changed['b_min']+=1;path.write_text(json.dumps(changed))
+        self.call('sieve','batch-status',relocated,ok=False)
+        self.call('sieve','collect-batch','--directory',relocated,ok=False)
+        with self.assertRaises(ValueError):audit_grid_batch(relocated)
+        path.write_bytes(raw)
+
+    def test_grid_bands_reject_gaps_overlap_mode_changes_and_conflicting_options(self):
+        base=self.relation_base();directory=self.root/'grid'
+        self.call('sieve','collect-batch','--grid','--directory',directory,'--factor-base',base,
+            '--radius','16','--b-max','32','--jobs','3','--workers','2','--large-primes','0')
+        path=directory/'batch.json';raw=path.read_bytes()
+        for kind in ['gap','overlap','reorder','empty','schema']:
+            plan=json.loads(raw)
+            if kind=='gap':plan['row_bands'][0][0]+=1
+            elif kind=='overlap':plan['row_bands'][1][0]-=1
+            elif kind=='reorder':plan['row_bands'].reverse()
+            elif kind=='empty':plan['row_bands']=[]
+            else:plan['schema']='ecdlp-participant/sieve-batch/v1'
+            path.write_text(json.dumps(plan))
+            self.call('sieve','batch-status',directory,ok=False)
+            with self.assertRaises(ValueError):audit_grid_batch(directory)
+        path.write_bytes(raw)
+        for i,extra in enumerate([['--side','quadratic'],['--q-min','3'],['--frobenius-q'],['--b-min','33','--b-max','32']]):
+            out=self.root/f'invalid-{i}'
+            self.call('sieve','collect-batch','--grid','--directory',out,'--factor-base',base,*extra,ok=False)
+            self.assertFalse((out/'batch.json').exists())
+
+    def test_stopped_grid_import_skips_unstarted_band_directories(self):
+        base=self.relation_base();batch=self.root/'partial-grid'
+        self.call('sieve','collect-batch','--grid','--directory',batch,'--factor-base',base,
+            '--radius','10000','--b-max','10000','--jobs','8','--workers','1','--large-primes','0',
+            '--seconds','1','--rows','1000000')
+        status=json.loads(self.call('sieve','batch-status',batch).stdout)
+        missing=[p for p in (batch/'jobs').iterdir() if not (p/'manifest.json').exists()]
+        self.assertTrue(missing);self.assertGreater(status['rows'],0)
+        output=self.root/'partial-core'
+        self.call('sieve','filter-relations','--batch',batch,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json',
+                  '--core-bound','10000','--directory',output)
+        self.assertTrue(audit_log_system(output)['valid'])
+        (missing[0]/'relations.bin').write_bytes(b'journal-without-manifest')
+        rejected=self.root/'invalid-core'
+        self.call('sieve','filter-relations','--batch',batch,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json',
+                  '--core-bound','10000','--directory',rejected,ok=False)
+        self.assertFalse(rejected.exists())
+
+    def test_standalone_row_ranges_preserve_shaped_and_lattice_rows(self):
+        base=self.relation_base()
+        q=['--special-q-side','quadratic','--special-q','101','--special-q-root','73']
+        for index,extra in enumerate([['--quadratic-root'],q,[*q,'--quadratic-root']]):
+            whole=self.root/f'whole-{index}';band=self.root/f'band-{index}'
+            common=['--factor-base',base,'--radius','16','--large-primes','0','--quadratic-exceptions',*extra]
+            self.collect(whole,*common,'--b-max','32')
+            self.collect(band,*common,'--b-min','13','--b-max','24')
+            expected=[r for f in relation_frames(whole) for r in f['rows'] if 13<=r['index']//33+1<=24]
+            actual=[r for f in relation_frames(band) for r in f['rows']]
+            self.assertTrue(actual)
+            mathematical=lambda rows:sorted(json.dumps({k:v for k,v in r.items() if k!='index'},sort_keys=True) for r in rows)
+            self.assertEqual(mathematical(actual),mathematical(expected))
+            before=(band/'relations.bin').read_bytes()
+            self.collect(band)
+            self.assertEqual((band/'relations.bin').read_bytes(),before)
+
     def test_quadratic_exceptions_add_verified_rows_and_reject_branch_forgery(self):
         base=self.relation_base(); ordinary=self.root/'ordinary'; extended=self.root/'exceptional'
         args=['--factor-base',base,'--radius','32','--b-max','32','--large-primes','0']
@@ -1551,9 +1643,17 @@ class SieveTests(unittest.TestCase):
         self.assertTrue(audit_relations(child)['rows']>0)
 
     def test_special_q_batch_forced_parent_exit_locks_and_torn_journal_resume(self):
-        base=self.relation_base();directory=self.root/'running-batch'
+        self.check_batch_crash(self.relation_base(),'running-batch',['--side','quartic'])
+
+    def test_grid_batch_forced_parent_exit_locks_and_torn_journal_resume(self):
+        directory=self.check_batch_crash(self.relation_base(),'running-grid',['--grid'])
+        checked=audit_grid_batch(directory)
+        self.assertGreater(checked['independently_verified_rows'],0)
+
+    def check_batch_crash(self,base,name,selection):
+        directory=self.root/name
         command=[str(BINARY),'sieve','collect-batch','--directory',str(directory),'--factor-base',str(base),
-            '--side','quartic','--jobs','2','--radius','10000','--b-max','10000','--large-primes','0',
+            *selection,'--jobs','2','--radius','10000','--b-max','10000','--large-primes','0',
             '--workers','2','--seconds','30','--rows','1000000']
         process=subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
         try:
@@ -1586,6 +1686,7 @@ class SieveTests(unittest.TestCase):
         self.assertGreater(status['rows'],0)
         for child in directory.glob('jobs/*'):
             if (child/'relations.bin').exists():audit_relations(child)
+        return directory
 
     def test_special_q_batch_creation_validates_root_catalog_and_bounds_before_publication(self):
         base=self.relation_base()

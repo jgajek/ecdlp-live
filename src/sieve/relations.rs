@@ -71,6 +71,7 @@ pub(super) struct Args {
     pub special_q_root: Option<u64>,
     pub special_q_side: Option<FirstSide>,
     pub radius: Option<u32>,
+    pub b_min: Option<u32>,
     pub b_max: Option<u32>,
     pub large_primes: Option<u32>,
     pub large_prime_bound: Option<u64>,
@@ -108,6 +109,8 @@ pub(super) struct Manifest<B = Arc<FactorBase>> {
     quadratic_root: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     quadratic_exceptions: Option<exceptional::Version>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    b_min: Option<u32>,
 }
 fn is_false(value: &bool) -> bool {
     !*value
@@ -131,6 +134,7 @@ impl<B> Manifest<B> {
             cofactor_seed: self.cofactor_seed,
             quadratic_root: self.quadratic_root,
             quadratic_exceptions: self.quadratic_exceptions,
+            b_min: self.b_min,
         }
     }
 }
@@ -187,7 +191,12 @@ impl Manifest {
         2 * u64::from(self.radius) + 1
     }
     fn total(&self) -> u64 {
-        self.width() * u64::from(self.b_max)
+        self.b_max
+            .checked_sub(self.first_b())
+            .map_or(0, |span| self.width() * (u64::from(span) + 1))
+    }
+    fn first_b(&self) -> u32 {
+        self.b_min.unwrap_or(1)
     }
     fn pair(&self, index: u64, sampling: &sampling::Plan) -> (i32, u32) {
         let (i, j) = self.coordinates(index);
@@ -199,7 +208,7 @@ impl Manifest {
     fn coordinates(&self, index: u64) -> (i32, u32) {
         (
             (index % self.width()) as i32 - self.radius as i32,
-            (index / self.width() + 1) as u32,
+            (index / self.width() + u64::from(self.first_b())) as u32,
         )
     }
     fn digest(&self) -> Result<[u8; 32]> {
@@ -427,6 +436,7 @@ impl Context {
                 }
             || !(1..=1_000_000).contains(&job.radius)
             || !(1..=1_000_000).contains(&job.b_max)
+            || !(1..=job.b_max).contains(&job.first_b())
         {
             return Err("invalid relation schema, method or grid bounds".into());
         }
@@ -1108,6 +1118,7 @@ fn new_manifest(args: &Args) -> Result<Manifest> {
         quadratic_exceptions: args
             .quadratic_exceptions
             .then_some(exceptional::Version::MaximalOrderAntiV1),
+        b_min: args.b_min,
     };
     Ok(job)
 }
@@ -1139,6 +1150,7 @@ fn collect_with(
             || args.quadratic_exceptions
             || args.radius.is_some()
             || args.b_max.is_some()
+            || args.b_min.is_some()
             || args.large_primes.is_some()
             || args.large_prime_bound.is_some()
             || args.cofactor_work.is_some()

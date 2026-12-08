@@ -1,0 +1,1813 @@
+{
+  "schema": "ecdlp-participant/validation-grid-batches/v1",
+  "version": "0.7.0-dev",
+  "scope": "Native local CPU row-band batches, explicit immutable row ranges, recovery and matched collection throughput. Larger SS-128 data are independently checked but do not supply full-rank field logs or complete NFS/TNFS.",
+  "source_base_commit": "bd3e808b24643b80af9724e037efcb50e31ecee3",
+  "binary": {
+    "path": "target-public-check/release/ecdlp.exe",
+    "sha256": "2595ea588bd936236617d6bf8a3b40d90e18505c24bb2a6dd1be2799939b91b1",
+    "bytes": 11503616
+  },
+  "prototype": {
+    "sha256": "ce5719d21fe7deb11ca43de0f038dd9979e38e5bb2d76f6ce0bf4f2a1e6447c4",
+    "scope": "Initial three grid CLI cases and the completed radius-32768/base-100000 campaign. It predates the stopped-import fix and the equivalent if-let cleanup; the final binary covers the complete CLI suite, benchmark and remaining campaigns."
+  },
+  "host": {
+    "os": "Windows 11 x64",
+    "cpu": "Intel Core Ultra 7 155H",
+    "logical_processors": 22,
+    "rustc": "1.98.1 (48a229cea 2026-09-01)"
+  },
+  "features": {
+    "creation": "collect-batch --grid",
+    "range": "--b-min..--b-max inclusive; standalone collection also supports b-min",
+    "plan_schema": "ecdlp-participant/sieve-batch/v2",
+    "partition": "Balanced contiguous row_bands, exact no-gap/no-overlap coverage, maximum 4096; defaults to one band per worker, capped by row count.",
+    "identity": "Child manifests include b_min and exact band end; complete saved values are bound to the verified parent and journal checksum identity.",
+    "seeds": "Norm-v1 automatically required for grid large-prime plans.",
+    "recovery": "Per-child OS locks and journals; unchanged saved bands on resume, mutable worker/resource budgets, relocation and torn-tail recovery.",
+    "stopped_import": "Skip unstarted directories without manifests/journals. A journal without its manifest remains an error.",
+    "source_coalescing": "Reverify original ranges then replace relative indexes with generic physical-grid indexes, omitting b_min from the derived witnesses.",
+    "limits": "Local CPU workers only. Does not add cross-host NFS assignments or complete large-field NFS."
+  },
+  "gates": {
+    "native_tests": {
+      "passed": 181,
+      "failed": 0,
+      "ignored": 0,
+      "seconds": 8.12
+    },
+    "cli_suite": {
+      "passed": 94,
+      "failed": 0,
+      "seconds": 311.861
+    },
+    "additional_shaped_and_lattice_range_cli_test": true,
+    "release_helpers": 6,
+    "cpu_clippy": true,
+    "cuda_all_targets_clippy": true,
+    "fmt": true,
+    "benchmark_cli": {
+      "shaped_nonzero_row_range": true,
+      "decoded_rows_equal": true,
+      "refuses_overwrite_without_changing_files": true,
+      "refuses_unfinished_grid_without_report": true,
+      "invalid_job_count_before_creation": true
+    }
+  },
+  "compatibility": {
+    "old_sha256": "8fb5c54df9774465cf7c61e3dea8121562288107a08318857b09f8726ccd5a7e",
+    "new_sha256": "2595ea588bd936236617d6bf8a3b40d90e18505c24bb2a6dd1be2799939b91b1",
+    "legacy_artifacts_byte_identical": [
+      {
+        "artifact": "manifest.json",
+        "bytes": 128002,
+        "sha256": "5d93b05698d3884c8e4b5862d10ce86fa0970aab682d6566ef13055629e47010"
+      },
+      {
+        "artifact": "relations.bin",
+        "bytes": 7984,
+        "sha256": "f9e75a234c77eb15e4abc8f47904fb94dadace58fe9faacc469171d94edb3c37"
+      },
+      {
+        "artifact": "source.json",
+        "bytes": 160639,
+        "sha256": "4b598a89d1bd9a083c2ab33ef6c2fcb72fc942016ed3ed0bc072a2f012918c3a"
+      },
+      {
+        "artifact": "system.json",
+        "bytes": 2852,
+        "sha256": "a64f807eb900d2aaf1f4e019c13fe5c1c27ca663d3d79f509fd8fc2639afa7a4"
+      },
+      {
+        "artifact": "log-context.json",
+        "bytes": 6162,
+        "sha256": "8d9b56e0e9a7c87f693a6e37564b25082fd36245c8808e8a417d2a37bd830ab6"
+      }
+    ],
+    "old_reader_rejects_new_mode": "Error: unknown field `b_min`, expected one of `schema`, `method`, `factor_base`, `radius`, `b_max`, `quadratic_denominator`, `large_primes`, `special_q`, `cofactor_seed`, `quadratic_root`, `quadratic_exceptions` at line 54940 column 9",
+    "previous_reader_accepts_derived_core": {
+      "columns": 5668,
+      "complete_nfs": false,
+      "curve": "ss-128",
+      "duplicate_rows": 0,
+      "equations": 1456,
+      "full_field_logs_certified": false,
+      "source_rows": 1456,
+      "zero_rows": 0
+    }
+  },
+  "benchmark": {
+    "schema": "ecdlp-participant/benchmark-grid/v1",
+    "version": "ecdlp 0.7.0-dev",
+    "binary_sha256": "2595ea588bd936236617d6bf8a3b40d90e18505c24bb2a6dd1be2799939b91b1",
+    "factor_base_sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58",
+    "plan_sha256": "5b6d08241f19ecaf4c5469ff26e8b05803557072ddfba95b1370015a8ca4a63d",
+    "samples": [
+      {
+        "repeat": 0,
+        "method": "one",
+        "elapsed_ns": 15231688700,
+        "rows": 3810,
+        "jobs": 8
+      },
+      {
+        "repeat": 0,
+        "method": "parallel",
+        "elapsed_ns": 3908441600,
+        "rows": 3810,
+        "jobs": 8
+      },
+      {
+        "repeat": 1,
+        "method": "parallel",
+        "elapsed_ns": 3776041600,
+        "rows": 3810,
+        "jobs": 8
+      },
+      {
+        "repeat": 1,
+        "method": "one",
+        "elapsed_ns": 15717460200,
+        "rows": 3810,
+        "jobs": 8
+      },
+      {
+        "repeat": 2,
+        "method": "one",
+        "elapsed_ns": 15359981700,
+        "rows": 3810,
+        "jobs": 8
+      },
+      {
+        "repeat": 2,
+        "method": "parallel",
+        "elapsed_ns": 3772250700,
+        "rows": 3810,
+        "jobs": 8
+      }
+    ],
+    "median_ns": {
+      "one": 15359981700,
+      "parallel": 3776041600
+    },
+    "parallel_workers": 8,
+    "independent_checks": [
+      {
+        "directory": "benchmarks/ss128-connectivity-expansion/matched-benchmark/0-one",
+        "verified_rows": 3810,
+        "grid_points": 33558528,
+        "bands": 8
+      },
+      {
+        "directory": "benchmarks/ss128-connectivity-expansion/matched-benchmark/0-parallel",
+        "verified_rows": 3810,
+        "grid_points": 33558528,
+        "bands": 8
+      },
+      {
+        "directory": "benchmarks/ss128-connectivity-expansion/matched-benchmark/1-parallel",
+        "verified_rows": 3810,
+        "grid_points": 33558528,
+        "bands": 8
+      },
+      {
+        "directory": "benchmarks/ss128-connectivity-expansion/matched-benchmark/1-one",
+        "verified_rows": 3810,
+        "grid_points": 33558528,
+        "bands": 8
+      },
+      {
+        "directory": "benchmarks/ss128-connectivity-expansion/matched-benchmark/2-one",
+        "verified_rows": 3810,
+        "grid_points": 33558528,
+        "bands": 8
+      },
+      {
+        "directory": "benchmarks/ss128-connectivity-expansion/matched-benchmark/2-parallel",
+        "verified_rows": 3810,
+        "grid_points": 33558528,
+        "bands": 8
+      }
+    ],
+    "decoded_rows_equal": true,
+    "scope": "One exact grid partition, fresh directories, alternating order, independent audits after timing; process/setup/search/durable-write costs included. Caches and affinity are not controlled. No complete-NFS or external-solver speedup claim."
+  },
+  "pilot_collections": [
+    {
+      "name": "rectangle-128",
+      "seconds": 1.0465806999709457,
+      "status": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-128",
+        "grid_finished": true,
+        "grid_points": 32896,
+        "journal_bytes": 51148,
+        "large_prime_bound": 1000000,
+        "large_primes_per_side": 2,
+        "next_index": 32896,
+        "quadratic_only": false,
+        "rows": 72,
+        "special_q": null,
+        "stop_reason": "grid_finished"
+      },
+      "args": [
+        "sieve",
+        "collect-relations",
+        "--directory",
+        "benchmarks/ss128-connectivity-expansion/rectangle-128",
+        "--factor-base",
+        "benchmarks/connected-precomputation-validation/base-100000.json",
+        "--radius",
+        "128",
+        "--b-max",
+        "128",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "1000000",
+        "--cofactor-work",
+        "20000",
+        "--quadratic-exceptions",
+        "--seconds",
+        "120",
+        "--rows",
+        "1000000"
+      ]
+    },
+    {
+      "name": "rectangle-512",
+      "seconds": 1.071242099860683,
+      "status": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-128",
+        "grid_finished": true,
+        "grid_points": 524800,
+        "journal_bytes": 311991,
+        "large_prime_bound": 1000000,
+        "large_primes_per_side": 2,
+        "next_index": 524800,
+        "quadratic_only": false,
+        "rows": 410,
+        "special_q": null,
+        "stop_reason": "grid_finished"
+      },
+      "args": [
+        "sieve",
+        "collect-relations",
+        "--directory",
+        "benchmarks/ss128-connectivity-expansion/rectangle-512",
+        "--factor-base",
+        "benchmarks/connected-precomputation-validation/base-100000.json",
+        "--radius",
+        "512",
+        "--b-max",
+        "512",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "1000000",
+        "--cofactor-work",
+        "20000",
+        "--quadratic-exceptions",
+        "--seconds",
+        "120",
+        "--rows",
+        "1000000"
+      ]
+    },
+    {
+      "name": "rectangle-1024",
+      "seconds": 2.9157751000020653,
+      "status": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-128",
+        "grid_finished": true,
+        "grid_points": 2098176,
+        "journal_bytes": 674370,
+        "large_prime_bound": 1000000,
+        "large_primes_per_side": 2,
+        "next_index": 2098176,
+        "quadratic_only": false,
+        "rows": 862,
+        "special_q": null,
+        "stop_reason": "grid_finished"
+      },
+      "args": [
+        "sieve",
+        "collect-relations",
+        "--directory",
+        "benchmarks/ss128-connectivity-expansion/rectangle-1024",
+        "--factor-base",
+        "benchmarks/connected-precomputation-validation/base-100000.json",
+        "--radius",
+        "1024",
+        "--b-max",
+        "1024",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "1000000",
+        "--cofactor-work",
+        "20000",
+        "--quadratic-exceptions",
+        "--seconds",
+        "120",
+        "--rows",
+        "1000000"
+      ]
+    },
+    {
+      "name": "strip-1024",
+      "seconds": 2.8248223999980837,
+      "status": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-128",
+        "grid_finished": true,
+        "grid_points": 2098176,
+        "journal_bytes": 657587,
+        "large_prime_bound": 1000000,
+        "large_primes_per_side": 2,
+        "next_index": 2098176,
+        "quadratic_only": false,
+        "rows": 841,
+        "special_q": null,
+        "stop_reason": "grid_finished"
+      },
+      "args": [
+        "sieve",
+        "collect-relations",
+        "--directory",
+        "benchmarks/ss128-connectivity-expansion/strip-1024",
+        "--factor-base",
+        "benchmarks/connected-precomputation-validation/base-100000.json",
+        "--radius",
+        "1024",
+        "--b-max",
+        "1024",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "1000000",
+        "--cofactor-work",
+        "20000",
+        "--quadratic-exceptions",
+        "--seconds",
+        "120",
+        "--rows",
+        "1000000",
+        "--quadratic-root"
+      ]
+    }
+  ],
+  "pilot_raw": {
+    "checks": [
+      {
+        "name": "rectangle-128",
+        "rows": 72,
+        "max_norm_bits": [
+          29,
+          77
+        ],
+        "manifest_sha256": "f955097bd56d01574c1f1bed967946ad75b4688ea35e67896a31c8064ef2e648"
+      },
+      {
+        "name": "rectangle-512",
+        "rows": 410,
+        "max_norm_bits": [
+          37,
+          82
+        ],
+        "manifest_sha256": "662668cb62bcdb1c66a9f1b902550c3746d14f055a039f5c334b24a183b59f7e"
+      },
+      {
+        "name": "rectangle-1024",
+        "rows": 862,
+        "max_norm_bits": [
+          41,
+          84
+        ],
+        "manifest_sha256": "29fbe247847187d37020b11fcc461842f133b3619f2d765cbdc0866075648ad7"
+      },
+      {
+        "name": "strip-1024",
+        "rows": 841,
+        "max_norm_bits": [
+          42,
+          84
+        ],
+        "manifest_sha256": "fd75c4d21f141204aca81933322de999d6cb697bbacda6d3ddbba226b1c0d203"
+      },
+      {
+        "name": "rectangle-8192",
+        "rows": 7840,
+        "max_norm_bits": [
+          53,
+          90
+        ],
+        "manifest_sha256": "ab7def963114e84f4db8ca73436207a587c002abe8bca0ca297ada68c062996f"
+      }
+    ],
+    "distinct_physical_rows": 7840
+  },
+  "pilot_cores": [
+    {
+      "name": "rectangular-core",
+      "seconds": 5.602639999939129,
+      "status": {
+        "columns": 947,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 136,
+        "full_field_logs_certified": false,
+        "source_rows": 136,
+        "stream_filter": {
+          "discarded_equations": 3784,
+          "duplicate_equations": 6105,
+          "input_rows": 10025,
+          "input_sources": 5,
+          "input_supplied_terms": 130458,
+          "large_prime_columns": 8084,
+          "large_prime_incidences": 8792,
+          "mathematical_input_sha256": "721cdae2ddd94a841a4221b1d206e6b2f2b7f95ae6940fb819400fe8e4eaffa8",
+          "protected_prime_bound": 100000,
+          "retained_equations": 136,
+          "retained_supplied_terms": 1944,
+          "spool_bytes": 7187537,
+          "unique_equations": 3920,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 136,
+        "columns": 947,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 136,
+      "free_variables": 811
+    },
+    {
+      "name": "combined-core",
+      "seconds": 39.776203399989754,
+      "status": {
+        "columns": 2617,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 458,
+        "full_field_logs_certified": false,
+        "source_rows": 458,
+        "stream_filter": {
+          "discarded_equations": 38510,
+          "duplicate_equations": 34924,
+          "input_rows": 73892,
+          "input_sources": 765,
+          "input_supplied_terms": 970747,
+          "large_prime_columns": 77242,
+          "large_prime_incidences": 115643,
+          "mathematical_input_sha256": "3284233fc78ccdcb3bdb4d93fc38735cfed582cd740f8dfe928fe42870c5295f",
+          "protected_prime_bound": 100000,
+          "retained_equations": 458,
+          "retained_supplied_terms": 6933,
+          "spool_bytes": 70771699,
+          "unique_equations": 38968,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 458,
+        "columns": 2617,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 458,
+      "free_variables": 2159
+    }
+  ],
+  "large_campaign": {
+    "collection": {
+      "seconds": 102.09233719995245,
+      "args": [
+        "sieve",
+        "collect-batch",
+        "--grid",
+        "--directory",
+        "benchmarks/ss128-connectivity-expansion/grid-32768",
+        "--factor-base",
+        "benchmarks/connected-precomputation-validation/base-100000.json",
+        "--radius",
+        "32768",
+        "--b-max",
+        "32768",
+        "--jobs",
+        "32",
+        "--workers",
+        "8",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "1000000",
+        "--cofactor-work",
+        "20000",
+        "--quadratic-exceptions",
+        "--seconds",
+        "600",
+        "--rows",
+        "1000000"
+      ],
+      "code": 0,
+      "binary_sha256": "ce5719d21fe7deb11ca43de0f038dd9979e38e5bb2d76f6ce0bf4f2a1e6447c4",
+      "stderr": "",
+      "status": {
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "errors": [],
+        "finished_jobs": 32,
+        "journals_verified": false,
+        "plan_sha256": "6d6fecc790214c12aa0fa79cd9c5bddd8f1adefb2dd328e4972377bfea2bb264",
+        "planned_jobs": 32,
+        "rows": 30538,
+        "schema": "ecdlp-participant/sieve-batch-status/v1"
+      }
+    },
+    "independent": {
+      "valid": true,
+      "curve": "ss-128",
+      "bands": 32,
+      "planned_grid_points": 2147516416,
+      "independently_verified_rows": 30538,
+      "finished_children": 32,
+      "plan_sha256": "6d6fecc790214c12aa0fa79cd9c5bddd8f1adefb2dd328e4972377bfea2bb264",
+      "children": [
+        {
+          "index": 0,
+          "low": 1,
+          "high": 1024,
+          "rows": 2554,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 1,
+          "low": 1025,
+          "high": 2048,
+          "rows": 2077,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 2,
+          "low": 2049,
+          "high": 3072,
+          "rows": 1820,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 3,
+          "low": 3073,
+          "high": 4096,
+          "rows": 1640,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 4,
+          "low": 4097,
+          "high": 5120,
+          "rows": 1534,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 5,
+          "low": 5121,
+          "high": 6144,
+          "rows": 1467,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 6,
+          "low": 6145,
+          "high": 7168,
+          "rows": 1242,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 7,
+          "low": 7169,
+          "high": 8192,
+          "rows": 1179,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 8,
+          "low": 8193,
+          "high": 9216,
+          "rows": 1175,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 9,
+          "low": 9217,
+          "high": 10240,
+          "rows": 1101,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 10,
+          "low": 10241,
+          "high": 11264,
+          "rows": 1038,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 11,
+          "low": 11265,
+          "high": 12288,
+          "rows": 967,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 12,
+          "low": 12289,
+          "high": 13312,
+          "rows": 877,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 13,
+          "low": 13313,
+          "high": 14336,
+          "rows": 881,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 14,
+          "low": 14337,
+          "high": 15360,
+          "rows": 819,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 15,
+          "low": 15361,
+          "high": 16384,
+          "rows": 765,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 16,
+          "low": 16385,
+          "high": 17408,
+          "rows": 738,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 17,
+          "low": 17409,
+          "high": 18432,
+          "rows": 785,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 18,
+          "low": 18433,
+          "high": 19456,
+          "rows": 659,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 19,
+          "low": 19457,
+          "high": 20480,
+          "rows": 682,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 20,
+          "low": 20481,
+          "high": 21504,
+          "rows": 628,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 21,
+          "low": 21505,
+          "high": 22528,
+          "rows": 600,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 22,
+          "low": 22529,
+          "high": 23552,
+          "rows": 632,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 23,
+          "low": 23553,
+          "high": 24576,
+          "rows": 543,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 24,
+          "low": 24577,
+          "high": 25600,
+          "rows": 578,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 25,
+          "low": 25601,
+          "high": 26624,
+          "rows": 571,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 26,
+          "low": 26625,
+          "high": 27648,
+          "rows": 552,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 27,
+          "low": 27649,
+          "high": 28672,
+          "rows": 525,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 28,
+          "low": 28673,
+          "high": 29696,
+          "rows": 495,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 29,
+          "low": 29697,
+          "high": 30720,
+          "rows": 516,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 30,
+          "low": 30721,
+          "high": 31744,
+          "rows": 488,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 31,
+          "low": 31745,
+          "high": 32768,
+          "rows": 410,
+          "cursor": 67109888,
+          "finished": true
+        }
+      ],
+      "complete_nfs": false,
+      "scope": "Complete declared partition, child identity and supplied row mathematics; no exhaustive-search or full-rank claim."
+    },
+    "cores": [
+      {
+        "name": "large-grid-core",
+        "seconds": 14.9663837000262,
+        "status": {
+          "columns": 2845,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 527,
+          "full_field_logs_certified": false,
+          "source_rows": 527,
+          "stream_filter": {
+            "discarded_equations": 14742,
+            "duplicate_equations": 15269,
+            "input_rows": 30538,
+            "input_sources": 32,
+            "input_supplied_terms": 433270,
+            "large_prime_columns": 26692,
+            "large_prime_incidences": 36942,
+            "mathematical_input_sha256": "3225d9cd0225497b665f994df744114244d99f42444f7a1a1820037f4c33c444",
+            "protected_prime_bound": 100000,
+            "retained_equations": 527,
+            "retained_supplied_terms": 7965,
+            "spool_bytes": 29580350,
+            "unique_equations": 15269,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 527,
+          "columns": 2845,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "row_rank": 527,
+        "free_variables": 2318
+      },
+      {
+        "name": "large-combined-core",
+        "seconds": 75.42541939998046,
+        "status": {
+          "columns": 3600,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 730,
+          "full_field_logs_certified": false,
+          "source_rows": 730,
+          "stream_filter": {
+            "discarded_equations": 44589,
+            "duplicate_equations": 59111,
+            "input_rows": 104430,
+            "input_sources": 797,
+            "input_supplied_terms": 1404017,
+            "large_prime_columns": 83511,
+            "large_prime_incidences": 131703,
+            "mathematical_input_sha256": "d717e7fc85b5651221ba56da91584b941acb7a3aa3991f94324fc1590c56dbf1",
+            "protected_prime_bound": 100000,
+            "retained_equations": 730,
+            "retained_supplied_terms": 11135,
+            "spool_bytes": 83431757,
+            "unique_equations": 45319,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 730,
+          "columns": 3600,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "row_rank": 730,
+        "free_variables": 2870
+      }
+    ],
+    "elapsed_scope": "Observation only; compilation/validation overlapped collection."
+  },
+  "upper_campaign": {
+    "collection": {
+      "seconds": 175.16942329984158,
+      "args": [
+        "sieve",
+        "collect-batch",
+        "--grid",
+        "--directory",
+        "benchmarks/ss128-connectivity-expansion/grid-65536-upper",
+        "--factor-base",
+        "benchmarks/connected-precomputation-validation/base-100000.json",
+        "--radius",
+        "65536",
+        "--b-min",
+        "32769",
+        "--b-max",
+        "65536",
+        "--jobs",
+        "32",
+        "--workers",
+        "8",
+        "--large-primes",
+        "2",
+        "--large-prime-bound",
+        "1000000",
+        "--cofactor-work",
+        "20000",
+        "--quadratic-exceptions",
+        "--seconds",
+        "600",
+        "--rows",
+        "1000000"
+      ],
+      "code": 0,
+      "stderr": "",
+      "binary_sha256": "2595ea588bd936236617d6bf8a3b40d90e18505c24bb2a6dd1be2799939b91b1",
+      "elapsed_scope": "Observation only; tests and validation ran concurrently.",
+      "status": {
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "errors": [],
+        "finished_jobs": 32,
+        "journals_verified": false,
+        "plan_sha256": "26879771940adffdb52b37e7ce8fe3d2d463eaa23c7068d2adbbaa9b1d1f16d2",
+        "planned_jobs": 32,
+        "rows": 17079,
+        "schema": "ecdlp-participant/sieve-batch-status/v1"
+      }
+    },
+    "independent": {
+      "valid": true,
+      "curve": "ss-128",
+      "bands": 32,
+      "planned_grid_points": 4295000064,
+      "independently_verified_rows": 17079,
+      "finished_children": 32,
+      "plan_sha256": "26879771940adffdb52b37e7ce8fe3d2d463eaa23c7068d2adbbaa9b1d1f16d2",
+      "children": [
+        {
+          "index": 0,
+          "low": 32769,
+          "high": 33792,
+          "rows": 690,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 1,
+          "low": 33793,
+          "high": 34816,
+          "rows": 682,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 2,
+          "low": 34817,
+          "high": 35840,
+          "rows": 662,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 3,
+          "low": 35841,
+          "high": 36864,
+          "rows": 628,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 4,
+          "low": 36865,
+          "high": 37888,
+          "rows": 667,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 5,
+          "low": 37889,
+          "high": 38912,
+          "rows": 658,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 6,
+          "low": 38913,
+          "high": 39936,
+          "rows": 593,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 7,
+          "low": 39937,
+          "high": 40960,
+          "rows": 617,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 8,
+          "low": 40961,
+          "high": 41984,
+          "rows": 568,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 9,
+          "low": 41985,
+          "high": 43008,
+          "rows": 602,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 10,
+          "low": 43009,
+          "high": 44032,
+          "rows": 577,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 11,
+          "low": 44033,
+          "high": 45056,
+          "rows": 549,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 12,
+          "low": 45057,
+          "high": 46080,
+          "rows": 547,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 13,
+          "low": 46081,
+          "high": 47104,
+          "rows": 562,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 14,
+          "low": 47105,
+          "high": 48128,
+          "rows": 495,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 15,
+          "low": 48129,
+          "high": 49152,
+          "rows": 534,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 16,
+          "low": 49153,
+          "high": 50176,
+          "rows": 533,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 17,
+          "low": 50177,
+          "high": 51200,
+          "rows": 505,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 18,
+          "low": 51201,
+          "high": 52224,
+          "rows": 530,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 19,
+          "low": 52225,
+          "high": 53248,
+          "rows": 463,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 20,
+          "low": 53249,
+          "high": 54272,
+          "rows": 445,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 21,
+          "low": 54273,
+          "high": 55296,
+          "rows": 463,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 22,
+          "low": 55297,
+          "high": 56320,
+          "rows": 489,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 23,
+          "low": 56321,
+          "high": 57344,
+          "rows": 443,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 24,
+          "low": 57345,
+          "high": 58368,
+          "rows": 489,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 25,
+          "low": 58369,
+          "high": 59392,
+          "rows": 438,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 26,
+          "low": 59393,
+          "high": 60416,
+          "rows": 462,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 27,
+          "low": 60417,
+          "high": 61440,
+          "rows": 461,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 28,
+          "low": 61441,
+          "high": 62464,
+          "rows": 462,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 29,
+          "low": 62465,
+          "high": 63488,
+          "rows": 412,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 30,
+          "low": 63489,
+          "high": 64512,
+          "rows": 428,
+          "cursor": 134218752,
+          "finished": true
+        },
+        {
+          "index": 31,
+          "low": 64513,
+          "high": 65536,
+          "rows": 425,
+          "cursor": 134218752,
+          "finished": true
+        }
+      ],
+      "complete_nfs": false,
+      "scope": "Complete declared partition, child identity and supplied row mathematics; no exhaustive-search or full-rank claim."
+    },
+    "core": {
+      "seconds": 72.412145400187,
+      "status": {
+        "columns": 5603,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1431,
+        "full_field_logs_certified": false,
+        "source_rows": 1431,
+        "stream_filter": {
+          "discarded_equations": 55027,
+          "duplicate_equations": 65051,
+          "input_rows": 121509,
+          "input_sources": 829,
+          "input_supplied_terms": 1661338,
+          "large_prime_columns": 91985,
+          "large_prime_incidences": 160994,
+          "mathematical_input_sha256": "6f49cac7142d0ce41ae47d59463c50f244bf0035e233d855195e99311acfe0e4",
+          "protected_prime_bound": 100000,
+          "retained_equations": 1431,
+          "retained_supplied_terms": 22068,
+          "spool_bytes": 106254598,
+          "unique_equations": 56458,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1431,
+        "columns": 5603,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 1431,
+      "free_variables": 4172
+    }
+  },
+  "million_base_campaign": {
+    "collection": {
+      "seconds": 218.6562548999209,
+      "args": [
+        "sieve",
+        "collect-batch",
+        "--grid",
+        "--directory",
+        "benchmarks/ss128-connectivity-expansion/grid-32768-million",
+        "--factor-base",
+        "benchmarks/shared-batch-base-validation/ss128-roots-1000000.json",
+        "--radius",
+        "32768",
+        "--b-max",
+        "32768",
+        "--jobs",
+        "32",
+        "--workers",
+        "8",
+        "--large-primes",
+        "0",
+        "--quadratic-exceptions",
+        "--seconds",
+        "600",
+        "--rows",
+        "1000000"
+      ],
+      "code": 0,
+      "stderr": "",
+      "binary_sha256": "2595ea588bd936236617d6bf8a3b40d90e18505c24bb2a6dd1be2799939b91b1",
+      "elapsed_scope": "Observation only; independent audits ran concurrently. Different active-base/cofactor policy from the earlier grid.",
+      "status": {
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "errors": [],
+        "finished_jobs": 32,
+        "journals_verified": false,
+        "plan_sha256": "1ed6ebd69fe9081541a9e93f080c3a4fdc45ae0bf6ae3bd6156c7ce2692389a1",
+        "planned_jobs": 32,
+        "rows": 41800,
+        "schema": "ecdlp-participant/sieve-batch-status/v1"
+      }
+    },
+    "independent": {
+      "valid": true,
+      "curve": "ss-128",
+      "bands": 32,
+      "planned_grid_points": 2147516416,
+      "independently_verified_rows": 41800,
+      "finished_children": 32,
+      "plan_sha256": "1ed6ebd69fe9081541a9e93f080c3a4fdc45ae0bf6ae3bd6156c7ce2692389a1",
+      "children": [
+        {
+          "index": 0,
+          "low": 1,
+          "high": 1024,
+          "rows": 3277,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 1,
+          "low": 1025,
+          "high": 2048,
+          "rows": 2698,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 2,
+          "low": 2049,
+          "high": 3072,
+          "rows": 2397,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 3,
+          "low": 3073,
+          "high": 4096,
+          "rows": 2183,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 4,
+          "low": 4097,
+          "high": 5120,
+          "rows": 2056,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 5,
+          "low": 5121,
+          "high": 6144,
+          "rows": 1928,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 6,
+          "low": 6145,
+          "high": 7168,
+          "rows": 1680,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 7,
+          "low": 7169,
+          "high": 8192,
+          "rows": 1643,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 8,
+          "low": 8193,
+          "high": 9216,
+          "rows": 1598,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 9,
+          "low": 9217,
+          "high": 10240,
+          "rows": 1517,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 10,
+          "low": 10241,
+          "high": 11264,
+          "rows": 1404,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 11,
+          "low": 11265,
+          "high": 12288,
+          "rows": 1352,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 12,
+          "low": 12289,
+          "high": 13312,
+          "rows": 1241,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 13,
+          "low": 13313,
+          "high": 14336,
+          "rows": 1240,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 14,
+          "low": 14337,
+          "high": 15360,
+          "rows": 1172,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 15,
+          "low": 15361,
+          "high": 16384,
+          "rows": 1081,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 16,
+          "low": 16385,
+          "high": 17408,
+          "rows": 1050,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 17,
+          "low": 17409,
+          "high": 18432,
+          "rows": 1082,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 18,
+          "low": 18433,
+          "high": 19456,
+          "rows": 933,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 19,
+          "low": 19457,
+          "high": 20480,
+          "rows": 968,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 20,
+          "low": 20481,
+          "high": 21504,
+          "rows": 887,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 21,
+          "low": 21505,
+          "high": 22528,
+          "rows": 865,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 22,
+          "low": 22529,
+          "high": 23552,
+          "rows": 892,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 23,
+          "low": 23553,
+          "high": 24576,
+          "rows": 775,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 24,
+          "low": 24577,
+          "high": 25600,
+          "rows": 818,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 25,
+          "low": 25601,
+          "high": 26624,
+          "rows": 815,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 26,
+          "low": 26625,
+          "high": 27648,
+          "rows": 777,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 27,
+          "low": 27649,
+          "high": 28672,
+          "rows": 729,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 28,
+          "low": 28673,
+          "high": 29696,
+          "rows": 689,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 29,
+          "low": 29697,
+          "high": 30720,
+          "rows": 727,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 30,
+          "low": 30721,
+          "high": 31744,
+          "rows": 702,
+          "cursor": 67109888,
+          "finished": true
+        },
+        {
+          "index": 31,
+          "low": 31745,
+          "high": 32768,
+          "rows": 624,
+          "cursor": 67109888,
+          "finished": true
+        }
+      ],
+      "complete_nfs": false,
+      "scope": "Complete declared partition, child identity and supplied row mathematics; no exhaustive-search or full-rank claim.",
+      "previous_rows_exactly_equal_and_preserved": 30538,
+      "new_rows": 11262,
+      "comparison_scope": "Every new row independently checked. Each old complete payload equals its checked new counterpart; old framing/identities checked separately. Native combined import repeats all old and new mathematics/policy checks."
+    },
+    "core": {
+      "seconds": 69.18580160010606,
+      "status": {
+        "columns": 5668,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1456,
+        "full_field_logs_certified": false,
+        "source_rows": 1456,
+        "stream_filter": {
+          "discarded_equations": 60161,
+          "duplicate_equations": 101692,
+          "input_rows": 163309,
+          "input_sources": 861,
+          "input_supplied_terms": 2244646,
+          "large_prime_columns": 96328,
+          "large_prime_incidences": 182966,
+          "mathematical_input_sha256": "90f78a4b21dd045fa4f9d25f1a379e27337f244955352605828dac82050206dc",
+          "protected_prime_bound": 100000,
+          "retained_equations": 1456,
+          "retained_supplied_terms": 22443,
+          "spool_bytes": 115869599,
+          "unique_equations": 61617,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1456,
+        "columns": 5668,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 1456,
+      "free_variables": 4212
+    }
+  },
+  "lower_protected_bounds": [
+    {
+      "bound": 2,
+      "seconds": 1.4593161998782307,
+      "expected_rows": 0,
+      "code": 1,
+      "refusal": "Error: no equations remain after pruning large-prime singletons; collect more connected relations"
+    },
+    {
+      "bound": 257,
+      "seconds": 1.4602049000095576,
+      "expected_rows": 0,
+      "code": 1,
+      "refusal": "Error: no equations remain after pruning large-prime singletons; collect more connected relations"
+    },
+    {
+      "bound": 1000,
+      "seconds": 1.4619968000333756,
+      "expected_rows": 0,
+      "code": 1,
+      "refusal": "Error: no equations remain after pruning large-prime singletons; collect more connected relations"
+    },
+    {
+      "bound": 4096,
+      "seconds": 1.797899599885568,
+      "expected_rows": 0,
+      "code": 1,
+      "refusal": "Error: no equations remain after pruning large-prime singletons; collect more connected relations"
+    },
+    {
+      "bound": 10000,
+      "seconds": 3.305671399924904,
+      "expected_rows": 1,
+      "code": 0,
+      "status": {
+        "columns": 12,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1,
+        "full_field_logs_certified": false,
+        "source_rows": 1,
+        "stream_filter": {
+          "discarded_equations": 1455,
+          "duplicate_equations": 0,
+          "input_rows": 1456,
+          "input_sources": 2,
+          "input_supplied_terms": 22443,
+          "large_prime_columns": 4516,
+          "large_prime_incidences": 7104,
+          "mathematical_input_sha256": "5c6e594d33f0b43ed4cda721d96052416497062651ccd962af34a0b7c860629d",
+          "protected_prime_bound": 10000,
+          "retained_equations": 1,
+          "retained_supplied_terms": 13,
+          "spool_bytes": 3009767,
+          "unique_equations": 1456,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1,
+        "columns": 12,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 1,
+      "free_variables": 11
+    },
+    {
+      "bound": 30000,
+      "seconds": 3.417603600071743,
+      "expected_rows": 39,
+      "code": 0,
+      "status": {
+        "columns": 381,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 39,
+        "full_field_logs_certified": false,
+        "source_rows": 39,
+        "stream_filter": {
+          "discarded_equations": 1417,
+          "duplicate_equations": 0,
+          "input_rows": 1456,
+          "input_sources": 2,
+          "input_supplied_terms": 22443,
+          "large_prime_columns": 3084,
+          "large_prime_incidences": 4416,
+          "mathematical_input_sha256": "5c6e594d33f0b43ed4cda721d96052416497062651ccd962af34a0b7c860629d",
+          "protected_prime_bound": 30000,
+          "retained_equations": 39,
+          "retained_supplied_terms": 632,
+          "spool_bytes": 3009767,
+          "unique_equations": 1456,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 39,
+        "columns": 381,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 39,
+      "free_variables": 342
+    }
+  ],
+  "evidence_files": [
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/pilot-collections.json",
+      "sha256": "95fe8e4d187831b7a6e1fcd319c8885201da2d224d7d00b355abdc04477bc192"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/pilot-raw-verification.json",
+      "sha256": "0b704f829fe4d1ca7ed3bf88902ea8c4718c87db381aad042a89c68308cd7614"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/pilot-core-verification.json",
+      "sha256": "955a61e7f7c8f66481fdc556f1fc0ef10e69c215b2fd9af724385354e8d02419"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/large-grid-collection.json",
+      "sha256": "90abda93f3979d40d5b461d44095f4f85b27a9e591c67a9c027c59b388515dc8"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/large-grid-verification.json",
+      "sha256": "1eb716936103f0ecc3a054c8cd2be6b9d63d0961a6e27fd5940c2cc5130afdda"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/large-core-verification.json",
+      "sha256": "5e3c78fab08512469ecda1ad73e4e073295f500617dc6218643390ed325bc91c"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/upper-grid-collection.json",
+      "sha256": "3e455db7cbdaf579f34e15c148144f5e0f56aaf69a8dff12a017600dd30cae4f"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/upper-grid-verification.json",
+      "sha256": "4605daa1cf7da3253abff2630fdd1edfaa738f2f2e2db340e9cfd7ab31e4f67d"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/upper-core-verification.json",
+      "sha256": "8778f44217dd831143fcbae869c8851777adf8f0d604de657f1a24b305e9ca47"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/million-grid-collection.json",
+      "sha256": "1ac77e28dffe0b3e0756442b1181ea6b9a8c99e8657bad764a534af39922084d"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/million-grid-verification.json",
+      "sha256": "00bea19d1e11db8df1b78891d89f3193a324860ceea83cd2ff91d8aa34d7ea91"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/million-core-verification.json",
+      "sha256": "f9589993df8388cda8dfeb4f6208106ea7fa548995a8a9d0a38f6d381b849fba"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/core-bound-verification.json",
+      "sha256": "a9b75c4db36234b5d2313dff903f74876547b8abcac136956ed5bd9393cd8111"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/compatibility.json",
+      "sha256": "ba26fcf8c9eebe2dd8e5cf36257ce5615d9b071ef858694d7fb17ec109757433"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/benchmark-cli-verification.json",
+      "sha256": "a69f42722d868ad923a5a90d535b0e55a4fecec32b66b722f50241bbcfe66868"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/matched-benchmark/report.json",
+      "sha256": "a9472d527e9c82965b2afa5b5ba5111a2cc0da4ae28ebe039fd36a290ed6c417"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/native-tests-final.log",
+      "sha256": "b71733ba13ad4000f11e809ec13013e070b312cf1b88fbda19d81338b9ab40ea"
+    },
+    {
+      "path": "benchmarks/ss128-connectivity-expansion/cli-tests.log",
+      "sha256": "476f27c280c37c8be99f6b44d1b513f64a2570178f9991660ab43136eaf56ddf"
+    }
+  ],
+  "limits": [
+    "The full local CLI suite has 94 tests; the subsequently added standalone row-range case passed separately, covering ordinary root strips and rectangular/shaped special-q jobs.",
+    "The matched throughput workload uses the same eight bands, not different job partitions. Every run finishes and all decoded rows are equal after independent replay. Includes process/setup/search/durable writes; no affinity or cold-cache control.",
+    "The larger campaigns have different active-base/cofactor policies and concurrent workload. Their elapsed times do not establish a matched performance ratio.",
+    "The radius-32768/base-one-million campaign preserves all 30538 earlier raw rows and adds 11262, but the combined retained rank only increases from 1431 to 1456. More raw yield is not enough.",
+    "The largest combined import verifies 163309 supplied rows and 2244646 terms before deduplication, retaining 1456 independent equations over 5668 columns. It has 4212 free variables.",
+    "No retained equations remain through protected bound 4096; bounds 10000 and 30000 retain underconstrained cores. No hidden full-rank basis was found.",
+    "Child/partition and saved-row checks do not cryptographically prove exhaustive search effort. Mathematically derived witnesses replace original collection provenance after coalescing.",
+    "No daily target was recovered or submitted in these experiments. No complete-NFS, distributed-NFS or GPU hardware-throughput claim follows."
+  ]
+}

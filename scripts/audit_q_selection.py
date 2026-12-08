@@ -63,7 +63,7 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
     plan = ordered(json.loads(raw), ('schema','template','ideals'))
     require(plan['schema']=='ecdlp-participant/sieve-batch/v1', 'unsupported batch schema')
     context = prepare(plan['template'])
-    _, radius, b_max, fields, _, small_ideals, _, large, bound, quadratic_only, special, _, _ = context
+    _, radius, b_max, fields, _, small_ideals, _, large, bound, quadratic_only, special, _ = context[:12]
     shaped=plan['template'].get('quadratic_root',False)
     if frobenius:
         require(not shaped,'Frobenius grid suppression is not proved for root strips')

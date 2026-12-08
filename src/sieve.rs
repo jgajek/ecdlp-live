@@ -215,6 +215,9 @@ pub enum Command {
         /// New collection: inclusive offset range [-radius, radius]
         #[arg(long, value_parser=clap::value_parser!(u32).range(1..=1000000))]
         radius: Option<u32>,
+        /// New collection: first grid row, inclusive (default 1)
+        #[arg(long,value_parser=clap::value_parser!(u32).range(1..=1000000))]
+        b_min: Option<u32>,
         /// New collection: inclusive b range [1, b_max]
         #[arg(long, value_parser=clap::value_parser!(u32).range(1..=1000000))]
         b_max: Option<u32>,
@@ -623,6 +626,7 @@ pub fn run(command: Command) -> Result<()> {
             special_q_side,
             special_q_root,
             radius,
+            b_min,
             b_max,
             large_primes,
             large_prime_bound,
@@ -641,6 +645,7 @@ pub fn run(command: Command) -> Result<()> {
             special_q_side,
             special_q_root,
             radius,
+            b_min,
             b_max,
             large_primes,
             large_prime_bound,

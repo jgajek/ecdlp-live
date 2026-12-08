@@ -129,6 +129,7 @@ impl Coalescer {
                 .unwrap_or(1)
                 .max(1);
             group.manifest.b_max = group.rows.keys().map(|&(b, _)| b).max().unwrap_or(1);
+            group.manifest.b_min = None;
             group.manifest.special_q = None;
             group.manifest.quadratic_root = false;
             group.manifest.cofactor_seed = None;
