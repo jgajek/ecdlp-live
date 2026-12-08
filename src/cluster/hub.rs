@@ -860,6 +860,12 @@ pub(super) fn run_agent(agent: Agent, replay_only: bool) -> Result<()> {
     if replay_only {
         return Ok(());
     }
+    if matches!(agent.backend, worker::Backend::Cuda) && !stop.load(Ordering::Relaxed) && !expired()
+    {
+        crate::require_cuda()?;
+        #[cfg(feature = "cuda")]
+        crate::cuda::prewarm(&agent.devices)?;
+    }
     while !stop.load(Ordering::Relaxed) && !expired() {
         let work = match discover_with(&agent, config.clone(), stop.clone()) {
             Ok(work) => work,

@@ -30,6 +30,12 @@ fn layouts_match_cuda_abi() {
     assert_eq!(std::mem::align_of::<Walk>(), 4);
 }
 #[test]
+fn prewarm_rejects_invalid_device_selections_before_loading_cuda() {
+    assert!(prewarm(&[]).is_err());
+    assert!(prewarm(&[0, 0]).is_err());
+    assert!(prewarm(&(0..17).collect::<Vec<_>>()).is_err());
+}
+#[test]
 fn shared_device_arithmetic_matches_big_integers_all_seven_curves() {
     for id in CURVES {
         let r = Reference::new(id).unwrap();
@@ -261,6 +267,7 @@ fn nvrtc_compiles_device_kernels() {
 #[test]
 #[ignore = "requires an NVIDIA GPU and CUDA Toolkit; run cuda-check on the target workstation"]
 fn hardware_self_test_and_small_known_answer() {
+    prewarm(&[0]).unwrap();
     diagnose(0).unwrap();
     let r = Reference::new(CurveId::Ecdlp36).unwrap();
     let secret = BigUint::from(0x123456789u64);
