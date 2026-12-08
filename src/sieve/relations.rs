@@ -564,8 +564,8 @@ impl Context {
         if self.exceptions.is_some() {
             return true;
         }
-        if let (Some(f), Some(n)) = (self.model.small, n.to_u128()) {
-            return gcd(n, self.model.v) == 1 && gcd(n, f.discriminant) == 1;
+        if let (Some(d), Some(n)) = (self.model.small.and_then(|f| f.discriminant), n.to_u128()) {
+            return gcd(n, self.model.v) == 1 && gcd(n, d) == 1;
         }
         let n = n.big();
         [&BigUint::from(self.model.v), &self.model.discriminant]

@@ -4,12 +4,16 @@
 use super::*;
 use std::cmp::Ordering as Cmp;
 
+// Every accepted grid proves |a|,b<=10^6. The sum of the absolute
+// quadratic terms is at most (|u|+2v)*10^12, including intermediate sums.
+const MAX_NARROW_WEIGHT: u128 = i128::MAX as u128 / 1_000_000_000_000;
+
 #[derive(Clone, Copy)]
 pub(super) struct Small {
     pub u: i128,
     pub v: i128,
     pub c: i128,
-    pub discriminant: u128,
+    pub discriminant: Option<u128>,
 }
 pub(super) struct Model {
     pub u: u128,
@@ -42,16 +46,16 @@ impl Model {
         if gcd(u, v) != 1 || gcd(v, (&discriminant % BigUint::from(v)).to_u128().unwrap()) != 1 {
             return Err("unproved quadratic denominator ideal".into());
         }
-        let small = if u <= u128::from(u64::MAX) && v <= u128::from(u64::MAX) {
-            discriminant.to_u128().map(|discriminant| Small {
+        let small = v
+            .checked_mul(2)
+            .and_then(|twice| twice.checked_add(u))
+            .filter(|&weight| weight <= MAX_NARROW_WEIGHT)
+            .map(|_| Small {
                 u: g[1].to_i128().unwrap(),
-                v: v as i128,
+                v: i128::try_from(v).unwrap(),
                 c,
-                discriminant,
-            })
-        } else {
-            None
-        };
+                discriminant: discriminant.to_u128(),
+            });
         Ok(Self {
             u,
             negative_u: g[1].sign() == num_bigint::Sign::Minus,
@@ -389,6 +393,68 @@ mod tests {
             BigUint::from(u128::MAX) * u64::MAX
         );
         assert_eq!(std::mem::size_of::<Wide>(), 24);
+    }
+    #[test]
+    fn narrow_signed_norm_bound_matches_exact_resultants_at_the_transition() {
+        for u in [
+            MAX_NARROW_WEIGHT - 2,
+            MAX_NARROW_WEIGHT - 1,
+            MAX_NARROW_WEIGHT,
+            u128::MAX,
+        ] {
+            for negative in [false, true] {
+                for c in [-1i32, 1] {
+                    let magnitude = BigInt::from(u);
+                    let g = vec![
+                        BigInt::from(c),
+                        if negative { -magnitude } else { magnitude },
+                        BigInt::one(),
+                    ];
+                    let model = Model::new(&g).unwrap();
+                    assert_eq!(model.small.is_some(), u == MAX_NARROW_WEIGHT - 2);
+                    if let Some(small) = model.small {
+                        assert!(small.discriminant.is_none());
+                    }
+                    for a in [-1_000_000, -999_999, -1, 0, 1, 999_999, 1_000_000] {
+                        for b in [0, 1, 999_999, 1_000_000] {
+                            let reference =
+                                polynomial::resultant(&g, &[a.into(), b.into()]).unwrap();
+                            let wide = Wide::forms(&Wide::prepare(&model), a, b)[1];
+                            assert_eq!(wide.big(), *reference.magnitude());
+                            if model.small.is_some() {
+                                assert_eq!(
+                                    BigUint::from(u128::forms(&u128::prepare(&model), a, b)[1]),
+                                    *reference.magnitude()
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    #[test]
+    fn selected_field_uses_proved_narrow_norms_without_narrowing_its_discriminant() {
+        let polynomial: polynomial::Certificate = serde_json::from_str(include_str!(
+            "../../../fixtures/sieve-fp2-ss128-selected.json"
+        ))
+        .unwrap();
+        let mut job = super::super::tests::job("ss-128", 257);
+        job.factor_base = Arc::new(FactorBase::construct(polynomial, 257).unwrap());
+        job.quadratic_denominator =
+            denominator(&job.factor_base.polynomial().polynomials().unwrap()[1]);
+        let ctx = Context::new(&job).unwrap();
+        assert_eq!(ctx.model.bits(), 128);
+        assert!(ctx.model.small.unwrap().discriminant.is_none());
+        for p in crate::sieve::factor_base::primes(97).unwrap() {
+            let expected = !ctx.model.v.is_multiple_of(p.into())
+                && (&ctx.model.discriminant % p) != BigUint::zero();
+            assert_eq!(ctx.ordinary_norm(u128::from(p)), expected);
+            assert_eq!(ctx.ordinary_norm(Wide::from_u128(p.into())), expected);
+        }
+        assert!(!ctx.ordinary_norm(Wide::from_big(&ctx.model.discriminant).unwrap()));
+        assert!(!ctx.ordinary_norm(ctx.model.v));
+        assert!(ctx.ordinary_norm(1u128));
     }
     #[test]
     fn wide_signed_forms_match_independent_resultants_for_all_fields_and_extremes() {

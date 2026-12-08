@@ -36,6 +36,18 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_selected_field_unit_witness_replays_expanded_polynomial_and_full_divisor(self):
+        path=ROOT/'fixtures/sieve-unit-class-ss128-selected.json'
+        self.call('sieve','verify-unit-class',path)
+        proof=json.loads(path.read_text(encoding='utf-8'))
+        checked=audit_unit_class(proof)
+        self.assertTrue(checked['valid'])
+        self.assertEqual(checked['terms'],9296)
+        self.assertEqual(proof['source']['manifest']['factor_base']['polynomial'],
+                         json.loads((ROOT/'fixtures/sieve-fp2-ss128-selected.json').read_text(encoding='utf-8')))
+        self.assertEqual(proof['quadratic_full_vector'][1],'1')
+        self.assertFalse(proof['complete_nfs'])
+
     def test_polynomial_search_replays_candidates_and_accepts_their_arithmetic(self):
         for curve in ('ss-36','ss-52','ss-128','ss-192','ss-256'):
             out=self.root/(curve+'-search.json');report=self.root/(curve+'-scores.json')
