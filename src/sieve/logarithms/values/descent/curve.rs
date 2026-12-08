@@ -75,6 +75,8 @@ pub struct Args {
     /// Verified relation-graph extension tied to this exact base precomputation
     #[arg(long)]
     log_extension: Option<std::path::PathBuf>,
+    #[arg(long)]
+    descent_directory: Option<std::path::PathBuf>,
     /// Canonical hexadecimal affine x,y coordinates, separated by a comma
     #[arg(long, value_delimiter = ',', required = true)]
     target: Vec<String>,
@@ -97,14 +99,19 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         .target
         .try_into()
         .map_err(|_| "expected two target coordinates")?;
-    let bound = BigUint::one() << 128usize;
+    let bound = BigUint::one() << 256usize;
     for coordinate in &coordinates {
         crate::sieve::number(coordinate, &bound)?;
     }
     let mut control = control(args.seconds)?;
     let verified = load(&args.logs, &mut control)?;
     let record_digest = digest(&verified.record)?;
-    let runtime = Runtime::extended(verified, args.log_extension.as_deref(), &control)?;
+    let runtime = Runtime::configured(
+        verified,
+        args.log_extension.as_deref(),
+        args.descent_directory.as_deref(),
+        &control,
+    )?;
     let polynomial = runtime.units.proof.polynomial();
     let group = Group::for_curve(CurveId::from_str(polynomial.curve()).ok_or("unknown curve")?);
     let point = target(&coordinates, &runtime.group, &group)?;
@@ -162,14 +169,18 @@ fn recover_target(
     Ok((proof, [base_trials, target_trials]))
 }
 pub(in crate::sieve) fn solve(
-    directory: &Path,
-    extension: Option<&Path>,
     id: CurveId,
     point: &Point,
-    trials: u64,
-    seed: u64,
-    seconds: u64,
+    search: crate::sieve::FieldSearch<'_>,
 ) -> Result<BigUint> {
+    let crate::sieve::FieldSearch {
+        logs: directory,
+        extension,
+        descent_directory,
+        trials,
+        seed,
+        seconds,
+    } = search;
     Supersingular::new(id)?;
     if !(1..=1000000).contains(&trials) || !(1..=86400).contains(&seconds) {
         return Err("invalid sieve search budget".into());
@@ -180,7 +191,7 @@ pub(in crate::sieve) fn solve(
     if verified.record.curve != id.as_str() {
         return Err("field-log precomputation belongs to a different curve".into());
     }
-    let runtime = Runtime::extended(verified, extension, &control)?;
+    let runtime = Runtime::configured(verified, extension, descent_directory, &control)?;
     let (proof, counts) = recover_target(&runtime, point, trials, seed, &control)?;
     telemetry(&record_digest, counts);
     crate::sieve::number(&proof.scalar, &runtime.group.n)

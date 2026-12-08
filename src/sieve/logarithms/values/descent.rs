@@ -1,9 +1,10 @@
-//! Bounded subfield-scaled initial splitting into the known quartic ideal set.
-//! This reference leaf search is not a general large-prime descent tree.
+//! Bounded subfield-scaled splitting, with optional shared recursive ideal work.
+use super::extension::recursive::forest::Forest;
 use super::*;
 use crate::sieve::{polynomial, schirokauer::Evaluator};
 use ecdlp_core::rho::SplitMix64;
 use num_traits::ToPrimitive;
+use std::cell::RefCell;
 pub(in crate::sieve) mod curve;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-field-logarithm/v1";
@@ -24,6 +25,7 @@ struct Runtime {
     logs: BTreeMap<Column, BigUint>,
     primes: Vec<u64>,
     kappa: BigUint,
+    forest: Option<RefCell<Forest>>,
 }
 fn element(values: &[String; 2], p: &BigUint) -> Result<Fp2> {
     let value = Fp2 {
@@ -54,15 +56,17 @@ fn verify(proof: &Proof) -> Result<()> {
     Ok(())
 }
 impl Runtime {
-    fn extended(
+    fn configured(
         verified: Verified,
         path: Option<&Path>,
+        directory: Option<&Path>,
         control: &linear::Control,
     ) -> Result<Self> {
+        let verified = Arc::new(verified);
         let additions = path
             .map(|p| super::extension::additions(&verified, p, control))
             .transpose()?;
-        let mut runtime = Self::new(verified)?;
+        let mut runtime = Self::new(&verified)?;
         if let Some(additions) = additions {
             for (column, value) in additions {
                 if runtime.logs.contains_key(&column) {
@@ -76,12 +80,26 @@ impl Runtime {
             runtime.primes.sort_unstable();
             runtime.primes.dedup();
         }
+        if let Some(directory) = directory {
+            let forest = Forest::open(verified, directory, control)?;
+            for (column, value) in forest.logs() {
+                if runtime.logs.get(column).is_some_and(|v| v != value) {
+                    return Err("field workspace and supplied extension disagree".into());
+                }
+                if let Column::Ideal { side: 0, prime, .. } = column {
+                    runtime.primes.push(*prime);
+                }
+            }
+            runtime.primes.sort_unstable();
+            runtime.primes.dedup();
+            runtime.forest = Some(RefCell::new(forest));
+        }
         Ok(runtime)
     }
-    fn new(verified: Verified) -> Result<Self> {
-        let context = verified.context;
-        let record = verified.record;
-        let units = context.unit_maps.into_anti()?;
+    fn new(verified: &Verified) -> Result<Self> {
+        let context = &verified.context;
+        let record = &verified.record;
+        let units = context.unit_maps.clone().into_anti()?;
         let polynomial = units.proof.polynomial();
         let group = Supersingular::new(
             CurveId::from_str(polynomial.curve()).ok_or("unknown descent field")?,
@@ -92,11 +110,11 @@ impl Runtime {
         let kappa = crate::sieve::number(&record.quartic_unit_log, &group.n)?;
         let mut primes = BTreeSet::new();
         let mut logs = BTreeMap::new();
-        for (column, value) in context.columns.into_iter().zip(record.values) {
+        for (column, value) in context.columns.iter().cloned().zip(&record.values) {
             if let Column::Ideal { side: 0, prime, .. } = &column {
                 primes.insert(*prime);
             }
-            logs.insert(column, crate::sieve::number(&value, &group.n)?);
+            logs.insert(column, crate::sieve::number(value, &group.n)?);
         }
         Ok(Self {
             group,
@@ -107,6 +125,7 @@ impl Runtime {
             logs,
             primes: primes.into_iter().collect(),
             kappa,
+            forest: None,
         })
     }
     fn leaf(&self, lift: &[BigInt; 2], control: &linear::Control) -> Result<Option<BigUint>> {
@@ -121,8 +140,28 @@ impl Runtime {
         while !norm.bit(0) {
             norm >>= 1usize;
         }
-        let mut logarithm = BigUint::zero();
-        for (i, &q) in self.primes.iter().enumerate() {
+        let mut forest = self
+            .forest
+            .as_ref()
+            .map(|f| {
+                f.try_borrow_mut()
+                    .map_err(|_| "recursive workspace is already in use")
+            })
+            .transpose()?;
+        if let Some(forest) = &forest {
+            forest.check()?;
+        }
+        // A registered prime can be divided before knowing its ideal log.
+        // This also makes new cached primes available during the same search.
+        let extra = forest
+            .as_ref()
+            .map(|f| f.registered_quartic_primes())
+            .unwrap_or_default();
+        let extra = extra
+            .iter()
+            .filter(|q| self.primes.binary_search(q).is_err());
+        let mut terms = Vec::new();
+        for (i, &q) in self.primes.iter().chain(extra).enumerate() {
             if i % 64 == 0 {
                 control.check()?;
             }
@@ -145,18 +184,69 @@ impl Runtime {
                 .to_u64()
                 .ok_or("oversized ordinary ideal root")?;
             let (column, sign) = orbit(0, q, root)?;
-            let Some(value) = self.logs.get(&column) else {
+            terms.push((column, exponent, sign));
+        }
+        if !norm.is_one() {
+            let Some(forest) = forest.as_ref() else {
                 return Ok(None);
             };
+            // Every registered quartic prime was removed above. Any remaining
+            // ideal would need a new job, which a saturated forest cannot add.
+            if !forest.has_capacity() {
+                return Ok(None);
+            }
+            let Some(factors) = forest.factor(&norm, control)? else {
+                return Ok(None);
+            };
+            for (q, exponent) in factors {
+                if q < 3 || q > forest.bound() {
+                    return Ok(None);
+                }
+                let prime = BigUint::from(q);
+                let Some(inverse) = residue(&lift[1], &prime).modinv(&prime) else {
+                    return Ok(None);
+                };
+                let root = ((&prime - residue(&lift[0], &prime)) * inverse % &prime)
+                    .to_u64()
+                    .ok_or("oversized split ideal root")?;
+                let (column, sign) = orbit(0, q, root)?;
+                terms.push((column, exponent, sign));
+            }
+        }
+        let lookup = |column: &Column| {
+            self.logs
+                .get(column)
+                .cloned()
+                .or_else(|| forest.as_ref().and_then(|f| f.logs().get(column).cloned()))
+        };
+        let mut missing = terms
+            .iter()
+            .filter(|(c, _, _)| lookup(c).is_none())
+            .map(|(c, _, _)| c.clone())
+            .collect::<Vec<_>>();
+        missing.sort_by(|a, b| b.prime().cmp(&a.prime()).then(a.cmp(b)));
+        missing.dedup();
+        if !missing.is_empty() {
+            let Some(forest) = forest.as_mut() else {
+                return Ok(None);
+            };
+            if !forest.resolve(&missing, control)? {
+                return Ok(None);
+            }
+        }
+        let mut logarithm = BigUint::zero();
+        for (column, exponent, sign) in terms {
+            let value = self
+                .logs
+                .get(&column)
+                .or_else(|| forest.as_ref().and_then(|f| f.logs().get(&column)))
+                .ok_or("missing certified split ideal")?;
             let term = value * exponent % &self.group.n;
             logarithm = if sign < 0 {
                 (logarithm + &self.group.n - term) % &self.group.n
             } else {
                 (logarithm + term) % &self.group.n
             };
-        }
-        if !norm.is_one() {
-            return Ok(None);
         }
         let full = self.evaluator.side_vector(0, lift)?;
         let lambda = self.units.project_side(0, &full)?;
@@ -218,7 +308,7 @@ impl Runtime {
             shift = (shift + 1u32) % &self.group.n;
             target = target.multiply(&self.generator, &self.group.p);
         }
-        Err("smooth-lift trials exhausted without a verified result; larger-prime descent is still required".into())
+        Err("field-target trials exhausted without a verified result; a wider splitting or descent strategy is required".into())
     }
 }
 #[derive(clap::Args)]
@@ -228,6 +318,9 @@ pub struct Args {
     /// Verified relation-graph extension tied to this exact base precomputation
     #[arg(long)]
     log_extension: Option<std::path::PathBuf>,
+    /// Prepared, locked recursive workspace; unknown lift ideals are resolved automatically
+    #[arg(long)]
+    descent_directory: Option<std::path::PathBuf>,
     /// Canonical hex real and imaginary coordinates, separated by a comma
     #[arg(long, value_delimiter = ',', required = true)]
     element: Vec<String>,
@@ -249,7 +342,9 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         .element
         .try_into()
         .map_err(|_| "expected two field coordinates")?;
-    let bound = BigUint::one() << 128usize;
+    // Syntax preflight must cover the widest supported SS characteristic;
+    // the loaded polynomial supplies the exact field bound below.
+    let bound = BigUint::one() << 256usize;
     for coordinate in &input {
         crate::sieve::number(coordinate, &bound)?;
     }
@@ -259,7 +354,12 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     let mut control = control(args.seconds)?;
     let verified = load(&args.logs, &mut control)?;
     let record_digest = digest(&verified.record)?;
-    let runtime = Runtime::extended(verified, args.log_extension.as_deref(), &control)?;
+    let runtime = Runtime::configured(
+        verified,
+        args.log_extension.as_deref(),
+        args.descent_directory.as_deref(),
+        &control,
+    )?;
     let target = element(&input, &runtime.group.p)?;
     let (value, trials) = runtime.search(&target, args.trials, args.seed, &control)?;
     let proof = Proof {
@@ -297,6 +397,8 @@ pub struct LiftArgs {
     logs: std::path::PathBuf,
     #[arg(long)]
     log_extension: Option<std::path::PathBuf>,
+    #[arg(long)]
+    descent_directory: Option<std::path::PathBuf>,
     /// Decimal a,b for the already chosen algebraic lift a+b*alpha
     #[arg(
         long,
@@ -334,7 +436,12 @@ pub(in crate::sieve) fn run_lift(args: LiftArgs) -> Result<()> {
     }
     let mut control = control(args.seconds)?;
     let verified = load(&args.logs, &mut control)?;
-    let runtime = Runtime::extended(verified, args.log_extension.as_deref(), &control)?;
+    let runtime = Runtime::configured(
+        verified,
+        args.log_extension.as_deref(),
+        args.descent_directory.as_deref(),
+        &control,
+    )?;
     let value = runtime.leaf(&lift, &control)?.ok_or(
         "lift contains an unknown or nonordinary ideal; a certified descent extension is required",
     )?;
@@ -362,3 +469,5 @@ pub(in crate::sieve) fn run_lift(args: LiftArgs) -> Result<()> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use tests::workspace_lift;

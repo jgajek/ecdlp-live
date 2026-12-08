@@ -185,6 +185,9 @@ struct SolveArgs {
     /// Certified relation-graph descent extension; requires --field-logs
     #[arg(long, requires = "field_logs")]
     log_extension: Option<PathBuf>,
+    /// Prepared recursive workspace for unknown lift ideals; requires --field-logs
+    #[arg(long, requires = "field_logs")]
+    sieve_descent: Option<PathBuf>,
     /// Per-pairing smooth-lift trials; requires --field-logs
     #[arg(long, requires = "field_logs", value_parser = clap::value_parser!(u64).range(1..=1000000))]
     sieve_trials: Option<u64>,
@@ -303,6 +306,7 @@ fn solve(args: SolveArgs) -> Result<()> {
         backend,
         field_logs,
         log_extension,
+        sieve_descent,
         sieve_trials,
         max_points,
         device,
@@ -376,13 +380,16 @@ fn solve(args: SolveArgs) -> Result<()> {
         let group = general::Group::for_curve(cid);
         let target = group.target(&pk)?;
         let scalar = sieve::solve_curve(
-            &directory,
-            log_extension.as_deref(),
             cid,
             &target,
-            sieve_trials.unwrap_or(100000),
-            round,
-            max_seconds,
+            sieve::FieldSearch {
+                logs: &directory,
+                extension: log_extension.as_deref(),
+                descent_directory: sieve_descent.as_deref(),
+                trials: sieve_trials.unwrap_or(100000),
+                seed: round,
+                seconds: max_seconds,
+            },
         )?;
         if group.scale(&group.generator(), &scalar) != target {
             return Err("sieve scalar failed original curve verification".into());

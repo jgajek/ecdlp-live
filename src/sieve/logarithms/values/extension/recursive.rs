@@ -11,8 +11,28 @@ use crate::{
 use num_traits::ToPrimitive;
 use std::path::PathBuf;
 
+pub(in crate::sieve) mod forest;
+
 const PLAN: &str = "ecdlp-participant/recursive-ideal-descent/v1";
 const ROSTER: &str = "ecdlp-participant/recursive-ideal-jobs/v1";
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Limits {
+    max_nodes: usize,
+    max_depth: usize,
+    rows_per_node: usize,
+}
+impl Limits {
+    fn verify(&self) -> Result<()> {
+        if !(1..=64).contains(&self.max_nodes)
+            || !(1..=32).contains(&self.max_depth)
+            || !(1..=4096).contains(&self.rows_per_node)
+        {
+            return Err("invalid recursive descent resource limits".into());
+        }
+        Ok(())
+    }
+}
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Plan {
@@ -102,6 +122,13 @@ fn known(base: &Verified) -> Result<BTreeMap<Column, BigUint>> {
         .collect()
 }
 impl Plan {
+    fn limits(&self) -> Limits {
+        Limits {
+            max_nodes: self.max_nodes,
+            max_depth: self.max_depth,
+            rows_per_node: self.rows_per_node,
+        }
+    }
     fn verify(&self, base: &Verified) -> Result<Collector> {
         if self.schema != PLAN
             || self.base_record_sha256 != digest(&base.record)?
@@ -127,18 +154,17 @@ impl Plan {
         Ok(collector)
     }
 }
-struct Search<'a> {
-    plan: &'a Plan,
-    directory: &'a Path,
+struct Search {
+    limits: Limits,
+    directory: PathBuf,
     collector: Collector,
     normalizer: equation::Normalizer,
     roster: Roster,
     logs: BTreeMap<Column, BigUint>,
     sources: Vec<Snapshot>,
     failed: BTreeSet<(Column, usize, usize)>,
-    control: &'a linear::Control,
 }
-impl Search<'_> {
+impl Search {
     fn register(&mut self, column: &Column) -> Result<Option<PathBuf>> {
         let id = digest(column)?;
         if let Some(node) = self.roster.nodes.iter().find(|n| n.id == id) {
@@ -146,7 +172,7 @@ impl Search<'_> {
                 return Err("descent node identity collision".into());
             }
         } else {
-            if self.roster.nodes.len() == self.plan.max_nodes {
+            if self.roster.nodes.len() == self.limits.max_nodes {
                 return Ok(None);
             }
             self.roster.nodes.push(Node {
@@ -157,12 +183,17 @@ impl Search<'_> {
         }
         Ok(Some(self.directory.join("jobs").join(id)))
     }
-    fn resolve(&mut self, target: &Column, depth: usize) -> Result<Option<BigUint>> {
-        self.control.check()?;
+    fn resolve(
+        &mut self,
+        target: &Column,
+        depth: usize,
+        control: &linear::Control,
+    ) -> Result<Option<BigUint>> {
+        control.check()?;
         if let Some(value) = self.logs.get(target) {
             return Ok(Some(value.clone()));
         }
-        if depth > self.plan.max_depth
+        if depth > self.limits.max_depth
             || self
                 .failed
                 .contains(&(target.clone(), depth, self.logs.len()))
@@ -177,15 +208,15 @@ impl Search<'_> {
             return Ok(None);
         };
         self.normalizer.check(&job)?;
-        let mut progress = self.collector.progress(&directory, &job, self.control)?;
-        if progress.source.rows.len() > self.plan.rows_per_node {
+        let mut progress = self.collector.progress(&directory, &job, control)?;
+        if progress.source.rows.len() > self.limits.rows_per_node {
             return Err("descent journal exceeds its saved per-node row budget".into());
         }
         loop {
-            self.control.check()?;
+            control.check()?;
             let generation = self.logs.len();
             for row in &progress.source.rows {
-                self.control.check()?;
+                control.check()?;
                 let Some(key) = self.normalizer.equation(row)? else {
                     continue;
                 };
@@ -221,7 +252,7 @@ impl Search<'_> {
                 missing.sort_by(|a, b| b.prime().cmp(&a.prime()).then(a.cmp(b)));
                 let mut complete = true;
                 for child in &missing {
-                    if self.resolve(child, depth + 1)?.is_none() {
+                    if self.resolve(child, depth + 1, control)?.is_none() {
                         complete = false;
                         break;
                     }
@@ -260,15 +291,13 @@ impl Search<'_> {
                 continue;
             }
             if progress.cursor == progress.total
-                || progress.source.rows.len() >= self.plan.rows_per_node
+                || progress.source.rows.len() >= self.limits.rows_per_node
             {
                 self.failed.insert((target.clone(), depth, self.logs.len()));
                 return Ok(None);
             }
-            let rows = (self.plan.rows_per_node - progress.source.rows.len()).min(16) as u64;
-            let next = self
-                .collector
-                .advance(&directory, &job, rows, self.control)?;
+            let rows = (self.limits.rows_per_node - progress.source.rows.len()).min(16) as u64;
+            let next = self.collector.advance(&directory, &job, rows, control)?;
             if next.cursor == progress.cursor {
                 self.failed.insert((target.clone(), depth, self.logs.len()));
                 return Ok(None);
@@ -292,6 +321,23 @@ fn creation(args: &Args) -> bool {
         || args.rows_per_node.is_some()
 }
 fn roster(directory: &Path, plan: &Plan, collector: &Collector) -> Result<Roster> {
+    read_roster(
+        directory,
+        ROSTER,
+        &digest(plan)?,
+        plan.max_nodes,
+        collector,
+        Some(&plan.target),
+    )
+}
+fn read_roster(
+    directory: &Path,
+    schema: &str,
+    plan_hash: &str,
+    max_nodes: usize,
+    collector: &Collector,
+    target: Option<&Column>,
+) -> Result<Roster> {
     let path = directory.join("nodes.json");
     let roster: Roster = if path.try_exists()? {
         crate::sieve::read(&path)?
@@ -300,27 +346,25 @@ fn roster(directory: &Path, plan: &Plan, collector: &Collector) -> Result<Roster
             return Err("descent jobs exist without their node roster".into());
         }
         Roster {
-            schema: ROSTER.into(),
-            plan_sha256: digest(plan)?,
+            schema: schema.into(),
+            plan_sha256: plan_hash.into(),
             nodes: Vec::new(),
         }
     };
-    if roster.schema != ROSTER
-        || roster.plan_sha256 != digest(plan)?
-        || roster.nodes.len() > plan.max_nodes
+    if roster.schema != schema || roster.plan_sha256 != plan_hash || roster.nodes.len() > max_nodes
     {
         return Err("invalid recursive descent node roster".into());
     }
     let mut seen = BTreeSet::new();
-    let (_, target_prime, _) = ideal(&plan.target)?;
+    let target_prime = target.map(ideal).transpose()?.map(|(_, p, _)| p);
     for (index, node) in roster.nodes.iter().enumerate() {
         let (side, p, r) = ideal(&node.column)?;
         if node.id != digest(&node.column)?
             || !seen.insert(node.id.clone())
             || orbit(side, p, r)?.0 != node.column
             || collector.job(side, p, r)?.is_none()
-            || (index == 0 && node.column != plan.target)
-            || (index != 0 && p >= target_prime)
+            || (index == 0 && target.is_some_and(|t| node.column != *t))
+            || (index != 0 && target_prime.is_some_and(|q| p >= q))
         {
             return Err("invalid, duplicate or changed recursive descent node".into());
         }
@@ -339,6 +383,9 @@ fn roster(directory: &Path, plan: &Plan, collector: &Collector) -> Result<Roster
 }
 pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     let _lock = runtime::JobLock::acquire(&args.directory.join("descent.lock"))?;
+    if args.directory.join("forest.json").try_exists()? {
+        return Err("prepared field-descent workspace cannot be used as a standalone ideal job; use --descent-directory on a target command".into());
+    }
     let mut control = control(args.seconds)?;
     let base = load(&args.logs, &mut control)?;
     let path = args.directory.join("plan.json");
@@ -419,17 +466,16 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         return Ok(());
     }
     let mut search = Search {
-        plan: &plan,
-        directory: &args.directory,
+        limits: plan.limits(),
+        directory: args.directory.clone(),
         collector,
         normalizer: equation::Normalizer::new(base.context.unit_maps.clone())?,
         roster,
         logs: known(&base)?,
         sources: Vec::new(),
         failed: BTreeSet::new(),
-        control: &control,
     };
-    let Some(value) = search.resolve(&plan.target, 1)? else {
+    let Some(value) = search.resolve(&plan.target, 1, &control)? else {
         println!(
             "{}",
             serde_json::json!({"verified":false,"target":plan.target,"registered_jobs":search.roster.nodes.len(),"new_ideal_logs":search.sources.len(),"complete_nfs":false})
@@ -439,23 +485,38 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
                 .into(),
         );
     };
+    let proof = certify(&base, search.sources, &search.logs, &control)?;
+    control.check()?;
+    crate::save_new(&out, &proof)?;
+    println!(
+        "{}",
+        serde_json::json!({"verified":true,"target":plan.target,"logarithm":value.to_str_radix(16),"registered_jobs":search.roster.nodes.len(),"new_ideal_logs":proof.steps.len(),"complete_nfs":false})
+    );
+    Ok(())
+}
+fn certify(
+    base: &Verified,
+    selected: Vec<Snapshot>,
+    expected: &BTreeMap<Column, BigUint>,
+    control: &linear::Control,
+) -> Result<Proof> {
     // Original job journals retain search provenance. The portable certificate
     // only needs their checked mathematical rows, rewitnessed on one physical
     // grid per base. This avoids repeating a large root catalog at every node.
     let mut coalescer = relations::coalesce::Coalescer::new();
-    for source in search.sources {
+    for source in selected {
         control.check()?;
         coalescer.push(source)?;
     }
     let (sources, _) = coalescer.finish();
-    let result = derive(&base, &sources, false, &control)?;
-    if result.unresolved != 0 || result.logs.get(&plan.target) != Some(&value) {
+    let result = derive(base, &sources, false, control)?;
+    if result.unresolved != 0 || expected.iter().any(|(c, v)| result.logs.get(c) != Some(v)) {
         return Err("recursive search and independent extension replay disagree".into());
     }
     let proof = Proof {
         schema: SCHEMA.into(),
-        base_record_sha256: plan.base_record_sha256.clone(),
-        polynomial_sha256: plan.polynomial_sha256.clone(),
+        base_record_sha256: digest(&base.record)?,
+        polynomial_sha256: base.context.unit_maps.polynomial().digest()?,
         sources,
         steps: result.steps.clone(),
         blocks: Vec::new(),
@@ -464,12 +525,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         return Err("recursive extension exceeds 64 MiB".into());
     }
     control.check()?;
-    crate::save_new(&out, &proof)?;
-    println!(
-        "{}",
-        serde_json::json!({"verified":true,"target":plan.target,"logarithm":value.to_str_radix(16),"registered_jobs":search.roster.nodes.len(),"new_ideal_logs":result.steps.len(),"complete_nfs":false})
-    );
-    Ok(())
+    Ok(proof)
 }
 
 #[cfg(test)]

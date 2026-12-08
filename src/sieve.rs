@@ -27,18 +27,20 @@ const MODULAR_SYSTEM: &str = "ecdlp-participant/sieve-linear-system/v2";
 const CERTIFICATE: &str = "ecdlp-participant/sieve-linear-certificate/v1";
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
 
+pub(crate) struct FieldSearch<'a> {
+    pub logs: &'a Path,
+    pub extension: Option<&'a Path>,
+    pub descent_directory: Option<&'a Path>,
+    pub trials: u64,
+    pub seed: u64,
+    pub seconds: u64,
+}
 pub(crate) fn solve_curve(
-    directory: &Path,
-    extension: Option<&Path>,
     id: CurveId,
     target: &crate::general::Point,
-    trials: u64,
-    seed: u64,
-    seconds: u64,
+    search: FieldSearch<'_>,
 ) -> Result<BigUint> {
-    logarithms::values::descent::curve::solve(
-        directory, extension, id, target, trials, seed, seconds,
-    )
+    logarithms::values::descent::curve::solve(id, target, search)
 }
 
 #[derive(Subcommand)]
@@ -74,6 +76,8 @@ pub enum Command {
     FieldTarget(logarithms::values::descent::Args),
     /// Find and certify a bounded recursive ordinary-ideal descent using durable journals
     DescendIdeal(logarithms::values::extension::recursive::Args),
+    /// Prepare a shared, bounded recursive workspace for field and curve targets
+    PrepareDescent(logarithms::values::extension::recursive::forest::PrepareArgs),
     /// Verify an individual field result by exact exponentiation, without search
     VerifyFieldTarget { certificate: PathBuf },
     /// Reconstruct certified virtual ideal logs from equations, rank and residual
@@ -541,6 +545,9 @@ pub fn run(command: Command) -> Result<()> {
         }
         Command::FieldTarget(args) => logarithms::values::descent::run(args)?,
         Command::DescendIdeal(args) => logarithms::values::extension::recursive::run(args)?,
+        Command::PrepareDescent(args) => {
+            logarithms::values::extension::recursive::forest::prepare(args)?
+        }
         Command::VerifyFieldTarget { certificate } => {
             logarithms::values::descent::verify_file(&certificate)?
         }

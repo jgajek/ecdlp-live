@@ -46,7 +46,7 @@ fn plan(v: &Vector) -> Plan {
         rows_per_node: 1,
     }
 }
-fn search<'a>(plan: &'a Plan, directory: &'a Path, control: &'a linear::Control) -> Search<'a> {
+fn search(plan: &Plan, directory: &Path, _control: &linear::Control) -> Search {
     let unit: units::Certificate = serde_json::from_str(include_str!(
         "../../../../../../fixtures/sieve-unit-maps-ss-36.json"
     ))
@@ -65,15 +65,14 @@ fn search<'a>(plan: &'a Plan, directory: &'a Path, control: &'a linear::Control)
         .collect();
     let collector = Collector::new(plan.factor_base.clone(), &plan.collection).unwrap();
     Search {
-        plan,
-        directory,
+        limits: plan.limits(),
+        directory: directory.into(),
         roster: roster(directory, plan, &collector).unwrap(),
         collector,
         normalizer,
         logs,
         sources: Vec::new(),
         failed: BTreeSet::new(),
-        control,
     }
 }
 fn directory() -> PathBuf {
@@ -96,7 +95,7 @@ fn cleanup(path: PathBuf) {
         .starts_with("ecdlp-recursive-"));
     fs::remove_dir_all(resolved).unwrap();
 }
-fn seed(search: &mut Search<'_>, v: &Vector) {
+fn seed(search: &mut Search, v: &Vector) {
     // Write the target first, as production registration does. The fixture
     // supplies original checked relation witnesses and assumed frontier logs;
     // it deliberately does not impersonate a certified runtime precomputation.
@@ -121,15 +120,21 @@ fn real_seven_level_search_recovers_all_values_and_replays_relocated_journals() 
     seed(&mut state, &v);
     let expected = crate::sieve::number(&v.logarithm, &state.normalizer.units.order).unwrap();
     // A failure near the depth cap must not poison a later shallower attempt.
-    assert!(state.resolve(&v.target, plan.max_depth).unwrap().is_none());
-    assert_eq!(state.resolve(&v.target, 1).unwrap(), Some(expected.clone()));
+    assert!(state
+        .resolve(&v.target, plan.max_depth, &ctl)
+        .unwrap()
+        .is_none());
+    assert_eq!(
+        state.resolve(&v.target, 1, &ctl).unwrap(),
+        Some(expected.clone())
+    );
     // Four independently solved jobs in the original campaign belonged to an
     // abandoned branch; the target's selected relation subtree needs only 17.
     assert_eq!(state.sources.len(), 17);
     for node in &v.nodes {
         assert_eq!(
             state
-                .resolve(&node.column, 1)
+                .resolve(&node.column, 1, &ctl)
                 .unwrap()
                 .unwrap()
                 .to_str_radix(16),
@@ -146,7 +151,10 @@ fn real_seven_level_search_recovers_all_values_and_replays_relocated_journals() 
         .map(|s| digest(s).unwrap())
         .collect::<Vec<_>>();
     let cached = state.sources.len();
-    assert_eq!(state.resolve(&v.target, 1).unwrap(), Some(expected.clone()));
+    assert_eq!(
+        state.resolve(&v.target, 1, &ctl).unwrap(),
+        Some(expected.clone())
+    );
     assert_eq!(state.sources.len(), cached);
     drop(state);
     let moved = directory();
@@ -163,9 +171,9 @@ fn real_seven_level_search_recovers_all_values_and_replays_relocated_journals() 
         .starts_with("ecdlp-recursive-"));
     fs::rename(&dir, &moved).unwrap();
     let mut resumed = search(&plan, &moved, &ctl);
-    assert_eq!(resumed.resolve(&v.target, 1).unwrap(), Some(expected));
+    assert_eq!(resumed.resolve(&v.target, 1, &ctl).unwrap(), Some(expected));
     for node in &v.nodes {
-        resumed.resolve(&node.column, 1).unwrap().unwrap();
+        resumed.resolve(&node.column, 1, &ctl).unwrap().unwrap();
     }
     assert_eq!(
         resumed
@@ -196,22 +204,22 @@ fn limits_cancellation_and_unknown_unit_leave_target_unresolved() {
     };
     update_roster(&plan);
     let mut state = search(&plan, &dir, &ctl);
-    assert!(state.resolve(&v.target, 1).unwrap().is_none());
+    assert!(state.resolve(&v.target, 1, &ctl).unwrap().is_none());
     assert!(state.sources.is_empty());
     drop(state);
     plan.max_depth = 12;
     update_roster(&plan);
     let mut state = search(&plan, &dir, &ctl);
     let unit = state.logs.remove(&Column::QuadraticUnit {}).unwrap();
-    assert!(state.resolve(&v.target, 1).unwrap().is_none());
+    assert!(state.resolve(&v.target, 1, &ctl).unwrap().is_none());
     assert!(!state.logs.contains_key(&v.target));
     // New certified knowledge invalidates failed dependency decisions.
     state.logs.insert(Column::QuadraticUnit {}, unit);
-    assert!(state.resolve(&v.target, 1).unwrap().is_some());
+    assert!(state.resolve(&v.target, 1, &ctl).unwrap().is_some());
     drop(state);
     let stopped = linear::Control::new(Instant::now(), Arc::new(AtomicBool::new(false)));
     let mut state = search(&plan, &dir, &stopped);
-    assert!(state.resolve(&v.target, 1).is_err());
+    assert!(state.resolve(&v.target, 1, &stopped).is_err());
     assert!(state.sources.is_empty());
     cleanup(dir);
 
@@ -230,7 +238,7 @@ fn limits_cancellation_and_unknown_unit_leave_target_unresolved() {
             ..vector()
         },
     );
-    assert!(state.resolve(&v.target, 1).unwrap().is_none());
+    assert!(state.resolve(&v.target, 1, &ctl).unwrap().is_none());
     assert_eq!(state.roster.nodes.len(), 1);
     assert!(state.sources.is_empty());
     cleanup(dir);

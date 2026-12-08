@@ -64,6 +64,40 @@ fn sieve_batch_reuses_setup_proves_products_and_distinguishes_work_from_global_s
     assert_eq!(Arc::strong_count(&batch.plan), 1);
 }
 
+#[test]
+fn initial_split_batch_handles_wide_products_and_refuses_unproved_or_oversize_factors() {
+    let batch = Batch::new().unwrap();
+    let stop = Arc::new(AtomicBool::new(false));
+    let deadline = Instant::now() + Duration::from_secs(60);
+    // Odd nonsquares force the wider screening/rho path, not just square roots.
+    for exponent in [17u32, 33, 65, 97] {
+        let n = BigUint::from(17u32).pow(exponent) * 19u32;
+        let BatchResult::Complete(factors) = batch
+            .factor_big(&n, 1_000_000, 42, deadline, stop.clone())
+            .unwrap()
+        else {
+            panic!("did not factor wide initial split of {} bits", n.bits());
+        };
+        assert_eq!(factors, vec![(17, exponent), (19, 1)]);
+    }
+    let too_wide = BigUint::one() << (8 * crypto_bigint::Word::BITS);
+    assert!(matches!(
+        batch
+            .factor_big(&too_wide, 100000, 42, deadline, stop.clone())
+            .unwrap(),
+        BatchResult::Unresolved
+    ));
+    assert!(matches!(
+        batch
+            .factor_big(&too_wide, 100000, 42, Instant::now(), stop.clone())
+            .unwrap(),
+        BatchResult::Stopped
+    ));
+    assert!(batch
+        .factor_big(&BigUint::zero(), 100000, 42, deadline, stop)
+        .is_err());
+}
+
 fn engine(work: u64) -> Engine {
     Engine {
         work: Work::new(work, 60, Arc::new(AtomicBool::new(false))),
@@ -170,6 +204,10 @@ fn montgomery_composite_moduli_and_witnesses_match_independent_modpow_at_limb_bo
     arithmetic::<3>((BigUint::one() << 192usize) - 1u32);
     arithmetic::<4>((BigUint::one() << 193usize) - 1u32);
     arithmetic::<4>((BigUint::one() << 256usize) - 1u32);
+    arithmetic::<5>((BigUint::one() << 257usize) - 1u32);
+    arithmetic::<6>((BigUint::one() << 384usize) - 1u32);
+    arithmetic::<7>((BigUint::one() << 385usize) - 1u32);
+    arithmetic::<8>((BigUint::one() << 512usize) - 1u32);
 }
 
 #[test]

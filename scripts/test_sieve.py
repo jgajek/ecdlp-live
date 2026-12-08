@@ -35,6 +35,44 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_shared_field_descent_cli_bounds_setup_flags_and_participant_requirements(self):
+        directory=self.root/'shared-descent'
+        for option,value in (('--max-nodes','65'),('--max-depth','33'),('--radius','0'),
+                             ('--large-primes','4'),('--rows-per-node','4097')):
+            self.call('sieve','prepare-descent','--logs',self.root/'missing',
+                      '--factor-base',self.root/'missing-base','--directory',directory,option,value,ok=False)
+            self.assertFalse(directory.exists())
+        for command in ('field-target','field-lift','curve-target'):
+            self.assertIn('--descent-directory',self.call('sieve',command,'--help').stdout)
+        self.assertIn('--sieve-descent',self.call('solve','--help').stdout)
+        proof=self.root/'no-proof.json'
+        rejected=self.call('solve','--handle','offline','--sieve-descent',directory,'--out',proof,ok=False)
+        self.assertIn('--field-logs',rejected.stderr)
+        self.assertFalse(proof.exists())
+        recovered=ROOT/'fixtures/sieve-recursive-target-lift-ss36.json'
+        self.call('sieve','verify-field-target',recovered)
+        self.assertEqual(audit_field_target(json.loads(recovered.read_text(encoding='utf-8')))['logarithm'],'e4dc9453e')
+        directory.mkdir()
+        (directory/'forest.json').write_text('{}',encoding='utf-8')
+        rejected=self.call('sieve','descend-ideal','--logs',self.root/'missing','--directory',directory,ok=False)
+        self.assertIn('prepared field-descent workspace',rejected.stderr)
+        self.assertFalse((directory/'plan.json').exists())
+        self.assertEqual((directory/'forest.json').read_text(encoding='utf-8'),'{}')
+
+    def test_large_ss_coordinate_preflight_covers_256_bits_before_exact_field_checks(self):
+        wide='1'+'0'*63
+        for command,option in (('field-target','--element'),('curve-target','--target')):
+            out=self.root/(command+'.json')
+            rejected=self.call('sieve',command,'--logs',self.root/'missing',option,f'{wide},1',
+                               '--out',out,ok=False)
+            self.assertNotIn('expected a canonical',rejected.stderr)
+            self.assertNotIn('not reduced',rejected.stderr)
+            self.assertFalse(out.exists())
+            for invalid in ('1'+'0'*64,'0'+wide):
+                rejected=self.call('sieve',command,'--logs',self.root/'missing',option,f'{invalid},1',
+                                   '--out',out,ok=False)
+                self.assertTrue('expected a canonical' in rejected.stderr or 'not reduced' in rejected.stderr)
+
     def test_recursive_descent_known_answer_rows_have_strictly_decreasing_dependencies(self):
         # Frontier logs are explicit test assumptions; runtime commands still
         # require a complete certified source/rank/residual bundle.

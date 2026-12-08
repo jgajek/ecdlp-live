@@ -335,7 +335,9 @@ impl<const L: usize> Arithmetic<L> {
 macro_rules! arithmetic {
     ($n:expr,$operation:ident,$($arg:expr),*)=>{{match $n.bits().div_ceil(u64::from(crypto_bigint::Word::BITS)) {
         1=>Arithmetic::<1>::new($n).$operation($($arg),*),2=>Arithmetic::<2>::new($n).$operation($($arg),*),
-        3=>Arithmetic::<3>::new($n).$operation($($arg),*),4=>Arithmetic::<4>::new($n).$operation($($arg),*),_=>None,
+        3=>Arithmetic::<3>::new($n).$operation($($arg),*),4=>Arithmetic::<4>::new($n).$operation($($arg),*),
+        5=>Arithmetic::<5>::new($n).$operation($($arg),*),6=>Arithmetic::<6>::new($n).$operation($($arg),*),
+        7=>Arithmetic::<7>::new($n).$operation($($arg),*),8=>Arithmetic::<8>::new($n).$operation($($arg),*),_=>None,
     }}};
 }
 fn screen(n: &BigUint, work: &mut Work) -> Option<bool> {
@@ -407,13 +409,28 @@ impl Batch {
         deadline: Instant,
         stop: Arc<AtomicBool>,
     ) -> Result<BatchResult> {
-        if n == 0 {
+        self.factor_big(&BigUint::from(n), limit, seed, deadline, stop)
+    }
+    /// Initial field splits can exceed a sieve's 128-bit residual envelope.
+    /// The factors returned here still require deterministic 64-bit proofs.
+    pub(super) fn factor_big(
+        &self,
+        n: &BigUint,
+        limit: u64,
+        seed: u64,
+        deadline: Instant,
+        stop: Arc<AtomicBool>,
+    ) -> Result<BatchResult> {
+        if n.is_zero() {
             return Err("zero sieve cofactor".into());
         }
         if stop.load(Ordering::Relaxed) || Instant::now() >= deadline {
             return Ok(BatchResult::Stopped);
         }
-        let number = BigUint::from(n);
+        if n.bits() > 8 * u64::from(crypto_bigint::Word::BITS) {
+            return Ok(BatchResult::Unresolved);
+        }
+        let number = n.clone();
         let mut engine = Engine {
             work: Work {
                 limit,
@@ -443,7 +460,9 @@ impl Batch {
             let Some(value) = prime.to_u64() else {
                 return Ok(BatchResult::Unresolved);
             };
-            if !prime64_reference(&prime) || !(1..=128).contains(&exponent) {
+            if !prime64_reference(&prime)
+                || !(1..=8 * crypto_bigint::Word::BITS).contains(&exponent)
+            {
                 return Err("invalid proved factor from native sieve cofactorizer".into());
             }
             product *= prime.pow(exponent);

@@ -1,4 +1,32 @@
 use super::*;
+pub(in crate::sieve::logarithms::values) fn workspace_lift(
+    base: Verified,
+    directory: Option<&Path>,
+    lift: &[BigInt; 2],
+    control: &linear::Control,
+) -> Result<Option<BigUint>> {
+    let rt = Runtime::configured(base, None, directory, control)?;
+    let value = rt.leaf(lift, control)?;
+    if let Some(value) = &value {
+        let a = residue(&lift[0], &rt.group.p);
+        let b = residue(&lift[1], &rt.group.p);
+        let image = Fp2 {
+            re: (a + &b * &rt.alpha.re) % &rt.group.p,
+            im: b * &rt.alpha.im % &rt.group.p,
+        };
+        let h = (&rt.group.p * &rt.group.p - 1u32) / &rt.group.n;
+        assert_eq!(
+            rt.generator.pow(&(&h * value), &rt.group.p),
+            image.pow(&h, &rt.group.p)
+        );
+        if let Some(dir) = directory {
+            let before = std::fs::read(dir.join("extension.json"))?;
+            assert_eq!(rt.leaf(lift, control)?, Some(value.clone()));
+            assert_eq!(std::fs::read(dir.join("extension.json"))?, before);
+        }
+    }
+    Ok(value)
+}
 fn control() -> linear::Control {
     linear::Control::new(
         Instant::now() + Duration::from_secs(60),
@@ -39,6 +67,7 @@ fn runtime() -> Runtime {
         units,
         logs,
         primes: vec![17],
+        forest: None,
     }
 }
 #[test]
