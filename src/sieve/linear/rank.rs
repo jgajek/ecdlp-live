@@ -255,14 +255,13 @@ pub(in crate::sieve) fn verify<const L: usize>(
     }
 }
 
-fn control(seconds: u64) -> Result<Control> {
+fn control(seconds: u64, threads: usize) -> Result<Control> {
     let stop = Arc::new(AtomicBool::new(false));
     let signal = stop.clone();
     ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;
-    Ok(Control::new(
-        Instant::now() + Duration::from_secs(seconds),
-        stop,
-    ))
+    let mut control = Control::new(Instant::now() + Duration::from_secs(seconds), stop);
+    control.set_threads(threads)?;
+    Ok(control)
 }
 pub(in crate::sieve) fn create_file(
     system: &Path,
@@ -271,13 +270,14 @@ pub(in crate::sieve) fn create_file(
     attempts: u32,
     seed: u64,
     seconds: u64,
+    threads: usize,
 ) -> Result<()> {
     if out.try_exists()? {
         return Err("rank certificate already exists; refusing overwrite".into());
     }
     let system: System = crate::sieve::read(system)?;
     let modulus = system.validate()?;
-    let mut control = control(seconds)?;
+    let mut control = control(seconds, threads)?;
     macro_rules! prove {
         ($limbs:literal) => {
             build::<$limbs>(&system, &modulus, filtered, attempts, seed, &mut control)?
@@ -304,10 +304,15 @@ pub(in crate::sieve) fn create_file(
     );
     Ok(())
 }
-pub(in crate::sieve) fn verify_file(system: &Path, certificate: &Path, seconds: u64) -> Result<()> {
+pub(in crate::sieve) fn verify_file(
+    system: &Path,
+    certificate: &Path,
+    seconds: u64,
+    threads: usize,
+) -> Result<()> {
     let system: System = crate::sieve::read(system)?;
     let proof: Certificate = crate::sieve::read(certificate)?;
-    let mut control = control(seconds)?;
+    let mut control = control(seconds, threads)?;
     verify_certificate(&system, &proof, &mut control)?;
     println!(
         "{}",

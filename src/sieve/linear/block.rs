@@ -2,6 +2,7 @@
 //! The three-term A-orthogonal recurrence retains linear block storage. A
 //! degenerate Gram form is a breakdown, never evidence of rank or consistency.
 use super::*;
+use rayon::prelude::*;
 use serde::Serialize;
 
 #[derive(Clone)]
@@ -56,6 +57,13 @@ impl<const L: usize> Matrix<L> {
         }
         out.reset(target, input.width);
         let width = input.width;
+        if self.apply_parallel(&input.data, &mut out.data, width, transpose, control)? {
+            control.applications = control
+                .applications
+                .checked_add(width as u64)
+                .ok_or("matrix application counter overflow")?;
+            return Ok(());
+        }
         let negative_one = self.f.neg(self.f.one);
         for row in 0..self.rows() {
             if row % 256 == 0 {
@@ -157,17 +165,61 @@ fn gram_inner<const L: usize>(
         return Err("block Gram row mismatch".into());
     }
     let mut out = vec![Uint::ZERO; a.width * b.width];
-    for row in 0..a.rows {
-        if row % 256 == 0 {
-            control.check()?;
-        }
-        for i in 0..a.width {
-            for j in if symmetric { i } else { 0 }..b.width {
-                let at = i * b.width + j;
-                out[at] = f.add(
-                    out[at],
-                    f.mul(a.data[row * a.width + i], b.data[row * b.width + j]),
-                );
+    if let Some(pool) = control
+        .pool
+        .as_ref()
+        .filter(|_| a.rows.saturating_mul(a.width * b.width) >= 4096)
+    {
+        let result = pool.install(|| {
+            (0..a.rows.div_ceil(32))
+                .into_par_iter()
+                .try_fold(
+                    || vec![Uint::ZERO; out.len()],
+                    |mut sums, chunk| -> std::result::Result<_, ()> {
+                        if control.cancelled() {
+                            return Err(());
+                        }
+                        for row in chunk * 32..((chunk + 1) * 32).min(a.rows) {
+                            for i in 0..a.width {
+                                for j in if symmetric { i } else { 0 }..b.width {
+                                    let at = i * b.width + j;
+                                    sums[at] = f.add(
+                                        sums[at],
+                                        f.mul(a.data[row * a.width + i], b.data[row * b.width + j]),
+                                    );
+                                }
+                            }
+                        }
+                        Ok(sums)
+                    },
+                )
+                .try_reduce(
+                    || vec![Uint::ZERO; out.len()],
+                    |mut sums, right| {
+                        for (sum, value) in sums.iter_mut().zip(right) {
+                            *sum = f.add(*sum, value)
+                        }
+                        Ok(sums)
+                    },
+                )
+        });
+        out = result.map_err(|()| {
+            "native sieve computation stopped before a verified result; no certificate written"
+        })?;
+        control.check()?;
+    } else {
+        for row in 0..a.rows {
+            if row % 256 == 0 {
+                control.check()?;
+            }
+            for i in 0..a.width {
+                for j in if symmetric { i } else { 0 }..b.width {
+                    let at = i * b.width + j;
+                    out[at] = f.add(
+                        out[at],
+                        f.mul(a.data[row * a.width + i], b.data[row * b.width + j]),
+                    );
+                }
             }
         }
     }

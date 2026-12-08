@@ -113,6 +113,9 @@ pub enum Command {
         seed: u64,
         #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
         seconds: u64,
+        /// Reuse a private CPU pool for sufficiently large sparse products
+        #[arg(long,default_value_t=1,value_parser=clap::value_parser!(u16).range(1..=256))]
+        threads: u16,
     },
     /// Replay every rank-witness operation; residual-only proofs are insufficient
     VerifyRank {
@@ -122,6 +125,8 @@ pub enum Command {
         certificate: PathBuf,
         #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
         seconds: u64,
+        #[arg(long,default_value_t=1,value_parser=clap::value_parser!(u16).range(1..=256))]
+        threads: u16,
     },
     /// Build self-contained, Frobenius-reduced NFS logarithm equations
     BuildLogSystem {
@@ -333,6 +338,9 @@ pub enum Command {
         /// Affine solve: share sparse passes across 2–16 Krylov vectors; one keeps the scalar route
         #[arg(long, default_value_t=1,value_parser=clap::value_parser!(u32).range(1..=16))]
         block_size: u32,
+        /// Reuse a private CPU pool for sufficiently large sparse products
+        #[arg(long,default_value_t=1,value_parser=clap::value_parser!(u16).range(1..=256))]
+        threads: u16,
     },
     /// Independently verify every original equation in a saved linear certificate
     VerifyLinear {
@@ -573,12 +581,22 @@ pub fn run(command: Command) -> Result<()> {
             attempts,
             seed,
             seconds,
-        } => linear::rank::create_file(&system, &out, filter, attempts, seed, seconds)?,
+            threads,
+        } => linear::rank::create_file(
+            &system,
+            &out,
+            filter,
+            attempts,
+            seed,
+            seconds,
+            threads.into(),
+        )?,
         Command::VerifyRank {
             system,
             certificate,
             seconds,
-        } => linear::rank::verify_file(&system, &certificate, seconds)?,
+            threads,
+        } => linear::rank::verify_file(&system, &certificate, seconds, threads.into())?,
         Command::BuildLogSystem {
             mut relations,
             snapshots,
@@ -720,6 +738,7 @@ pub fn run(command: Command) -> Result<()> {
             seed,
             filter,
             block_size,
+            threads,
         } => {
             if out.try_exists()? {
                 return Err("certificate already exists; refusing overwrite".into());
@@ -741,6 +760,7 @@ pub fn run(command: Command) -> Result<()> {
             let start = Instant::now();
             let mut control = linear::Control::new(start + Duration::from_secs(seconds), stop);
             control.set_block_size(block_size as usize)?;
+            control.set_threads(threads.into())?;
             macro_rules! solve_width {
                 ($limbs:literal) => {{
                     let solver = if filter {

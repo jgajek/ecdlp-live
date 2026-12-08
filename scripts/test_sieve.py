@@ -37,6 +37,51 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_parallel_sparse_solve_kernel_and_rank_replay_preserve_exact_answers(self):
+        n = 128
+        rows = [[(j, 5 if j == i else 1+j % 3) for j in range(i, min(n, i+48))]
+                for i in range(n)]
+        rows += rows[:4]
+        expected = list(range(2,n+2))
+        rhs = [format(sum(expected[j]*c for j,c in row) % ORDER,'x') for row in rows]
+        self.save(n,rows,rhs)
+        system = json.loads(self.system.read_text())
+        for block in (1,4,16):
+            answers = []
+            for threads in (1,3):
+                self.certificate = self.root/f'solve-{block}-{threads}.json'
+                self.linear('solve','--threads',str(threads),'--block-size',str(block))
+                self.assertEqual(self.independent(system),expected)
+                answers.append(json.loads(self.certificate.read_text()))
+            for key in ('system_sha256','vector','matrix_applications','attempts'):
+                self.assertEqual(answers[0][key],answers[1][key])
+        self.certificate = self.root/'filtered-parallel.json'
+        self.linear('solve','--threads','3','--filter','--block-size','4')
+        self.assertEqual(self.independent(system),expected)
+        proofs = []
+        for threads in (1,3):
+            self.certificate = self.root/f'rank-parallel-{threads}.json'
+            self.rank('--threads',str(threads))
+            proof = json.loads(self.certificate.read_text())
+            self.assertTrue(audit_rank(system,proof)['full_column_rank'])
+            self.call('sieve','verify-rank','--system',self.system,'--certificate',self.certificate,
+                      '--threads',str(4-threads))
+            proofs.append(proof)
+        self.assertEqual(proofs[0],proofs[1])
+        self.save(n+1,rows,None)
+        system = json.loads(self.system.read_text())
+        self.certificate = self.root/'kernel-parallel.json'
+        self.linear('kernel','--threads','3')
+        self.independent(system)
+
+    def test_sparse_thread_limits_fail_before_writing_certificates(self):
+        self.save(1,[[(0,1)]],['1'])
+        for threads in ('0','257'):
+            self.linear('solve','--threads',threads,ok=False)
+            self.assertFalse(self.certificate.exists())
+            self.rank('--threads',threads,ok=False)
+            self.assertFalse(self.certificate.exists())
+
     def test_block_krylov_solves_original_filtered_and_unfiltered_systems_with_portable_certificates(self):
         n=7
         dense=[[1+int(i==j) for j in range(n)] for i in range(n)]+[[i+j+2 for j in range(n)] for i in range(3)]

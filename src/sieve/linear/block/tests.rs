@@ -11,6 +11,87 @@ fn control(width: usize) -> Control {
     c.set_block_size(width).unwrap();
     c
 }
+
+fn parallel_blocks<const L: usize>(p: BigUint) {
+    let system = System {
+        schema: SYSTEM.into(),
+        curve: "ss-128".into(),
+        columns: 97,
+        rows: (0..128)
+            .map(|r| {
+                (0..64)
+                    .map(|i| {
+                        (
+                            (r * 7 + i) % 97,
+                            Coefficient::Signed(match i % 4 {
+                                0 => 1,
+                                1 => -1,
+                                _ => i as i64 - 7,
+                            }),
+                        )
+                    })
+                    .collect()
+            })
+            .collect(),
+        rhs: None,
+    };
+    let matrix = Matrix::<L>::new(&system, &p, &control(1)).unwrap();
+    let mut serial = control(1);
+    let mut parallel = control(1);
+    parallel.set_threads(3).unwrap();
+    for width in [1, 2, 4, 16] {
+        for transpose in [false, true] {
+            let source = if transpose {
+                matrix.rows()
+            } else {
+                matrix.columns
+            };
+            let mut input = Block::zero(source, width);
+            for (i, value) in input.data.iter_mut().enumerate() {
+                *value = matrix.f.encode(&((&p - 1u32 + BigUint::from(i * 17)) % &p));
+            }
+            let mut a = Block::zero(0, 1);
+            let mut b = a.clone();
+            matrix
+                .apply_block(&input, &mut a, transpose, &mut serial)
+                .unwrap();
+            matrix
+                .apply_block(&input, &mut b, transpose, &mut parallel)
+                .unwrap();
+            assert_eq!(a.rows, b.rows);
+            assert_eq!(a.width, b.width);
+            assert_eq!(a.data, b.data);
+            let mut other = Block::zero(a.rows, if width == 16 { 4 } else { width });
+            for (i, value) in other.data.iter_mut().enumerate() {
+                *value = matrix.f.encode(&BigUint::from(i * 31 + 7));
+            }
+            assert_eq!(
+                gram(&a, &other, &matrix.f, &serial).unwrap(),
+                gram(&a, &other, &matrix.f, &parallel).unwrap()
+            );
+            assert_eq!(
+                gram(&a, &a, &matrix.f, &serial).unwrap(),
+                gram(&a, &a, &matrix.f, &parallel).unwrap()
+            );
+            assert_eq!(
+                symmetric_gram(&a, &a, &matrix.f, &serial).unwrap(),
+                symmetric_gram(&a, &a, &matrix.f, &parallel).unwrap()
+            );
+        }
+    }
+    assert_eq!(serial.applications, 46);
+    assert_eq!(parallel.applications, 46);
+    assert!(matrix.transpose.get().is_some());
+}
+#[test]
+fn parallel_blocks_preserve_every_lane_and_vector_equivalent_count() {
+    parallel_blocks::<1>(
+        crate::general::Group::for_curve(ecdlp_core::curves::CurveId::Ecdlp52).order(),
+    );
+    parallel_blocks::<9>(
+        crate::general::Group::for_curve(ecdlp_core::curves::CurveId::P521).order(),
+    );
+}
 fn small(columns: usize, rows: &[Vec<i64>], rhs: &[u32]) -> System {
     System {
         schema: SYSTEM.into(),
