@@ -8,17 +8,17 @@ This walkthrough explains the ideas and takes you through your first submission.
 
 ## Current benchmarks
 
-**Actual daily curve solves on an Intel Core Ultra 7 155H laptop, Windows 11 x64, 22 CPU workers, v0.7.0.** Measured December 8, 2026, using the December 6–8 project challenges. Every completed proof passed the native verifier and an independent Python signature check.
+**Actual daily curve solves on an Intel Core Ultra 7 155H laptop, Windows 11 x64, 22 CPU workers, v0.7.1-dev (development CPU build).** Measured December 8, 2026, using the December 6–8 project challenges. Every completed proof passed the native verifier and an independent Python signature check.
 
 | Curve | Median complete solve time | Fastest method in this sample |
 | --- | ---: | --- |
-| `ecdlp-36` | 0.044 s | `auto` |
-| `ecdlp-52` | 0.248 s | `auto` |
-| `ecdlp-64` | 16.256 s | `auto` |
-| `ss-36` | 0.045 s | `auto` |
-| `ss-52` | 0.278 s | `auto` |
+| `ecdlp-36` | 0.043 s | `auto` |
+| `ecdlp-52` | 0.232 s | `auto` |
+| `ecdlp-64` | 10.992 s | `auto` |
+| `ss-36` | 0.044 s | `auto` |
+| `ss-52` | 0.307 s | `auto` |
 
-Each median covers three completed daily challenges and includes process startup, setup, search, signing and proof output. The full comparison contains **57 verified solves** across the tested methods. Daily targets, search luck and laptop conditions affect the results; future solves can take longer.
+Each median covers three completed daily challenges and includes process startup, setup, search, signing and proof output. The latest comparison contains **75 verified solves** across five methods. The small-curve `auto` algorithm is unchanged from v0.7.0. Daily targets, search luck and laptop conditions affect the results; future solves can take longer.
 
 Two historical **ECDLP-80** proofs record **1 h 44 m 55 s** and **2 h 11 m 19 s** of solver compute time. Their original wall times and exact build hashes were not retained, so they remain separate historical evidence.
 
