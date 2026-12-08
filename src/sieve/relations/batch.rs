@@ -80,7 +80,7 @@ impl Plan {
         job.special_q = Some(self.ideals[index].clone());
         job
     }
-    fn verify(&self) -> Result<()> {
+    fn verify(&self) -> Result<VerifiedBase> {
         if self.schema != SCHEMA
             || self.ideals.is_empty()
             || self.ideals.len() > MAX_JOBS
@@ -89,7 +89,8 @@ impl Plan {
         {
             return Err("invalid special-q batch schema, template or job count".into());
         }
-        let ctx = Context::new(&self.template)?;
+        let base = VerifiedBase::new(self.template.base().clone())?;
+        let ctx = base.context(&self.template)?;
         let mut seen = BTreeSet::new();
         for (index, ideal) in self.ideals.iter().enumerate() {
             if !seen.insert((ideal.side, ideal.prime, ideal.root)) {
@@ -105,7 +106,7 @@ impl Plan {
                 return Err("batch ideal is not a proved ordinary prime root".into());
             }
         }
-        Ok(())
+        Ok(base)
     }
     fn digest(&self) -> Result<String> {
         Ok(hex::encode(Sha256::digest(serde_json::to_vec(self)?)))
@@ -114,12 +115,12 @@ impl Plan {
 fn child(directory: &Path, index: usize) -> PathBuf {
     directory.join("jobs").join(format!("{index:06}"))
 }
-fn load(directory: &Path) -> Result<Plan> {
+fn load(directory: &Path) -> Result<(Plan, VerifiedBase)> {
     let plan: Plan = crate::sieve::read(&directory.join("batch.json"))?;
-    plan.verify()?;
-    Ok(plan)
+    let base = plan.verify()?;
+    Ok((plan, base))
 }
-fn new_plan(args: &Args) -> Result<Plan> {
+fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
     let mut template = new_manifest(&super::Args {
         directory: args.directory.clone(),
         factor_base: args.factor_base.clone(),
@@ -196,8 +197,8 @@ fn new_plan(args: &Args) -> Result<Plan> {
         template,
         ideals,
     };
-    plan.verify()?;
-    Ok(plan)
+    let base = plan.verify()?;
+    Ok((plan, base))
 }
 fn summary(
     plan: &Plan,
@@ -233,7 +234,7 @@ fn creation_options(args: &Args) -> bool {
 pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     let _lock = runtime::JobLock::acquire(&args.directory.join("batch.lock"))?;
     let path = args.directory.join("batch.json");
-    let plan = if path.try_exists()? {
+    let (plan, base) = if path.try_exists()? {
         if creation_options(&args) {
             return Err("resume uses the saved batch plan; omit creation options".into());
         }
@@ -244,9 +245,9 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         {
             return Err("batch children/status exist without a plan; refusing replacement".into());
         }
-        let plan = new_plan(&args)?;
+        let (plan, base) = new_plan(&args)?;
         runtime::atomic_json(&path, &plan)?;
-        plan
+        (plan, base)
     };
     let stop = Arc::new(AtomicBool::new(false));
     let signal = stop.clone();
@@ -261,8 +262,15 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     )?;
     std::thread::scope(|scope| {
         for _ in 0..usize::from(args.workers).min(plan.ideals.len()) {
-            let (args, plan, stop, next, results, identity) =
-                (&args, &plan, stop.clone(), &next, &results, &identity);
+            let (args, plan, base, stop, next, results, identity) = (
+                &args,
+                &plan,
+                &base,
+                stop.clone(),
+                &next,
+                &results,
+                &identity,
+            );
             scope.spawn(move || {
                 while !stop.load(Ordering::Relaxed) && Instant::now() < deadline {
                     let index = next.fetch_add(1, Ordering::Relaxed);
@@ -295,7 +303,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
                         },
                         stop.clone(),
                         deadline,
-                        Some(&expected),
+                        Some((&expected, base)),
                     );
                     let mut state = results.lock().expect("batch results lock poisoned");
                     match result {
@@ -327,7 +335,11 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     }
     Ok(())
 }
-fn inspect(directory: &Path, plan: &Plan) -> Result<Vec<Option<serde_json::Value>>> {
+fn inspect(
+    directory: &Path,
+    plan: &Plan,
+    base: &VerifiedBase,
+) -> Result<Vec<Option<serde_json::Value>>> {
     let mut states = Vec::new();
     for index in 0..plan.ideals.len() {
         let directory = child(directory, index);
@@ -339,11 +351,12 @@ fn inspect(directory: &Path, plan: &Plan) -> Result<Vec<Option<serde_json::Value
             states.push(None);
             continue;
         }
-        let job = super::load(&directory)?;
-        if job.digest()? != plan.job(index).digest()? {
+        let saved = super::load(&directory)?;
+        let job = plan.job(index);
+        if saved.digest()? != job.digest()? {
             return Err("batch child manifest differs from saved plan".into());
         }
-        let ctx = Context::new(&job)?;
+        let ctx = base.context(&job)?;
         let log = journal::Log::open(&directory.join("relations.bin"), &job, &ctx, false)?;
         states.push(Some(status(&job, &log.state, "verified")));
     }
@@ -351,10 +364,16 @@ fn inspect(directory: &Path, plan: &Plan) -> Result<Vec<Option<serde_json::Value
 }
 pub(in crate::sieve) fn status_file(directory: &Path) -> Result<()> {
     let lock = runtime::JobLock::try_acquire(&directory.join("batch.lock"))?;
-    let plan = load(directory)?;
+    let (plan, base) = load(directory)?;
     let identity = plan.digest()?;
     let report = if lock.is_some() {
-        summary(&plan, &identity, &inspect(directory, &plan)?, &[], true)?
+        summary(
+            &plan,
+            &identity,
+            &inspect(directory, &plan, &base)?,
+            &[],
+            true,
+        )?
     } else if !directory.join("status.json").try_exists()? {
         summary(&plan, &identity, &vec![None; plan.ideals.len()], &[], false)?
     } else {
@@ -370,8 +389,8 @@ pub(in crate::sieve) fn status_file(directory: &Path) -> Result<()> {
 }
 pub(in crate::sieve) fn sources(directory: &Path) -> Result<Vec<PathBuf>> {
     let _lock = runtime::JobLock::acquire(&directory.join("batch.lock"))?;
-    let plan = load(directory)?;
-    Ok(inspect(directory, &plan)?
+    let (plan, base) = load(directory)?;
+    Ok(inspect(directory, &plan, &base)?
         .into_iter()
         .enumerate()
         .filter(|(_, s)| {

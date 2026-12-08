@@ -170,6 +170,20 @@ Combining both wider regions supplies 203 distinct equations and the same eight-
 
 The first command stores the polynomial, active factor base, cofactor plan, coordinate bounds and selected ideals. Resume needs only the batch directory; it refuses creation options instead of silently changing the job. The original factor-base file can be moved or removed after creation. `--workers` defaults to one and accepts up to 64. `--jobs` selects at most 4,096 ordinary ideals (32 by default); all roots in the selected prime interval count separately. Default selection uses the quadratic side, starting at prime 3. There is no claim that this is a tuned special-q interval.
 
+Development builds reuse the batch's checked, immutable factor-base object when constructing child contexts and replaying stopped batch status. A verification token is valid only for that exact object. Every resumed child's complete canonical manifest must first match the expected plan; only then can it use the shared object. Bounds, ordinary/special-q checks, norm products, maps and all journal rows still receive their normal validation. Restart recreates the token by verifying the saved base again. A fresh standalone collection also reuses its validated context through publication and execution. No option or persisted format changes are required.
+
+Three alternating-order before/after trials on the local Intel Core Ultra 7 155H produced identical canonical manifests and decoded rows, independently audited across all replicas:
+
+| SS-128 workload | Collection before / after | Stopped replay before / after |
+| --- | ---: | ---: |
+| 96 rectangular jobs, base bound 100,000 | 1.853 / 1.496 s | 1.138 / 0.786 s |
+| 96 root-strip jobs, base bound 100,000 | 1.851 / 1.543 s | 1.158 / 0.800 s |
+| 32 small jobs, base bound 1,000,000 | 1.784 / 0.833 s | 3.331 / 2.270 s |
+
+These are complete CLI medians, including validation and durable output. Caches were not flushed, affinity was not pinned, and the first sample is included. They measure a local setup/replay improvement, not an end-to-end NFS or external-solver speedup. [Validation and larger-campaign evidence](validation-batch-base-sharing.json) include the parameters and hashes. Child manifests still store full bases; shared on-disk storage and faster batch-to-equation loading remain outstanding.
+
+Two subsequent 4,096-ideal SS-128 trials used q above base 100,000, radius 2,048 and eight lattice rows. With large primes bounded by `10^12`, all jobs reached a six-relation budget, producing 24,576 raw rows and 24,566 distinct equations with 66,550 columns. Bound `10^6` instead completed all grids and produced 1,046 rows, 1,003 equations and 5,823 columns. Both singleton-free cores are empty, confirmed by independent repeated degree scans. The trials scan different prefixes because their row budgets stop at different points; they are connectivity diagnostics, not a matched throughput comparison. More raw rows and cheaper setup have not supplied full-rank logs. Combining and filtering larger campaigns, tuning norm-aware regions and improving descent remain necessary.
+
 For ideals above the active base, supply a larger verified root catalog for the same polynomial:
 
 ```powershell

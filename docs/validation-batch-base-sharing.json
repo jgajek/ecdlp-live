@@ -1,0 +1,696 @@
+{
+  "schema": "ecdlp-participant/validation-batch-base-sharing/v1",
+  "version": "0.7.0-dev",
+  "scope": "Verified setup/replay optimization and large-q relation diagnostics; no full-rank SS-128 field logs or complete NFS solve.",
+  "baseline": {
+    "commit": "29b76008a6a874a6287e6c5f4ed5c2344e3700cc",
+    "bytes": 11249152,
+    "sha256": "735d0829ffbe4da2fc70cd4a1a63ba700fbe4ab9e09be5dd0afe3a8c53a1f33b"
+  },
+  "optimized_binary": {
+    "bytes": 11250176,
+    "sha256": "54bb1cc185cc1585332ce05c48ab1c03c780b691555bf5589e6443783ef38c5b"
+  },
+  "host": {
+    "os": "Windows 11 x64",
+    "cpu": "Intel Core Ultra 7 155H",
+    "logical_processors": 22,
+    "rustc": "1.98.1 (48a229cea 2026-09-01)"
+  },
+  "invariants": [
+    "The batch verification token is created only after complete factor-base verification and binds the exact immutable Arc object.",
+    "A resumed child must match the complete expected canonical manifest digest before using the shared object.",
+    "All job methods, bounds, denominator, large-prime plans, special-q roots, shape envelopes, norms, ideal products, maps and journal rows retain ordinary verification.",
+    "A restart reconstructs the proof from saved data; no trusted proof token is persisted.",
+    "Fresh standalone collection reuses the validated context through manifest publication and execution.",
+    "Persisted schemas and canonical manifest/row identities are unchanged; stopped status and source enumeration still replay journals."
+  ],
+  "benchmark": {
+    "samples": [
+      {
+        "case": "ss128-100k",
+        "variant": "before",
+        "replicate": 0,
+        "stage": "collect",
+        "seconds": 2.583414599997923,
+        "rows": 318
+      },
+      {
+        "case": "ss128-100k",
+        "variant": "before",
+        "replicate": 0,
+        "stage": "replay",
+        "seconds": 1.1295454998034984,
+        "rows": 318
+      },
+      {
+        "case": "ss128-100k",
+        "variant": "after",
+        "replicate": 0,
+        "stage": "collect",
+        "seconds": 1.4818023999687284,
+        "rows": 318
+      },
+      {
+        "case": "ss128-100k",
+        "variant": "after",
+        "replicate": 0,
+        "stage": "replay",
+        "seconds": 0.7829324000049382,
+        "rows": 318
+      },
+      {
+        "case": "ss128-100k",
+        "variant": "after",
+        "replicate": 1,
+        "stage": "collect",
+        "seconds": 1.4958263000007719,
+        "rows": 318
+      },
+      {
+        "case": "ss128-100k",
+        "variant": "after",
+        "replicate": 1,
+        "stage": "replay",
+        "seconds": 0.8053826000541449,
+        "rows": 318
+      },
+      {
+        "case": "ss128-100k",
+        "variant": "before",
+        "replicate": 1,
+        "stage": "collect",
+        "seconds": 1.7857001000083983,
+        "rows": 318
+      },
+      {
+        "case": "ss128-100k",
+        "variant": "before",
+        "replicate": 1,
+        "stage": "replay",
+        "seconds": 1.143861799966544,
+        "rows": 318
+      },
+      {
+        "case": "ss128-100k",
+        "variant": "before",
+        "replicate": 2,
+        "stage": "collect",
+        "seconds": 1.8529004999436438,
+        "rows": 318
+      },
+      {
+        "case": "ss128-100k",
+        "variant": "before",
+        "replicate": 2,
+        "stage": "replay",
+        "seconds": 1.138141900068149,
+        "rows": 318
+      },
+      {
+        "case": "ss128-100k",
+        "variant": "after",
+        "replicate": 2,
+        "stage": "collect",
+        "seconds": 1.525569299934432,
+        "rows": 318
+      },
+      {
+        "case": "ss128-100k",
+        "variant": "after",
+        "replicate": 2,
+        "stage": "replay",
+        "seconds": 0.7859485000371933,
+        "rows": 318
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "before",
+        "replicate": 0,
+        "stage": "collect",
+        "seconds": 1.8513225000351667,
+        "rows": 321
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "before",
+        "replicate": 0,
+        "stage": "replay",
+        "seconds": 1.1444182000122964,
+        "rows": 321
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "after",
+        "replicate": 0,
+        "stage": "collect",
+        "seconds": 1.5425393001642078,
+        "rows": 321
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "after",
+        "replicate": 0,
+        "stage": "replay",
+        "seconds": 0.8003305001184344,
+        "rows": 321
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "after",
+        "replicate": 1,
+        "stage": "collect",
+        "seconds": 1.5336169002112001,
+        "rows": 321
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "after",
+        "replicate": 1,
+        "stage": "replay",
+        "seconds": 0.8000050999689847,
+        "rows": 321
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "before",
+        "replicate": 1,
+        "stage": "collect",
+        "seconds": 1.8548897998407483,
+        "rows": 321
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "before",
+        "replicate": 1,
+        "stage": "replay",
+        "seconds": 1.180756000103429,
+        "rows": 321
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "before",
+        "replicate": 2,
+        "stage": "collect",
+        "seconds": 1.8235756000503898,
+        "rows": 321
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "before",
+        "replicate": 2,
+        "stage": "replay",
+        "seconds": 1.1579323001205921,
+        "rows": 321
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "after",
+        "replicate": 2,
+        "stage": "collect",
+        "seconds": 1.575716600054875,
+        "rows": 321
+      },
+      {
+        "case": "ss128-root-100k",
+        "variant": "after",
+        "replicate": 2,
+        "stage": "replay",
+        "seconds": 0.8297032001428306,
+        "rows": 321
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "before",
+        "replicate": 0,
+        "stage": "collect",
+        "seconds": 1.8015636999625713,
+        "rows": 10
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "before",
+        "replicate": 0,
+        "stage": "replay",
+        "seconds": 3.2028932999819517,
+        "rows": 10
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "after",
+        "replicate": 0,
+        "stage": "collect",
+        "seconds": 0.7989122001454234,
+        "rows": 10
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "after",
+        "replicate": 0,
+        "stage": "replay",
+        "seconds": 2.238866399973631,
+        "rows": 10
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "after",
+        "replicate": 1,
+        "stage": "collect",
+        "seconds": 0.850283799925819,
+        "rows": 10
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "after",
+        "replicate": 1,
+        "stage": "replay",
+        "seconds": 2.2695025000721216,
+        "rows": 10
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "before",
+        "replicate": 1,
+        "stage": "collect",
+        "seconds": 1.7836402000393718,
+        "rows": 10
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "before",
+        "replicate": 1,
+        "stage": "replay",
+        "seconds": 3.330652200151235,
+        "rows": 10
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "before",
+        "replicate": 2,
+        "stage": "collect",
+        "seconds": 1.769150499952957,
+        "rows": 10
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "before",
+        "replicate": 2,
+        "stage": "replay",
+        "seconds": 3.3498702000360936,
+        "rows": 10
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "after",
+        "replicate": 2,
+        "stage": "collect",
+        "seconds": 0.832532900152728,
+        "rows": 10
+      },
+      {
+        "case": "ss128-1m",
+        "variant": "after",
+        "replicate": 2,
+        "stage": "replay",
+        "seconds": 2.284893299918622,
+        "rows": 10
+      }
+    ],
+    "verified_cases": [
+      {
+        "case": "ss128-100k",
+        "bound": 100000,
+        "jobs": 96,
+        "radius": 64,
+        "b_max": 256,
+        "shaped": false,
+        "all_manifests_and_decoded_rows_equal": true,
+        "independent_audits": 576,
+        "decoded_rows": 318,
+        "rows_sha256": "cbb82a38d1a15694fab7049831cfc4aede03bfad5843a731c9e13c49dd3ee151",
+        "medians": {
+          "collect": {
+            "before": 1.8529004999436438,
+            "after": 1.4958263000007719
+          },
+          "replay": {
+            "before": 1.138141900068149,
+            "after": 0.7859485000371933
+          }
+        }
+      },
+      {
+        "case": "ss128-root-100k",
+        "bound": 100000,
+        "jobs": 96,
+        "radius": 64,
+        "b_max": 256,
+        "shaped": true,
+        "all_manifests_and_decoded_rows_equal": true,
+        "independent_audits": 576,
+        "decoded_rows": 321,
+        "rows_sha256": "d578c0fa25bf85736dafe377146b62390fee7cfed9fa84bb222daec1a938a867",
+        "medians": {
+          "collect": {
+            "before": 1.8513225000351667,
+            "after": 1.5425393001642078
+          },
+          "replay": {
+            "before": 1.1579323001205921,
+            "after": 0.8003305001184344
+          }
+        }
+      },
+      {
+        "case": "ss128-1m",
+        "bound": 1000000,
+        "jobs": 32,
+        "radius": 16,
+        "b_max": 8,
+        "shaped": false,
+        "all_manifests_and_decoded_rows_equal": true,
+        "independent_audits": 192,
+        "decoded_rows": 10,
+        "rows_sha256": "5a76d4b591855487ab4aed9db8594f6331c556b44b236cfc46f0a38412f5e943",
+        "medians": {
+          "collect": {
+            "before": 1.7836402000393718,
+            "after": 0.832532900152728
+          },
+          "replay": {
+            "before": 3.330652200151235,
+            "after": 2.2695025000721216
+          }
+        }
+      }
+    ],
+    "active_bases": [
+      {
+        "path": "base-100000.json",
+        "bytes": 920003,
+        "sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58"
+      },
+      {
+        "path": "ss128-roots-1000000.json",
+        "bytes": 7763292,
+        "sha256": "6c96ec435292ed90a85b56113ec13fd61eda3315107082258eacabeda17e7790"
+      }
+    ],
+    "common_parameters": {
+      "side": "quadratic",
+      "q_min": 1000,
+      "q_max": 3000,
+      "workers": 4,
+      "seconds": 120,
+      "large_primes": "Two with bound 1000000/work 20000/norm-v1 seeds for the 100k cases; fully smooth for the 1m case."
+    },
+    "conditions": "Three alternating-order fresh-process trials per binary/case. Collection includes setup, validation, status and durable child writes; replay is stopped batch-status with journals_verified=true. Caches were not flushed, affinity was not pinned, and the first sample is included. All timings ended before heavy campaign/compilation/full regression load began. Independent audits occurred outside timing.",
+    "scope": "Matched local implementation comparison only; no external state-of-the-art or end-to-end NFS speedup claim."
+  },
+  "campaign_common_parameters": {
+    "curve": "ss-128",
+    "active_factor_base_bound": 100000,
+    "root_catalog_bound": 1000000,
+    "side": "quadratic",
+    "q_min": 100001,
+    "q_max": 300000,
+    "jobs": 4096,
+    "frobenius_q": true,
+    "radius": 2048,
+    "b_max": 8,
+    "large_primes_per_side": 2,
+    "cofactor_work": 5000,
+    "workers": 8,
+    "seconds": 600,
+    "additional_rows_per_child": 6,
+    "forced_q_consumes_large_prime_allowance": true
+  },
+  "campaigns": [
+    {
+      "label": "large-q",
+      "large_prime_bound": 1000000000000,
+      "summary": {
+        "seconds": 69.77202529995702,
+        "planned_jobs": 4096,
+        "visited_jobs": 4096,
+        "finished_jobs": 0,
+        "rows": 24576,
+        "stop_reasons": {
+          "grid_finished": 0,
+          "row_budget": 4096,
+          "time_budget": 0
+        },
+        "scanned_grid_positions": 15098087,
+        "planned_grid_positions": 134250496,
+        "errors": []
+      },
+      "selected_first_ideal": {
+        "side": 1,
+        "prime": 100019,
+        "root": 67628,
+        "basis": [
+          [
+            -142,
+            -281
+          ],
+          [
+            267,
+            -176
+          ]
+        ]
+      },
+      "selected_last_ideal": {
+        "side": 1,
+        "prime": 198013,
+        "root": 21625,
+        "basis": [
+          [
+            -291,
+            -293
+          ],
+          [
+            -212,
+            467
+          ]
+        ]
+      },
+      "maximum_absolute_coordinate_bound": 925272,
+      "plan": {
+        "bytes": 1955825,
+        "sha256": "b3cccff48ed05e23f5fbae32b48353d4ad5d9b3a26cec7fe1086341762866123"
+      },
+      "analysis": {
+        "export": {
+          "exit_code": 0,
+          "seconds": 119.26079299999401,
+          "result": {
+            "columns": 66550,
+            "complete_nfs": false,
+            "curve": "ss-128",
+            "duplicate_rows": 10,
+            "equations": 24566,
+            "full_field_logs_certified": false,
+            "source_rows": 24576,
+            "zero_rows": 0
+          }
+        },
+        "prune": {
+          "exit_code": 1,
+          "seconds": 47.63283980009146,
+          "result": "Error: no equations remain after pruning large-prime singletons; collect more connected relations"
+        },
+        "independent_retained_equations": 0,
+        "independently_empty_core": true,
+        "files": {
+          "large-q-equations": {
+            "source.json": {
+              "bytes": 22529710,
+              "sha256": "4e3f57ec4a67a0b42ba695b263fcff866924d199020c8485cd56d7cb95bfce3f"
+            },
+            "system.json": {
+              "bytes": 17208317,
+              "sha256": "835b0406275d685f57804412205c105622e91f87fcc3fbeec59d7b0d882d97d2"
+            },
+            "log-context.json": {
+              "bytes": 20781765,
+              "sha256": "d08e65bb62bc70127e33546ec236b6b9d9f76ed47fcd1cfb5dfd3171ebb5e9a5"
+            }
+          }
+        }
+      },
+      "independent_equation_audit": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 24566,
+        "columns": 66550,
+        "duplicate_rows": 10,
+        "full_field_logs_certified": false,
+        "complete_nfs": false,
+        "elapsed_seconds": 219.98527300008573
+      },
+      "initial_large_prime_column_degree_histogram": {
+        "1": 52067,
+        "2": 1055,
+        "3": 173,
+        "4": 30,
+        "5": 6,
+        "6": 3839,
+        "7": 246,
+        "8": 12
+      },
+      "independent_peeling_discarded_per_round": [
+        24539,
+        27
+      ]
+    },
+    {
+      "label": "tight-q",
+      "large_prime_bound": 1000000,
+      "summary": {
+        "seconds": 55.01396630005911,
+        "planned_jobs": 4096,
+        "visited_jobs": 4096,
+        "finished_jobs": 4096,
+        "rows": 1046,
+        "stop_reasons": {
+          "grid_finished": 4096,
+          "row_budget": 0,
+          "time_budget": 0
+        },
+        "scanned_grid_positions": 134250496,
+        "planned_grid_positions": 134250496,
+        "errors": []
+      },
+      "selected_first_ideal": {
+        "side": 1,
+        "prime": 100019,
+        "root": 67628,
+        "basis": [
+          [
+            -142,
+            -281
+          ],
+          [
+            267,
+            -176
+          ]
+        ]
+      },
+      "selected_last_ideal": {
+        "side": 1,
+        "prime": 198013,
+        "root": 21625,
+        "basis": [
+          [
+            -291,
+            -293
+          ],
+          [
+            -212,
+            467
+          ]
+        ]
+      },
+      "maximum_absolute_coordinate_bound": 925272,
+      "plan": {
+        "bytes": 1955819,
+        "sha256": "f4d0f154d5f0e4110142b83df8ef8f01a44016a2ca65d7131fed3f4814d30ee0"
+      },
+      "analysis": {
+        "export": {
+          "exit_code": 0,
+          "seconds": 40.230077099986374,
+          "result": {
+            "columns": 5823,
+            "complete_nfs": false,
+            "curve": "ss-128",
+            "duplicate_rows": 43,
+            "equations": 1003,
+            "full_field_logs_certified": false,
+            "source_rows": 1046,
+            "zero_rows": 0
+          }
+        },
+        "prune": {
+          "exit_code": 1,
+          "seconds": 8.28103579999879,
+          "result": "Error: no equations remain after pruning large-prime singletons; collect more connected relations"
+        },
+        "independent_retained_equations": 0,
+        "independently_empty_core": true,
+        "files": {
+          "tight-q-equations": {
+            "source.json": {
+              "bytes": 1689272,
+              "sha256": "d3b252dc8bbf8e98166fb0a4041fd7a93b2adc3fe1646677004b83ff1c1b47b0"
+            },
+            "system.json": {
+              "bytes": 811084,
+              "sha256": "e1b16bc403733505f99974c037029ca03a6ecf862ca35fb99d773c035d5b90f2"
+            },
+            "log-context.json": {
+              "bytes": 12968596,
+              "sha256": "603daadf47d20509aaad431df77655360bb51e4de2077e91eea7f29308420b5e"
+            }
+          }
+        }
+      },
+      "independent_equation_audit": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1003,
+        "columns": 5823,
+        "duplicate_rows": 43,
+        "full_field_logs_certified": false,
+        "complete_nfs": false,
+        "elapsed_seconds": 39.35937359998934
+      },
+      "initial_large_prime_column_degree_histogram": {
+        "1": 2347,
+        "2": 160,
+        "3": 18
+      },
+      "independent_peeling_discarded_per_round": [
+        980,
+        23
+      ]
+    }
+  ],
+  "validation": {
+    "native_release_passed": 169,
+    "native_release_ignored": 2,
+    "native_release_seconds": 9.97,
+    "ignored_reason": "NVIDIA GPU/NVRTC unavailable locally; no new hardware-performance claim.",
+    "full_cli_sieve_passed": 82,
+    "full_cli_seconds": 247.16,
+    "focused_cli_passed": 5,
+    "focused_cli_seconds": 13.613,
+    "release_helper_passed": 6,
+    "rustfmt": "passed",
+    "cuda_feature_clippy_warnings_denied": "passed",
+    "native_token_checks": [
+      "Equal copied base object is refused by an unrelated verification token.",
+      "Forged root table cannot create a verification token.",
+      "Seven invalid job-metadata variants are rejected even with the correct base object."
+    ],
+    "cli_rejection_checks": [
+      "Changed child radius, forged child root and missing child base entry reject collection, stopped status and batch-to-equation export before modifying any child journal.",
+      "Existing relocated resume, killed-worker/parent, locks, torn-tail, malformed-plan and wide-field batch checks pass."
+    ]
+  },
+  "reproduction": {
+    "benchmark": "Use the common parameters and per-case jobs/radius/b_max/shape from benchmark. Compare fresh before/after directories, then ecdlp sieve batch-status each stopped directory.",
+    "collect": "ecdlp sieve collect-batch --directory BATCH --factor-base BASE100000 --q-factor-base ROOTS1000000 --side quadratic --q-min 100001 --q-max 300000 --jobs 4096 --frobenius-q --radius 2048 --b-max 8 --large-primes 2 --large-prime-bound BOUND --cofactor-work 5000 --workers 8 --seconds 600 --rows 6",
+    "export": "ecdlp sieve build-log-system --compact-sources --batch BATCH --unit-maps fixtures/sieve-unit-class-ss128.json --directory EQUATIONS",
+    "prune": "ecdlp sieve build-log-system --compact-sources --prune-singletons --snapshots EQUATIONS/source.json --unit-maps fixtures/sieve-unit-class-ss128.json --directory CORE",
+    "audit": "python scripts/audit_log_system.py EQUATIONS"
+  },
+  "limits": [
+    "The large-bound campaign stops at six relations per job, not complete grid coverage. The tight-bound campaign completes all grids without hitting that row cap.",
+    "Campaigns have different actual scan prefixes and were run with concurrent validation/compilation or audit load; their wall times are not a matched throughput comparison.",
+    "Both independently audited campaign matrices have fewer equations than columns and independently empty large-prime cores. Neither yields a full-rank precomputation or field-log certificate.",
+    "Child manifests still duplicate full factor-base data. Batch-to-equation loading still rereads and revalidates child snapshots; source-count, row/term and 64 MiB artifact limits remain.",
+    "Faster setup and raw relation yield do not close the connectivity gap. Larger cross-campaign filtering, stronger norm-aware collection, scalable sparse algebra, reusable full-rank field logs and complete recursive descent remain required.",
+    "Native TNFS, larger GPU coverage, persistent GPU prewarming and hardware-validated state-of-the-art comparisons remain unfinished."
+  ]
+}

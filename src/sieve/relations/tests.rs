@@ -21,6 +21,49 @@ pub(super) fn job(curve: &str, bound: u32) -> Manifest {
         quadratic_root: false,
     }
 }
+#[test]
+fn verified_batch_base_is_object_bound_and_preserves_all_job_validation() {
+    let original = job("ss-128", 257);
+    let proof = VerifiedBase::new(original.base().clone()).unwrap();
+    assert!(proof.context(&original).is_ok());
+    let mut copied = original.clone();
+    // Even equal bytes do not transfer a proof to a separately mutable object.
+    Arc::make_mut(&mut copied.factor_base);
+    assert!(Context::new(&copied).is_ok());
+    assert!(proof.context(&copied).is_err());
+    let mut serialized = serde_json::to_value(original.base()).unwrap();
+    serialized["sides"][0]["ordinary"][0]["roots"][0] = 0.into();
+    let forged: FactorBase = serde_json::from_value(serialized).unwrap();
+    assert!(VerifiedBase::new(Arc::new(forged)).is_err());
+    for kind in 0..7 {
+        let mut invalid = original.clone();
+        match kind {
+            0 => invalid.radius = 0,
+            1 => invalid.method = "unchecked".into(),
+            2 => invalid.quadratic_denominator.norm = "0".into(),
+            3 => invalid.cofactor_seed = Some(CofactorSeed::NormV1),
+            4 => {
+                invalid.special_q = Some(lattice::Plan::new(1, 101, 0).unwrap());
+                invalid.method = LATTICE_METHOD.into();
+            }
+            5 => {
+                invalid.quadratic_root = true;
+                invalid.radius = 1_000_000;
+                invalid.b_max = 1_000_000;
+            }
+            _ => {
+                invalid.method = LARGE_METHOD.into();
+                invalid.large_primes = Some(LargePrimePlan {
+                    bound: 1000,
+                    max_per_side: 3,
+                    cofactor_work: 1000,
+                });
+            }
+        }
+        assert!(Arc::ptr_eq(original.base(), invalid.base()));
+        assert!(proof.context(&invalid).is_err(), "invalid job kind {kind}");
+    }
+}
 fn rows(job: &Manifest, ctx: &Context) -> Vec<Row> {
     let mut out = Vec::new();
     for b in 1..=job.b_max {

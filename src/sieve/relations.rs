@@ -272,11 +272,15 @@ impl VerifiedBase {
         Ok(Self(base))
     }
     pub(super) fn verify(&self, source: &Snapshot) -> Result<()> {
-        if !Arc::ptr_eq(&self.0, source.manifest.base()) {
+        let ctx = self.context(&source.manifest)?;
+        source.bounds()?;
+        source.verify_rows(&ctx)
+    }
+    fn context(&self, manifest: &Manifest) -> Result<Context> {
+        if !Arc::ptr_eq(&self.0, manifest.base()) {
             return Err("shared factor-base verification identity mismatch".into());
         }
-        source.bounds()?;
-        source.verify_rows(&Context::new_inner(&source.manifest, false)?)
+        Context::new_inner(manifest, false)
     }
 }
 pub(super) fn json_digest(value: &impl Serialize) -> Result<String> {
@@ -1003,12 +1007,13 @@ fn collect_with(
     args: Args,
     stop: Arc<AtomicBool>,
     deadline: Instant,
-    expected: Option<&Manifest>,
+    expected: Option<(&Manifest, &VerifiedBase)>,
 ) -> Result<serde_json::Value> {
     fs::create_dir_all(&args.directory)?;
     let _lock = runtime::JobLock::acquire(&args.directory.join("collection.lock"))?;
     let manifest_path = args.directory.join("manifest.json");
-    let job = if manifest_path.try_exists()? {
+    let fresh = !manifest_path.try_exists()?;
+    let mut job = if !fresh {
         if args.factor_base.is_some()
             || args.special_q.is_some()
             || args.special_q_root.is_some()
@@ -1031,11 +1036,24 @@ fn collect_with(
         if args.directory.join("relations.bin").try_exists()? {
             return Err("journal exists without a manifest; refusing replacement".into());
         }
-        let job = match expected {
-            Some(job) => job.clone(),
+        match expected {
+            Some((job, _)) => job.clone(),
             None => new_manifest(&args)?,
-        };
-        Context::new(&job)?;
+        }
+    };
+    let mut ctx = if let Some((expected, base)) = expected {
+        // A resumed child is untrusted. Bind its complete canonical value to
+        // the verified batch before replacing its deserialized base with the
+        // exact immutable object covered by the in-memory verification token.
+        if !fresh && job.digest()? != expected.digest()? {
+            return Err("batch child manifest does not match its saved plan".into());
+        }
+        job = expected.clone();
+        base.context(&job)?
+    } else {
+        Context::new(&job)?
+    };
+    if fresh {
         if expected.is_some() {
             // An interrupted initial batch child publication has no journal yet;
             // its temporary manifest can be safely reconstructed from the plan.
@@ -1043,14 +1061,7 @@ fn collect_with(
         } else {
             crate::save_new(&manifest_path, &job)?;
         }
-        job
-    };
-    if let Some(expected) = expected {
-        if job.digest()? != expected.digest()? {
-            return Err("batch child manifest does not match its saved plan".into());
-        }
     }
-    let mut ctx = Context::new(&job)?;
     if let Some(first) = args.sieve_first {
         if ctx.quadratic_only {
             return Err("--sieve-first requires a two-sided relation collection".into());

@@ -1273,10 +1273,19 @@ class SieveTests(unittest.TestCase):
         (relocated/'status.json').write_text('{}',encoding='utf-8')
         self.assertEqual(json.loads(self.call('sieve','batch-status',relocated).stdout)['rows'],checked['rows'])
         child=relocated/'jobs'/'000000'; path=child/'manifest.json'; original=path.read_bytes()
-        changed=json.loads(original);changed['radius']+=1;path.write_text(json.dumps(changed),encoding='utf-8')
-        self.call('sieve','collect-batch','--directory',relocated,ok=False)
-        self.call('sieve','batch-status',relocated,ok=False)
-        self.assertEqual((child/'relations.bin').read_bytes(),before[0])
+        for mutation in ['radius','base-root','base-entry']:
+            changed=json.loads(original)
+            if mutation=='radius':changed['radius']+=1
+            elif mutation=='base-root':changed['factor_base']['sides'][0]['ordinary'][0]['roots'][0]=0
+            else:changed['factor_base']['sides'][0]['ordinary'].pop()
+            path.write_text(json.dumps(changed),encoding='utf-8')
+            self.call('sieve','collect-batch','--directory',relocated,ok=False)
+            self.call('sieve','batch-status',relocated,ok=False)
+            rejected=self.root/('reject-child-'+mutation)
+            self.call('sieve','build-log-system','--compact-sources','--batch',relocated,
+                '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',rejected,ok=False)
+            self.assertFalse(rejected.exists())
+            for index,raw in before.items():self.assertEqual((relocated/'jobs'/f'{index:06}'/'relations.bin').read_bytes(),raw)
         path.write_bytes(original)
         plan=relocated/'batch.json';original=plan.read_bytes();changed=json.loads(original)
         changed['ideals'][0]['basis'][0][0]+=1;plan.write_text(json.dumps(changed),encoding='utf-8')
