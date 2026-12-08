@@ -47,7 +47,11 @@ fn assumed_base() -> Verified {
         "field_generator":context.field_generator,"values":values,"quartic_unit_log":BigUint::from(8u32).modinv(&order).unwrap().to_str_radix(16),
         "quadratic_unit_log":unit_value,"quadratic_unit_image":["0","0"],"factor_base_logs_certified":true,"complete_nfs":false
     })).unwrap();
-    Verified { context, record }
+    Verified {
+        exceptional_primes: exceptional_primes(std::slice::from_ref(&source)),
+        context,
+        record,
+    }
 }
 fn control() -> linear::Control {
     linear::Control::new(

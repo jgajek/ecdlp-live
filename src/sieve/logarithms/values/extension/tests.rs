@@ -136,7 +136,11 @@ fn source_replay_binds_dependencies_values_and_base_and_deduplicates_exact_equat
         factor_base_logs_certified: true,
         complete_nfs: false,
     };
-    let base = Verified { context, record };
+    let base = Verified {
+        exceptional_primes: exceptional_primes(std::slice::from_ref(&source)),
+        context,
+        record,
+    };
     let result = derive(&base, &[source.clone(), source.clone()], false, &control()).unwrap();
     assert_eq!(result.steps.len(), 1);
     assert_eq!(result.steps[0].column, unknown);

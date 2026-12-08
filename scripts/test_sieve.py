@@ -37,6 +37,26 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_quadratic_target_logs_match_independent_maps_hensel_and_field_powers(self):
+        from audit_quadratic_targets import audit
+        result=audit(ROOT)
+        self.assertTrue(result['valid'])
+        self.assertEqual(result['lifts'],100)
+        self.assertEqual(result['exceptional_lifts'],83)
+
+    def test_wide_target_exceptional_vectors_match_independent_hensel_oracle(self):
+        from generate_exceptional_target_vectors import generate
+        from audit_quadratic_exceptions import contribution
+        fixture=json.loads((ROOT/'fixtures/quadratic-target-vectors.json').read_text(encoding='utf-8'))
+        self.assertEqual(generate(),fixture)
+        wide=[row for row in fixture['vectors'] if row['exponent']>192]
+        self.assertGreaterEqual(len(wide),12)
+        # Wider target valuations must not loosen the relation-journal format.
+        for row in wide:
+            with self.assertRaises(ValueError):
+                contribution([-int(row['v']),int(row['u']),int(row['v'])],row['prime'],
+                             int(row['a']),int(row['b']),row['exponent'])
+
     def test_shared_disk_bases_preserve_journals_for_every_batch_geometry(self):
         base=self.relation_base()
         for mode in ('plain','grid','adaptive','physical'):

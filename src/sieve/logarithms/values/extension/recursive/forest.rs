@@ -221,13 +221,13 @@ impl Forest {
     pub fn has_capacity(&self) -> bool {
         self.search.roster.nodes.len() < self.plan.limits.max_nodes
     }
-    pub fn registered_quartic_primes(&self) -> BTreeSet<u64> {
+    pub fn registered_primes(&self, side: usize) -> BTreeSet<u64> {
         self.search
             .roster
             .nodes
             .iter()
             .filter_map(|n| match n.column {
-                Column::Ideal { side: 0, prime, .. } => Some(prime),
+                Column::Ideal { side: s, prime, .. } if s == side => Some(prime),
                 _ => None,
             })
             .collect()

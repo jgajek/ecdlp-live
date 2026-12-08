@@ -52,15 +52,25 @@ def classify(u, v, p):
 
 
 def contribution(g, p, a, b, exponent):
+    return _contribution(g, p, a, b, exponent, 192)
+
+
+def contribution_big(g, p, a, b, exponent):
+    """Target lifts; collection journals retain their separate 192-bit cap."""
+    return _contribution(g, p, a, b, exponent, 2**31-1)
+
+
+def _contribution(g, p, a, b, exponent, maximum):
     v, u = g[2], g[1]
     require(g[0] == -v and v > 0 and math.gcd(u, v) == 1, 'unsupported exceptional polynomial')
     local = classify(u, v, p)
     if local is None:
         return None
-    require(b > 0 and math.gcd(a, b) == 1 and type(exponent) is int and 1 <= exponent <= 192,
+    require(b > 0 and math.gcd(a, b) == 1 and type(exponent) is int and 1 <= exponent <= maximum,
             'invalid exceptional pair or exponent')
     norm = v*(a*a-b*b)-u*a*b
-    require(norm and valuation(norm, p) == exponent, 'wrong exceptional norm valuation')
+    require(norm and exponent <= abs(norm).bit_length() and valuation(norm, p) == exponent,
+            'wrong exceptional norm valuation')
     kind, data = local
     if kind == 'fixed':
         return 0, 0

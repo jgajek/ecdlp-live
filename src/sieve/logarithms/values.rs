@@ -149,9 +149,30 @@ pub(in crate::sieve) fn verify_file(directory: &Path, seconds: u64) -> Result<()
 struct Verified {
     context: Context,
     record: Record,
+    exceptional_primes: Vec<u64>,
+}
+fn exceptional_primes(sources: &[Snapshot]) -> Vec<u64> {
+    // Fixed anti-invariant factors need division even though their zero logs
+    // have no matrix column. Include two even for a base smaller than two.
+    let mut primes = BTreeSet::from([2]);
+    for source in sources {
+        primes.extend(
+            source
+                .manifest
+                .base()
+                .exceptional_primes(1)
+                .into_iter()
+                .map(u64::from),
+        );
+    }
+    primes.into_iter().collect()
 }
 fn load(directory: &Path, control: &mut linear::Control) -> Result<Verified> {
-    let (_, system, context) = load_verified(directory)?;
+    let (sources, system, context) = load_verified(directory)?;
+    let exceptional_primes = exceptional_primes(sources.sources());
+    // Keep the same memory lifetime as the old loader: rank replay needs the
+    // exported system, not the much larger relation snapshots behind it.
+    drop(sources);
     let solution: Solution = crate::sieve::read(&directory.join("solution.json"))?;
     let rank: rank::Certificate = crate::sieve::read(&directory.join("rank.json"))?;
     let record: Record = crate::sieve::read(&directory.join("field-logs.json"))?;
@@ -159,7 +180,11 @@ fn load(directory: &Path, control: &mut linear::Control) -> Result<Verified> {
     if serde_json::to_value(&record)? != serde_json::to_value(&expected)? {
         return Err("field-log values, witnesses, bindings or normalization mismatch".into());
     }
-    Ok(Verified { context, record })
+    Ok(Verified {
+        exceptional_primes,
+        context,
+        record,
+    })
 }
 
 #[cfg(test)]

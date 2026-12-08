@@ -1,0 +1,241 @@
+{
+  "schema": "ecdlp-participant/validation-dual-side-descent/v1",
+  "version": "0.7.0-dev",
+  "utc_date": "2026-12-08",
+  "platform": "x86_64-pc-windows-msvc",
+  "source_parent": "09b4192600f16dda26ca89206b12bd3381e8474b",
+  "binary_sha256": "c9c405d3481265b61baa8ff54ee5972eec4262837c7a519f6782441362443960",
+  "baseline_binary_sha256": "7dffff0ac70b3d50e15dc5da10f066edb174a891536d92e25e9948b1762e38b5",
+  "scope": "Native quadratic/quartic initial splitting and bounded shared ordinary-ideal descent; not complete NFS/TNFS.",
+  "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+  "base_files_unchanged": true,
+  "base_file_sha256": {
+    "field-logs.json": "373399a97ed2dbceb46cdc2c53ff6f473ef9464321f103530cce593774a4603d",
+    "log-context.json": "ad472668fe6735ec789e5b4b1551489b9024d99a3044a13f1a24e21a3556b95e",
+    "rank.json": "1f5c04d0bc294b45e2c42a3395a452425f16105e3eeb2e42c8856c8777cb40ed",
+    "solution.json": "f2a4a7ca5837de1dcd1da3b4bcddab762bab22f391f514b631c6f7d8b0fcd8d4",
+    "source.json": "1c2580e6b403fe4ee0c4df03b34b6f1dfd1d0466ab3cda21fceb17cec21b3399",
+    "system.json": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd"
+  },
+  "independent_wide_local_vectors": {
+    "vectors": 150,
+    "valuations_above_192": 20,
+    "maximum_valuation": 268,
+    "maximum_coefficient_bits": 613,
+    "method": "Hensel branch valuations, distinct from native cancellation formulas",
+    "collection_journal_limit_unchanged": 192
+  },
+  "independent_quadratic_lifts": {
+    "valid": true,
+    "curve": "ss-36",
+    "lifts": 100,
+    "exceptional_lifts": 83,
+    "full_field_logs_certified": false,
+    "complete_nfs": false
+  },
+  "comparisons": [
+    {
+      "workload": "field-42",
+      "baseline_trials": 295,
+      "dual_side_trials": 295,
+      "baseline_seconds": 50.99881760007702,
+      "dual_side_seconds": 45.25084900017828,
+      "identical_proofs": true,
+      "independent": {
+        "valid": true,
+        "curve": "ss-36",
+        "logarithm": "2a",
+        "complete_nfs": false
+      }
+    },
+    {
+      "workload": "field-123456789",
+      "baseline_trials": 2513,
+      "dual_side_trials": 68,
+      "baseline_seconds": 45.06691029993817,
+      "dual_side_seconds": 45.792063400149345,
+      "identical_proofs": true,
+      "independent": {
+        "valid": true,
+        "curve": "ss-36",
+        "logarithm": "75bcd15",
+        "complete_nfs": false
+      }
+    },
+    {
+      "workload": "field-987654321",
+      "baseline_trials": 1643,
+      "dual_side_trials": 151,
+      "baseline_seconds": 49.44832569989376,
+      "dual_side_seconds": 51.55823029996827,
+      "identical_proofs": true,
+      "independent": {
+        "valid": true,
+        "curve": "ss-36",
+        "logarithm": "3ade68b1",
+        "complete_nfs": false
+      }
+    },
+    {
+      "workload": "curve",
+      "baseline_trials": [
+        502,
+        1843
+      ],
+      "dual_side_trials": [
+        112,
+        283
+      ],
+      "baseline_seconds": 43.984564299928024,
+      "dual_side_seconds": 45.08300799992867,
+      "identical_proofs": true,
+      "independent": {
+        "valid": true,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "complete_nfs": false
+      }
+    }
+  ],
+  "route_checks": [
+    {
+      "label": "quartic-missing-baseline",
+      "exit_code": 1,
+      "seconds": 43.26921120006591,
+      "no_output": true
+    },
+    {
+      "label": "quadratic-known",
+      "exit_code": 0,
+      "seconds": 42.47785270004533,
+      "independent": {
+        "valid": true,
+        "curve": "ss-36",
+        "logarithm": "cf51643df",
+        "complete_nfs": false
+      }
+    },
+    {
+      "label": "exceptional-missing",
+      "exit_code": 1,
+      "seconds": 42.54239990003407,
+      "no_output": true
+    },
+    {
+      "label": "exceptional-known",
+      "exit_code": 0,
+      "seconds": 42.42232979997061,
+      "independent": {
+        "valid": true,
+        "curve": "ss-36",
+        "logarithm": "ad844595a",
+        "complete_nfs": false
+      }
+    }
+  ],
+  "old_workspace_and_cache": {
+    "prepared_plan_sha256": "38d4372b65effbae3807ca49dee21b4ba0128a0fbd63f78eff2cfa2383646d66",
+    "commands": [
+      {
+        "label": "cold",
+        "exit_code": 0,
+        "seconds": 49.177725200075656,
+        "independent": {
+          "valid": true,
+          "curve": "ss-36",
+          "logarithm": "75bcd15",
+          "complete_nfs": false
+        },
+        "search": {
+          "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+          "method": "dual-side-smooth-lift/v1",
+          "trials": 5
+        }
+      },
+      {
+        "label": "warm-old-reader",
+        "exit_code": 0,
+        "seconds": 53.18947109999135,
+        "independent": {
+          "valid": true,
+          "curve": "ss-36",
+          "logarithm": "75bcd15",
+          "complete_nfs": false
+        },
+        "search": {
+          "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+          "method": "quartic-smooth-lift/v1",
+          "trials": 0
+        }
+      }
+    ],
+    "identical_proofs": true,
+    "unchanged_prepared_plan": true,
+    "nodes": 14
+  },
+  "historical_participant": {
+    "curve": "ss-36",
+    "round": 34570612,
+    "handle": "test",
+    "proof_sha256": "602dde40584ca6c807c42b52a6444f83301ef32915e97861700881d428c87c17",
+    "pairing_trials": [
+      90,
+      107
+    ],
+    "native_and_independent_ecdsa_verified": true,
+    "submitted": false
+  },
+  "validation": {
+    "native_tests": 213,
+    "sieve_cli_tests": 122,
+    "release_helper_tests": 6,
+    "cpu_clippy": true,
+    "cuda_feature_clippy": true,
+    "fmt": true,
+    "final_build_equals_frozen_binary": true
+  },
+  "limits": [
+    "Real complete target recovery is SS-36 only. No full-rank SS-128/192/256 database exists here.",
+    "Trial counts compare three deterministic field targets and one curve target against the same certified basis, without answer caches or descent workspaces. They are not a universal throughput or speedup claim.",
+    "Wall times include complete base/rank replay and overlap validation/compilation or other recovery processes. Setup and search are not separately timed.",
+    "The local arithmetic oracle covers larger coefficients than actual current Gauss lifts. It does not establish a complete wide-field NFS solve.",
+    "The 100 lift vectors assume pinned virtual logs. Their independent audit proves the resulting field-power identities; production recovery separately replays the complete source/rank/residual/unit bundle.",
+    "The cache compatibility test copies an unchanged previously prepared forest plan to a fresh directory. New-client recovery registers 14 jobs; the old executable then replays the new state and uses the checked answer at zero trials.",
+    "A missing nonzero exceptional log rejects that side. Recursive jobs resolve ordinary ideals only. Job saturation skips unregistered residual factors before cofactorization, including exceptional factors outside supplied bases.",
+    "Smaller norm bit length is a selection heuristic, not an optimized smoothness or descent cost model. Broader lattices, scalable large-field precomputation/algebra/descent, tower attacks and hardware-validated GPU performance remain outstanding."
+  ],
+  "evidence_files": [
+    {
+      "path": "benchmarks/dual-side-validation/commands.json",
+      "sha256": "f45b174343b6927e60f0510d33f2f0a508481164615d9f379736b52ddaca67f0"
+    },
+    {
+      "path": "benchmarks/dual-side-validation/cache.json",
+      "sha256": "3f98ccd0649b4f7ad66cb84ad8348ab2ec5178e2b9d6b459f84ff61e2d3d3a69"
+    },
+    {
+      "path": "benchmarks/dual-side-validation/participant.log",
+      "sha256": "2dc73cbe3e2fa3d6bb1a300b88605ca593956ffaefb23fd17bf0abeef63a0686"
+    },
+    {
+      "path": "benchmarks/dual-side-validation/participant.json",
+      "sha256": "602dde40584ca6c807c42b52a6444f83301ef32915e97861700881d428c87c17"
+    },
+    {
+      "path": "benchmarks/dual-side-validation/native-final.log",
+      "sha256": "dc58874c59cb9da4672290cfc391764f71dea52d37b7e87d2641bfc79ca045a3"
+    },
+    {
+      "path": "benchmarks/dual-side-validation/cli-tests.log",
+      "sha256": "32d08e1826d2a37da7000fb9173bf3190d0e65e54e6554ea052256062d4ebcf1"
+    },
+    {
+      "path": "benchmarks/dual-side-validation/clippy-cpu.log",
+      "sha256": "e2c8e701cb5be90de8893fa626f06527bf18196efca990d8a61befbdbbe57f03"
+    },
+    {
+      "path": "benchmarks/dual-side-validation/clippy-cuda.log",
+      "sha256": "a0a4386d253085e655dafede5dfb65d110c720913c72d0297e5d1604bfd618c3"
+    }
+  ]
+}

@@ -117,10 +117,25 @@ impl Rule {
         {
             return Err("invalid exceptional primitive pair or exponent".into());
         }
-        let (a, b) = (BigInt::from(a), BigInt::from(b));
+        self.contribution_primitive(BigInt::from(a), BigInt::from(b), exponent)
+    }
+    /// Target splitting uses lattice coefficients wider than collection rows.
+    /// Keep the journal's 192-bit bound in contribution(), and check the exact
+    /// valuation again here before any signed exponent enters a logarithm.
+    pub fn contribution_big(&self, a: &BigInt, b: &BigInt, exponent: u32) -> Result<(u64, i32)> {
+        let (mut x, mut y) = (a.magnitude().clone(), b.magnitude().clone());
+        while !y.is_zero() {
+            (x, y) = (y.clone(), x % y);
+        }
+        if b <= &BigInt::zero() || !x.is_one() || !(1..=i32::MAX as u32).contains(&exponent) {
+            return Err("invalid exceptional primitive pair or exponent".into());
+        }
+        self.contribution_primitive(a.clone(), b.clone(), exponent)
+    }
+    fn contribution_primitive(&self, a: BigInt, b: BigInt, exponent: u32) -> Result<(u64, i32)> {
         let mut n = &self.v * (&a * &a - &b * &b) - &self.u * &a * &b;
-        if n.is_zero() {
-            return Err("zero exceptional norm".into());
+        if n.is_zero() || u64::from(exponent) > n.bits() {
+            return Err("zero exceptional norm or impossible exponent".into());
         }
         let mut actual = 0;
         while residue(&n, self.prime) == 0 {
@@ -262,5 +277,33 @@ mod tests {
         assert!(rules.rule(543).is_err());
         assert!(rules.rule(3).unwrap().is_some());
         assert!(rules.rule(181).unwrap().is_some());
+    }
+    #[test]
+    fn wide_targets_match_independent_hensel_branch_valuations() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../fixtures/quadratic-target-vectors.json"
+        ))
+        .unwrap();
+        let mut wide_exponents = 0;
+        for row in fixture["vectors"].as_array().unwrap() {
+            let integer =
+                |key: &str| BigInt::parse_bytes(row[key].as_str().unwrap().as_bytes(), 10).unwrap();
+            let (u, v, a, b) = (integer("u"), integer("v"), integer("a"), integer("b"));
+            let rules = Rules::new(&[-&v, u, v]).unwrap();
+            let rule = rules.rule(row["prime"].as_u64().unwrap()).unwrap().unwrap();
+            let e = row["exponent"].as_u64().unwrap() as u32;
+            let expected = (
+                row["tag"].as_u64().unwrap(),
+                row["signed"].as_i64().unwrap() as i32,
+            );
+            assert_eq!(rule.contribution_big(&a, &b, e).unwrap(), expected);
+            assert!(rule.contribution_big(&a, &b, e + 1).is_err());
+            assert!(rule.contribution_big(&a, &b, u32::MAX).is_err());
+            assert!(rule.contribution_big(&(&a * 2), &(&b * 2), e).is_err());
+            assert!(rule.contribution_big(&a, &(-&b), e).is_err());
+            wide_exponents += usize::from(e > 192);
+        }
+        assert!(wide_exponents >= 12);
+        assert!(fixture["vectors"].as_array().unwrap().len() >= 100);
     }
 }

@@ -1,0 +1,1257 @@
+{
+  "schema": "ecdlp-participant/quadratic-log-test-vectors/v1",
+  "scope": "Assumed virtual logs for local implication tests, checked through actual field powers; public recovery separately replays the complete certified bundle.",
+  "source_sha256": {
+    "field-logs.json": "373399a97ed2dbceb46cdc2c53ff6f473ef9464321f103530cce593774a4603d",
+    "log-context.json": "ad472668fe6735ec789e5b4b1551489b9024d99a3044a13f1a24e21a3556b95e",
+    "exceptional-extension.json": "7b7390ed998a5970a9a3d609ad39e4f1995065cbd9983749e5f914f171bff658"
+  },
+  "known": [
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 23,
+        "root": 8
+      },
+      "logarithm": "826fe46af"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 29,
+        "root": 1
+      },
+      "logarithm": "3554bd0c0"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 61,
+        "root": 34
+      },
+      "logarithm": "8d2cf2922"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 71,
+        "root": 42
+      },
+      "logarithm": "7bd29ee16"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 79,
+        "root": 48
+      },
+      "logarithm": "d9138ce04"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 89,
+        "root": 15
+      },
+      "logarithm": "d460869d3"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 101,
+        "root": 73
+      },
+      "logarithm": "bb685b9ed"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 107,
+        "root": 25
+      },
+      "logarithm": "f7bf04263"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 113,
+        "root": 57
+      },
+      "logarithm": "412968814"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 131,
+        "root": 64
+      },
+      "logarithm": "59be6adaa"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 167,
+        "root": 138
+      },
+      "logarithm": "bac01b85d"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 173,
+        "root": 51
+      },
+      "logarithm": "9777bd471"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 179,
+        "root": 32
+      },
+      "logarithm": "988211252"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 191,
+        "root": 55
+      },
+      "logarithm": "e4fce185b"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 229,
+        "root": 45
+      },
+      "logarithm": "6f8f1d088"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 241,
+        "root": 57
+      },
+      "logarithm": "ab534b96c"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 251,
+        "root": 109
+      },
+      "logarithm": "e26d07f2d"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 263,
+        "root": 228
+      },
+      "logarithm": "4ac2d3297"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 271,
+        "root": 7
+      },
+      "logarithm": "647be5ef8"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 277,
+        "root": 44
+      },
+      "logarithm": "b0abc7ad5"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 311,
+        "root": 97
+      },
+      "logarithm": "a8b0be713"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 337,
+        "root": 31
+      },
+      "logarithm": "46b11ae"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 379,
+        "root": 14
+      },
+      "logarithm": "a7c125c68"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 433,
+        "root": 247
+      },
+      "logarithm": "2d6f9689f"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 491,
+        "root": 166
+      },
+      "logarithm": "b202a66b"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 503,
+        "root": 57
+      },
+      "logarithm": "24ba6f088"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 563,
+        "root": 284
+      },
+      "logarithm": "63864d254"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 599,
+        "root": 6
+      },
+      "logarithm": "f0610824d"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 613,
+        "root": 152
+      },
+      "logarithm": "33f95edac"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 631,
+        "root": 128
+      },
+      "logarithm": "fb798268a"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 641,
+        "root": 212
+      },
+      "logarithm": "fdf1a3fc8"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 691,
+        "root": 154
+      },
+      "logarithm": "e2ed31c16"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 727,
+        "root": 265
+      },
+      "logarithm": "85397ef59"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 743,
+        "root": 330
+      },
+      "logarithm": "540cfbc45"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 773,
+        "root": 6
+      },
+      "logarithm": "3c848f50f"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 887,
+        "root": 196
+      },
+      "logarithm": "3c340f758"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 919,
+        "root": 674
+      },
+      "logarithm": "dafb531ab"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 953,
+        "root": 668
+      },
+      "logarithm": "7624a1186"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 977,
+        "root": 9
+      },
+      "logarithm": "2a64128ef"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1019,
+        "root": 10
+      },
+      "logarithm": "6bacc3e75"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1033,
+        "root": 592
+      },
+      "logarithm": "8df84c489"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1087,
+        "root": 5
+      },
+      "logarithm": "c4c23a1a1"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1201,
+        "root": 403
+      },
+      "logarithm": "1a849f1bf"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1213,
+        "root": 455
+      },
+      "logarithm": "4dd6a2191"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1217,
+        "root": 111
+      },
+      "logarithm": "2a742d12d"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1297,
+        "root": 7
+      },
+      "logarithm": "4ed7db415"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1367,
+        "root": 197
+      },
+      "logarithm": "d05fccf6e"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1373,
+        "root": 1275
+      },
+      "logarithm": "72767e598"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1493,
+        "root": 372
+      },
+      "logarithm": "6a3c31050"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1567,
+        "root": 5
+      },
+      "logarithm": "6a84200f5"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1663,
+        "root": 1187
+      },
+      "logarithm": "7b0bb7910"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1733,
+        "root": 400
+      },
+      "logarithm": "3e2fce6f5"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1789,
+        "root": 357
+      },
+      "logarithm": "ee19bdf13"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1877,
+        "root": 208
+      },
+      "logarithm": "a37069486"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 2179,
+        "root": 1
+      },
+      "logarithm": "21580ddab"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 2311,
+        "root": 1730
+      },
+      "logarithm": "e3f35a78b"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 2521,
+        "root": 1008
+      },
+      "logarithm": "589f9f5b6"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 3001,
+        "root": 427
+      },
+      "logarithm": "323bd3b4c"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 3089,
+        "root": 221
+      },
+      "logarithm": "bc8d62440"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 4001,
+        "root": 572
+      },
+      "logarithm": "42d5d1672"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 4493,
+        "root": 2419
+      },
+      "logarithm": "f70b13719"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 4639,
+        "root": 1548
+      },
+      "logarithm": "14f659b93"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 4787,
+        "root": 1026
+      },
+      "logarithm": "b31fbfcd3"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 5197,
+        "root": 1735
+      },
+      "logarithm": "45d12fa48"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 5507,
+        "root": 687
+      },
+      "logarithm": "de247612f"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 5647,
+        "root": 1883
+      },
+      "logarithm": "da83b8399"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 5743,
+        "root": 958
+      },
+      "logarithm": "483eb13dc"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 6163,
+        "root": 2802
+      },
+      "logarithm": "a851024d5"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 7027,
+        "root": 10
+      },
+      "logarithm": "39a14caad"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 7481,
+        "root": 2495
+      },
+      "logarithm": "33bb01ec3"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 7559,
+        "root": 540
+      },
+      "logarithm": "25cf3ef33"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 9851,
+        "root": 9
+      },
+      "logarithm": "6f40578f7"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 10889,
+        "root": 5445
+      },
+      "logarithm": "3181881bd"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 11801,
+        "root": 2723
+      },
+      "logarithm": "e258bbf48"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 12203,
+        "root": 6106
+      },
+      "logarithm": "e8d1f4c37"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 12637,
+        "root": 3157
+      },
+      "logarithm": "4027b40e7"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 15139,
+        "root": 10093
+      },
+      "logarithm": "8f1a99d8"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 16829,
+        "root": 7649
+      },
+      "logarithm": "4d4cb6cfc"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 17863,
+        "root": 6495
+      },
+      "logarithm": "beccb82d4"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 19531,
+        "root": 12207
+      },
+      "logarithm": "d6e41c109"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 20347,
+        "root": 15
+      },
+      "logarithm": "f9a0124ec"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 21611,
+        "root": 6650
+      },
+      "logarithm": "b98ed4c1d"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 26717,
+        "root": 14
+      },
+      "logarithm": "34a54b21f"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 31393,
+        "root": 5886
+      },
+      "logarithm": "a4c7ad6fd"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 36151,
+        "root": 19466
+      },
+      "logarithm": "6b5de63d3"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 36713,
+        "root": 18360
+      },
+      "logarithm": "f3a2b8f3c"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 49663,
+        "root": 41386
+      },
+      "logarithm": "e45167036"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 56543,
+        "root": 6652
+      },
+      "logarithm": "be8873a38"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 63079,
+        "root": 5734
+      },
+      "logarithm": "7751adb7a"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 81971,
+        "root": 6305
+      },
+      "logarithm": "a67577dec"
+    },
+    {
+      "column": {
+        "kind": "quadratic-exceptional",
+        "prime": 5
+      },
+      "logarithm": "8787b3644"
+    },
+    {
+      "column": {
+        "kind": "quadratic-exceptional",
+        "prime": 3
+      },
+      "logarithm": "4476a0b0"
+    },
+    {
+      "column": {
+        "kind": "quadratic-exceptional",
+        "prime": 7
+      },
+      "logarithm": "c389822a8"
+    },
+    {
+      "column": {
+        "kind": "quadratic-exceptional",
+        "prime": 701
+      },
+      "logarithm": "174817b3a"
+    },
+    {
+      "column": {
+        "kind": "quadratic-unit"
+      },
+      "logarithm": "9337cc165"
+    }
+  ],
+  "lifts": [
+    [
+      0,
+      1
+    ],
+    [
+      -1,
+      1
+    ],
+    [
+      1,
+      1
+    ],
+    [
+      2,
+      1
+    ],
+    [
+      -1,
+      2
+    ],
+    [
+      3,
+      1
+    ],
+    [
+      -1,
+      3
+    ],
+    [
+      3,
+      2
+    ],
+    [
+      -2,
+      3
+    ],
+    [
+      -5,
+      1
+    ],
+    [
+      1,
+      5
+    ],
+    [
+      -6,
+      1
+    ],
+    [
+      6,
+      1
+    ],
+    [
+      -5,
+      2
+    ],
+    [
+      -4,
+      3
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      2,
+      5
+    ],
+    [
+      -1,
+      6
+    ],
+    [
+      1,
+      6
+    ],
+    [
+      -7,
+      1
+    ],
+    [
+      -5,
+      3
+    ],
+    [
+      5,
+      3
+    ],
+    [
+      -3,
+      5
+    ],
+    [
+      3,
+      5
+    ],
+    [
+      1,
+      7
+    ],
+    [
+      8,
+      1
+    ],
+    [
+      -7,
+      2
+    ],
+    [
+      -5,
+      4
+    ],
+    [
+      5,
+      4
+    ],
+    [
+      -4,
+      5
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      2,
+      7
+    ],
+    [
+      -1,
+      8
+    ],
+    [
+      -9,
+      1
+    ],
+    [
+      -7,
+      3
+    ],
+    [
+      7,
+      3
+    ],
+    [
+      -3,
+      7
+    ],
+    [
+      3,
+      7
+    ],
+    [
+      1,
+      9
+    ],
+    [
+      -10,
+      1
+    ],
+    [
+      -9,
+      2
+    ],
+    [
+      -8,
+      3
+    ],
+    [
+      6,
+      5
+    ],
+    [
+      -5,
+      6
+    ],
+    [
+      3,
+      8
+    ],
+    [
+      2,
+      9
+    ],
+    [
+      1,
+      10
+    ],
+    [
+      9,
+      4
+    ],
+    [
+      -7,
+      6
+    ],
+    [
+      7,
+      6
+    ],
+    [
+      -6,
+      7
+    ],
+    [
+      6,
+      7
+    ],
+    [
+      -4,
+      9
+    ],
+    [
+      13,
+      1
+    ],
+    [
+      -9,
+      5
+    ],
+    [
+      5,
+      9
+    ],
+    [
+      -1,
+      13
+    ],
+    [
+      -14,
+      1
+    ],
+    [
+      14,
+      1
+    ],
+    [
+      11,
+      4
+    ],
+    [
+      -4,
+      11
+    ],
+    [
+      -1,
+      14
+    ],
+    [
+      1,
+      14
+    ],
+    [
+      -15,
+      1
+    ],
+    [
+      15,
+      1
+    ],
+    [
+      -11,
+      5
+    ],
+    [
+      5,
+      11
+    ],
+    [
+      -1,
+      15
+    ],
+    [
+      1,
+      15
+    ],
+    [
+      14,
+      3
+    ],
+    [
+      -13,
+      4
+    ],
+    [
+      13,
+      4
+    ],
+    [
+      -11,
+      6
+    ],
+    [
+      -10,
+      7
+    ],
+    [
+      7,
+      10
+    ],
+    [
+      6,
+      11
+    ],
+    [
+      -4,
+      13
+    ],
+    [
+      4,
+      13
+    ],
+    [
+      -3,
+      14
+    ],
+    [
+      -11,
+      7
+    ],
+    [
+      11,
+      7
+    ],
+    [
+      -7,
+      11
+    ],
+    [
+      7,
+      11
+    ],
+    [
+      -17,
+      2
+    ],
+    [
+      -16,
+      3
+    ],
+    [
+      14,
+      5
+    ],
+    [
+      -13,
+      6
+    ],
+    [
+      13,
+      6
+    ],
+    [
+      -12,
+      7
+    ],
+    [
+      12,
+      7
+    ],
+    [
+      11,
+      8
+    ],
+    [
+      -10,
+      9
+    ],
+    [
+      10,
+      9
+    ],
+    [
+      -9,
+      10
+    ],
+    [
+      9,
+      10
+    ],
+    [
+      -8,
+      11
+    ],
+    [
+      -7,
+      12
+    ],
+    [
+      7,
+      12
+    ],
+    [
+      -6,
+      13
+    ],
+    [
+      6,
+      13
+    ]
+  ]
+}

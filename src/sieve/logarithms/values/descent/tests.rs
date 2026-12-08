@@ -6,7 +6,9 @@ pub(in crate::sieve::logarithms::values) fn workspace_lift(
     control: &linear::Control,
 ) -> Result<Option<BigUint>> {
     let rt = Runtime::configured(base, None, directory, control)?;
-    let value = rt.leaf(lift, control)?;
+    // These callers specifically exercise quartic recursive jobs, even if an
+    // independently smooth quadratic representation could bypass the forest.
+    let value = rt.leaf_side(0, lift, rt.norms(lift)[0].clone(), true, control)?;
     if let Some(value) = &value {
         let a = residue(&lift[0], &rt.group.p);
         let b = residue(&lift[1], &rt.group.p);
@@ -23,7 +25,10 @@ pub(in crate::sieve::logarithms::values) fn workspace_lift(
             rt.remember(&image, value, cache::Purpose::Field, control)?;
             assert_eq!(rt.search(&image, 0, 999, control)?, (value.clone(), 0));
             let before = std::fs::read(dir.join("extension.json"))?;
-            assert_eq!(rt.leaf(lift, control)?, Some(value.clone()));
+            assert_eq!(
+                rt.leaf_side(0, lift, rt.norms(lift)[0].clone(), true, control)?,
+                Some(value.clone())
+            );
             assert_eq!(std::fs::read(dir.join("extension.json"))?, before);
         }
     }
@@ -52,10 +57,12 @@ fn runtime() -> Runtime {
     let gen = super::super::super::generator(proof.polynomial(), &group.n).unwrap();
     let alpha = proof.polynomial().pairing_root().unwrap();
     let evaluator = Evaluator::new(proof.polynomial()).unwrap();
+    let quadratic = proof.polynomial().polynomials().unwrap()[1].clone();
+    let exceptions = relations::exceptional::Rules::new(&quadratic).unwrap();
     let units = proof.into_anti().unwrap();
     // Reference virtual logs are checked below through actual field powers,
     // rather than trusting their origin in the larger precomputation.
-    let logs = [(2, "a8781bec4"), (9, "fa55e85a1")]
+    let mut logs: BTreeMap<_, _> = [(2, "a8781bec4"), (9, "fa55e85a1")]
         .into_iter()
         .map(|(r, v)| {
             (
@@ -68,15 +75,65 @@ fn runtime() -> Runtime {
             )
         })
         .collect();
+    let v: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../fixtures/sieve-recursive-descent-ss36.json"
+    ))
+    .unwrap();
+    let mut primes = [vec![17], vec![2]];
+    let quadratic_vectors: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../fixtures/sieve-quadratic-log-vectors-ss36.json"
+    ))
+    .unwrap();
+    for entry in v["known"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .chain(quadratic_vectors["known"].as_array().unwrap())
+    {
+        let column: Column = serde_json::from_value(entry["column"].clone()).unwrap();
+        if matches!(
+            column,
+            Column::Ideal { side: 1, .. }
+                | Column::QuadraticExceptional { .. }
+                | Column::QuadraticUnit {}
+        ) {
+            Runtime::register(&mut primes, &column);
+            let previous = logs.insert(
+                column,
+                BigUint::parse_bytes(entry["logarithm"].as_str().unwrap().as_bytes(), 16).unwrap(),
+            );
+            if let Some(previous) = previous {
+                assert_eq!(
+                    previous,
+                    BigUint::parse_bytes(entry["logarithm"].as_str().unwrap().as_bytes(), 16)
+                        .unwrap()
+                );
+            }
+        }
+    }
+    let source: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../fixtures/sieve-unit-class-ss36.json"
+    ))
+    .unwrap();
+    let source: Snapshot = serde_json::from_value(source["source"].clone()).unwrap();
+    primes[1].extend(exceptional_primes(&[source]));
+    primes[1].sort_unstable();
+    primes[1].dedup();
     Runtime {
         generator: element(&gen, &group.p).unwrap(),
-        kappa: BigUint::from(8u32).modinv(&group.n).unwrap(),
+        kappa: [
+            BigUint::from(8u32).modinv(&group.n).unwrap(),
+            logs[&Column::QuadraticUnit {}].clone(),
+        ],
+        alpha_half: &units.alpha * BigUint::from(2u32).modinv(&group.n).unwrap() % &group.n,
+        quadratic,
+        exceptions,
         group,
         alpha,
         evaluator,
         units,
         logs,
-        primes: vec![17],
+        primes,
         forest: None,
     }
 }
@@ -99,7 +156,7 @@ fn smooth_leaf_unit_corrections_and_signed_ideals_match_exact_field_images() {
         );
     }
     assert!(rt
-        .leaf(&[3.into(), 1.into()], &control())
+        .leaf_side(0, &[3.into(), 1.into()], 82u32.into(), false, &control())
         .unwrap()
         .is_none());
     rt.logs.remove(&Column::Ideal {
@@ -108,7 +165,7 @@ fn smooth_leaf_unit_corrections_and_signed_ideals_match_exact_field_images() {
         root: 9,
     });
     assert!(rt
-        .leaf(&[2.into(), 1.into()], &control())
+        .leaf_side(0, &[2.into(), 1.into()], 17u32.into(), false, &control())
         .unwrap()
         .is_none());
     let cancelled = linear::Control::new(
@@ -176,4 +233,104 @@ fn shifted_nontrivial_target_search_lifts_a_known_torsion_factor() {
         .multiply(&rt.generator.pow(&expected, &rt.group.p), &rt.group.p);
     assert_ne!(input.pow(&h, &rt.group.p), Fp2::one());
     assert_eq!(rt.search(&input, 1, 42, &control()).unwrap(), (expected, 1));
+}
+
+#[test]
+fn quadratic_denominators_fixed_factors_and_signed_lifts_match_actual_field_powers() {
+    let rt = runtime();
+    let control = control();
+    let vectors: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../fixtures/sieve-quadratic-log-vectors-ss36.json"
+    ))
+    .unwrap();
+    let required: BTreeSet<_> = vectors["lifts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|pair| {
+            (
+                pair[0].as_i64().unwrap() as i32,
+                pair[1].as_i64().unwrap() as i32,
+            )
+        })
+        .collect();
+    let h = (&rt.group.p * &rt.group.p - 1u32) / &rt.group.n;
+    let (mut recovered, mut additional, mut exceptional) = (0, 0, 0);
+    for a in -40i32..=40 {
+        for b in 1..=24i32 {
+            let lift = [BigInt::from(a), BigInt::from(b)];
+            let (mut x, mut y) = (a.unsigned_abs(), b as u32);
+            while y != 0 {
+                (x, y) = (y, x % y);
+            }
+            if x != 1 {
+                continue;
+            }
+            let norms = rt.norms(&lift);
+            let Some(value) = rt
+                .leaf_side(1, &lift, norms[1].clone(), false, &control)
+                .unwrap()
+            else {
+                assert!(
+                    !required.contains(&(a, b)),
+                    "known quadratic lift {a},{b} was rejected"
+                );
+                continue;
+            };
+            let image = Fp2 {
+                re: (residue(&lift[0], &rt.group.p) + BigUint::from(b as u32) * &rt.alpha.re)
+                    % &rt.group.p,
+                im: BigUint::from(b as u32) * &rt.alpha.im % &rt.group.p,
+            };
+            assert_eq!(
+                rt.generator.pow(&(&h * &value), &rt.group.p),
+                image.pow(&h, &rt.group.p),
+                "lift {a},{b}"
+            );
+            // Scaling/sign normalization has no ell-primary field log.
+            let scale = -BigInt::from((BigUint::one() << 130usize) + 3u32);
+            assert_eq!(
+                rt.leaf(&[&lift[0] * &scale, &lift[1] * &scale], &control)
+                    .unwrap(),
+                Some(value)
+            );
+            recovered += 1;
+            exceptional += usize::from(rt.primes[1].iter().any(|&q| {
+                (&norms[1] % q).is_zero()
+                    && matches!(
+                        rt.factor_term(1, &lift, q, {
+                            let mut rest = norms[1].clone();
+                            let mut e = 0;
+                            while (&rest % q).is_zero() {
+                                rest /= q;
+                                e += 1;
+                            }
+                            e
+                        })
+                        .unwrap(),
+                        Some((Column::QuadraticExceptional { .. }, _, _))
+                    )
+            }));
+            additional += usize::from(
+                rt.leaf_side(0, &lift, norms[0].clone(), false, &control)
+                    .unwrap()
+                    .is_none(),
+            );
+        }
+    }
+    assert!(recovered >= 100, "only {recovered} quadratic leaves");
+    assert!(
+        exceptional >= 83,
+        "only {exceptional} leaves using exceptional logs"
+    );
+    assert!(
+        additional > 10,
+        "only {additional} leaves beyond the quartic route"
+    );
+    assert!(rt
+        .leaf(&[BigInt::zero(), BigInt::zero()], &control)
+        .is_err());
+    assert!(rt
+        .leaf(&[BigInt::from(rt.group.p.clone()), 0.into()], &control)
+        .is_err());
 }

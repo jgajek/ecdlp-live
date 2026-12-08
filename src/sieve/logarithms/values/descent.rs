@@ -24,8 +24,11 @@ struct Runtime {
     units: units::AntiUnits,
     evaluator: Evaluator,
     logs: BTreeMap<Column, BigUint>,
-    primes: Vec<u64>,
-    kappa: BigUint,
+    primes: [Vec<u64>; 2],
+    kappa: [BigUint; 2],
+    quadratic: Vec<BigInt>,
+    alpha_half: BigUint,
+    exceptions: relations::exceptional::Rules,
     forest: Option<RefCell<Forest>>,
 }
 fn element(values: &[String; 2], p: &BigUint) -> Result<Fp2> {
@@ -57,6 +60,13 @@ fn verify(proof: &Proof) -> Result<()> {
     Ok(())
 }
 impl Runtime {
+    fn register(primes: &mut [Vec<u64>; 2], column: &Column) {
+        match column {
+            Column::Ideal { side, prime, .. } => primes[*side].push(*prime),
+            Column::QuadraticExceptional { prime } => primes[1].push(*prime),
+            Column::QuadraticUnit {} => (),
+        }
+    }
     fn remember(
         &self,
         input: &Fp2,
@@ -88,13 +98,9 @@ impl Runtime {
                 if runtime.logs.contains_key(&column) {
                     return Err("descent extension overwrites a base logarithm".into());
                 }
-                if let Column::Ideal { side: 0, prime, .. } = &column {
-                    runtime.primes.push(*prime);
-                }
+                Self::register(&mut runtime.primes, &column);
                 runtime.logs.insert(column, value);
             }
-            runtime.primes.sort_unstable();
-            runtime.primes.dedup();
         }
         if let Some(directory) = directory {
             let forest = Forest::open(verified, directory, control)?;
@@ -102,13 +108,13 @@ impl Runtime {
                 if runtime.logs.get(column).is_some_and(|v| v != value) {
                     return Err("field workspace and supplied extension disagree".into());
                 }
-                if let Column::Ideal { side: 0, prime, .. } = column {
-                    runtime.primes.push(*prime);
-                }
+                Self::register(&mut runtime.primes, column);
             }
-            runtime.primes.sort_unstable();
-            runtime.primes.dedup();
             runtime.forest = Some(RefCell::new(forest));
+        }
+        for primes in &mut runtime.primes {
+            primes.sort_unstable();
+            primes.dedup();
         }
         Ok(runtime)
     }
@@ -123,14 +129,26 @@ impl Runtime {
         let alpha = polynomial.pairing_root()?;
         let evaluator = Evaluator::new(polynomial)?;
         let generator = element(&record.field_generator, &group.p)?;
-        let kappa = crate::sieve::number(&record.quartic_unit_log, &group.n)?;
-        let mut primes = BTreeSet::new();
+        let kappa = [
+            crate::sieve::number(&record.quartic_unit_log, &group.n)?,
+            crate::sieve::number(&record.quadratic_unit_log, &group.n)?,
+        ];
+        let alpha_half = &units.alpha
+            * BigUint::from(2u32)
+                .modinv(&group.n)
+                .ok_or("even descent subgroup order")?
+            % &group.n;
+        let quadratic = polynomial.polynomials()?[1].clone();
+        let exceptions = relations::exceptional::Rules::new(&quadratic)?;
+        let mut primes = [Vec::new(), verified.exceptional_primes.clone()];
         let mut logs = BTreeMap::new();
         for (column, value) in context.columns.iter().cloned().zip(&record.values) {
-            if let Column::Ideal { side: 0, prime, .. } = &column {
-                primes.insert(*prime);
-            }
+            Self::register(&mut primes, &column);
             logs.insert(column, crate::sieve::number(value, &group.n)?);
+        }
+        for side in &mut primes {
+            side.sort_unstable();
+            side.dedup();
         }
         Ok(Self {
             group,
@@ -139,22 +157,107 @@ impl Runtime {
             units,
             evaluator,
             logs,
-            primes: primes.into_iter().collect(),
+            primes,
             kappa,
+            quadratic,
+            alpha_half,
+            exceptions,
             forest: None,
         })
     }
     fn leaf(&self, lift: &[BigInt; 2], control: &linear::Control) -> Result<Option<BigUint>> {
         control.check()?;
+        let (mut a, mut b) = (lift[0].magnitude().clone(), lift[1].magnitude().clone());
+        while !b.is_zero() {
+            (a, b) = (b.clone(), a % b);
+        }
+        if a.is_zero() || (&a % &self.group.p).is_zero() {
+            return Err("zero finite-field descent lift".into());
+        }
+        // Rational scaling has zero ell-primary logarithm. Primitive positive-b
+        // representatives let the same exceptional rules serve either sign.
+        let scale = BigInt::from(a);
+        let mut lift = [&lift[0] / &scale, &lift[1] / scale];
+        if lift[1] < BigInt::zero() {
+            lift = lift.map(|x| -x);
+        }
+        if lift[1].is_zero() {
+            return Ok(Some(BigUint::zero()));
+        }
+        let norms = self.norms(&lift);
+        let sides = if norms[1].bits() < norms[0].bits() {
+            [1, 0]
+        } else {
+            [0, 1]
+        };
+        // Exhaust known-log routes first, before either side spends recursive
+        // work or fills the durable forest's bounded job roster.
+        for descend in [false, true] {
+            if descend && self.forest.is_none() {
+                break;
+            }
+            for side in sides {
+                if let Some(value) =
+                    self.leaf_side(side, &lift, norms[side].clone(), descend, control)?
+                {
+                    return Ok(Some(value));
+                }
+            }
+        }
+        Ok(None)
+    }
+    fn norms(&self, lift: &[BigInt; 2]) -> [BigUint; 2] {
         let a = lift[0].magnitude();
         let b = lift[1].magnitude();
-        let mut norm = a.pow(4) + b.pow(4);
+        let quadratic = &self.quadratic[2] * &lift[0] * &lift[0]
+            - &self.quadratic[1] * &lift[0] * &lift[1]
+            + &self.quadratic[0] * &lift[1] * &lift[1];
+        [a.pow(4) + b.pow(4), quadratic.magnitude().clone()]
+    }
+    fn factor_term(
+        &self,
+        side: usize,
+        lift: &[BigInt; 2],
+        q: u64,
+        exponent: u32,
+    ) -> Result<Option<(Column, u32, i32)>> {
+        if side == 1 {
+            if let Some(rule) = self.exceptions.rule(q)? {
+                let (_, signed) = rule.contribution_big(&lift[0], &lift[1], exponent)?;
+                return Ok((signed != 0).then_some((
+                    Column::QuadraticExceptional { prime: q },
+                    signed.unsigned_abs(),
+                    signed.signum(),
+                )));
+            }
+        }
+        let prime = BigUint::from(q);
+        let inverse = residue(&lift[1], &prime)
+            .modinv(&prime)
+            .ok_or("noninvertible ordinary descent coordinate")?;
+        let root = ((&prime - residue(&lift[0], &prime)) * inverse % &prime)
+            .to_u64()
+            .ok_or("oversized ordinary descent root")?;
+        let (column, sign) = orbit(side, q, root)?;
+        Ok(Some((column, exponent, sign)))
+    }
+    fn leaf_side(
+        &self,
+        side: usize,
+        lift: &[BigInt; 2],
+        mut norm: BigUint,
+        descend: bool,
+        control: &linear::Control,
+    ) -> Result<Option<BigUint>> {
+        control.check()?;
         if norm.is_zero() {
             return Err("zero algebraic descent lift".into());
         }
         // The ramified quartic prime at two has zero anti-invariant log.
-        while !norm.bit(0) {
-            norm >>= 1usize;
+        if side == 0 {
+            while !norm.bit(0) {
+                norm >>= 1usize;
+            }
         }
         let mut forest = self
             .forest
@@ -171,13 +274,13 @@ impl Runtime {
         // This also makes new cached primes available during the same search.
         let extra = forest
             .as_ref()
-            .map(|f| f.registered_quartic_primes())
+            .map(|f| f.registered_primes(side))
             .unwrap_or_default();
         let extra = extra
             .iter()
-            .filter(|q| self.primes.binary_search(q).is_err());
+            .filter(|q| self.primes[side].binary_search(q).is_err());
         let mut terms = Vec::new();
-        for (i, &q) in self.primes.iter().chain(extra).enumerate() {
+        for (i, &q) in self.primes[side].iter().chain(extra).enumerate() {
             if i % 64 == 0 {
                 control.check()?;
             }
@@ -192,21 +295,18 @@ impl Runtime {
                 norm /= q;
                 exponent += 1;
             }
-            let prime = BigUint::from(q);
-            let Some(inverse) = residue(&lift[1], &prime).modinv(&prime) else {
-                return Ok(None);
-            };
-            let root = ((&prime - residue(&lift[0], &prime)) * inverse % &prime)
-                .to_u64()
-                .ok_or("oversized ordinary ideal root")?;
-            let (column, sign) = orbit(0, q, root)?;
-            terms.push((column, exponent, sign));
+            if let Some(term) = self.factor_term(side, lift, q, exponent)? {
+                terms.push(term);
+            }
         }
         if !norm.is_one() {
+            if !descend {
+                return Ok(None);
+            }
             let Some(forest) = forest.as_ref() else {
                 return Ok(None);
             };
-            // Every registered quartic prime was removed above. Any remaining
+            // Every registered prime on this side was removed above. Any remaining
             // ideal would need a new job, which a saturated forest cannot add.
             if !forest.has_capacity() {
                 return Ok(None);
@@ -215,18 +315,12 @@ impl Runtime {
                 return Ok(None);
             };
             for (q, exponent) in factors {
-                if q < 3 || q > forest.bound() {
+                if q < 2 || q > forest.bound() {
                     return Ok(None);
                 }
-                let prime = BigUint::from(q);
-                let Some(inverse) = residue(&lift[1], &prime).modinv(&prime) else {
-                    return Ok(None);
-                };
-                let root = ((&prime - residue(&lift[0], &prime)) * inverse % &prime)
-                    .to_u64()
-                    .ok_or("oversized split ideal root")?;
-                let (column, sign) = orbit(0, q, root)?;
-                terms.push((column, exponent, sign));
+                if let Some(term) = self.factor_term(side, lift, q, exponent)? {
+                    terms.push(term);
+                }
             }
         }
         let lookup = |column: &Column| {
@@ -243,6 +337,10 @@ impl Runtime {
         missing.sort_by(|a, b| b.prime().cmp(&a.prime()).then(a.cmp(b)));
         missing.dedup();
         if !missing.is_empty() {
+            if !descend || missing.iter().any(|c| !matches!(c, Column::Ideal { .. })) {
+                // Ordinary-ideal jobs cannot manufacture an exceptional log.
+                return Ok(None);
+            }
             let Some(forest) = forest.as_mut() else {
                 return Ok(None);
             };
@@ -264,10 +362,16 @@ impl Runtime {
                 (logarithm + term) % &self.group.n
             };
         }
-        let full = self.evaluator.side_vector(0, lift)?;
-        let lambda = self.units.project_side(0, &full)?;
+        let full = self.evaluator.side_vector(side, lift)?;
+        let mut lambda = self.units.project_side(side, &full)?;
+        if side == 1 {
+            // Exactly the denominator correction used by Normalizer::equation.
+            lambda = (lambda + &self.group.n - &self.alpha_half) % &self.group.n;
+        }
         // Virtual L((gamma))=psi(gamma)-kappa*lambda(gamma).
-        Ok(Some((logarithm + &self.kappa * lambda) % &self.group.n))
+        Ok(Some(
+            (logarithm + &self.kappa[side] * lambda) % &self.group.n,
+        ))
     }
     fn search(
         &self,
@@ -412,7 +516,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     crate::save_new(&args.out, &proof)?;
     eprintln!(
         "Individual-log search: {}",
-        serde_json::json!({"method":"quartic-smooth-lift/v1","trials":trials,"field_logs_sha256":record_digest})
+        serde_json::json!({"method":"dual-side-smooth-lift/v1","trials":trials,"field_logs_sha256":record_digest})
     );
     println!(
         "{}",

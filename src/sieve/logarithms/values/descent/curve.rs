@@ -127,7 +127,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
 fn telemetry(record_digest: &str, trials: [u64; 2]) {
     eprintln!(
         "Curve-log search: {}",
-        serde_json::json!({"method":"tate-quartic-smooth-lift/v1","trials":trials,"field_logs_sha256":record_digest})
+        serde_json::json!({"method":"tate-dual-side-smooth-lift/v1","trials":trials,"field_logs_sha256":record_digest})
     );
 }
 fn recover_target(
