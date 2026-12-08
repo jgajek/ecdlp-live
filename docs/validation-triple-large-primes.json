@@ -1,0 +1,898 @@
+{
+  "schema": "ecdlp-participant/validation-triple-large-primes/v1",
+  "version": "0.7.0-dev",
+  "source_base_commit": "b73c1f75a8f711eb655c9b8bcc1d257aa37f1979",
+  "scope": "Native opt-in third large-prime factor per side in the existing SS Phi8/quadratic collector. Complete supplied-row and matrix checks; no complete NFS or performance superiority claim.",
+  "binary": {
+    "sha256": "53f8a76be9bf2718b0a5fd1d7f4f4897c93ad08dddb130fb70d79bad6a3ce83a",
+    "bytes": 11524096
+  },
+  "before_sha256": "bd3ecd8c3d6ce30fc5fe632cfce4a086ca231a30b6b7b827e6040b16c5952204",
+  "host": {
+    "cpu": "Intel Core Ultra 7 155H",
+    "logical_processors": 22,
+    "os": "Windows 11 x64",
+    "rustc": "1.98.1"
+  },
+  "policy": {
+    "flag": "--large-primes 3",
+    "default": 2,
+    "maximum_prime": 1000000000000,
+    "maximum_cofactor": "10^36 < 2^120",
+    "count": "All exponents above the active base count, including complete forced special-q valuations and exceptional factors.",
+    "residual_cap": "bound^(maximum_count - forced_q_valuation), or zero when forced valuation exceeds the allowance.",
+    "factorization": "Existing native bounded rho/ECM engine; deterministic 64-bit primality and exact products, roots and maps retained. No new factorization algorithm.",
+    "compatibility": "Schemas unchanged. Existing 0/1/2-prime values retain their identities and defaults. Previous readers reject the new maximum count 3."
+  },
+  "gates": {
+    "native": {
+      "passed": 186,
+      "ignored": 0,
+      "seconds": 11.22
+    },
+    "full_cli_before_added_wide_regression": {
+      "passed": 102,
+      "seconds": 272.02
+    },
+    "additional_final_wide_cli": {
+      "passed": 1,
+      "seconds": 2.276
+    },
+    "new_cli_initial": {
+      "passed": 3,
+      "seconds": 1.054
+    },
+    "cpu_all_target_clippy": "passed",
+    "cuda_all_target_clippy": "passed",
+    "rustfmt": "passed",
+    "release_helpers_passed": 6,
+    "native_oracles": "Exact generic-resultant/trial-division acceptance with repeated factors; forced q=17 valuation two consumes two slots; widest SS norm model proves the 120-bit cap; stopped cofactor preserved.",
+    "cli": "Known p^2*q row; two-prime payload subset; relocation/resume; adaptive batch; torn prefix repair; complete invalid frame refused; coalesced equations independently rebuilt."
+  },
+  "special_q": {
+    "jobs_per_profile": 128,
+    "workers": 8,
+    "radius": 255,
+    "b_max": 512,
+    "large_bound_multiplier": 10,
+    "cofactor_work": 20000,
+    "quadratic_exceptions": true,
+    "profiles": [
+      {
+        "bound": 10000,
+        "side": "quadratic",
+        "old_raw_rows": 2,
+        "new_raw_rows": 34,
+        "added_rows": 32,
+        "seconds": 1.5788075998425484,
+        "control_seconds": 1.1009458000771701,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 1,
+          "minimum": 10007,
+          "maximum": 14000,
+          "maximum_ideals": 128,
+          "selected_ideals": 128,
+          "plan_sha256": "5d3e0fface4a0571eae7842dd8d085da146923bb99454cf3237b9832fdc19c0d",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+          "adaptive_q": true,
+          "trimmed_jobs": 2,
+          "planned_grid_points": 33260990
+        },
+        "all_rows_independently_audited": true,
+        "all_old_payloads_preserved": true,
+        "every_added_row_has_three_large_factors": true,
+        "legacy_files_byte_identical": 257,
+        "factor_base_sha256": "c961b2381891f5a78aa4a2585d56f242c110af2637210617b1c90e96771a6e6a"
+      },
+      {
+        "bound": 10000,
+        "side": "quartic",
+        "old_raw_rows": 12,
+        "new_raw_rows": 26,
+        "added_rows": 14,
+        "seconds": 2.592180399922654,
+        "control_seconds": 1.3970361999236047,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 0,
+          "minimum": 10007,
+          "maximum": 14000,
+          "maximum_ideals": 128,
+          "selected_ideals": 128,
+          "plan_sha256": "340434e114a79bf8dca1c304664102095291185624d562a7e1af08d73a7cab91",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+          "adaptive_q": true,
+          "trimmed_jobs": 0,
+          "planned_grid_points": 33488896
+        },
+        "all_rows_independently_audited": true,
+        "all_old_payloads_preserved": true,
+        "every_added_row_has_three_large_factors": true,
+        "legacy_files_byte_identical": 257,
+        "factor_base_sha256": "c961b2381891f5a78aa4a2585d56f242c110af2637210617b1c90e96771a6e6a"
+      },
+      {
+        "bound": 30000,
+        "side": "quadratic",
+        "old_raw_rows": 148,
+        "new_raw_rows": 288,
+        "added_rows": 140,
+        "seconds": 3.1307667000219226,
+        "control_seconds": 1.289945499971509,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 1,
+          "minimum": 30011,
+          "maximum": 35000,
+          "maximum_ideals": 128,
+          "selected_ideals": 128,
+          "plan_sha256": "eae2002191111b2d7ff7857867487fb4e9a76f318c04186768955728b865bebe",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+          "adaptive_q": true,
+          "trimmed_jobs": 0,
+          "planned_grid_points": 33488896
+        },
+        "all_rows_independently_audited": true,
+        "all_old_payloads_preserved": true,
+        "every_added_row_has_three_large_factors": true,
+        "legacy_files_byte_identical": 257,
+        "factor_base_sha256": "a3baca2eee583c56c79479960bf1a541d498b12c9d8bb84a2fff7cc3a1d33e89"
+      },
+      {
+        "bound": 30000,
+        "side": "quartic",
+        "old_raw_rows": 96,
+        "new_raw_rows": 200,
+        "added_rows": 104,
+        "seconds": 5.2737674000673,
+        "control_seconds": 2.745276500005275,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 0,
+          "minimum": 30011,
+          "maximum": 35000,
+          "maximum_ideals": 128,
+          "selected_ideals": 128,
+          "plan_sha256": "14e68e1081b2d017091006fa6e42341a5e7d21ecc6a23af22b33499c51274399",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+          "adaptive_q": true,
+          "trimmed_jobs": 0,
+          "planned_grid_points": 33488896
+        },
+        "all_rows_independently_audited": true,
+        "all_old_payloads_preserved": true,
+        "every_added_row_has_three_large_factors": true,
+        "legacy_files_byte_identical": 257,
+        "factor_base_sha256": "a3baca2eee583c56c79479960bf1a541d498b12c9d8bb84a2fff7cc3a1d33e89"
+      }
+    ],
+    "control_raw_rows": 258,
+    "treatment_raw_rows": 548,
+    "all_old_manifests_and_journals_byte_identical_files": 1028,
+    "combined_cores": [
+      {
+        "status": {
+          "columns": 12,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 1,
+          "full_field_logs_certified": false,
+          "source_rows": 1,
+          "stream_filter": {
+            "discarded_equations": 38022,
+            "duplicate_equations": 4242,
+            "input_rows": 42265,
+            "input_sources": 1272,
+            "input_supplied_terms": 612318,
+            "large_prime_columns": 57178,
+            "large_prime_incidences": 212670,
+            "mathematical_input_sha256": "4b50d25aba2222c33fcbaf0db69a0b481a367d05c3d9af2cdf2a72a38582445c",
+            "protected_prime_bound": 10000,
+            "retained_equations": 1,
+            "retained_supplied_terms": 13,
+            "spool_bytes": 75252416,
+            "unique_equations": 38023,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 24.075538999866694,
+        "protected_bound": 10000,
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 1,
+          "columns": 12,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "row_rank": 1,
+        "free_variables": 11
+      },
+      {
+        "status": {
+          "columns": 381,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 39,
+          "full_field_logs_certified": false,
+          "source_rows": 39,
+          "stream_filter": {
+            "discarded_equations": 37984,
+            "duplicate_equations": 4242,
+            "input_rows": 42265,
+            "input_sources": 1272,
+            "input_supplied_terms": 612318,
+            "large_prime_columns": 55160,
+            "large_prime_incidences": 163172,
+            "mathematical_input_sha256": "4b50d25aba2222c33fcbaf0db69a0b481a367d05c3d9af2cdf2a72a38582445c",
+            "protected_prime_bound": 30000,
+            "retained_equations": 39,
+            "retained_supplied_terms": 632,
+            "spool_bytes": 75252416,
+            "unique_equations": 38023,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 25.171786400023848,
+        "protected_bound": 30000,
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 39,
+          "columns": 381,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "row_rank": 39,
+        "free_variables": 342
+      },
+      {
+        "status": {
+          "columns": 5908,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 1567,
+          "full_field_logs_certified": false,
+          "source_rows": 1567,
+          "stream_filter": {
+            "discarded_equations": 36456,
+            "duplicate_equations": 4242,
+            "input_rows": 42265,
+            "input_sources": 1272,
+            "input_supplied_terms": 612318,
+            "large_prime_columns": 48838,
+            "large_prime_incidences": 106165,
+            "mathematical_input_sha256": "4b50d25aba2222c33fcbaf0db69a0b481a367d05c3d9af2cdf2a72a38582445c",
+            "protected_prime_bound": 100000,
+            "retained_equations": 1567,
+            "retained_supplied_terms": 24177,
+            "spool_bytes": 75252416,
+            "unique_equations": 38023,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 25.857089899946004,
+        "protected_bound": 100000,
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 1567,
+          "columns": 5908,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "row_rank": 1567,
+        "free_variables": 4341
+      }
+    ]
+  },
+  "fresh_region": {
+    "radius": 2048,
+    "b_min": 65537,
+    "b_max": 73728,
+    "active_bound": 30000,
+    "large_prime_bound": 300000,
+    "cofactor_work": 20000,
+    "workers": 8,
+    "collections": [
+      {
+        "count": 2,
+        "rows": 11,
+        "seconds": 1.4391675000078976,
+        "jobs": 16,
+        "finished_jobs": 16,
+        "plan_sha256": "8f157d709905dfe0682210d7e20e1de081b7848ce8c958ffe2f02779886f6ec0",
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "bands": 16,
+          "planned_grid_points": 33562624,
+          "independently_verified_rows": 11,
+          "finished_children": 16,
+          "plan_sha256": "8f157d709905dfe0682210d7e20e1de081b7848ce8c958ffe2f02779886f6ec0",
+          "complete_nfs": false,
+          "scope": "Complete declared partition, child identity and supplied row mathematics; no exhaustive-search or full-rank claim."
+        }
+      },
+      {
+        "count": 3,
+        "rows": 17,
+        "seconds": 5.581300900084898,
+        "jobs": 16,
+        "finished_jobs": 16,
+        "plan_sha256": "6a7f9165e9a21d2605ea825a205fc086e32c4138d2e074a19b4ddce4dc132ff5",
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "bands": 16,
+          "planned_grid_points": 33562624,
+          "independently_verified_rows": 17,
+          "finished_children": 16,
+          "plan_sha256": "6a7f9165e9a21d2605ea825a205fc086e32c4138d2e074a19b4ddce4dc132ff5",
+          "complete_nfs": false,
+          "scope": "Complete declared partition, child identity and supplied row mathematics; no exhaustive-search or full-rank claim."
+        }
+      }
+    ],
+    "all_old_payloads_preserved": true,
+    "every_added_row_needs_three_large_factors": true,
+    "cores": [
+      {
+        "status": {
+          "columns": 12,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 1,
+          "full_field_logs_certified": false,
+          "source_rows": 1,
+          "stream_filter": {
+            "discarded_equations": 14630,
+            "duplicate_equations": 242,
+            "input_rows": 14873,
+            "input_sources": 176,
+            "input_supplied_terms": 219604,
+            "large_prime_columns": 25053,
+            "large_prime_incidences": 79772,
+            "mathematical_input_sha256": "cba21b0961aecabe68e44534aac2bd4a9d78c612e840d6cecd4e26837660fef0",
+            "protected_prime_bound": 10000,
+            "retained_equations": 1,
+            "retained_supplied_terms": 13,
+            "spool_bytes": 29390667,
+            "unique_equations": 14631,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 8.050460600061342,
+        "count": 2,
+        "protected_bound": 10000,
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 1,
+          "columns": 12,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "row_rank": 1,
+        "free_variables": 11
+      },
+      {
+        "status": {
+          "columns": 381,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 39,
+          "full_field_logs_certified": false,
+          "source_rows": 39,
+          "stream_filter": {
+            "discarded_equations": 14592,
+            "duplicate_equations": 242,
+            "input_rows": 14873,
+            "input_sources": 176,
+            "input_supplied_terms": 219604,
+            "large_prime_columns": 23036,
+            "large_prime_incidences": 58659,
+            "mathematical_input_sha256": "cba21b0961aecabe68e44534aac2bd4a9d78c612e840d6cecd4e26837660fef0",
+            "protected_prime_bound": 30000,
+            "retained_equations": 39,
+            "retained_supplied_terms": 632,
+            "spool_bytes": 29390667,
+            "unique_equations": 14631,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 8.179012099979445,
+        "count": 2,
+        "protected_bound": 30000,
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 39,
+          "columns": 381,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "row_rank": 39,
+        "free_variables": 342
+      },
+      {
+        "status": {
+          "columns": 5894,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 1563,
+          "full_field_logs_certified": false,
+          "source_rows": 1563,
+          "stream_filter": {
+            "discarded_equations": 13068,
+            "duplicate_equations": 242,
+            "input_rows": 14873,
+            "input_sources": 176,
+            "input_supplied_terms": 219604,
+            "large_prime_columns": 16933,
+            "large_prime_incidences": 34004,
+            "mathematical_input_sha256": "cba21b0961aecabe68e44534aac2bd4a9d78c612e840d6cecd4e26837660fef0",
+            "protected_prime_bound": 100000,
+            "retained_equations": 1563,
+            "retained_supplied_terms": 24119,
+            "spool_bytes": 29390667,
+            "unique_equations": 14631,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 9.692116199992597,
+        "count": 2,
+        "protected_bound": 100000,
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 1563,
+          "columns": 5894,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "row_rank": 1563,
+        "free_variables": 4331,
+        "all_previous_1538_equations_preserved": true
+      },
+      {
+        "status": {
+          "columns": 12,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 1,
+          "full_field_logs_certified": false,
+          "source_rows": 1,
+          "stream_filter": {
+            "discarded_equations": 14655,
+            "duplicate_equations": 513,
+            "input_rows": 15169,
+            "input_sources": 289,
+            "input_supplied_terms": 223990,
+            "large_prime_columns": 25067,
+            "large_prime_incidences": 79931,
+            "mathematical_input_sha256": "93eeb8123b658cb07c8c568793bd921d6494db8e2570a39f71edbed7aace0dfe",
+            "protected_prime_bound": 10000,
+            "retained_equations": 1,
+            "retained_supplied_terms": 13,
+            "spool_bytes": 29442510,
+            "unique_equations": 14656,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 8.571602900046855,
+        "count": 3,
+        "protected_bound": 10000,
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 1,
+          "columns": 12,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "row_rank": 1,
+        "free_variables": 11,
+        "all_control_equations_preserved": true
+      },
+      {
+        "status": {
+          "columns": 381,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 39,
+          "full_field_logs_certified": false,
+          "source_rows": 39,
+          "stream_filter": {
+            "discarded_equations": 14617,
+            "duplicate_equations": 513,
+            "input_rows": 15169,
+            "input_sources": 289,
+            "input_supplied_terms": 223990,
+            "large_prime_columns": 23050,
+            "large_prime_incidences": 58781,
+            "mathematical_input_sha256": "93eeb8123b658cb07c8c568793bd921d6494db8e2570a39f71edbed7aace0dfe",
+            "protected_prime_bound": 30000,
+            "retained_equations": 39,
+            "retained_supplied_terms": 632,
+            "spool_bytes": 29442510,
+            "unique_equations": 14656,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 8.88745649997145,
+        "count": 3,
+        "protected_bound": 30000,
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 39,
+          "columns": 381,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "row_rank": 39,
+        "free_variables": 342,
+        "all_control_equations_preserved": true
+      },
+      {
+        "status": {
+          "columns": 5915,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 1573,
+          "full_field_logs_certified": false,
+          "source_rows": 1573,
+          "stream_filter": {
+            "discarded_equations": 13083,
+            "duplicate_equations": 513,
+            "input_rows": 15169,
+            "input_sources": 289,
+            "input_supplied_terms": 223990,
+            "large_prime_columns": 16947,
+            "large_prime_incidences": 34063,
+            "mathematical_input_sha256": "93eeb8123b658cb07c8c568793bd921d6494db8e2570a39f71edbed7aace0dfe",
+            "protected_prime_bound": 100000,
+            "retained_equations": 1573,
+            "retained_supplied_terms": 24274,
+            "spool_bytes": 29442510,
+            "unique_equations": 14656,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 10.182323300046846,
+        "count": 3,
+        "protected_bound": 100000,
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 1573,
+          "columns": 5915,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "row_rank": 1573,
+        "free_variables": 4342,
+        "all_control_equations_preserved": true,
+        "all_previous_1538_equations_preserved": true
+      }
+    ]
+  },
+  "bounded_pool": {
+    "status": {
+      "columns": 26236,
+      "complete_nfs": false,
+      "curve": "ss-128",
+      "duplicate_rows": 0,
+      "equations": 14604,
+      "full_field_logs_certified": false,
+      "source_rows": 14604,
+      "stream_filter": {
+        "discarded_equations": 23381,
+        "duplicate_equations": 3732,
+        "input_rows": 41717,
+        "input_sources": 994,
+        "input_supplied_terms": 604090,
+        "large_prime_columns": 33830,
+        "large_prime_incidences": 57860,
+        "mathematical_input_sha256": "68c5d2d68082043c07653bc4d44f6466470368a3e4e77667e2efb42d5bc5de7f",
+        "protected_prime_bound": 300000,
+        "retained_equations": 14604,
+        "retained_supplied_terms": 215495,
+        "spool_bytes": 75136049,
+        "unique_equations": 37985,
+        "zero_equations": 0
+      },
+      "zero_rows": 0
+    },
+    "seconds": 36.75925099989399,
+    "independent": {
+      "valid": true,
+      "curve": "ss-128",
+      "equations": 14604,
+      "columns": 26236,
+      "duplicate_rows": 0,
+      "full_field_logs_certified": false,
+      "complete_nfs": false
+    }
+  },
+  "pool_equivalence": {
+    "status": {
+      "columns": 5915,
+      "complete_nfs": false,
+      "curve": "ss-128",
+      "duplicate_rows": 0,
+      "equations": 1573,
+      "full_field_logs_certified": false,
+      "source_rows": 1573,
+      "stream_filter": {
+        "discarded_equations": 36464,
+        "duplicate_equations": 4245,
+        "input_rows": 42282,
+        "input_sources": 1281,
+        "input_supplied_terms": 612585,
+        "large_prime_columns": 48838,
+        "large_prime_incidences": 106191,
+        "mathematical_input_sha256": "70da453e6e33b4ccc8b9310205b04934a14764a30cd4154801bdb4ee3a917d70",
+        "protected_prime_bound": 100000,
+        "retained_equations": 1573,
+        "retained_supplied_terms": 24274,
+        "spool_bytes": 75282020,
+        "unique_equations": 38037,
+        "zero_equations": 0
+      },
+      "zero_rows": 0
+    },
+    "seconds": 24.127511499915272,
+    "all_named_equations_and_rhs_identical": true
+  },
+  "wide_cofactor_probe": {
+    "independent_rows": 79,
+    "grid_points": 1056,
+    "maximum_large_cofactor": {
+      "bits": 84,
+      "count": 3,
+      "side": 1,
+      "index": 594,
+      "a": 23078,
+      "b": 65555,
+      "cofactor": "16985521396735392045488771"
+    },
+    "rows_with_cofactor_over_80_bits": 9,
+    "complete_nfs": false,
+    "active_bound": 100000,
+    "large_prime_bound": 1000000000000,
+    "maximum_count": 3,
+    "cofactor_work": 1000000,
+    "quadratic_root": true,
+    "quadratic_exceptions": true,
+    "radius": 16,
+    "b_min": 65537,
+    "b_max": 65568
+  },
+  "benchmark_smokes": {
+    "grid": {
+      "schema": "ecdlp-participant/benchmark-grid/v1",
+      "version": "ecdlp 0.7.0-dev",
+      "binary_sha256": "53f8a76be9bf2718b0a5fd1d7f4f4897c93ad08dddb130fb70d79bad6a3ce83a",
+      "factor_base_sha256": "78ce512973b949e6957aafc23ab468411e594ef732703c4d619a5bdeff7e40bb",
+      "plan_sha256": "54446d872aa42f7314148306f371b9f5bfafe65bcb72731eedd4e77ca03ae98d",
+      "samples": [
+        {
+          "repeat": 0,
+          "method": "one",
+          "elapsed_ns": 72608600,
+          "rows": 24,
+          "jobs": 4
+        },
+        {
+          "repeat": 0,
+          "method": "parallel",
+          "elapsed_ns": 62164300,
+          "rows": 24,
+          "jobs": 4
+        }
+      ],
+      "median_ns": {
+        "one": 72608600,
+        "parallel": 62164300
+      },
+      "parallel_workers": 2,
+      "independent_checks": [
+        {
+          "directory": "benchmarks\\small-base-validation\\grid-smoke\\0-one",
+          "verified_rows": 24,
+          "grid_points": 528,
+          "bands": 4
+        },
+        {
+          "directory": "benchmarks\\small-base-validation\\grid-smoke\\0-parallel",
+          "verified_rows": 24,
+          "grid_points": 528,
+          "bands": 4
+        }
+      ],
+      "decoded_rows_equal": true,
+      "scope": "One exact grid partition, fresh directories, alternating order, independent audits after timing; process/setup/search/durable-write costs included. Caches and affinity are not controlled. No complete-NFS or external-solver speedup claim."
+    },
+    "orbit": {
+      "schema": "ecdlp-participant/benchmark-q-orbits/v1",
+      "binary_sha256": "53f8a76be9bf2718b0a5fd1d7f4f4897c93ad08dddb130fb70d79bad6a3ce83a",
+      "factor_base_sha256": "78ce512973b949e6957aafc23ab468411e594ef732703c4d619a5bdeff7e40bb",
+      "unit_maps_sha256": "e5b5121b53060118315d5c380c776249ac092b9b2423bcd3cca9f0c782017cf1",
+      "samples": [
+        {
+          "repeat": 0,
+          "mode": "all-roots",
+          "collection_ns": 69499600,
+          "planned_jobs": 4,
+          "rows": 42,
+          "grid_positions": 2112,
+          "plan_sha256": "a8ec2eac0cc587cc4d83491f6c887a65197c93cd09bfca32054af0ee46f3da23",
+          "equations": {
+            "columns": 86,
+            "complete_nfs": false,
+            "curve": "ss-36",
+            "duplicate_rows": 21,
+            "equations": 21,
+            "full_field_logs_certified": false,
+            "source_rows": 42,
+            "zero_rows": 0
+          }
+        },
+        {
+          "repeat": 0,
+          "mode": "frobenius",
+          "collection_ns": 42606500,
+          "planned_jobs": 2,
+          "rows": 21,
+          "grid_positions": 1056,
+          "plan_sha256": "2bfaebc0e1d5ae2afd1f17c9dd6d2b42f49e93c425ee8759ea022336d035c01b",
+          "equations": {
+            "columns": 86,
+            "complete_nfs": false,
+            "curve": "ss-36",
+            "duplicate_rows": 0,
+            "equations": 21,
+            "full_field_logs_certified": false,
+            "source_rows": 21,
+            "zero_rows": 0
+          }
+        }
+      ],
+      "audits": {
+        "all-roots": {
+          "selection": {
+            "valid": true,
+            "curve": "ss-36",
+            "side": 0,
+            "minimum": 17,
+            "maximum": 17,
+            "maximum_ideals": 4096,
+            "selected_ideals": 4,
+            "plan_sha256": "a8ec2eac0cc587cc4d83491f6c887a65197c93cd09bfca32054af0ee46f3da23",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+          },
+          "equations": {
+            "valid": true,
+            "curve": "ss-36",
+            "equations": 21,
+            "columns": 86,
+            "duplicate_rows": 21,
+            "full_field_logs_certified": false,
+            "complete_nfs": false
+          }
+        },
+        "frobenius": {
+          "selection": {
+            "valid": true,
+            "curve": "ss-36",
+            "side": 0,
+            "minimum": 17,
+            "maximum": 17,
+            "maximum_ideals": 4096,
+            "selected_ideals": 2,
+            "plan_sha256": "2bfaebc0e1d5ae2afd1f17c9dd6d2b42f49e93c425ee8759ea022336d035c01b",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+            "frobenius_q": true
+          },
+          "equations": {
+            "valid": true,
+            "curve": "ss-36",
+            "equations": 21,
+            "columns": 86,
+            "duplicate_rows": 0,
+            "full_field_logs_certified": false,
+            "complete_nfs": false
+          }
+        }
+      },
+      "median_collection_ns": {
+        "all-roots": 69499600,
+        "frobenius": 42606500
+      },
+      "ratio": 1.6311971178106628,
+      "equations_byte_identical": true,
+      "system_sha256": "f56f01965e9463272396709b7a3614b5edf96dd89cac6e389d55938bf59b8d8d",
+      "parameters": {
+        "q_min": 17,
+        "q_max": 17,
+        "side": "quartic",
+        "radius": 16,
+        "b_max": 16,
+        "large_primes": 3,
+        "large_prime_bound": 100000,
+        "cofactor_work": 100000,
+        "workers": 2,
+        "seconds": 60,
+        "repeats": 1
+      },
+      "scope": "Same binary, complete prime interval and grid bounds; norm-v1 cofactor seeds in both modes when large primes are enabled. Exact conjugate grid coverage, not identical raw rows. Times include CLI setup, collection, verification and durable journal/status writes; equation export and independent audits excluded. Warm caches, affinity not pinned, OS activity uncontrolled. No external-reference, rank or complete-NFS performance claim."
+    },
+    "scope": "Single-repeat functional smokes with independent audits; no speedup claim."
+  },
+  "interpretation": {
+    "protected_bound": 100000,
+    "control": {
+      "rank": 1563,
+      "columns": 5894,
+      "free_variables": 4331
+    },
+    "treatment": {
+      "rank": 1573,
+      "columns": 5915,
+      "free_variables": 4342
+    },
+    "delta": {
+      "rank": 10,
+      "columns": 21,
+      "free_variables": 11
+    },
+    "decision": "Keep two-prime default. The third factor is opt-in: it adds verified rows but worsens the rank deficit on these matched samples."
+  },
+  "limits": [
+    "Supplied-row audits and cursor completion do not certify exhaustive collector acceptance.",
+    "Collection observations overlap integration tests and other validation; caches, affinity and peak memory were not controlled. No external/reference solver comparison or end-to-end speedup claim.",
+    "The full CLI run covered 102 cases before adding one standalone SS-128 84-bit regression; that additional final case passed separately.",
+    "The 79-row wide-cofactor probe is separate from the fixed bound-300000 matrix comparison.",
+    "No full-rank SS-128 logs, complete NFS/TNFS, recursive large-prime descent, real NVIDIA execution or cross-host NFS performance was established."
+  ]
+}

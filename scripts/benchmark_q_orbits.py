@@ -105,7 +105,7 @@ def main():
     parser.add_argument('--side', choices=['quartic','quadratic'], default='quadratic')
     parser.add_argument('--radius', type=int, default=256)
     parser.add_argument('--b-max', type=int, default=256)
-    parser.add_argument('--large-primes', type=int, choices=[0,1,2], default=2)
+    parser.add_argument('--large-primes', type=int, choices=[0,1,2,3], default=2)
     parser.add_argument('--large-prime-bound', type=int, default=1000000)
     parser.add_argument('--cofactor-work', type=int, default=20000)
     parser.add_argument('--workers', type=int, default=4)

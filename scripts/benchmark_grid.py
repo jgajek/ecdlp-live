@@ -28,8 +28,8 @@ def run(args):
         raise ValueError('jobs must be 1..4096, workers 1..64, repeats 1..15')
     if not (1 <= args.b_min <= args.b_max <= 1000000 and 1 <= args.radius <= 1000000):
         raise ValueError('invalid physical grid bounds')
-    if not (0 <= args.large_primes <= 2):
-        raise ValueError('large-primes must be 0..2')
+    if not (0 <= args.large_primes <= 3):
+        raise ValueError('large-primes must be 0..3')
     args.out.mkdir(parents=True)
     common = ['sieve', 'collect-batch', '--grid', '--factor-base', str(base),
               '--radius', str(args.radius), '--b-min', str(args.b_min), '--b-max', str(args.b_max),

@@ -141,7 +141,7 @@ def prepare(job, verified_base=None):
     require(base["bound"] < order, "factor-base primes must be below ell")
     if plan is not None:
         uint(plan["bound"], base["bound"]+1, min(10**12, order-1))
-        uint(plan["max_per_side"], 1, 2)
+        uint(plan["max_per_side"], 1, 3)
         uint(plan["cofactor_work"], 1, 1000000000)
     require(v % order and d % order, "ramified or nonintegral ell-adic input")
     ideals = [{(e["prime"], r) for e in side["ordinary"] for r in e["roots"]} for side in base["sides"]]

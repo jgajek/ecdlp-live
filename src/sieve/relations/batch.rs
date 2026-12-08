@@ -57,7 +57,7 @@ pub struct Args {
     b_min: Option<u32>,
     #[arg(long,value_parser=clap::value_parser!(u32).range(1..=1000000))]
     b_max: Option<u32>,
-    #[arg(long,value_parser=clap::value_parser!(u32).range(0..=2))]
+    #[arg(long,value_parser=clap::value_parser!(u32).range(0..=3))]
     large_primes: Option<u32>,
     #[arg(long,value_parser=clap::value_parser!(u64).range(3..=1000000000000))]
     large_prime_bound: Option<u64>,
@@ -332,7 +332,7 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
         max_bytes: args.max_bytes,
     })?;
     if args.norm_cofactor_seeds && template.large_primes.is_none() {
-        return Err("--norm-cofactor-seeds requires --large-primes 1 or 2".into());
+        return Err("--norm-cofactor-seeds requires --large-primes 1, 2 or 3".into());
     }
     if (args.norm_cofactor_seeds || args.frobenius_q || args.grid || args.adaptive_q)
         && template.large_primes.is_some()

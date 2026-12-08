@@ -1999,9 +1999,97 @@ class SieveTests(unittest.TestCase):
             positions.append(found)
         self.assertLess(positions[0], positions[1])
 
+    def test_triple_large_primes_expand_verified_rows_and_resume_after_relocation(self):
+        polynomial,base=self.root/'polynomial.json',self.root/'base.json'
+        self.call('sieve','select-fp2','--curve','ss-36','--out',polynomial)
+        self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound','10','--out',base)
+        rows=[]
+        for count in (2,3):
+            directory=self.root/f'large-{count}'
+            self.collect(directory,'--factor-base',base,'--radius','16','--b-max','16',
+                '--large-primes',str(count),'--large-prime-bound','100000','--cofactor-work','100000','--rows','1')
+            moved=self.root/f'moved-{count}';directory.rename(moved)
+            status=self.collect(moved,'--rows','1000000')
+            self.assertTrue(status['grid_finished']);self.assertEqual(status['large_primes_per_side'],count)
+            self.assertEqual(audit_relations(moved)['rows'],status['rows'])
+            rows.append({r['index']:r for f in relation_frames(moved) for r in f['rows']})
+        self.assertLess(set(rows[0]),set(rows[1]))
+        for index,row in rows[0].items():self.assertEqual(row,rows[1][index])
+        triple=next(r for r in rows[1].values() if (r['a'],r['b'])==(13,8))
+        self.assertEqual([(p['prime'],p['exponent']) for p in triple['powers'][0]],[(17,2),(113,1)])
+        manifest=json.loads((self.root/'moved-3/manifest.json').read_text())
+        manifest['large_primes']['max_per_side']=2
+        with self.assertRaises(ValueError):audit_row(triple,prepare_relations(manifest))
+
+    def test_triple_large_primes_count_all_forced_special_q_powers(self):
+        polynomial,base=self.root/'polynomial.json',self.root/'base.json'
+        self.call('sieve','select-fp2','--curve','ss-36','--out',polynomial)
+        self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound','10','--out',base)
+        for count in (2,3):
+            directory=self.root/f'special-{count}'
+            status=self.collect(directory,'--factor-base',base,'--radius','16','--b-max','16',
+                '--special-q-side','quartic','--special-q','17','--special-q-root','9',
+                '--large-primes',str(count),'--large-prime-bound','100000','--cofactor-work','100000')
+            self.assertTrue(status['grid_finished']);audit_relations(directory)
+            rows=[r for f in relation_frames(directory) for r in f['rows'] if (r['a'],r['b'])==(13,8)]
+            self.assertEqual(len(rows),int(count==3))
+            if rows:
+                self.assertEqual([(p['prime'],p['exponent']) for p in rows[0]['powers'][0]],[(17,2),(113,1)])
+                manifest=json.loads((directory/'manifest.json').read_text())
+                manifest['large_primes']['max_per_side']=2
+                with self.assertRaises(ValueError):audit_row(rows[0],prepare_relations(manifest))
+
+    def test_triple_large_prime_batches_recover_torn_tails_and_export_checked_equations(self):
+        polynomial,base=self.root/'polynomial.json',self.root/'base.json'
+        self.call('sieve','select-fp2','--curve','ss-36','--out',polynomial)
+        self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound','10','--out',base)
+        batch=self.root/'batch'
+        self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,'--generate-q',
+            '--q-min','17','--q-max','100','--side','quartic','--jobs','4','--quadratic-root','--adaptive-q',
+            '--radius','16','--b-max','32','--large-primes','3','--large-prime-bound','100000',
+            '--cofactor-work','100000','--rows','1','--workers','2')
+        moved=self.root/'moved batch';batch.rename(moved);base.unlink();polynomial.unlink()
+        self.call('sieve','collect-batch','--directory',moved,'--rows','1000000','--workers','3')
+        status=json.loads(self.call('sieve','batch-status',moved).stdout)
+        self.assertEqual(status['finished_jobs'],4);self.assertTrue(status['journals_verified'])
+        self.assertEqual(audit_q_selection(moved,17,100,4)['plan_sha256'],status['plan_sha256'])
+        path=moved/'jobs/000000/relations.bin';original=path.read_bytes();path.write_bytes(original+b'\x10\x00')
+        self.call('sieve','collect-batch','--directory',moved,'--workers','2')
+        self.assertEqual(path.read_bytes(),original)
+        corrupt=original+b'\xff\xff\xff\x7f';path.write_bytes(corrupt)
+        self.call('sieve','collect-batch','--directory',moved,'--workers','2',ok=False)
+        self.assertEqual(path.read_bytes(),corrupt)
+        path.write_bytes(original)
+        for child in (moved/'jobs').iterdir():audit_relations(child)
+        output=self.root/'system'
+        self.call('sieve','build-log-system','--batch',moved,'--compact-sources','--coalesce-sources',
+            '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',output)
+        self.assertTrue(audit_log_system(output)['valid'])
+
+    def test_triple_large_prime_ss128_cofactor_crosses_the_previous_80_bit_cap(self):
+        polynomial,base=self.root/'polynomial.json',self.root/'base.json'
+        self.call('sieve','select-fp2','--curve','ss-128','--out',polynomial)
+        self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound','100000','--out',base)
+        collected=[]
+        for count in (2,3):
+            directory=self.root/f'wide-{count}'
+            status=self.collect(directory,'--factor-base',base,'--quadratic-root','--quadratic-exceptions',
+                '--radius','16','--b-min','65537','--b-max','65568','--large-primes',str(count),
+                '--large-prime-bound','1000000000000','--cofactor-work','1000000')
+            self.assertTrue(status['grid_finished']);audit_relations(directory)
+            collected.append({r['index']:r for f in relation_frames(directory) for r in f['rows']})
+        self.assertLess(set(collected[0]),set(collected[1]))
+        for index,row in collected[0].items():self.assertEqual(row,collected[1][index])
+        row=collected[1][594]
+        self.assertNotIn(594,collected[0]);self.assertEqual((row['a'],row['b']),(23078,65555))
+        large=[p for p in row['powers'][1] if p['prime']>100000]
+        self.assertEqual(sum(p['exponent'] for p in large),3)
+        self.assertEqual(math.prod(p['prime']**p['exponent'] for p in large),16985521396735392045488771)
+        self.assertGreater(16985521396735392045488771,2**80)
+
     def test_large_prime_limits_and_default_sampling_budget_reject_without_false_relations(self):
         base = self.relation_base()
-        for i, extra in enumerate([("--large-primes", "3"), ("--large-primes", "0", "--cofactor-work", "1"),
+        for i, extra in enumerate([("--large-primes", "4"), ("--large-primes", "0", "--cofactor-work", "1"),
                                    ("--large-primes", "2", "--large-prime-bound", "10000"),
                                    ("--large-primes", "2", "--large-prime-bound", str(0xffffffcdd)),
                                    ("--large-primes", "2", "--cofactor-work", "0")]):

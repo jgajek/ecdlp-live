@@ -126,7 +126,7 @@ fn verified_batch_base_is_object_bound_and_preserves_all_job_validation() {
                 invalid.method = LARGE_METHOD.into();
                 invalid.large_primes = Some(LargePrimePlan {
                     bound: 1000,
-                    max_per_side: 3,
+                    max_per_side: 4,
                     cofactor_work: 1000,
                 });
             }
@@ -455,6 +455,147 @@ fn large_prime_candidates_match_exact_trial_factoring_and_keep_stopped_cursor() 
 }
 
 #[test]
+fn triple_large_prime_candidates_match_trial_division_including_repeated_factors() {
+    let mut job = job("ss-36", 10);
+    job.radius = 16;
+    job.b_max = 16;
+    job.method = LARGE_METHOD.into();
+    job.large_primes = Some(LargePrimePlan {
+        bound: 100000,
+        max_per_side: 3,
+        cofactor_work: 100000,
+    });
+    let ctx = Context::new(&job).unwrap();
+    let batch = cofactor::Batch::new().unwrap();
+    let worker = Cofactoring {
+        batch: &batch,
+        deadline: Instant::now() + Duration::from_secs(60),
+        stop: Arc::new(AtomicBool::new(false)),
+    };
+    let primes = super::super::factor_base::primes(100000).unwrap();
+    let mut triples = 0;
+    for b in 1..=job.b_max {
+        let lo = -(job.radius as i32);
+        let sieves = block(&ctx, lo, b, job.width() as usize);
+        for cell in 0..job.width() as usize {
+            let a = lo + cell as i32;
+            let index = u64::from(b - 1) * job.width() + cell as u64;
+            let forms = ctx
+                .fields
+                .each_ref()
+                .map(|f| polynomial::resultant(f, &[a.into(), b.into()]).unwrap());
+            let mut eligible =
+                ctx.admissible(a, b) && ctx.ordinary_norm(forms[1].magnitude().to_u128().unwrap());
+            let mut counts = [0; 2];
+            for side in 0..2 {
+                let mut n = forms[side].magnitude().to_u128().unwrap();
+                if side == 0 && a & 1 != 0 && b & 1 != 0 {
+                    n /= 2;
+                }
+                for &p in &primes {
+                    while n != 0 && n.is_multiple_of(u128::from(p)) {
+                        n /= u128::from(p);
+                        counts[side] += u32::from(p > 10);
+                    }
+                }
+                eligible &= n == 1 && counts[side] <= 3;
+            }
+            let result = candidate(&ctx, &job, &sieves, cell, index, Some(&worker)).unwrap();
+            assert_eq!(
+                matches!(result, Candidate::Accepted(_)),
+                eligible,
+                "({a},{b})"
+            );
+            if let Candidate::Accepted(powers) = result {
+                let row = Row {
+                    index,
+                    a,
+                    b,
+                    forms: forms.map(|n| n.to_string()),
+                    powers,
+                    quartic_two_exponent: u32::from(a & 1 != 0 && b & 1 != 0),
+                    quadratic_denominator_exponent: -1,
+                    full_maps: ctx.maps.vectors(a, b).unwrap(),
+                };
+                ctx.verify(&job, &row).unwrap();
+                triples += usize::from(counts.contains(&3));
+            }
+        }
+    }
+    assert!(triples > 0);
+}
+
+#[test]
+fn triple_large_prime_caps_include_all_forced_q_powers_without_overflow() {
+    for maximum in 1..=3 {
+        let mut job = job("ss-36", 10);
+        job.method = LATTICE_LARGE_METHOD.into();
+        job.large_primes = Some(LargePrimePlan {
+            bound: 100000,
+            max_per_side: maximum,
+            cofactor_work: 100000,
+        });
+        let plan = lattice::Plan::new(0, 17, 9).unwrap();
+        job.special_q = Some(plan.clone());
+        let ctx = Context::new(&job).unwrap();
+        let index = job.width() + u64::from(job.radius - 1);
+        assert_eq!(ctx.pair(&job, index), (13, 8));
+        let sieves = lattice::block_with::<u128>(
+            &ctx,
+            &<u128 as Norm>::prepare(&ctx.model),
+            &plan,
+            -1,
+            2,
+            1,
+        )
+        .unwrap();
+        assert_eq!(sieves[0].forced_count(0), 2);
+        assert_eq!(
+            ctx.residual_cap(&sieves[0], 0),
+            match maximum {
+                1 => 0,
+                2 => 1,
+                _ => 100000,
+            }
+        );
+        let batch = cofactor::Batch::new().unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let worker = Cofactoring {
+            batch: &batch,
+            deadline: Instant::now() + Duration::from_secs(60),
+            stop: stop.clone(),
+        };
+        assert_eq!(
+            matches!(
+                candidate(&ctx, &job, &sieves, 0, index, Some(&worker)).unwrap(),
+                Candidate::Accepted(_)
+            ),
+            maximum == 3
+        );
+        if maximum == 3 {
+            stop.store(true, Ordering::Relaxed);
+            assert!(matches!(
+                candidate(&ctx, &job, &sieves, 0, index, Some(&worker)).unwrap(),
+                Candidate::Stopped
+            ));
+        }
+    }
+    let mut job = job("ss-256", 17);
+    job.method = LARGE_METHOD.into();
+    job.large_primes = Some(LargePrimePlan {
+        bound: 1000000000000,
+        max_per_side: 3,
+        cofactor_work: 100000,
+    });
+    let ctx = Context::new(&job).unwrap();
+    assert_eq!(ctx.survivor_cap, 10u128.pow(36));
+    assert_eq!(
+        Wide::from_u128(ctx.survivor_cap).big(),
+        BigUint::from(10u32).pow(36)
+    );
+}
+
+#[test]
 fn large_prime_verification_counts_multiplicity_and_handles_full_width_roots() {
     // (13,8) has quartic norm 17^2*113 and quadratic norm 829*54541.
     let mut job = job("ss-36", 100);
@@ -512,6 +653,11 @@ fn large_prime_verification_counts_multiplicity_and_handles_full_width_roots() {
             .into();
     let smaller = Context::new(&lower_base).unwrap();
     assert!(smaller.verify(&lower_base, &row).is_err()); // Three factors, not two distinct primes.
+    lower_base.large_primes.as_mut().unwrap().max_per_side = 3;
+    Context::new(&lower_base)
+        .unwrap()
+        .verify(&lower_base, &row)
+        .unwrap();
     row.powers[1][0].root += 1;
     assert!(ctx.verify(&job, &row).is_err());
     let wide = Context::new(&super::tests::job("ss-128", 17)).unwrap();

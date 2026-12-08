@@ -458,7 +458,7 @@ impl Context {
             return Err("factor-base primes must be below the subgroup order".into());
         }
         if let Some(plan) = &job.large_primes {
-            if !(1..=2).contains(&plan.max_per_side)
+            if !(1..=3).contains(&plan.max_per_side)
                 || plan.bound <= u64::from(job.factor_base.bound())
                 || plan.bound > 1_000_000_000_000
                 || BigUint::from(plan.bound) >= order
@@ -973,7 +973,8 @@ fn candidate<N: Norm>(
         return Ok(Candidate::Rejected);
     }
     let (a, b) = ctx.pair(job, index);
-    let residual = residual.map(|n| n.to_u128().expect("accepted cofactor cap is below 2^80"));
+    // At most (10^12)^3 < 2^120, including multiplicity and forced-q powers.
+    let residual = residual.map(|n| n.to_u128().expect("accepted cofactor cap is below 2^120"));
     if !ctx.ordinary_norm(N::forms(&N::prepare(&ctx.model), a, b)[1]) {
         return Ok(Candidate::Rejected);
     }
@@ -1076,7 +1077,7 @@ fn new_manifest(args: &Args) -> Result<Manifest> {
     let count = args.large_primes.unwrap_or(2);
     let large_primes = if count == 0 {
         if args.large_prime_bound.is_some() || args.cofactor_work.is_some() {
-            return Err("large-prime options require --large-primes 1 or 2".into());
+            return Err("large-prime options require --large-primes 1, 2 or 3".into());
         }
         None
     } else {
