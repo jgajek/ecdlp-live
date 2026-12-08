@@ -157,6 +157,23 @@ Two untuned SS-128 trials used the same 96 ideals, factor base 100,000 and four 
 
 Combining both wider regions supplies 203 distinct equations and the same eight-equation core. Every original bundle and selected core passes independent mathematical reconstruction. These small samples show additional coverage and a modest core gain, with mixed timing results; they do not establish a general speedup or sufficient rank.
 
+### Exact search acceleration
+
+Development builds cache inverses for repeated division by ordinary odd primes. Divisions proceed from the low machine word upward; a zero final carry proves that the quotient is exact. Even divisors keep the reference division path. The same method covers 128-bit and three-word norms, including repeated prime powers. This is the modular-inverse technique described in the [GMP exact-division manual](https://gmplib.org/manual/Exact-Division), implemented here in native Rust without adding a dependency.
+
+Search-only tables are prepared on first use. Verifying an existing journal still checks its manifest, factor base and every relation, but does not construct unused search directions. When preparing special-q directions, one modular inversion supplies all nonzero root directions at each rational prime.
+
+For narrow special-q grids, hits from larger factor-base primes can be scheduled across several rows. An exact reduced lattice enumerates the enclosing integer box; each hit must also lie inside the actual rectangular or shifted strip. Small primes and vertical directions retain direct progression scans. Windows have bounded area and hit capacity. If a window is unsuitable or fills its buffer, the collector discards it before division and scans the original progressions. This changes work scheduling, not the searched positions or acceptance rules. Manifests, resume identities and row formats remain unchanged.
+
+Matched trials on the Intel Core Ultra 7 155H preserved every canonical manifest and decoded row. The table reports complete CLI medians against commit `5ad1cd9`, including setup and durable output:
+
+| SS-128 workload | Repetitions per executable | Collection before / after | Stopped replay before / after |
+| --- | ---: | ---: | ---: |
+| 256 rectangular jobs, base bound 1,000,000 | 6 | 5.628 / 4.399 s | 18.583 / 10.867 s |
+| 96 root-strip jobs, base bound 100,000 | 3 | 1.993 / 1.446 s | 0.956 / 0.665 s |
+
+The larger case includes one unexplained 38.038-second new-build run. Keeping that sample makes its average collection time worse: 10.015 seconds versus 5.626 seconds before. Three additional matched trials did not reproduce the delay; median process CPU time across those trials fell from 40.422 to 30.109 seconds, summed across threads. Caches were not flushed and CPU affinity was not pinned. The much shorter SS-36 and SS-256 cases showed slightly worse new-build medians. These measurements establish neither a general latency improvement nor end-to-end NFS performance. The [validation record](validation-exact-sieve.json) includes every sample, ranges, CPU accounting, exact-copy checks and independent mathematical audits.
+
 ### Run and resume a special-q batch
 
 `collect-batch` selects ordinary special-q ideals and runs their collectors on native CPU threads. You choose the worker count and a shared time budget. Start with a short run, inspect its verified progress, and repeat the same command to continue unfinished jobs:

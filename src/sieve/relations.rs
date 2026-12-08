@@ -1,10 +1,12 @@
 //! Primitive linear-element relations, including the nonmonic denominator.
 //! Ordinary smooth rows are a subset, not a complete NFS logarithm system.
 pub(super) mod batch;
+mod buckets;
 pub(super) mod coalesce;
 mod journal;
 mod lattice;
 mod norms;
+mod reciprocal;
 mod sampling;
 use norms::{Norm, Wide};
 mod secondary;
@@ -21,7 +23,7 @@ use num_traits::{One, ToPrimitive, Zero};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    cell::RefCell,
+    cell::{OnceCell, RefCell},
     collections::BTreeSet,
     fs,
     path::{Path, PathBuf},
@@ -349,7 +351,9 @@ fn denominator(g: &[BigInt]) -> Denominator {
 struct Context {
     quadratic_only: bool,
     secondary: Option<(usize, secondary::ProductTree)>,
-    lattice: Option<lattice::SievePlan>,
+    lattice: Option<lattice::Plan>,
+    sieve: OnceCell<SieveCache>,
+    grid: (u32, u32),
     sampling: sampling::Plan,
     forced_special: bool,
     survivor_cap: u128,
@@ -361,7 +365,34 @@ struct Context {
     prime_cache: RefCell<BTreeSet<u64>>,
     maps: Evaluator,
 }
+struct SieveCache {
+    inverse: [Vec<u64>; 2],
+    lattice: Option<lattice::SievePlan>,
+}
 impl Context {
+    fn sieve(&self) -> &SieveCache {
+        self.sieve.get_or_init(|| {
+            let inverse = self.entries.each_ref().map(|entries| {
+                let (mut previous, mut inverse) = (0, 0);
+                entries
+                    .iter()
+                    .map(|&(p, _)| {
+                        if p != previous {
+                            previous = p;
+                            inverse = reciprocal::inverse(u64::from(p));
+                        }
+                        inverse
+                    })
+                    .collect()
+            });
+            let lattice = self.lattice.as_ref().map(|p| {
+                let mut plan = lattice::SievePlan::new(p, &self.entries);
+                plan.enable_buckets(self.grid.0, self.grid.1);
+                plan
+            });
+            SieveCache { inverse, lattice }
+        })
+    }
     fn new(job: &Manifest) -> Result<Self> {
         Self::new_inner(job, true)
     }
@@ -422,10 +453,7 @@ impl Context {
         if let Some(plan) = &job.special_q {
             plan.verify(job, &entries)?;
         }
-        let lattice = job
-            .special_q
-            .as_ref()
-            .map(|plan| lattice::SievePlan::new(plan, &entries));
+        let lattice = job.special_q.clone();
         let ideals = entries.each_ref().map(|side| {
             side.iter()
                 .map(|&(q, r)| (u64::from(q), u64::from(r)))
@@ -436,6 +464,8 @@ impl Context {
             quadratic_only: job.quadratic_only(),
             secondary: None,
             lattice,
+            sieve: OnceCell::new(),
+            grid: (job.radius, job.b_max),
             sampling,
             forced_special: job
                 .special_q
@@ -661,10 +691,11 @@ impl<N: Norm> Sieve<N> {
     }
     fn strip_special(&mut self, prime: u64, root: u64) -> Result<()> {
         let mut exponents = Vec::with_capacity(self.remaining.len());
+        let inverse = reciprocal::inverse(prime);
         for n in &mut self.remaining {
             let mut exponent = 0;
             if *n != N::from_u128(0) {
-                exponent = n.strip(prime);
+                exponent = n.strip_cached(prime, inverse);
                 if exponent == 0 {
                     return Err("validated special-q does not divide an active norm".into());
                 }
@@ -679,8 +710,8 @@ impl<N: Norm> Sieve<N> {
             .as_ref()
             .map_or(0, |(_, _, exponents)| exponents[cell])
     }
-    fn divide(&mut self, lo: i32, b: u32, entries: &[(u32, u32)]) {
-        for &(prime, root) in entries {
+    fn divide(&mut self, lo: i32, b: u32, entries: &[(u32, u32)], inverses: &[u64]) {
+        for (entry, &(prime, root)) in entries.iter().enumerate() {
             if b.is_multiple_of(prime) {
                 continue;
             }
@@ -689,7 +720,7 @@ impl<N: Norm> Sieve<N> {
             let first = (residue - i64::from(lo).rem_euclid(q)).rem_euclid(q) as usize;
             for cell in (first..self.remaining.len()).step_by(prime as usize) {
                 let n = &mut self.remaining[cell];
-                let exponent = n.strip(u64::from(prime));
+                let exponent = n.strip_cached(u64::from(prime), inverses[entry]);
                 if exponent == 0 {
                     continue;
                 }
@@ -773,7 +804,7 @@ fn block_with<N: Norm>(
         ctx,
         values.map(Sieve::new),
         |cell| (lo + cell as i32, b),
-        |sieve, side| sieve.divide(lo, b, &ctx.entries[side]),
+        |sieve, side| sieve.divide(lo, b, &ctx.entries[side], &ctx.sieve().inverse[side]),
     )
 }
 fn finish_sieves<N: Norm>(

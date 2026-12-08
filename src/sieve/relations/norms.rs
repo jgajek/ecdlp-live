@@ -174,6 +174,7 @@ pub(super) trait Norm: Copy + Ord {
         }
         exponent
     }
+    fn strip_cached(&mut self, p: u64, inverse: u64) -> u32;
     fn secondary(self, tree: &secondary::ProductTree) -> (Self, Vec<(u32, u32)>);
 }
 impl Norm for u128 {
@@ -216,6 +217,20 @@ impl Norm for u128 {
     }
     fn secondary(self, tree: &secondary::ProductTree) -> (Self, Vec<(u32, u32)>) {
         tree.strip(self)
+    }
+    fn strip_cached(&mut self, p: u64, inverse: u64) -> u32 {
+        if p & 1 == 0 {
+            return self.strip(p);
+        }
+        if *self == 0 {
+            return 0;
+        }
+        let mut exponent = 0;
+        while let Some(q) = reciprocal::quotient128(*self, p, inverse) {
+            *self = q;
+            exponent += 1;
+        }
+        exponent
     }
 }
 impl Norm for Wide {
@@ -270,6 +285,30 @@ impl Norm for Wide {
     fn divide(self, p: u64) -> (Self, u64) {
         self.div_rem(p)
     }
+    fn strip_cached(&mut self, p: u64, inverse: u64) -> u32 {
+        if p & 1 == 0 {
+            return self.strip(p);
+        }
+        if *self == Self::from_u128(0) {
+            return 0;
+        }
+        let mut exponent = 0;
+        loop {
+            if let Some(mut small) = self.to_u128() {
+                exponent += small.strip_cached(p, inverse);
+                *self = Self::from_u128(small);
+                break;
+            }
+            match reciprocal::quotient(self.0, p, inverse) {
+                Some(q) => {
+                    self.0 = q;
+                    exponent += 1;
+                }
+                None => break,
+            }
+        }
+        exponent
+    }
     fn secondary(mut self, tree: &secondary::ProductTree) -> (Self, Vec<(u32, u32)>) {
         if let Some(n) = self.to_u128() {
             let (r, f) = tree.strip(n);
@@ -289,6 +328,35 @@ impl Norm for Wide {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reciprocal_stripping_preserves_zero_nondivisors_powers_and_limb_transitions() {
+        let mut seed = 42;
+        for p in [2, 3, 5, 17, 65537, 1000000000000, u64::MAX] {
+            let inverse = reciprocal::inverse(p);
+            for _ in 0..1000 {
+                let words = [random(&mut seed), random(&mut seed), random(&mut seed)];
+                let mut original = Wide(words);
+                let mut fast = original;
+                assert_eq!(original.strip(p), fast.strip_cached(p, inverse));
+                assert_eq!(original, fast);
+                let mut small = u128::from(words[0]) | (u128::from(words[1]) << 64);
+                let mut cached = small;
+                assert_eq!(small.strip(p), cached.strip_cached(p, inverse));
+                assert_eq!(small, cached);
+            }
+            let mut n = BigUint::one();
+            while n.bits() <= 192 {
+                let mut value = Wide::from_big(&n).unwrap();
+                let mut cached = value;
+                assert_eq!(value.strip(p), cached.strip_cached(p, inverse));
+                assert_eq!(value, cached);
+                n *= p;
+            }
+            let mut zero = Wide::default();
+            assert_eq!(zero.strip_cached(p, inverse), 0);
+            assert_eq!(zero, Wide::default());
+        }
+    }
     fn random(seed: &mut u64) -> u64 {
         *seed = seed
             .wrapping_mul(6364136223846793005)
@@ -365,6 +433,54 @@ mod tests {
                                 .magnitude()
                         );
                     }
+                }
+            }
+        }
+    }
+    #[test]
+    fn bucketed_strip_cells_match_scalar_factorization_on_all_five_fields() {
+        for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
+            let mut job = super::super::tests::job(curve, 4096);
+            job.radius = 8;
+            job.b_max = 32;
+            let original = Context::new(&job).unwrap();
+            let (q, r) = original.entries[1]
+                .iter()
+                .copied()
+                .find(|&(p, _)| p > 100)
+                .unwrap();
+            job.special_q = Some(lattice::Plan::new(1, q.into(), r.into()).unwrap());
+            job.method = LATTICE_METHOD.into();
+            for shaped in [false, true] {
+                job.quadratic_root = shaped;
+                let ctx = Context::new(&job).unwrap();
+                let form = Wide::prepare(&ctx.model);
+                for j in [1, 2, 16, 32, 7] {
+                    let lo = ctx.sampling.shift(j) - 8;
+                    let s = lattice::block_with::<Wide>(
+                        &ctx,
+                        &form,
+                        job.special_q.as_ref().unwrap(),
+                        lo,
+                        j,
+                        17,
+                    )
+                    .unwrap();
+                    check_cells(&ctx, &s, |i| {
+                        ctx.pair(&job, u64::from(j - 1) * job.width() + i as u64)
+                    });
+                    let partial = lattice::block_with::<Wide>(
+                        &ctx,
+                        &form,
+                        job.special_q.as_ref().unwrap(),
+                        lo + 3,
+                        j,
+                        5,
+                    )
+                    .unwrap();
+                    check_cells(&ctx, &partial, |i| {
+                        ctx.pair(&job, u64::from(j - 1) * job.width() + 3 + i as u64)
+                    });
                 }
             }
         }

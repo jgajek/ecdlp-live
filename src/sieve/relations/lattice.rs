@@ -100,63 +100,274 @@ struct Entry {
 }
 pub(super) struct SievePlan {
     entries: [Vec<Entry>; 2],
+    buckets: Option<BucketPlan>,
 }
+struct BucketRoot {
+    entry: u32,
+    basis: [[i32; 2]; 2],
+}
+#[derive(Clone, Copy)]
+struct BucketHit {
+    entry: u32,
+    offset: u32,
+}
+struct Window {
+    start: u32,
+    end: u32,
+    hits: Option<Vec<Vec<BucketHit>>>,
+}
+struct BucketPlan {
+    direct: [Vec<usize>; 2],
+    roots: [Vec<BucketRoot>; 2],
+    windows: [RefCell<Option<Window>>; 2],
+    max_hits: usize,
+}
+const BUCKET_CELLS: u64 = 65536;
+const BUCKET_HITS: usize = 262144;
 impl SievePlan {
     pub fn new(plan: &Plan, entries: &[Vec<(u32, u32)>; 2]) -> Self {
+        let mut compiled: [Vec<Entry>; 2] = entries.each_ref().map(|s| Vec::with_capacity(s.len()));
+        let mut offsets = [0, 0];
+        while offsets[0] < entries[0].len() || offsets[1] < entries[1].len() {
+            let prime = (0..2)
+                .filter_map(|s| entries[s].get(offsets[s]).map(|e| e.0))
+                .min()
+                .unwrap();
+            let modulus = u64::from(prime);
+            // Phi8 and a quadratic supply at most six ordinary roots at a prime.
+            // Invert the product once, then recover each nonzero inverse.
+            let mut pending = [(0usize, 0u32, 0u64, 0u64, 0u64); 6];
+            let mut count = 0;
+            let mut product = 1;
+            let mut nonzero = false;
+            for side in 0..2 {
+                while let Some(&(q, root)) = entries[side].get(offsets[side]) {
+                    if q != prime {
+                        break;
+                    }
+                    let alpha = (i128::from(plan.basis[0][0])
+                        + i128::from(root) * i128::from(plan.basis[0][1]))
+                    .rem_euclid(i128::from(prime)) as u64;
+                    let beta = (i128::from(plan.basis[1][0])
+                        + i128::from(root) * i128::from(plan.basis[1][1]))
+                    .rem_euclid(i128::from(prime)) as u64;
+                    pending[count] = (side, root, alpha, beta, product);
+                    count += 1;
+                    offsets[side] += 1;
+                    if alpha != 0 {
+                        product = product * alpha % modulus;
+                        nonzero = true;
+                    }
+                }
+            }
+            let mut inverse = if nonzero {
+                power_mod(product, modulus - 2, modulus)
+            } else {
+                0
+            };
+            let mut inverses = [0; 6];
+            for i in (0..count).rev() {
+                let (_, _, alpha, _, prefix) = pending[i];
+                if alpha != 0 {
+                    inverses[i] = inverse * prefix % modulus;
+                    inverse = inverse * alpha % modulus;
+                }
+            }
+            for i in 0..count {
+                let (side, root, alpha, beta, _) = pending[i];
+                let direction = if alpha != 0 {
+                    Direction::Slope((beta * inverses[i] % modulus) as u32)
+                } else if beta == 0 {
+                    Direction::All
+                } else {
+                    Direction::Vertical
+                };
+                compiled[side].push(Entry {
+                    prime,
+                    root,
+                    direction,
+                });
+            }
+        }
         Self {
-            entries: entries.each_ref().map(|side| {
-                side.iter()
-                    .map(|&(prime, root)| {
-                        let q = i128::from(prime);
-                        let alpha = (i128::from(plan.basis[0][0])
-                            + i128::from(root) * i128::from(plan.basis[0][1]))
-                        .rem_euclid(q) as u64;
-                        let beta = (i128::from(plan.basis[1][0])
-                            + i128::from(root) * i128::from(plan.basis[1][1]))
-                        .rem_euclid(q) as u64;
-                        let direction = if alpha != 0 {
-                            Direction::Slope(
-                                (beta * power_mod(alpha, u64::from(prime) - 2, u64::from(prime))
-                                    % u64::from(prime)) as u32,
-                            )
-                        } else if beta == 0 {
-                            Direction::All
-                        } else {
-                            Direction::Vertical
-                        };
-                        Entry {
-                            prime,
-                            root,
-                            direction,
-                        }
-                    })
-                    .collect()
-            }),
+            entries: compiled,
+            buckets: None,
         }
     }
-    fn divide<N: Norm>(&self, sieve: &mut Sieve<N>, side: usize, lo: i32, j: u32) {
-        for entry in &self.entries[side] {
-            let q = i64::from(entry.prime);
-            let (first, step) = match entry.direction {
-                Direction::Slope(root) => {
-                    let residue = (-(i64::from(j) * i64::from(root))).rem_euclid(q);
-                    (
-                        (residue - i64::from(lo).rem_euclid(q)).rem_euclid(q) as usize,
-                        entry.prime as usize,
-                    )
+    pub(super) fn enable_buckets(&mut self, radius: u32, b_max: u32) {
+        if 2 * u64::from(radius) + 1 > 1024 || b_max < 16 {
+            return;
+        }
+        let mut direct: [Vec<usize>; 2] = std::array::from_fn(|_| Vec::new());
+        let mut roots: [Vec<BucketRoot>; 2] = std::array::from_fn(|_| Vec::new());
+        for side in 0..2 {
+            for (index, entry) in self.entries[side].iter().enumerate() {
+                if let Direction::Slope(slope) = entry.direction {
+                    if entry.prime > 1024 {
+                        let p = Plan::new(0, u64::from(entry.prime), u64::from(slope))
+                            .expect("proved word prime and slope");
+                        let basis = p
+                            .basis
+                            .map(|b| b.map(|x| i32::try_from(x).expect("factor-base bound")));
+                        roots[side].push(BucketRoot {
+                            entry: index as u32,
+                            basis,
+                        });
+                        continue;
+                    }
                 }
-                Direction::All => (0, 1),
-                Direction::Vertical if j.is_multiple_of(entry.prime) => (0, 1),
-                Direction::Vertical => continue,
-            };
-            for cell in (first..sieve.remaining.len()).step_by(step) {
-                let n = &mut sieve.remaining[cell];
-                let exponent = n.strip(u64::from(entry.prime));
-                if exponent == 0 {
-                    continue;
-                }
-                sieve.push(cell, entry.prime, entry.root, exponent);
+                direct[side].push(index);
             }
+        }
+        self.buckets = Some(BucketPlan {
+            direct,
+            roots,
+            windows: std::array::from_fn(|_| RefCell::new(None)),
+            max_hits: BUCKET_HITS,
+        });
+    }
+    fn window(&self, plan: &BucketPlan, side: usize, start: u32, ctx: &Context) -> Window {
+        let (radius, b_max) = ctx.grid;
+        let width = 2 * u64::from(radius) + 1;
+        let first = i64::from(ctx.sampling.shift(start));
+        let mut low = 1;
+        let mut high = (BUCKET_CELLS / width).min(u64::from(b_max - start + 1)) as u32;
+        while low < high {
+            let h = low + (high - low).div_ceil(2);
+            let last = i64::from(ctx.sampling.shift(start + h - 1));
+            if (width + first.abs_diff(last)) * u64::from(h) <= BUCKET_CELLS {
+                low = h;
+            } else {
+                high = h - 1;
+            }
+        }
+        let end = start + low - 1;
+        if low < 8 {
+            return Window {
+                start,
+                end,
+                hits: None,
+            };
+        }
+        let last = i64::from(ctx.sampling.shift(end));
+        // The fixed-point strip center is monotone. Its endpoint envelope
+        // contains every row, including negative slopes and rounding jumps.
+        let bounds = [
+            first.min(last) - i64::from(radius),
+            first.max(last) + i64::from(radius),
+            i64::from(start),
+            i64::from(end),
+        ];
+        let mut hits = vec![Vec::new(); low as usize];
+        let mut count = 0;
+        for root in &plan.roots[side] {
+            let complete = buckets::enumerate(root.basis, bounds, |i, j| {
+                let offset = i - i64::from(ctx.sampling.shift(j)) + i64::from(radius);
+                if offset >= 0 && (offset as u64) < width {
+                    if count == plan.max_hits {
+                        return false;
+                    }
+                    hits[(j - start) as usize].push(BucketHit {
+                        entry: root.entry,
+                        offset: offset as u32,
+                    });
+                    count += 1;
+                }
+                true
+            });
+            if !complete {
+                // No divisions have happened yet. Discard the partial window
+                // so the caller can scan every entry without losing a hit.
+                return Window {
+                    start,
+                    end,
+                    hits: None,
+                };
+            }
+        }
+        Window {
+            start,
+            end,
+            hits: Some(hits),
+        }
+    }
+    fn bucket_divide<N: Norm>(
+        &self,
+        plan: &BucketPlan,
+        sieve: &mut Sieve<N>,
+        side: usize,
+        lo: i32,
+        j: u32,
+        ctx: &Context,
+    ) -> bool {
+        if j == 0 || j > ctx.grid.1 {
+            return false;
+        }
+        let first = i64::from(lo) - i64::from(ctx.sampling.shift(j)) + i64::from(ctx.grid.0);
+        let width = 2 * i64::from(ctx.grid.0) + 1;
+        if first < 0 || first + sieve.remaining.len() as i64 > width {
+            return false;
+        }
+        let mut cache = plan.windows[side].borrow_mut();
+        if cache.as_ref().is_none_or(|w| j < w.start || j > w.end) {
+            *cache = Some(self.window(plan, side, j, ctx));
+        }
+        let window = cache.as_ref().unwrap();
+        let Some(hits) = &window.hits else {
+            return false;
+        };
+        let inverses = &ctx.sieve().inverse[side];
+        for &index in &plan.direct[side] {
+            Self::divide_entry(&self.entries[side][index], sieve, lo, j, inverses[index]);
+        }
+        for hit in &hits[(j - window.start) as usize] {
+            let cell = i64::from(hit.offset) - first;
+            if cell < 0 || cell as usize >= sieve.remaining.len() {
+                continue;
+            }
+            let entry = &self.entries[side][hit.entry as usize];
+            let e = sieve.remaining[cell as usize]
+                .strip_cached(u64::from(entry.prime), inverses[hit.entry as usize]);
+            if e != 0 {
+                sieve.push(cell as usize, entry.prime, entry.root, e);
+            }
+        }
+        true
+    }
+    fn divide<N: Norm>(&self, sieve: &mut Sieve<N>, side: usize, lo: i32, j: u32, ctx: &Context) {
+        if self
+            .buckets
+            .as_ref()
+            .is_some_and(|p| self.bucket_divide(p, sieve, side, lo, j, ctx))
+        {
+            return;
+        }
+        let inverses = &ctx.sieve().inverse[side];
+        for (index, entry) in self.entries[side].iter().enumerate() {
+            Self::divide_entry(entry, sieve, lo, j, inverses[index]);
+        }
+    }
+    fn divide_entry<N: Norm>(entry: &Entry, sieve: &mut Sieve<N>, lo: i32, j: u32, inverse: u64) {
+        let q = i64::from(entry.prime);
+        let (first, step) = match entry.direction {
+            Direction::Slope(root) => {
+                let residue = (-(i64::from(j) * i64::from(root))).rem_euclid(q);
+                (
+                    (residue - i64::from(lo).rem_euclid(q)).rem_euclid(q) as usize,
+                    entry.prime as usize,
+                )
+            }
+            Direction::All => (0, 1),
+            Direction::Vertical if j.is_multiple_of(entry.prime) => (0, 1),
+            Direction::Vertical => return,
+        };
+        for cell in (first..sieve.remaining.len()).step_by(step) {
+            let n = &mut sieve.remaining[cell];
+            let exponent = n.strip_cached(u64::from(entry.prime), inverse);
+            if exponent == 0 {
+                continue;
+            }
+            sieve.push(cell, entry.prime, entry.root, exponent);
         }
     }
 }
@@ -186,6 +397,7 @@ pub(super) fn block_with<N: Norm>(
         values[1].push(if active { forms[1] } else { N::from_u128(0) });
     }
     let compiled = ctx
+        .sieve()
         .lattice
         .as_ref()
         .expect("validated special-q sieve plan");
@@ -194,13 +406,106 @@ pub(super) fn block_with<N: Norm>(
         sieves[plan.side].strip_special(plan.prime, plan.root)?;
     }
     Ok(finish_sieves(ctx, sieves, pair, |sieve, side| {
-        compiled.divide(sieve, side, lo, j)
+        compiled.divide(sieve, side, lo, j, ctx)
     }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bounded_bucket_overflow_falls_back_without_losing_factors() {
+        let mut job = super::super::tests::job("ss-36", 4096);
+        job.radius = 8;
+        job.b_max = 32;
+        let base = Context::new(&job).unwrap();
+        let (q, r) = base.entries[1]
+            .iter()
+            .copied()
+            .find(|&(p, _)| p > 100)
+            .unwrap();
+        let plan = Plan::new(1, q.into(), r.into()).unwrap();
+        job.special_q = Some(plan.clone());
+        job.method = LATTICE_METHOD.into();
+        let ctx = Context::new(&job).unwrap();
+        let direct = SievePlan::new(&plan, &ctx.entries);
+        for cap in [BUCKET_HITS, 0] {
+            let mut bucket = SievePlan::new(&plan, &ctx.entries);
+            bucket.enable_buckets(8, 32);
+            bucket.buckets.as_mut().unwrap().max_hits = cap;
+            for j in [1, 2, 16, 32, 7] {
+                for side in 0..2 {
+                    let values: Vec<_> = (-8..=8)
+                        .map(|i| {
+                            let (a, b) = plan.pair(i, j);
+                            if !ctx.admissible(a, b) {
+                                return 0;
+                            }
+                            let n = ctx.forms(a, b)[side].unsigned_abs();
+                            if side == 0 {
+                                n >> u32::from(a & 1 != 0 && b & 1 != 0)
+                            } else {
+                                n
+                            }
+                        })
+                        .collect();
+                    let mut reference = Sieve::new(values.clone());
+                    let mut actual = Sieve::new(values);
+                    direct.divide(&mut reference, side, -8, j, &ctx);
+                    bucket.divide(&mut actual, side, -8, j, &ctx);
+                    assert_eq!(actual.remaining, reference.remaining);
+                    for cell in 0..17 {
+                        assert_eq!(actual.powers(cell), reference.powers(cell));
+                    }
+                }
+            }
+            let disabled = bucket
+                .buckets
+                .as_ref()
+                .unwrap()
+                .windows
+                .iter()
+                .any(|w| w.borrow().as_ref().is_some_and(|w| w.hits.is_none()));
+            assert_eq!(disabled, cap == 0);
+        }
+    }
+    #[test]
+    fn grouped_inverses_preserve_every_root_direction_and_entry_order() {
+        for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
+            let job = super::super::tests::job(curve, 257);
+            let ctx = Context::new(&job).unwrap();
+            for (q, r) in [(2, 0), (101, 37), (113, 112), (999999999989, 170291608419)] {
+                let plan = Plan::new(1, q, r).unwrap();
+                let compiled = SievePlan::new(&plan, &ctx.entries);
+                for side in 0..2 {
+                    assert_eq!(compiled.entries[side].len(), ctx.entries[side].len());
+                    for (actual, &(prime, root)) in
+                        compiled.entries[side].iter().zip(&ctx.entries[side])
+                    {
+                        assert_eq!((actual.prime, actual.root), (prime, root));
+                        let m = i128::from(prime);
+                        let a = (i128::from(plan.basis[0][0])
+                            + i128::from(root) * i128::from(plan.basis[0][1]))
+                        .rem_euclid(m);
+                        let b = (i128::from(plan.basis[1][0])
+                            + i128::from(root) * i128::from(plan.basis[1][1]))
+                        .rem_euclid(m);
+                        match actual.direction {
+                            Direction::Slope(s) => {
+                                assert_ne!(a, 0);
+                                assert_eq!(a * i128::from(s) % m, b);
+                            }
+                            Direction::All => assert_eq!((a, b), (0, 0)),
+                            Direction::Vertical => {
+                                assert_eq!(a, 0);
+                                assert_ne!(b, 0);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
     #[test]
     fn forced_powers_consume_large_prime_slots_and_wide_bases_are_exact() {
         let mut job = super::super::tests::job("ss-36", 100);

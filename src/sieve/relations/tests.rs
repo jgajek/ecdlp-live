@@ -92,6 +92,46 @@ pub(super) fn rows(job: &Manifest, ctx: &Context) -> Vec<Row> {
 }
 
 #[test]
+fn verification_keeps_search_cache_lazy_and_cached_inverse_alignment_is_exact() {
+    let mut job = job("ss-36", 10000);
+    let collector = Context::new(&job).unwrap();
+    let saved = rows(&job, &collector);
+    assert!(!saved.is_empty());
+    assert!(collector.sieve.get().is_some());
+    let verifier = Context::new(&job).unwrap();
+    assert!(verifier.sieve.get().is_none());
+    for row in saved.iter().take(8) {
+        verifier.verify(&job, row).unwrap();
+    }
+    assert!(verifier.sieve.get().is_none());
+    let (q, r) = verifier.entries[1]
+        .iter()
+        .copied()
+        .find(|&(q, _)| q > 2)
+        .unwrap();
+    job.method = LATTICE_METHOD.into();
+    job.special_q = Some(lattice::Plan::new(1, q.into(), r.into()).unwrap());
+    let lattice = Context::new(&job).unwrap();
+    assert!(lattice.sieve.get().is_none());
+    let cache = lattice.sieve();
+    assert!(cache.lattice.is_some());
+    assert!(std::ptr::eq(cache, lattice.sieve()));
+    for side in 0..2 {
+        assert_eq!(cache.inverse[side].len(), lattice.entries[side].len());
+        for (&(p, _), &inv) in lattice.entries[side].iter().zip(&cache.inverse[side]) {
+            assert_eq!(
+                if p & 1 == 0 {
+                    0
+                } else {
+                    u64::from(p).wrapping_mul(inv)
+                },
+                u64::from(p & 1)
+            );
+        }
+    }
+}
+
+#[test]
 fn quadratic_collection_matches_exact_smoothness_without_quartic_restrictions() {
     for curve in ["ss-36", "ss-52", "ss-128"] {
         let both = job(curve, 10000);
