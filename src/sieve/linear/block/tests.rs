@@ -61,6 +61,14 @@ fn parallel_blocks<const L: usize>(p: BigUint) {
             assert_eq!(a.rows, b.rows);
             assert_eq!(a.width, b.width);
             assert_eq!(a.data, b.data);
+            let mut other = Block::zero(a.rows, if width == 16 { 4 } else { width });
+            for (i, value) in other.data.iter_mut().enumerate() {
+                *value = matrix.f.encode(&BigUint::from(i * 31 + 7));
+            }
+            assert_eq!(
+                gram(&a, &other, &matrix.f, &serial).unwrap(),
+                gram(&a, &other, &matrix.f, &parallel).unwrap()
+            );
             assert_eq!(
                 gram(&a, &a, &matrix.f, &serial).unwrap(),
                 gram(&a, &a, &matrix.f, &parallel).unwrap()

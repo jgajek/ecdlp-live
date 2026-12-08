@@ -46,7 +46,7 @@ class SieveTests(unittest.TestCase):
         rhs = [format(sum(expected[j]*c for j,c in row) % ORDER,'x') for row in rows]
         self.save(n,rows,rhs)
         system = json.loads(self.system.read_text())
-        for block in (1,4):
+        for block in (1,4,16):
             answers = []
             for threads in (1,3):
                 self.certificate = self.root/f'solve-{block}-{threads}.json'

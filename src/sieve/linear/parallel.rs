@@ -59,7 +59,7 @@ impl<const L: usize> Matrix<L> {
         Ok(self.transpose.get().expect("completed sparse transpose"))
     }
 
-    fn apply_parallel(
+    pub(super) fn apply_parallel(
         &self,
         input: &[Uint<L>],
         out: &mut [Uint<L>],
