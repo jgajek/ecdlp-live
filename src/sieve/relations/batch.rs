@@ -17,6 +17,9 @@ const MAX_JOBS: usize = 4096;
 pub struct Args {
     #[arg(long)]
     directory: PathBuf,
+    /// Creation only; share one factor-base file across compact child manifests
+    #[arg(long)]
+    share_base: bool,
     /// Creation only; partition one physical grid into disjoint row bands
     #[arg(long, conflicts_with_all=["side", "q_factor_base", "generate_q", "q_min", "q_max", "frobenius_q"])]
     grid: bool,
@@ -113,6 +116,7 @@ mod grid_tests {
             row_bands: None,
             q_b_max: Some(ends),
             physical_bound: None,
+            share_base: false,
         };
         original.verify().unwrap();
         for kind in 0..7 {
@@ -163,6 +167,7 @@ mod grid_tests {
             row_bands: Some(bands),
             q_b_max: None,
             physical_bound: None,
+            share_base: false,
         };
         original.verify().unwrap();
         for kind in 0..6 {
@@ -192,6 +197,8 @@ struct Plan {
     q_b_max: Option<Vec<u32>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     physical_bound: Option<u32>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    share_base: bool,
 }
 fn fit_end(
     template: &Manifest,
@@ -347,10 +354,14 @@ impl Plan {
 fn child(directory: &Path, index: usize) -> PathBuf {
     directory.join("jobs").join(format!("{index:06}"))
 }
-fn load(directory: &Path) -> Result<(Plan, VerifiedBase)> {
+fn load(directory: &Path) -> Result<(Plan, VerifiedBase, Option<storage::Pool>)> {
     let plan: Plan = crate::sieve::read(&directory.join("batch.json"))?;
     let base = plan.verify()?;
-    Ok((plan, base))
+    let pool = storage::Pool::open(directory, &base)?;
+    if plan.share_base != pool.is_some() {
+        return Err("batch storage policy differs from its saved plan".into());
+    }
+    Ok((plan, base, pool))
 }
 fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
     let mut template = new_manifest(&super::Args {
@@ -398,6 +409,7 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
             row_bands: Some(bands),
             q_b_max: None,
             physical_bound: None,
+            share_base: args.share_base,
         };
         let proof = plan.verify()?;
         return Ok((plan, proof));
@@ -510,6 +522,7 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
         row_bands: None,
         q_b_max,
         physical_bound: args.physical_bound,
+        share_base: args.share_base,
     };
     let base = plan.verify()?;
     Ok((plan, base))
@@ -529,7 +542,8 @@ fn summary(
     )
 }
 fn creation_options(args: &Args) -> bool {
-    args.grid
+    args.share_base
+        || args.grid
         || args.adaptive_q
         || args.physical_bound.is_some()
         || args.generate_q
@@ -553,7 +567,7 @@ fn creation_options(args: &Args) -> bool {
 pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     let _lock = runtime::JobLock::acquire(&args.directory.join("batch.lock"))?;
     let path = args.directory.join("batch.json");
-    let (plan, base) = if path.try_exists()? {
+    let (plan, base, pool) = if path.try_exists()? {
         if creation_options(&args) {
             return Err("resume uses the saved batch plan; omit creation options".into());
         }
@@ -565,8 +579,16 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
             return Err("batch children/status exist without a plan; refusing replacement".into());
         }
         let (plan, base) = new_plan(&args)?;
+        let pool = if args.share_base {
+            Some(storage::Pool::create(&args.directory, &base)?)
+        } else {
+            if storage::Pool::open(&args.directory, &base)?.is_some() {
+                return Err("unfinished shared setup; repeat creation with --share-base".into());
+            }
+            None
+        };
         runtime::atomic_json(&path, &plan)?;
-        (plan, base)
+        (plan, base, pool)
     };
     let stop = Arc::new(AtomicBool::new(false));
     let signal = stop.clone();
@@ -581,10 +603,11 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     )?;
     std::thread::scope(|scope| {
         for _ in 0..usize::from(args.workers).min(plan.len()) {
-            let (args, plan, base, stop, next, results, identity) = (
+            let (args, plan, base, pool, stop, next, results, identity) = (
                 &args,
                 &plan,
                 &base,
+                pool.as_ref(),
                 stop.clone(),
                 &next,
                 &results,
@@ -626,7 +649,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
                         },
                         stop.clone(),
                         deadline,
-                        Some((&expected, base)),
+                        Some((&expected, base, pool)),
                     );
                     let mut state = results.lock().expect("batch results lock poisoned");
                     match result {
@@ -662,6 +685,7 @@ fn inspect(
     directory: &Path,
     plan: &Plan,
     base: &VerifiedBase,
+    pool: Option<&storage::Pool>,
 ) -> Result<Vec<Option<serde_json::Value>>> {
     let mut states = Vec::new();
     for index in 0..plan.len() {
@@ -674,7 +698,7 @@ fn inspect(
             states.push(None);
             continue;
         }
-        let saved = super::load(&directory)?;
+        let saved = storage::load(&directory, pool)?;
         let job = plan.job(index);
         if saved.digest()? != job.digest()? {
             return Err("batch child manifest differs from saved plan".into());
@@ -687,13 +711,13 @@ fn inspect(
 }
 pub(in crate::sieve) fn status_file(directory: &Path) -> Result<()> {
     let lock = runtime::JobLock::try_acquire(&directory.join("batch.lock"))?;
-    let (plan, base) = load(directory)?;
+    let (plan, base, pool) = load(directory)?;
     let identity = plan.digest()?;
     let report = if lock.is_some() {
         summary(
             &plan,
             &identity,
-            &inspect(directory, &plan, &base)?,
+            &inspect(directory, &plan, &base, pool.as_ref())?,
             &[],
             true,
         )?
@@ -712,8 +736,8 @@ pub(in crate::sieve) fn status_file(directory: &Path) -> Result<()> {
 }
 pub(in crate::sieve) fn sources(directory: &Path) -> Result<Vec<PathBuf>> {
     let _lock = runtime::JobLock::acquire(&directory.join("batch.lock"))?;
-    let (plan, base) = load(directory)?;
-    Ok(inspect(directory, &plan, &base)?
+    let (plan, base, pool) = load(directory)?;
+    Ok(inspect(directory, &plan, &base, pool.as_ref())?
         .into_iter()
         .enumerate()
         .filter(|(_, s)| {
@@ -727,14 +751,14 @@ pub(in crate::sieve) fn sources(directory: &Path) -> Result<Vec<PathBuf>> {
 /// against this exact expected job before using its rows.
 pub(in crate::sieve) fn visit_sources(
     directory: &Path,
-    visitor: &mut impl FnMut(&Path, &Manifest) -> Result<()>,
+    visitor: &mut impl FnMut(&Path, &Manifest, bool) -> Result<()>,
 ) -> Result<()> {
     let _lock = runtime::JobLock::acquire(&directory.join("batch.lock"))?;
-    let (plan, _base) = load(directory)?;
+    let (plan, _base, _pool) = load(directory)?;
     for i in 0..plan.len() {
         let path = child(directory, i);
         if path.join("manifest.json").try_exists()? {
-            visitor(&path, &plan.job(i))?;
+            visitor(&path, &plan.job(i), plan.share_base)?;
         } else if path.join("relations.bin").try_exists()? {
             return Err("batch journal has no manifest".into());
         }

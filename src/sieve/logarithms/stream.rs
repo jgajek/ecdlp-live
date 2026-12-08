@@ -219,7 +219,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     };
     let mut filter = Filter::new(proof.clone(), parent, limits, args.core_bound)?;
     let mut reader = relations::reader::Reader::default();
-    let mut import = |path: &Path, expected: Option<&relations::Manifest>| -> Result<()> {
+    let mut import = |path: &Path, expected: Option<(&relations::Manifest, bool)>| -> Result<()> {
         let mut source = None;
         reader.journal(path, expected, &control, &mut |manifest, row| {
             let i = if let Some(i) = source {
@@ -236,7 +236,9 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         import(path, None)?;
     }
     for path in &args.batch {
-        relations::batch::visit_sources(path, &mut |path, expected| import(path, Some(expected)))?;
+        relations::batch::visit_sources(path, &mut |path, expected, shared| {
+            import(path, Some((expected, shared)))
+        })?;
     }
     for path in &args.snapshots {
         control.check()?;

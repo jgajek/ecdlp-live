@@ -11,6 +11,7 @@ mod norms;
 pub(super) mod reader;
 mod reciprocal;
 mod sampling;
+mod storage;
 use norms::{Norm, Wide};
 mod secondary;
 use super::{
@@ -923,7 +924,7 @@ fn finish_sieves<N: Norm>(
     sieves
 }
 fn load(directory: &Path) -> Result<Manifest> {
-    super::read(&directory.join("manifest.json"))
+    storage::load(directory, None)
 }
 fn power_mod(mut a: u64, mut n: u64, q: u64) -> u64 {
     let mut out = 1u64;
@@ -1136,7 +1137,7 @@ fn collect_with(
     args: Args,
     stop: Arc<AtomicBool>,
     deadline: Instant,
-    expected: Option<(&Manifest, &VerifiedBase)>,
+    expected: Option<(&Manifest, &VerifiedBase, Option<&storage::Pool>)>,
 ) -> Result<serde_json::Value> {
     fs::create_dir_all(&args.directory)?;
     let _lock = runtime::JobLock::acquire(&args.directory.join("collection.lock"))?;
@@ -1162,17 +1163,17 @@ fn collect_with(
                     .into(),
             );
         }
-        load(&args.directory)?
+        storage::load(&args.directory, expected.and_then(|(_, _, pool)| pool))?
     } else {
         if args.directory.join("relations.bin").try_exists()? {
             return Err("journal exists without a manifest; refusing replacement".into());
         }
         match expected {
-            Some((job, _)) => job.clone(),
+            Some((job, _, _)) => job.clone(),
             None => new_manifest(&args)?,
         }
     };
-    let mut ctx = if let Some((expected, base)) = expected {
+    let mut ctx = if let Some((expected, base, _)) = expected {
         // A resumed child is untrusted. Bind its complete canonical value to
         // the verified batch before replacing its deserialized base with the
         // exact immutable object covered by the in-memory verification token.
@@ -1188,7 +1189,11 @@ fn collect_with(
         if expected.is_some() {
             // An interrupted initial batch child publication has no journal yet;
             // its temporary manifest can be safely reconstructed from the plan.
-            runtime::atomic_json(&manifest_path, &job)?;
+            if let Some(pool) = expected.and_then(|(_, _, pool)| pool) {
+                pool.save_child(&args.directory, &job)?;
+            } else {
+                runtime::atomic_json(&manifest_path, &job)?;
+            }
         } else {
             crate::save_new(&manifest_path, &job)?;
         }

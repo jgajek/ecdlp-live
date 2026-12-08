@@ -1,0 +1,641 @@
+{
+  "schema": "ecdlp-participant/validation-shared-disk/v1",
+  "utc_date": "2026-12-08",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "version": "0.7.0-dev",
+  "source_parent": "96f24eb47e7daf5c38f173e5e5910db52cc38b5d",
+  "scope": "Optional on-disk factor-base sharing with unchanged logical manifests, journal identities and mathematical outputs. No complete NFS or universal speedup claim.",
+  "binary_sha256": "7dffff0ac70b3d50e15dc5da10f066edb174a891536d92e25e9948b1762e38b5",
+  "previous_binary_sha256": "f902dc2b09b7347d29fec2bdb9c969949d257c06b258f062f578a21435c70f8f",
+  "inputs": {
+    "polynomial_fixture": "fixtures/sieve-fp2-ss128-selected.json",
+    "factor_base_bound": 100000,
+    "factor_base_bytes": 926354,
+    "factor_base_sha256": "0782a7ed5e46205b0b90bbdbdce020a3b15f385ea2ee57cb6bccc1ab5fff008b",
+    "unit_class_fixture": "fixtures/sieve-unit-class-ss128-selected.json",
+    "unit_class_sha256": "268c9c59cb393c1ae088f9b81ec6584c0c889483ee0c04402bdfe35aa8c943ea"
+  },
+  "inline_legacy_replay": {
+    "affinity_mask": 1,
+    "warmups_per_variant": 1,
+    "runs": [
+      {
+        "variant": "before",
+        "trial": 0,
+        "seconds": 0.391512299887836,
+        "cpu_seconds": 0.390625
+      },
+      {
+        "variant": "after",
+        "trial": 0,
+        "seconds": 0.41079550003632903,
+        "cpu_seconds": 0.40625
+      },
+      {
+        "variant": "after",
+        "trial": 1,
+        "seconds": 0.39519189996644855,
+        "cpu_seconds": 0.40625
+      },
+      {
+        "variant": "before",
+        "trial": 1,
+        "seconds": 0.3996437001042068,
+        "cpu_seconds": 0.390625
+      },
+      {
+        "variant": "before",
+        "trial": 2,
+        "seconds": 0.41527659981511533,
+        "cpu_seconds": 0.390625
+      },
+      {
+        "variant": "after",
+        "trial": 2,
+        "seconds": 0.40232710004784167,
+        "cpu_seconds": 0.390625
+      },
+      {
+        "variant": "after",
+        "trial": 3,
+        "seconds": 0.4594358999747783,
+        "cpu_seconds": 0.34375
+      },
+      {
+        "variant": "before",
+        "trial": 3,
+        "seconds": 0.39410799997858703,
+        "cpu_seconds": 0.34375
+      },
+      {
+        "variant": "before",
+        "trial": 4,
+        "seconds": 0.40560009982436895,
+        "cpu_seconds": 0.296875
+      },
+      {
+        "variant": "after",
+        "trial": 4,
+        "seconds": 0.41016310011036694,
+        "cpu_seconds": 0.34375
+      },
+      {
+        "variant": "after",
+        "trial": 5,
+        "seconds": 0.40922949998639524,
+        "cpu_seconds": 0.390625
+      },
+      {
+        "variant": "before",
+        "trial": 5,
+        "seconds": 0.4244492999278009,
+        "cpu_seconds": 0.375
+      },
+      {
+        "variant": "before",
+        "trial": 6,
+        "seconds": 0.3943062999751419,
+        "cpu_seconds": 0.390625
+      },
+      {
+        "variant": "after",
+        "trial": 6,
+        "seconds": 0.4059149001259357,
+        "cpu_seconds": 0.40625
+      }
+    ],
+    "medians": {
+      "before": {
+        "seconds": 0.3996437001042068,
+        "cpu_seconds": 0.390625
+      },
+      "after": {
+        "seconds": 0.40922949998639524,
+        "cpu_seconds": 0.390625
+      }
+    }
+  },
+  "configuration": {
+    "jobs_per_profile": 64,
+    "large_primes_per_side": 2,
+    "large_prime_bound": 1000000,
+    "cofactor_work": 20000,
+    "cofactor_seed": "norm-v1",
+    "quadratic_exceptions": true,
+    "workers": 8,
+    "seconds": 600,
+    "rows": 1000000
+  },
+  "profiles": [
+    {
+      "mode": "plain",
+      "options": [
+        "--generate-q",
+        "--side",
+        "quadratic",
+        "--q-min",
+        10007,
+        "--q-max",
+        20000,
+        "--frobenius-q",
+        "--radius",
+        32,
+        "--b-max",
+        64
+      ],
+      "observations": [
+        {
+          "shared": false,
+          "seconds": 0.4304444999434054,
+          "rows": 191,
+          "total_file_bytes": 67783434,
+          "child_manifest_bytes": 66414038,
+          "selection": {
+            "valid": true,
+            "curve": "ss-128",
+            "side": 1,
+            "minimum": 10007,
+            "maximum": 20000,
+            "maximum_ideals": 64,
+            "selected_ideals": 64,
+            "plan_sha256": "7b754e63d268ba05e83fa2cd5eee35d817390f00f25c2c67361299bc64ce90a3",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+            "frobenius_q": true
+          }
+        },
+        {
+          "shared": true,
+          "seconds": 0.48204879998229444,
+          "rows": 191,
+          "total_file_bytes": 2358409,
+          "child_manifest_bytes": 62486,
+          "selection": {
+            "valid": true,
+            "curve": "ss-128",
+            "side": 1,
+            "minimum": 10007,
+            "maximum": 20000,
+            "maximum_ideals": 64,
+            "selected_ideals": 64,
+            "plan_sha256": "65004b4dc9e59f23c4ef6a49154bce10447180975ecf8928a875355b3d0efbb0",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+            "frobenius_q": true,
+            "share_base": true
+          }
+        }
+      ],
+      "stopped_replays": [
+        {
+          "trial": 0,
+          "shared": false,
+          "seconds": 0.49491080013103783
+        },
+        {
+          "trial": 0,
+          "shared": true,
+          "seconds": 0.3688929001800716
+        },
+        {
+          "trial": 1,
+          "shared": true,
+          "seconds": 0.4189969999715686
+        },
+        {
+          "trial": 1,
+          "shared": false,
+          "seconds": 0.49353390000760555
+        },
+        {
+          "trial": 2,
+          "shared": false,
+          "seconds": 0.4540045999456197
+        },
+        {
+          "trial": 2,
+          "shared": true,
+          "seconds": 0.3553826999850571
+        }
+      ],
+      "mathematical_child_files_equal": 128,
+      "disk_reduction_fraction": 0.9652067052253505,
+      "stopped_replay_medians_seconds": {
+        "inline": 0.49353390000760555,
+        "shared": 0.3688929001800716
+      }
+    },
+    {
+      "mode": "grid",
+      "options": [
+        "--grid",
+        "--radius",
+        512,
+        "--b-max",
+        512
+      ],
+      "observations": [
+        {
+          "shared": false,
+          "seconds": 0.42721319990232587,
+          "rows": 568,
+          "total_file_bytes": 68034788,
+          "child_manifest_bytes": 66403172,
+          "selection": {
+            "valid": true,
+            "curve": "ss-128",
+            "bands": 64,
+            "planned_grid_points": 524800,
+            "independently_verified_rows": 568,
+            "finished_children": 64,
+            "plan_sha256": "dd3c7deb2d73978b435723de547f05abc70981842f57e9966caebc9d87472d98",
+            "complete_nfs": false,
+            "scope": "Complete declared partition, child identity and supplied row mathematics; no exhaustive-search or full-rank claim."
+          }
+        },
+        {
+          "shared": true,
+          "seconds": 0.45177730009891093,
+          "rows": 568,
+          "total_file_bytes": 2607971,
+          "child_manifest_bytes": 49828,
+          "selection": {
+            "valid": true,
+            "curve": "ss-128",
+            "bands": 64,
+            "planned_grid_points": 524800,
+            "independently_verified_rows": 568,
+            "finished_children": 64,
+            "plan_sha256": "2346d60fc7e6d007f7b733b4f28e2d5cd911438d2d3b5456ef217229090ddcc8",
+            "complete_nfs": false,
+            "scope": "Complete declared partition, child identity and supplied row mathematics; no exhaustive-search or full-rank claim."
+          }
+        }
+      ],
+      "stopped_replays": [
+        {
+          "trial": 0,
+          "shared": false,
+          "seconds": 0.6509310998953879
+        },
+        {
+          "trial": 0,
+          "shared": true,
+          "seconds": 0.4961633998900652
+        },
+        {
+          "trial": 1,
+          "shared": true,
+          "seconds": 0.5503888998646289
+        },
+        {
+          "trial": 1,
+          "shared": false,
+          "seconds": 0.6191402000840753
+        },
+        {
+          "trial": 2,
+          "shared": false,
+          "seconds": 0.5825279999990016
+        },
+        {
+          "trial": 2,
+          "shared": true,
+          "seconds": 0.532268000068143
+        }
+      ],
+      "mathematical_child_files_equal": 128,
+      "disk_reduction_fraction": 0.9616670959568507,
+      "stopped_replay_medians_seconds": {
+        "inline": 0.6191402000840753,
+        "shared": 0.532268000068143
+      }
+    },
+    {
+      "mode": "adaptive",
+      "options": [
+        "--generate-q",
+        "--side",
+        "quadratic",
+        "--q-min",
+        10007,
+        "--q-max",
+        20000,
+        "--quadratic-root",
+        "--adaptive-q",
+        "--radius",
+        1,
+        "--b-max",
+        1000000
+      ],
+      "observations": [
+        {
+          "shared": false,
+          "seconds": 1.0130360999610275,
+          "rows": 42,
+          "total_file_bytes": 67660105,
+          "child_manifest_bytes": 66415762,
+          "selection": {
+            "valid": true,
+            "curve": "ss-128",
+            "side": 1,
+            "minimum": 10007,
+            "maximum": 20000,
+            "maximum_ideals": 64,
+            "selected_ideals": 64,
+            "plan_sha256": "9a24b948498837b32070a74498d436804131feb318fabd6885f46a1a6aca734c",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+            "trimmed_jobs": 64,
+            "planned_grid_points": 1330476,
+            "adaptive_q": true
+          }
+        },
+        {
+          "shared": true,
+          "seconds": 1.0676849000155926,
+          "rows": 42,
+          "total_file_bytes": 2235208,
+          "child_manifest_bytes": 64338,
+          "selection": {
+            "valid": true,
+            "curve": "ss-128",
+            "side": 1,
+            "minimum": 10007,
+            "maximum": 20000,
+            "maximum_ideals": 64,
+            "selected_ideals": 64,
+            "plan_sha256": "831c337ee1ebd86444fe5c554e80c060d9f0c0e9a6fc018f0160d9d68cbe912f",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+            "trimmed_jobs": 64,
+            "planned_grid_points": 1330476,
+            "adaptive_q": true,
+            "share_base": true
+          }
+        }
+      ],
+      "stopped_replays": [
+        {
+          "trial": 0,
+          "shared": false,
+          "seconds": 0.41451280005276203
+        },
+        {
+          "trial": 0,
+          "shared": true,
+          "seconds": 0.29508930002339184
+        },
+        {
+          "trial": 1,
+          "shared": true,
+          "seconds": 0.3055668000597507
+        },
+        {
+          "trial": 1,
+          "shared": false,
+          "seconds": 0.4055948997847736
+        },
+        {
+          "trial": 2,
+          "shared": false,
+          "seconds": 0.3928032999392599
+        },
+        {
+          "trial": 2,
+          "shared": true,
+          "seconds": 0.2881493999157101
+        }
+      ],
+      "mathematical_child_files_equal": 128,
+      "disk_reduction_fraction": 0.9669641659586546,
+      "stopped_replay_medians_seconds": {
+        "inline": 0.4055948997847736,
+        "shared": 0.29508930002339184
+      }
+    },
+    {
+      "mode": "physical",
+      "options": [
+        "--generate-q",
+        "--side",
+        "quadratic",
+        "--q-min",
+        10007,
+        "--q-max",
+        20000,
+        "--frobenius-q",
+        "--physical-bound",
+        131072,
+        "--radius",
+        64,
+        "--b-max",
+        512
+      ],
+      "observations": [
+        {
+          "shared": false,
+          "seconds": 1.0362941999919713,
+          "rows": 622,
+          "total_file_bytes": 68176277,
+          "child_manifest_bytes": 66414102,
+          "selection": {
+            "valid": true,
+            "curve": "ss-128",
+            "side": 1,
+            "minimum": 10007,
+            "maximum": 20000,
+            "maximum_ideals": 64,
+            "selected_ideals": 64,
+            "plan_sha256": "a53abfddffbf3f40365e2c77893af0294d067cf4e1b3e3afa3ba6449bfc97b87",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+            "frobenius_q": true,
+            "trimmed_jobs": 7,
+            "planned_grid_points": 4123098,
+            "physical_bound": 131072
+          }
+        },
+        {
+          "shared": true,
+          "seconds": 1.0991992000490427,
+          "rows": 622,
+          "total_file_bytes": 2751252,
+          "child_manifest_bytes": 62550,
+          "selection": {
+            "valid": true,
+            "curve": "ss-128",
+            "side": 1,
+            "minimum": 10007,
+            "maximum": 20000,
+            "maximum_ideals": 64,
+            "selected_ideals": 64,
+            "plan_sha256": "1fcb1ff3a7c6e724254f660396c0ca48fefbc627fb826fbf5138608c1fc9a75c",
+            "complete_nfs": false,
+            "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+            "frobenius_q": true,
+            "trimmed_jobs": 7,
+            "planned_grid_points": 4123098,
+            "physical_bound": 131072,
+            "share_base": true
+          }
+        }
+      ],
+      "stopped_replays": [
+        {
+          "trial": 0,
+          "shared": false,
+          "seconds": 0.6624986999668181
+        },
+        {
+          "trial": 0,
+          "shared": true,
+          "seconds": 0.5233976999297738
+        },
+        {
+          "trial": 1,
+          "shared": true,
+          "seconds": 0.5295426000375301
+        },
+        {
+          "trial": 1,
+          "shared": false,
+          "seconds": 0.5805156000424176
+        },
+        {
+          "trial": 2,
+          "shared": false,
+          "seconds": 0.6172368000261486
+        },
+        {
+          "trial": 2,
+          "shared": true,
+          "seconds": 0.5008235999848694
+        }
+      ],
+      "mathematical_child_files_equal": 128,
+      "disk_reduction_fraction": 0.9596450243242235,
+      "stopped_replay_medians_seconds": {
+        "inline": 0.6172368000261486,
+        "shared": 0.5233976999297738
+      }
+    }
+  ],
+  "expanded_manifests_compared": 256,
+  "byte_identical_journals": 256,
+  "byte_identical_filtered_artifacts": {
+    "source.json": "5c9362ff055ff623f86093c2ae8dbef247176eb09cc537b59a21060be62878fc",
+    "system.json": "e7984fd2aa681d110ebcc2de1a85b4845bf288a8bc58518785042441c8414a10",
+    "log-context.json": "c4190f9d2b6184cfd91b289cf10d6fe73e6723933efcdcd1a35a14cb47580a84"
+  },
+  "legacy_inline_resume": [
+    {
+      "direction": "old-to-new",
+      "rows": 4,
+      "prefix_preserved": true,
+      "serial_rows_equal": true
+    },
+    {
+      "direction": "new-to-old",
+      "rows": 4,
+      "prefix_preserved": true,
+      "serial_rows_equal": true
+    }
+  ],
+  "older_shared_readers_refused_without_journal_changes": true,
+  "all_retained_data_combined": {
+    "seconds": 57.03354090009816,
+    "status": {
+      "columns": 4701,
+      "complete_nfs": false,
+      "curve": "ss-128",
+      "duplicate_rows": 0,
+      "equations": 1166,
+      "full_field_logs_certified": false,
+      "source_rows": 1166,
+      "stream_filter": {
+        "discarded_equations": 21788,
+        "duplicate_equations": 26229,
+        "input_rows": 49183,
+        "input_sources": 978,
+        "input_supplied_terms": 737315,
+        "large_prime_columns": 34584,
+        "large_prime_incidences": 54456,
+        "mathematical_input_sha256": "62b7efe3a6e2581ec5f30d5973beb3cebcaa2d970d014f95097a52c7aba0ab54",
+        "protected_prime_bound": 100000,
+        "retained_equations": 1166,
+        "retained_supplied_terms": 18428,
+        "spool_bytes": 46564960,
+        "unique_equations": 22954,
+        "zero_equations": 0
+      },
+      "zero_rows": 0
+    },
+    "independent": {
+      "valid": true,
+      "curve": "ss-128",
+      "equations": 1166,
+      "columns": 4701,
+      "duplicate_rows": 0,
+      "full_field_logs_certified": false,
+      "complete_nfs": false
+    },
+    "rows": 1166,
+    "columns": 4701,
+    "rank": 1166,
+    "auxiliary_rank": 301,
+    "protected_rank": 865,
+    "target_columns": 9596,
+    "deficit": 8731,
+    "all_previous_1165_equations_preserved": true,
+    "binary_sha256": "7dffff0ac70b3d50e15dc5da10f066edb174a891536d92e25e9948b1762e38b5",
+    "artifact_sha256": {
+      "log-context.json": "48e6a0466f3cbf8321a91ade91cdaa884d53fc31cb54295720e7e858c7985665",
+      "source.json": "bc328d4e238f4010349aa663d49e8cb342ad4bae655ff2fc9fa361cf188d26c2",
+      "system.json": "ef7f6b6fbfa1729b0d373360d4bc19c0346f056ed4cdf11dbb366909b783e998"
+    }
+  },
+  "verification": {
+    "native_tests": 211,
+    "new_native_tests": 2,
+    "sieve_cli_tests": 120,
+    "new_cli_tests": 5,
+    "release_helper_tests": 6,
+    "cpu_clippy": true,
+    "cuda_feature_clippy": true,
+    "coverage": [
+      "Every logical manifest field and identity at all five SS widths",
+      "Inline/shared comparisons for v1 q, v2 grid, v3 adaptive and v4 physical-bound batches",
+      "Exact independently replayed q selection, partitions and supplied relation mathematics",
+      "Live cached-base changes, missing/altered pool values, policy/hash/schema/geometry changes and mismatched storage flags",
+      "Batch relocation, partial prefix resume, interrupted child publication and self-contained exported sources",
+      "Interrupted initial base/policy publication and corrupt orphan pool refusal without replacement",
+      "Forced process exit, locking, interrupted journal append and normal recovery",
+      "The inline manifest fast path performs one typed parse, avoiding an intermediate JSON tree",
+      "Streaming batch import enforces the parent storage mode before row filtering; regression fails on the pre-fix binary and passes on the final binary",
+      "Cross-executable inline resume in both directions and unchanged serial mathematical rows",
+      "Older readers reject marked parents/compact children; current standalone child resume preserves journals"
+    ]
+  },
+  "storage_contract": {
+    "flag": "--share-base",
+    "parent_feature": "share_base: true",
+    "policy_schema": "ecdlp-participant/sieve-batch-storage/v1",
+    "child_schema": "ecdlp-participant/sieve-relation-manifest/v1",
+    "reference": "lowercase SHA-256 of the canonical complete factor base",
+    "base_location": "bases/DIGEST.json",
+    "layout": "Children remain in jobs/NNNNNN, index 0..4095; copy the whole batch for relocation.",
+    "input_byte_cap": 67108864,
+    "logical_manifest_and_journal_schemas_unchanged": true
+  },
+  "limits": [
+    "The old inline control collections are reused after full independent replay; final shared collections and stopped-replay samples use the final executable.",
+    "The parent plan still embeds its base in addition to the shared pool file.",
+    "One collection per variant measures the deterministic disk saving; collection times are observations.",
+    "Shared-versus-inline stopped replay uses three alternating-order samples per variant on one machine with uncontrolled affinity/caches.",
+    "The separate default-inline gate uses seven alternating pairs after one warmup per variant, with inherited affinity mask 1 and Windows process CPU accounting.",
+    "Older clients cannot read shared storage. Inline storage remains the default and is not converted on resume.",
+    "The combined rank observation comes from collecting additional regions, independently of storage representation.",
+    "Native NFS/TNFS, full-rank large-field logs, scalable algebra/descent and real GPU validation remain unfinished."
+  ]
+}

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from audit_polynomial import require
-from audit_relations import VerifiedFactorBase, canonical_manifest, frames, ordered, prepare, uint
+from audit_relations import VerifiedFactorBase, canonical_manifest, frames, ordered, prepare, uint, load_manifest, audit_storage
 
 
 def audit(directory, row_visitor=None, verified_base=None):
@@ -18,12 +18,16 @@ def audit(directory, row_visitor=None, verified_base=None):
     with (directory/'batch.json').open('rb') as source:
         raw = source.read(64*1024*1024+1)
     require(len(raw) <= 64*1024*1024, 'batch plan exceeds 64 MiB')
-    plan = ordered(json.loads(raw), ('schema', 'template', 'ideals', 'row_bands'))
+    saved=json.loads(raw);require(isinstance(saved,dict),'expected a batch object')
+    shared=saved.get('share_base',False)
+    if 'share_base' in saved:require(shared is True,'noncanonical shared storage flag')
+    plan = ordered(saved, ('schema', 'template', 'ideals', 'row_bands')+(('share_base',) if shared else ()))
     require(plan['schema'] == 'ecdlp-participant/sieve-batch/v2' and plan['ideals'] == [],
             'expected a row-band batch')
     template = plan['template']
     proof = verified_base if verified_base is not None else VerifiedFactorBase(template['factor_base'])
     context = prepare(template, proof)
+    audit_storage(directory,template['factor_base'],shared)
     require(not context[9] and context[10] is None, 'expected a two-sided physical grid')
     require(context[7] is None or template.get('cofactor_seed') == 'norm-v1',
             'grid cofactors require norm-based seeds')
@@ -55,10 +59,7 @@ def audit(directory, row_visitor=None, verified_base=None):
             require(not (child/'relations.bin').exists(), 'journal without a child manifest')
             checks.append(dict(index=index, low=low, high=high, state='unstarted'))
             continue
-        with (child/'manifest.json').open('rb') as source:
-            raw = source.read(64*1024*1024+1)
-        require(len(raw) <= 64*1024*1024, 'child manifest exceeds 64 MiB')
-        saved = json.loads(raw)
+        saved = load_manifest(child,shared)
         expected = dict(template, b_min=low, b_max=high)
         require(canonical_manifest(saved) == canonical_manifest(expected), 'child differs from its exact band')
         child_context = prepare(saved, proof)
@@ -75,6 +76,7 @@ def audit(directory, row_visitor=None, verified_base=None):
         checks.append(dict(index=index, low=low, high=high, rows=count, cursor=cursor, finished=complete))
     require(position == last+1 and carry == 0, 'grid does not finish at its declared boundary')
     canonical = dict(schema=plan['schema'], template=json.loads(context[0]), ideals=[], row_bands=canonical_bands)
+    if shared:canonical['share_base']=True
     identity = hashlib.sha256(json.dumps(canonical, separators=(',', ':')).encode()).hexdigest()
     return dict(valid=True, curve=template['factor_base']['polynomial']['curve'], bands=len(bands),
                 planned_grid_points=points, independently_verified_rows=rows, finished_children=finished,

@@ -7,6 +7,7 @@ import decimal
 import hashlib
 import json
 import math
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -17,7 +18,7 @@ from audit_polynomial_search import audit as audit_polynomial_search
 from audit_factor_base import audit as audit_factor_base
 from audit_schirokauer import audit as audit_schirokauer
 from audit_cofactor import audit as audit_cofactor
-from audit_relations import audit as audit_relations, frames as relation_frames, prepare as prepare_relations, audit_row
+from audit_relations import audit as audit_relations, frames as relation_frames, prepare as prepare_relations, audit_row, load_manifest
 from audit_units import audit as audit_units
 from audit_log_system import audit as audit_log_system
 from audit_rank import audit as audit_rank, ORDERS as RANK_ORDERS
@@ -36,6 +37,139 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_shared_disk_bases_preserve_journals_for_every_batch_geometry(self):
+        base=self.relation_base()
+        for mode in ('plain','grid','adaptive','physical'):
+            folders=[]
+            for shared in (False,True):
+                directory=self.root/f'{mode}-{shared}'
+                options=['--grid'] if mode=='grid' else ['--q-min','17','--q-max','257','--side','quartic']
+                if mode=='adaptive':options+=['--quadratic-root','--adaptive-q']
+                if mode=='physical':options+=['--physical-bound','512','--frobenius-q','--generate-q']
+                self.call('sieve','collect-batch','--directory',directory,'--factor-base',base,*options,
+                    '--radius','8','--b-max','32','--jobs','4','--rows','1000000','--workers','2',
+                    '--large-primes','2','--large-prime-bound','100000','--cofactor-work','1000',
+                    '--norm-cofactor-seeds',*(['--share-base'] if shared else []))
+                status=json.loads(self.call('sieve','batch-status',directory).stdout)
+                self.assertTrue(status['journals_verified']);self.assertEqual(status['finished_jobs'],4)
+                selection=audit_grid_batch(directory) if mode=='grid' else audit_q_selection(directory,17,257,4,mode=='physical')
+                self.assertEqual(selection['plan_sha256'],status['plan_sha256'])
+                for child in (directory/'jobs').iterdir():
+                    self.call('sieve','verify-relations',child);self.assertTrue(audit_relations(child)['valid'])
+                folders.append(directory)
+            for index in range(4):
+                before,after=[directory/'jobs'/f'{index:06}' for directory in folders]
+                self.assertEqual(load_manifest(before),load_manifest(after))
+                self.assertEqual((before/'relations.bin').read_bytes(),(after/'relations.bin').read_bytes())
+                self.assertLess((after/'manifest.json').stat().st_size,(before/'manifest.json').stat().st_size//10)
+            self.assertEqual(len(list((folders[1]/'bases').iterdir())),1)
+
+    def test_shared_disk_batch_relocation_prefix_resume_and_self_contained_export(self):
+        base=self.relation_base();directory=self.root/'shared'
+        self.call('sieve','collect-batch','--directory',directory,'--factor-base',base,'--share-base',
+            '--physical-bound','512','--q-min','17','--q-max','257','--side','quartic','--jobs','4',
+            '--radius','8','--b-max','64','--workers','2','--rows','1','--large-primes','2',
+            '--large-prime-bound','100000','--cofactor-work','1000')
+        prefixes={p.name:(p/'relations.bin').read_bytes() for p in (directory/'jobs').iterdir()}
+        self.assertEqual(json.loads(self.call('sieve','batch-status',directory).stdout)['rows'],4)
+        moved=self.root/'moved shared';directory.rename(moved);base.unlink();(self.root/'polynomial.json').unlink()
+        self.call('sieve','collect-batch','--directory',moved,'--share-base',ok=False)
+        self.call('sieve','collect-batch','--directory',moved,'--workers','3','--rows','1000000')
+        status=json.loads(self.call('sieve','batch-status',moved).stdout)
+        self.assertEqual(status['finished_jobs'],4)
+        for child in (moved/'jobs').iterdir():
+            self.assertTrue((child/'relations.bin').read_bytes().startswith(prefixes[child.name]));audit_relations(child)
+        # An interrupted initial child publication has no completed manifest or
+        # journal. Recreate only from the exact saved parent and shared pool.
+        child=moved/'jobs/000003';before=(child/'manifest.json').read_bytes()
+        (child/'manifest.json').unlink();(child/'relations.bin').unlink()
+        (child/'manifest.json.json.tmp').write_bytes(b'{interrupted')
+        self.call('sieve','collect-batch','--directory',moved,'--rows','1000000')
+        self.assertEqual((child/'manifest.json').read_bytes(),before)
+        for streaming in (False,True):
+            output=self.root/f'portable-{streaming}'
+            self.call('sieve','filter-relations' if streaming else 'build-log-system','--batch',moved,
+                '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',output,
+                *(['--core-bound','10000'] if streaming else ['--compact-sources','--coalesce-sources']))
+            self.assertTrue(audit_log_system(output)['valid'])
+        # Portable mathematical sources embed their base, independently of the
+        # disk-sharing format. Remove access to the original batch entirely.
+        moved.rename(self.root/'hidden-original')
+        for streaming in (False,True):
+            output=self.root/f'portable-{streaming}'
+            self.call('sieve','verify-log-system',output);audit_log_system(output)
+
+    def test_shared_disk_pool_policy_reference_and_parent_tampering_preserve_journals(self):
+        base=self.relation_base();directory=self.root/'shared'
+        self.call('sieve','collect-batch','--directory',directory,'--factor-base',base,'--share-base',
+            '--q-min','17','--q-max','257','--side','quartic','--jobs','3','--radius','8','--b-max','32',
+            '--large-primes','0','--rows','1')
+        journals={p:(p/'relations.bin').read_bytes() for p in (directory/'jobs').iterdir()}
+        pool=next((directory/'bases').iterdir());policy=directory/'storage.json';parent=directory/'batch.json'
+        child=directory/'jobs/000000';manifest=child/'manifest.json'
+        originals={p:p.read_bytes() for p in (pool,policy,parent,manifest)}
+        for kind in ('base','missing-base','policy-hash','missing-policy','missing-flag','wrong-flag',
+                     'reference-hash','reference-schema','child-geometry','inline-child'):
+            if kind=='base':
+                value=json.loads(originals[pool]);value['sides'][0]['ordinary'][0]['roots'][0]=0
+                pool.write_text(json.dumps(value),encoding='utf-8')
+            elif kind=='missing-base':pool.unlink()
+            elif kind=='policy-hash':
+                value=json.loads(originals[policy]);value['factor_base_sha256']='0'*64
+                policy.write_text(json.dumps(value),encoding='utf-8')
+            elif kind=='missing-policy':policy.unlink()
+            elif kind in ('missing-flag','wrong-flag'):
+                value=json.loads(originals[parent])
+                if kind=='missing-flag':value.pop('share_base')
+                else:value['share_base']=False
+                parent.write_text(json.dumps(value),encoding='utf-8')
+            else:
+                value=json.loads(originals[manifest])
+                if kind=='reference-hash':value['manifest']['factor_base']='../outside'
+                elif kind=='reference-schema':value['schema']+='invalid'
+                elif kind=='child-geometry':value['manifest']['b_max']+=1
+                else:value=load_manifest(child)
+                manifest.write_text(json.dumps(value),encoding='utf-8')
+            self.call('sieve','batch-status',directory,ok=False)
+            self.call('sieve','collect-batch','--directory',directory,ok=False)
+            out=self.root/('rejected-'+kind)
+            rejected=self.call('sieve','filter-relations','--batch',directory,'--core-bound','10000',
+                '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',out,ok=False)
+            self.assertNotIn('no equations remain',rejected.stderr)
+            if kind=='inline-child':self.assertIn('storage mode',rejected.stderr)
+            self.assertFalse(out.exists())
+            if kind in ('base','missing-base','policy-hash','missing-policy','missing-flag','wrong-flag'):
+                with self.assertRaises((ValueError,OSError)):audit_q_selection(directory,17,257,3)
+            if kind in ('base','missing-base','reference-hash','reference-schema','child-geometry'):
+                with self.assertRaises((ValueError,OSError)):audit_relations(child)
+            for p,raw in journals.items():self.assertEqual((p/'relations.bin').read_bytes(),raw)
+            for p,raw in originals.items():p.write_bytes(raw)
+        self.assertTrue(audit_q_selection(directory,17,257,3)['valid'])
+        self.call('sieve','collect-batch','--directory',directory,'--rows','1000000')
+
+    def test_shared_disk_setup_recovers_partial_pool_publication_without_overwriting(self):
+        base=self.relation_base();seed=self.root/'seed'
+        common=['--factor-base',base,'--q-min','17','--q-max','257','--side','quartic',
+            '--jobs','2','--radius','4','--b-max','8','--large-primes','0']
+        self.call('sieve','collect-batch','--directory',seed,*common,'--share-base')
+        for policy_present in (False,True):
+            directory=self.root/f'partial-{policy_present}'
+            shutil.copytree(seed/'bases',directory/'bases')
+            if policy_present:shutil.copyfile(seed/'storage.json',directory/'storage.json')
+            before={p.name:p.read_bytes() for p in (directory/'bases').iterdir()}
+            self.call('sieve','collect-batch','--directory',directory,*common,ok=False)
+            self.assertFalse((directory/'batch.json').exists())
+            self.call('sieve','collect-batch','--directory',directory,*common,'--share-base')
+            self.assertEqual(before,{p.name:p.read_bytes() for p in (directory/'bases').iterdir()})
+            self.assertTrue(audit_q_selection(directory,17,257,2)['valid'])
+        bad=self.root/'bad-pool';shutil.copytree(seed/'bases',bad/'bases')
+        path=next((bad/'bases').iterdir());path.write_bytes(b'{corrupt')
+        self.call('sieve','collect-batch','--directory',bad,*common,'--share-base',ok=False)
+        self.assertEqual(path.read_bytes(),b'{corrupt');self.assertFalse((bad/'batch.json').exists())
+
+    def test_shared_disk_batch_recovers_forced_parent_exit_and_torn_journals(self):
+        self.check_batch_crash(self.relation_base(),'running-shared',['--side','quartic','--share-base'])
+
     def test_physical_q_bounds_cover_all_widths_and_catalog_generated_prefixes(self):
         from audit_q_selection import roots, reduced_basis, rectangular_end, adaptive_end
         from audit_relations import sampling_slope

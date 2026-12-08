@@ -12,7 +12,7 @@ import math
 from pathlib import Path
 from audit_cofactor import prime64
 from audit_ecdsa import modular_sqrt
-from audit_relations import prepare, ordered, uint, canonical_manifest
+from audit_relations import prepare, ordered, uint, canonical_manifest, audit_storage
 from audit_polynomial import require
 
 
@@ -100,11 +100,13 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
         raw = stream.read(64*1024*1024+1)
     require(len(raw) <= 64*1024*1024, 'batch plan exceeds 64 MiB')
     saved = json.loads(raw)
+    shared = saved.get('share_base', False)
+    if 'share_base' in saved: require(shared is True, 'noncanonical shared storage flag')
     adaptive = saved.get('schema')=='ecdlp-participant/sieve-batch/v3'
     physical = saved.get('schema')=='ecdlp-participant/sieve-batch/v4'
     fitted = adaptive or physical
     plan = ordered(saved, ('schema','template','ideals')+(('q_b_max',) if fitted else ())+
-                   (('physical_bound',) if physical else ()))
+                   (('physical_bound',) if physical else ())+(('share_base',) if shared else ()))
     require(plan['schema'] in ('ecdlp-participant/sieve-batch/v1','ecdlp-participant/sieve-batch/v3',
                               'ecdlp-participant/sieve-batch/v4'), 'unsupported batch schema')
     physical_limit = uint(plan['physical_bound'],1,1000000) if physical else 1000000
@@ -115,6 +117,7 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
         require(template.get('large_primes') is None or template.get('cofactor_seed')=='norm-v1', 'fitted cofactors require norm-based seeds')
         template['quadratic_root'] = False
     context = prepare(template)
+    audit_storage(directory,template['factor_base'],shared)
     _, radius, b_max, fields, _, small_ideals, _, large, bound, quadratic_only, special, _ = context[:12]
     shaped=plan['template'].get('quadratic_root',False)
     if frobenius:
@@ -181,6 +184,7 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
     canonical = dict(schema=plan['schema'], template=json.loads(canonical_manifest(plan['template'])), ideals=canonical_ideals)
     if fitted: canonical['q_b_max'] = ends
     if physical: canonical['physical_bound'] = physical_limit
+    if shared: canonical['share_base'] = True
     result = dict(valid=True, curve=canonical['template']['factor_base']['polynomial']['curve'], side=side,
         minimum=minimum, maximum=maximum, maximum_ideals=limit, selected_ideals=len(chosen),
         plan_sha256=hashlib.sha256(json.dumps(canonical,separators=(',',':')).encode()).hexdigest(),
@@ -191,6 +195,7 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
                       planned_grid_points=(2*radius+1)*sum(end-context[13]+1 for end in ends))
     if adaptive: result['adaptive_q'] = True
     if physical: result['physical_bound'] = physical_limit
+    if shared: result['share_base'] = True
     return result
 
 

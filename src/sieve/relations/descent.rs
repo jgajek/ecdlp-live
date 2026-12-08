@@ -175,7 +175,7 @@ impl Collector {
             },
             control.stop_flag(),
             control.deadline(),
-            Some((expected, &self.proof)),
+            Some((expected, &self.proof, None)),
         )?;
         self.progress(directory, expected, control)
     }

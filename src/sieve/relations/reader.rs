@@ -59,14 +59,17 @@ impl Reader {
     pub fn journal(
         &mut self,
         directory: &Path,
-        expected: Option<&Manifest>,
+        expected: Option<(&Manifest, bool)>,
         control: &Control,
         visitor: &mut impl FnMut(&Manifest, &Row) -> Result<()>,
     ) -> Result<()> {
         control.check()?;
         let _lock = runtime::JobLock::acquire(&directory.join("collection.lock"))?;
-        let mut manifest = load(directory)?;
-        if let Some(job) = expected {
+        let mut manifest = match expected {
+            Some((_, shared)) => storage::load_mode(directory, shared)?,
+            None => load(directory)?,
+        };
+        if let Some((job, _)) = expected {
             if job.digest()? != manifest.digest()? {
                 return Err("streamed batch child manifest does not match its saved plan".into());
             }

@@ -772,6 +772,98 @@ fn rejects_forged_denominator_root_factors_and_maps() {
     assert!(Context::new(&bad).is_err());
 }
 struct Directory(PathBuf);
+#[test]
+fn shared_disk_manifests_preserve_every_logical_field_and_reject_changed_cached_bases() {
+    for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
+        let dir = Directory::new();
+        let original = job(curve, 257);
+        let base = VerifiedBase::new(original.base().clone()).unwrap();
+        let pool = storage::Pool::create(&dir.0, &base).unwrap();
+        let base_path = fs::read_dir(dir.0.join("bases"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        let base_bytes = fs::read(&base_path).unwrap();
+        for mode in 0..2 {
+            let mut job = original.clone();
+            if mode == 1 {
+                job.large_primes = Some(LargePrimePlan {
+                    bound: 1_000_000,
+                    max_per_side: 2,
+                    cofactor_work: 42,
+                });
+                let (q, r) = job.factor_base.entries(1)[0];
+                job.special_q = Some(lattice::Plan::new(1, q.into(), r.into()).unwrap());
+                job.method = LATTICE_LARGE_METHOD.into();
+                job.cofactor_seed = Some(CofactorSeed::NormV1);
+                job.quadratic_root = true;
+                job.quadratic_exceptions = Some(exceptional::Version::MaximalOrderAntiV1);
+                job.b_min = Some(7);
+            }
+            let child = dir.0.join("jobs").join(format!("{mode:06}"));
+            pool.save_child(&child, &job).unwrap();
+            for loaded in [
+                storage::load(&child, None).unwrap(),
+                storage::load(&child, Some(&pool)).unwrap(),
+            ] {
+                assert_eq!(
+                    serde_json::to_vec(&loaded).unwrap(),
+                    serde_json::to_vec(&job).unwrap()
+                );
+                assert_eq!(loaded.digest().unwrap(), job.digest().unwrap());
+                Context::new(&loaded).unwrap();
+            }
+            let mut changed: serde_json::Value = serde_json::from_slice(&base_bytes).unwrap();
+            changed["bound"] = 258.into();
+            fs::write(&base_path, serde_json::to_vec(&changed).unwrap()).unwrap();
+            assert!(storage::load(&child, None).is_err());
+            assert!(storage::load(&child, Some(&pool)).is_err());
+            assert!(storage::Pool::open(&dir.0, &base).is_err());
+            fs::write(&base_path, &base_bytes).unwrap();
+        }
+    }
+}
+#[test]
+fn interrupted_shared_base_setup_recovers_and_reference_paths_are_bounded() {
+    let dir = Directory::new();
+    let job = job("ss-36", 257);
+    let base = VerifiedBase::new(job.base().clone()).unwrap();
+    storage::Pool::create(&dir.0, &base).unwrap();
+    fs::remove_file(dir.0.join("storage.json")).unwrap();
+    assert!(storage::Pool::open(&dir.0, &base).is_err());
+    let pool = storage::Pool::create(&dir.0, &base).unwrap();
+    let child = dir.0.join("jobs/000000");
+    pool.save_child(&child, &job).unwrap();
+    let path = child.join("manifest.json");
+    let raw = fs::read(&path).unwrap();
+    for hash in [
+        "../outside".to_string(),
+        "A".repeat(64),
+        "0".repeat(63),
+        "0".repeat(64),
+    ] {
+        let mut value: serde_json::Value = serde_json::from_slice(&raw).unwrap();
+        value["manifest"]["factor_base"] = hash.into();
+        fs::write(&path, serde_json::to_vec(&value).unwrap()).unwrap();
+        assert!(storage::load(&child, None).is_err());
+        assert!(storage::load(&child, Some(&pool)).is_err());
+    }
+    fs::write(&path, &raw).unwrap();
+    assert!(storage::load_mode(&child, true).is_ok());
+    assert!(storage::load_mode(&child, false).is_err());
+    fs::write(&path, serde_json::to_vec(&job).unwrap()).unwrap();
+    assert!(storage::load_mode(&child, false).is_ok());
+    assert!(storage::load_mode(&child, true).is_err());
+    fs::write(&path, &raw).unwrap();
+    for name in ["abc", "0000000", "004096"] {
+        let wrong = dir.0.join("jobs").join(name);
+        fs::create_dir_all(&wrong).unwrap();
+        fs::write(wrong.join("manifest.json"), &raw).unwrap();
+        assert!(storage::load(&wrong, None).is_err());
+    }
+}
 impl Directory {
     fn new() -> Self {
         let mut id = [0; 16];

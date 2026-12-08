@@ -67,6 +67,7 @@ fn fitted_jobs_validate_all_widths_and_reject_noncanonical_plans() {
                 row_bands: None,
                 q_b_max: Some(ends),
                 physical_bound: Some(64),
+                share_base: false,
             };
             original.verify().unwrap();
             for i in 0..original.len() {

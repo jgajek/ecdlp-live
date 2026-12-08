@@ -173,6 +173,7 @@ fn bounded_selection_matches_catalog_order_and_refuses_invalid_intervals() {
         row_bands: None,
         q_b_max: None,
         physical_bound: None,
+        share_base: false,
         schema: super::super::SCHEMA.into(),
         template,
         ideals: selected,

@@ -76,6 +76,48 @@ def canonical_manifest(job):
     return json.dumps(canonical_manifest_object(job), separators=(",", ":")).encode()
 
 
+def bounded_json(path):
+    with Path(path).open('rb') as stream:
+        raw = stream.read(64*1024*1024+1)
+    require(len(raw)<=64*1024*1024, 'manifest or factor base exceeds 64 MiB')
+    return json.loads(raw)
+
+
+def base_reference(root, digest):
+    require(isinstance(digest,str) and len(digest)==64 and
+            all(c in '0123456789abcdef' for c in digest), 'invalid shared factor-base digest')
+    base = bounded_json(Path(root)/'bases'/(digest+'.json'))
+    encoded = json.dumps(canonical_factor_base(base),separators=(',',':')).encode()
+    require(hashlib.sha256(encoded).hexdigest()==digest, 'shared factor-base digest mismatch')
+    return base
+
+
+def audit_storage(root, expected_base, shared):
+    root=Path(root)
+    if not shared:
+        require(not (root/'storage.json').exists() and not (root/'bases').exists(),
+                'unexpected shared base pool or policy')
+        return
+    policy=ordered(bounded_json(root/'storage.json'),('schema','factor_base_sha256'))
+    require(policy['schema']=='ecdlp-participant/sieve-batch-storage/v1', 'unsupported batch storage policy')
+    saved=base_reference(root,policy['factor_base_sha256'])
+    require(canonical_factor_base(saved)==canonical_factor_base(expected_base), 'shared base differs from batch')
+
+
+def load_manifest(directory, shared=None):
+    directory=Path(directory);saved=bounded_json(directory/'manifest.json')
+    require(isinstance(saved,dict), 'expected a relation manifest object')
+    is_shared=saved.get('schema')=='ecdlp-participant/sieve-relation-manifest/v1'
+    if shared is not None:require(is_shared==shared, 'child storage mode differs from batch')
+    if not is_shared:return saved
+    saved=ordered(saved,('schema','manifest'));job=saved['manifest']
+    require(directory.parent.name=='jobs' and len(directory.name)==6 and
+            all(c in '0123456789' for c in directory.name) and int(directory.name)<4096,
+            'shared child must remain in its batch jobs/NNNNNN directory')
+    require(isinstance(job,dict) and 'factor_base' in job, 'missing shared manifest')
+    return dict(job,factor_base=base_reference(directory.parent.parent,job['factor_base']))
+
+
 def uint(n, low, high):
     require(type(n) is int and low <= n <= high, "integer outside its range")
     return n
@@ -247,10 +289,7 @@ def frames(directory, context=None):
     """Yield verified frames without keeping earlier rows in memory."""
     directory = Path(directory)
     if context is None:
-        with (directory / "manifest.json").open("rb") as stream:
-            raw = stream.read(64*1024*1024+1)
-        require(len(raw) <= 64*1024*1024, "manifest exceeds 64 MiB")
-        context = prepare(json.loads(raw))
+        context = prepare(load_manifest(directory))
     identity = hashlib.sha256(context[0]).digest()
     cursor = 0
     total = (2*context[1]+1)*(context[2]-context[13]+1)

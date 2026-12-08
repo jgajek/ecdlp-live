@@ -1,0 +1,658 @@
+{
+  "schema": "ecdlp-participant/validation-thin-q/v1",
+  "utc_date": "2026-12-08",
+  "source_commit": "96f24eb47e7daf5c38f173e5e5910db52cc38b5d",
+  "binary_sha256": "f902dc2b09b7347d29fec2bdb9c969949d257c06b258f062f578a21435c70f8f",
+  "scope": "Thin quadratic-root sampling on the selected SS-128 field; not a complete NFS solve or optimal-region claim.",
+  "inputs": {
+    "polynomial_fixture": "fixtures/sieve-fp2-ss128-selected.json",
+    "factor_base_bound": 100000,
+    "factor_base_sha256": "0782a7ed5e46205b0b90bbdbdce020a3b15f385ea2ee57cb6bccc1ab5fff008b",
+    "unit_class_fixture": "fixtures/sieve-unit-class-ss128-selected.json",
+    "unit_class_sha256": "268c9c59cb393c1ae088f9b81ec6584c0c889483ee0c04402bdfe35aa8c943ea"
+  },
+  "configuration": {
+    "side": "quadratic",
+    "q_intervals": [
+      [
+        10007,
+        20000
+      ],
+      [
+        60013,
+        70000
+      ]
+    ],
+    "jobs_per_profile": 64,
+    "radius": 1,
+    "b_max_ceiling": 1000000,
+    "physical_bounds": [
+      131072,
+      1000000
+    ],
+    "quadratic_root": true,
+    "generate_q": true,
+    "quadratic_exceptions": true,
+    "cofactor_seed": "norm-v1",
+    "large_primes_per_side": 2,
+    "large_prime_bound": 1000000,
+    "cofactor_work": 20000,
+    "workers": 8,
+    "seconds": 600,
+    "rows": 1000000
+  },
+  "preflight": [
+    {
+      "shaped": false,
+      "side": 0,
+      "q_min": 10007,
+      "q_max": 20000,
+      "radius": 64,
+      "b_max": 512,
+      "physical_bound": 131072,
+      "jobs": 32,
+      "skipped": 0,
+      "positions": 1898364,
+      "end_range": [
+        196,
+        512
+      ],
+      "sampled_norm_bits": [
+        63.0,
+        95.0
+      ],
+      "sampled_forced_q_removed_bits": [
+        49.5,
+        95.0
+      ]
+    },
+    {
+      "shaped": false,
+      "side": 0,
+      "q_min": 60013,
+      "q_max": 70000,
+      "radius": 64,
+      "b_max": 512,
+      "physical_bound": 131072,
+      "jobs": 32,
+      "skipped": 0,
+      "positions": 1243818,
+      "end_range": [
+        119,
+        512
+      ],
+      "sampled_norm_bits": [
+        64.0,
+        95.0
+      ],
+      "sampled_forced_q_removed_bits": [
+        48.5,
+        95.0
+      ]
+    },
+    {
+      "shaped": false,
+      "side": 1,
+      "q_min": 10007,
+      "q_max": 20000,
+      "radius": 64,
+      "b_max": 512,
+      "physical_bound": 131072,
+      "jobs": 32,
+      "skipped": 0,
+      "positions": 2087994,
+      "end_range": [
+        392,
+        512
+      ],
+      "sampled_norm_bits": [
+        51,
+        89
+      ],
+      "sampled_forced_q_removed_bits": [
+        51,
+        76
+      ]
+    },
+    {
+      "shaped": false,
+      "side": 1,
+      "q_min": 60013,
+      "q_max": 70000,
+      "radius": 64,
+      "b_max": 512,
+      "physical_bound": 131072,
+      "jobs": 32,
+      "skipped": 0,
+      "positions": 1549290,
+      "end_range": [
+        61,
+        512
+      ],
+      "sampled_norm_bits": [
+        64.0,
+        95.0
+      ],
+      "sampled_forced_q_removed_bits": [
+        64.0,
+        79.0
+      ]
+    },
+    {
+      "shaped": true,
+      "side": 0,
+      "q_min": 10007,
+      "q_max": 20000,
+      "radius": 1,
+      "b_max": 1000000,
+      "physical_bound": 1000000,
+      "jobs": 64,
+      "skipped": 0,
+      "positions": 992160,
+      "end_range": [
+        1005,
+        10437
+      ],
+      "sampled_norm_bits": [
+        76,
+        88
+      ],
+      "sampled_forced_q_removed_bits": [
+        63,
+        88
+      ]
+    },
+    {
+      "shaped": true,
+      "side": 0,
+      "q_min": 60013,
+      "q_max": 70000,
+      "radius": 1,
+      "b_max": 1000000,
+      "physical_bound": 1000000,
+      "jobs": 64,
+      "skipped": 0,
+      "positions": 404226,
+      "end_range": [
+        763,
+        3991
+      ],
+      "sampled_norm_bits": [
+        76.0,
+        90.0
+      ],
+      "sampled_forced_q_removed_bits": [
+        60.0,
+        90.0
+      ]
+    },
+    {
+      "shaped": true,
+      "side": 1,
+      "q_min": 10007,
+      "q_max": 20000,
+      "radius": 1,
+      "b_max": 1000000,
+      "physical_bound": 1000000,
+      "jobs": 64,
+      "skipped": 0,
+      "positions": 1330476,
+      "end_range": [
+        2632,
+        10000
+      ],
+      "sampled_norm_bits": [
+        76.0,
+        89.0
+      ],
+      "sampled_forced_q_removed_bits": [
+        76.0,
+        76.0
+      ]
+    },
+    {
+      "shaped": true,
+      "side": 1,
+      "q_min": 60013,
+      "q_max": 70000,
+      "radius": 1,
+      "b_max": 1000000,
+      "physical_bound": 1000000,
+      "jobs": 64,
+      "skipped": 0,
+      "positions": 503850,
+      "end_range": [
+        316,
+        3977
+      ],
+      "sampled_norm_bits": [
+        76.0,
+        90.0
+      ],
+      "sampled_forced_q_removed_bits": [
+        76.0,
+        74.0
+      ]
+    }
+  ],
+  "preflight_sampling": "Up to 33 evenly spaced local rows per job and local columns -radius,0,radius, excluding zero or nonprimitive physical pairs. Bit medians are descriptive samples, not smoothness probabilities.",
+  "collections": [
+    {
+      "seconds": 0.42026229994371533,
+      "exit_code": 0,
+      "status": {
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "errors": [],
+        "finished_jobs": 64,
+        "journals_verified": false,
+        "plan_sha256": "754d7a52eec3cd94282fbf7c744831e8e74d4676711e00b28dc6691ccf87d0fa",
+        "planned_jobs": 64,
+        "rows": 23,
+        "schema": "ecdlp-participant/sieve-batch-status/v1"
+      },
+      "label": "quadratic-10007-H131072",
+      "q_min": 10007,
+      "q_max": 20000,
+      "physical_bound": 131072,
+      "selection": {
+        "valid": true,
+        "curve": "ss-128",
+        "side": 1,
+        "minimum": 10007,
+        "maximum": 20000,
+        "maximum_ideals": 64,
+        "selected_ideals": 64,
+        "plan_sha256": "754d7a52eec3cd94282fbf7c744831e8e74d4676711e00b28dc6691ccf87d0fa",
+        "complete_nfs": false,
+        "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+        "trimmed_jobs": 64,
+        "planned_grid_points": 174234,
+        "physical_bound": 131072
+      },
+      "independently_verified_rows": 23,
+      "file_bytes": 67641578
+    },
+    {
+      "seconds": 0.39924729987978935,
+      "exit_code": 0,
+      "status": {
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "errors": [],
+        "finished_jobs": 64,
+        "journals_verified": false,
+        "plan_sha256": "631f0c3e4f0b962f39e117be0953a35c617d1f5d5ae050c72dea901dd8c0e7af",
+        "planned_jobs": 64,
+        "rows": 22,
+        "schema": "ecdlp-participant/sieve-batch-status/v1"
+      },
+      "label": "quadratic-60013-H131072",
+      "q_min": 60013,
+      "q_max": 70000,
+      "physical_bound": 131072,
+      "selection": {
+        "valid": true,
+        "curve": "ss-128",
+        "side": 1,
+        "minimum": 60013,
+        "maximum": 70000,
+        "maximum_ideals": 64,
+        "selected_ideals": 64,
+        "plan_sha256": "631f0c3e4f0b962f39e117be0953a35c617d1f5d5ae050c72dea901dd8c0e7af",
+        "complete_nfs": false,
+        "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+        "trimmed_jobs": 64,
+        "planned_grid_points": 65916,
+        "physical_bound": 131072
+      },
+      "independently_verified_rows": 22,
+      "file_bytes": 67640962
+    },
+    {
+      "seconds": 1.086309899808839,
+      "exit_code": 0,
+      "status": {
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "errors": [],
+        "finished_jobs": 64,
+        "journals_verified": false,
+        "plan_sha256": "53688b5523717f360f65cb98412ee2732dccc82e58e7a9d1c51e05fe0b1b8b60",
+        "planned_jobs": 64,
+        "rows": 42,
+        "schema": "ecdlp-participant/sieve-batch-status/v1"
+      },
+      "label": "quadratic-10007-H1000000",
+      "q_min": 10007,
+      "q_max": 20000,
+      "physical_bound": 1000000,
+      "selection": {
+        "valid": true,
+        "curve": "ss-128",
+        "side": 1,
+        "minimum": 10007,
+        "maximum": 20000,
+        "maximum_ideals": 64,
+        "selected_ideals": 64,
+        "plan_sha256": "53688b5523717f360f65cb98412ee2732dccc82e58e7a9d1c51e05fe0b1b8b60",
+        "complete_nfs": false,
+        "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+        "trimmed_jobs": 64,
+        "planned_grid_points": 1330476,
+        "physical_bound": 1000000
+      },
+      "independently_verified_rows": 42,
+      "file_bytes": 67660134
+    },
+    {
+      "seconds": 0.6648685000836849,
+      "exit_code": 0,
+      "status": {
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "errors": [],
+        "finished_jobs": 64,
+        "journals_verified": false,
+        "plan_sha256": "622e8a2fe6dc92f3798489c0e2d17cddcfb2493aa89ce6e948e3c894a1b7050d",
+        "planned_jobs": 64,
+        "rows": 33,
+        "schema": "ecdlp-participant/sieve-batch-status/v1"
+      },
+      "label": "quadratic-60013-H1000000",
+      "q_min": 60013,
+      "q_max": 70000,
+      "physical_bound": 1000000,
+      "selection": {
+        "valid": true,
+        "curve": "ss-128",
+        "side": 1,
+        "minimum": 60013,
+        "maximum": 70000,
+        "maximum_ideals": 64,
+        "selected_ideals": 64,
+        "plan_sha256": "622e8a2fe6dc92f3798489c0e2d17cddcfb2493aa89ce6e948e3c894a1b7050d",
+        "complete_nfs": false,
+        "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.",
+        "trimmed_jobs": 64,
+        "planned_grid_points": 503850,
+        "physical_bound": 1000000
+      },
+      "independently_verified_rows": 33,
+      "file_bytes": 67651675
+    }
+  ],
+  "cores": [
+    {
+      "seconds": 24.256882699904963,
+      "exit_code": 0,
+      "status": {
+        "columns": 4689,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1161,
+        "full_field_logs_certified": false,
+        "source_rows": 1161,
+        "stream_filter": {
+          "discarded_equations": 21729,
+          "duplicate_equations": 24750,
+          "input_rows": 47640,
+          "input_sources": 669,
+          "input_supplied_terms": 715964,
+          "large_prime_columns": 34515,
+          "large_prime_incidences": 54293,
+          "mathematical_input_sha256": "4b3186db256cc1c3987cae2ca5ae340926f5dc8a858a010374ad416f13850a6e",
+          "protected_prime_bound": 100000,
+          "retained_equations": 1161,
+          "retained_supplied_terms": 18346,
+          "spool_bytes": 46431114,
+          "unique_equations": 22890,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "mode": "baseline-all-raw",
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1161,
+        "columns": 4689,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "rows": 1161,
+      "columns": 4689,
+      "rank": 1161,
+      "auxiliary_rank": 299,
+      "protected_rank": 862,
+      "target_columns": 9596,
+      "deficit": 8734,
+      "artifact_sha256": {
+        "log-context.json": "bc977b2daf0397e4643d88c2bdb001d6ce7de19e505dfeef89f1926970fe16ce",
+        "source.json": "5d3e10d6fa9576acd26274bdacb2dfeed12f9459b1b2003f9b00b33ad216a429",
+        "system.json": "d6c9e1c742950cfad3f8ec02f37f0b43e768a7b48f4b81387534f659cdcc3a7f"
+      }
+    },
+    {
+      "seconds": 2.4744983001146466,
+      "exit_code": 0,
+      "status": {
+        "columns": 10,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1,
+        "full_field_logs_certified": false,
+        "source_rows": 1,
+        "stream_filter": {
+          "discarded_equations": 27,
+          "duplicate_equations": 17,
+          "input_rows": 45,
+          "input_sources": 36,
+          "input_supplied_terms": 634,
+          "large_prime_columns": 48,
+          "large_prime_incidences": 48,
+          "mathematical_input_sha256": "fe16fe589f40ae4d9b58f73e195e933cba5a5b9a831dda2f0c5560f582ead259",
+          "protected_prime_bound": 100000,
+          "retained_equations": 1,
+          "retained_supplied_terms": 11,
+          "spool_bytes": 54417,
+          "unique_equations": 28,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1,
+        "columns": 10,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "rows": 1,
+      "columns": 10,
+      "rank": 1,
+      "auxiliary_rank": 0,
+      "protected_rank": 1,
+      "target_columns": 9596,
+      "deficit": 9595,
+      "mode": "H131072-alone",
+      "artifact_sha256": {
+        "log-context.json": "becb0c66380fea15d304592a6f5a57dd7204da836370c8c0cbc718a83288214a",
+        "source.json": "0c781cf2f5ae31974adb792268d724812957189cb2c793a1f6c6920a42a16d2c",
+        "system.json": "f72840328d3af9696350be160c76e4a53ff338df05d7ddce93013727f19276f7"
+      }
+    },
+    {
+      "seconds": 24.19015819998458,
+      "exit_code": 0,
+      "status": {
+        "columns": 4689,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1161,
+        "full_field_logs_certified": false,
+        "source_rows": 1161,
+        "stream_filter": {
+          "discarded_equations": 21734,
+          "duplicate_equations": 24790,
+          "input_rows": 47685,
+          "input_sources": 705,
+          "input_supplied_terms": 716598,
+          "large_prime_columns": 34519,
+          "large_prime_incidences": 54305,
+          "mathematical_input_sha256": "0653a4dd9668b5a5338118985199f6cf5035cbb6bd124cfede65172f6dd6b682",
+          "protected_prime_bound": 100000,
+          "retained_equations": 1161,
+          "retained_supplied_terms": 18346,
+          "spool_bytes": 46441429,
+          "unique_equations": 22895,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1161,
+        "columns": 4689,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "rows": 1161,
+      "columns": 4689,
+      "rank": 1161,
+      "auxiliary_rank": 299,
+      "protected_rank": 862,
+      "target_columns": 9596,
+      "deficit": 8734,
+      "all_previous_equations_preserved": true,
+      "mode": "H131072-combined",
+      "artifact_sha256": {
+        "log-context.json": "bc977b2daf0397e4643d88c2bdb001d6ce7de19e505dfeef89f1926970fe16ce",
+        "source.json": "5d3e10d6fa9576acd26274bdacb2dfeed12f9459b1b2003f9b00b33ad216a429",
+        "system.json": "d6c9e1c742950cfad3f8ec02f37f0b43e768a7b48f4b81387534f659cdcc3a7f"
+      }
+    },
+    {
+      "seconds": 2.5286491999868304,
+      "exit_code": 0,
+      "status": {
+        "columns": 10,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1,
+        "full_field_logs_certified": false,
+        "source_rows": 1,
+        "stream_filter": {
+          "discarded_equations": 44,
+          "duplicate_equations": 30,
+          "input_rows": 75,
+          "input_sources": 56,
+          "input_supplied_terms": 1116,
+          "large_prime_columns": 93,
+          "large_prime_incidences": 93,
+          "mathematical_input_sha256": "67b2b85a2068ece4a18be0d3d642782ee8ec818a1555279691469e316cd6d6d0",
+          "protected_prime_bound": 100000,
+          "retained_equations": 1,
+          "retained_supplied_terms": 11,
+          "spool_bytes": 90589,
+          "unique_equations": 45,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1,
+        "columns": 10,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "rows": 1,
+      "columns": 10,
+      "rank": 1,
+      "auxiliary_rank": 0,
+      "protected_rank": 1,
+      "target_columns": 9596,
+      "deficit": 9595,
+      "mode": "H1000000-alone",
+      "artifact_sha256": {
+        "log-context.json": "becb0c66380fea15d304592a6f5a57dd7204da836370c8c0cbc718a83288214a",
+        "source.json": "0c781cf2f5ae31974adb792268d724812957189cb2c793a1f6c6920a42a16d2c",
+        "system.json": "f72840328d3af9696350be160c76e4a53ff338df05d7ddce93013727f19276f7"
+      }
+    },
+    {
+      "seconds": 24.899375799810514,
+      "exit_code": 0,
+      "status": {
+        "columns": 4699,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1165,
+        "full_field_logs_certified": false,
+        "source_rows": 1165,
+        "stream_filter": {
+          "discarded_equations": 21747,
+          "duplicate_equations": 24803,
+          "input_rows": 47715,
+          "input_sources": 725,
+          "input_supplied_terms": 717080,
+          "large_prime_columns": 34531,
+          "large_prime_incidences": 54350,
+          "mathematical_input_sha256": "39d61f53419733156d502e1afb5702daa276b03b9c144efe97b668b676539d97",
+          "protected_prime_bound": 100000,
+          "retained_equations": 1165,
+          "retained_supplied_terms": 18411,
+          "spool_bytes": 46477668,
+          "unique_equations": 22912,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1165,
+        "columns": 4699,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "rows": 1165,
+      "columns": 4699,
+      "rank": 1165,
+      "auxiliary_rank": 301,
+      "protected_rank": 864,
+      "target_columns": 9596,
+      "deficit": 8732,
+      "all_previous_equations_preserved": true,
+      "mode": "H1000000-combined",
+      "artifact_sha256": {
+        "log-context.json": "48b2bd8c483bcf1cae7d301f84d9c562ae92cd00b1ba2cab519598e134261e09",
+        "source.json": "74a40fa88552cc80d80a919c4c22ea16c13c51b519c2e51d5ece6a49cb8f8348",
+        "system.json": "a7b2d1a17dea1cb84a8fcf1e83b811dda1b7838d00f9452026521480310a6972"
+      }
+    }
+  ],
+  "smaller_region_rows_are_exact_prefixes": true,
+  "verified_prefix_rows": 45,
+  "result": "Four complete profiles supply 120 audited raw rows. The 45 smaller-region rows are prefixes of the 75 larger-region rows. Combined useful fixed-base constraints rise from 862 to 864; 8732 of 9596 remain missing.",
+  "decision": "Do not scale this geometry blindly: lower sampled quadratic norms and raw rows do not establish sufficient relation connectivity.",
+  "limits": [
+    "Every q prefix, supplied relation and exported core is independently audited. No exhaustive-effort or complete-field-log claim follows.",
+    "Both sizes retain only one protected equation alone; extra useful information appears through connections with older raw sources.",
+    "Field precomputation, scalable linear algebra and general descent remain unfinished."
+  ]
+}
