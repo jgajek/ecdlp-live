@@ -1,6 +1,7 @@
 //! A locked, shared ideal forest for successive field-target splits.
 use super::*;
 use crate::sieve::cofactor::{Batch, BatchResult};
+use crate::sieve::logarithms::values::descent::cache::{Cache, Purpose};
 
 const FOREST: &str = "ecdlp-participant/recursive-field-descent/v1";
 const JOBS: &str = "ecdlp-participant/recursive-field-jobs/v1";
@@ -64,6 +65,7 @@ pub(in crate::sieve) fn prepare(args: PrepareArgs) -> Result<()> {
         "nodes.json",
         "jobs",
         "extension.json",
+        "field-results",
     ] {
         if args.directory.join(entry).try_exists()? {
             return Err("descent workspace state already exists; refusing replacement".into());
@@ -115,6 +117,7 @@ pub(in crate::sieve::logarithms::values) struct Forest {
     cofactor: Batch,
     certified_sources: usize,
     poisoned: bool,
+    field_results: Cache,
 }
 impl Forest {
     pub fn open(base: Arc<Verified>, directory: &Path, control: &linear::Control) -> Result<Self> {
@@ -158,6 +161,10 @@ impl Forest {
         let certified_sources = sources.len();
         let normalizer = equation::Normalizer::new(base.context.unit_maps.clone())?;
         let limits = plan.limits;
+        let field_results = Cache::new(
+            directory.join("field-results"),
+            base.context.unit_maps.polynomial().clone(),
+        )?;
         Ok(Self {
             _lock: lock,
             base,
@@ -175,6 +182,7 @@ impl Forest {
             cofactor: Batch::new()?,
             certified_sources,
             poisoned: false,
+            field_results,
         })
     }
     pub fn check(&self) -> Result<()> {
@@ -187,6 +195,25 @@ impl Forest {
     }
     pub fn logs(&self) -> &BTreeMap<Column, BigUint> {
         &self.search.logs
+    }
+    pub fn cached_field(
+        &self,
+        input: &Fp2,
+        purpose: Purpose,
+        control: &linear::Control,
+    ) -> Result<Option<BigUint>> {
+        self.check()?;
+        self.field_results.load(input, purpose, control)
+    }
+    pub fn remember_field(
+        &self,
+        input: &Fp2,
+        value: &BigUint,
+        purpose: Purpose,
+        control: &linear::Control,
+    ) -> Result<()> {
+        self.check()?;
+        self.field_results.store(input, value, purpose, control)
     }
     pub fn bound(&self) -> u64 {
         self.plan.collection.large_prime_bound

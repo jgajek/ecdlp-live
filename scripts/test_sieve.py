@@ -35,6 +35,17 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_prepare_descent_refuses_an_orphan_answer_cache_before_loading_or_overwriting(self):
+        directory=self.root/'orphan-cache'
+        (directory/'field-results').mkdir(parents=True)
+        marker=directory/'field-results'/'generator.json'
+        marker.write_text('retained',encoding='utf-8')
+        rejected=self.call('sieve','prepare-descent','--logs',self.root/'missing',
+            '--factor-base',self.root/'missing-base','--directory',directory,ok=False)
+        self.assertIn('workspace state already exists',rejected.stderr)
+        self.assertFalse((directory/'forest.json').exists())
+        self.assertEqual(marker.read_text(encoding='utf-8'),'retained')
+
     def test_shared_field_descent_cli_bounds_setup_flags_and_participant_requirements(self):
         directory=self.root/'shared-descent'
         for option,value in (('--max-nodes','65'),('--max-depth','33'),('--radius','0'),

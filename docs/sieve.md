@@ -840,6 +840,23 @@ A full job budget does not end the target search. It can still resolve registere
 
 Successful new knowledge is atomically published to cumulative `extension.json`. Reopening replays that certificate; journals are mathematically checked when reused for further work. A failed or interrupted update requires reopening before its in-memory cache can be used again. A completed certificate survives a failed later publication. Initial cofactor attempts and the field-target trial cursor are not checkpointed: a restart repeats their deterministic trial sequence while reusing checked ideal logs and journal progress. The caller's cooperative time/cancellation budget includes the one full base replay, initial splitting and all recursive work.
 
+#### Reuse completed field answers
+
+The shared workspace also saves completed field logarithms automatically. Repeated `field-target` requests can use the exact saved answer regardless of search seed. `field-lift` saves its checked result too. Curve searches reserve a separate slot for the fixed generator's pairing image, so later targets do not have to recover that logarithm again. Both curve pairing images still undergo field verification, and the final scalar is checked on the original curve. A cache hit reports zero search trials.
+
+The `field-results/` directory contains at most 64 ordinary answer proofs, one reserved `generator.json` proof and one `.pending` temporary file. Each file is limited to 64 KiB. At capacity, a new ordinary answer replaces the oldest ordinary file by modification time; the reserved generator is never evicted. Reads do not change this age. Rotation removes the old entry before publishing the new one to preserve the bound even after interruption; the evicted answer may need recomputing if publication fails.
+
+Filenames locate candidates. Before using an answer, the client compares the complete polynomial and exact input coordinates and repeats the finite-field exponentiation check. Wrong keys, different polynomials, changed logarithms, malformed files and invalid cache structure are refused. Cache proofs retain the standalone field-result schema and can be audited without the large precomputation. After a curve search has saved its generator result:
+
+```powershell
+./ecdlp.exe sieve verify-field-target target-descent/field-results/generator.json
+python scripts/audit_field_target.py target-descent/field-results/generator.json
+```
+
+A completed answer is synchronized and atomically renamed before the outer field/curve/participant proof is published. If the process exits before that outer proof is saved, a retry can reuse completed answers. A partial `.pending` file is never an answer and is replaced during a later publication. Existing workspaces gain this directory lazily; their plan, journal and extension formats are unchanged.
+
+Each invocation still fully revalidates the supplied precomputation before opening the answer cache. Zero search trials therefore do not mean zero startup cost. In-progress trials/cofactor attempts and resident precomputation reuse remain separate outstanding work.
+
 Initial cofactor arithmetic supports up to eight native words, or 512 bits in the Windows/Linux x64 builds, and returns only deterministically proved 64-bit prime factors. Prime/root and geometric limits can still reject a candidate. This internal path does not widen the existing 256-bit standalone `cofactor` certificate format. Arbitrary-width descent, broader search strategies, full-rank SS-128/192/256 precomputation and the MNT/BN/BLS tower routes remain outstanding. No state-of-the-art complete-solve performance follows from this integration.
 
 The [integration validation](validation-field-descent.json) covers a cold SS-36 target, original-curve recovery, a historical participant proof, relocation and forced-exit/torn-journal recovery. It also records a short attempt that exhausted its job budget before a successful resume with the normal trial budget. The standalone lift proof `fixtures/sieve-recursive-target-lift-ss36.json` verifies logarithm `e4dc9453e` for the chosen lift `92992+72097*alpha`, without needing the large precomputation to check the answer.

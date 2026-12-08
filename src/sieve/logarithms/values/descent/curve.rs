@@ -152,7 +152,13 @@ fn recover_target(
         .group
         .apply(point)?
         .ok_or("identity target pairing")?;
-    let (base_log, base_trials) = runtime.search(&base, trials, seed, control)?;
+    let (base_log, base_trials) = runtime.search_with_purpose(
+        &base,
+        trials,
+        seed,
+        control,
+        cache::Purpose::CurveGenerator,
+    )?;
     let (target_log, target_trials) =
         runtime.search(&image, trials, seed.wrapping_add(1), control)?;
     let scalar = recover(&group, point, &base_log, &target_log)?;
@@ -206,6 +212,40 @@ pub(in crate::sieve) fn verify_file(path: &Path) -> Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
+pub(super) fn test_cached_curve(runtime: &Runtime, control: &linear::Control) -> Result<()> {
+    let reference: Proof = serde_json::from_str(include_str!(
+        "../../../../../fixtures/sieve-curve-target-ss36.json"
+    ))?;
+    let group = Group::for_curve(CurveId::Ss36);
+    let point = target(&reference.target, &runtime.group, &group)?;
+    let g = runtime
+        .group
+        .apply(&group.generator())?
+        .ok_or("missing generator pairing")?;
+    let q = runtime
+        .group
+        .apply(&point)?
+        .ok_or("missing target pairing")?;
+    runtime.remember(
+        &g,
+        &crate::sieve::number(&reference.generator_log, &runtime.group.n)?,
+        cache::Purpose::Field,
+        control,
+    )?;
+    runtime.remember(
+        &q,
+        &crate::sieve::number(&reference.target_log, &runtime.group.n)?,
+        cache::Purpose::Field,
+        control,
+    )?;
+    // No trials are available. Both exact pairing images must use checked answers.
+    let (proof, trials) = recover_target(runtime, &point, 0, 1234567, control)?;
+    assert_eq!(trials, [0, 0]);
+    assert_eq!(proof.scalar, reference.scalar);
+    verify(&proof)?;
+    Ok(())
+}
 #[cfg(test)]
 mod tests {
     use super::*;

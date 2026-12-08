@@ -20,12 +20,22 @@ pub(in crate::sieve::logarithms::values) fn workspace_lift(
             image.pow(&h, &rt.group.p)
         );
         if let Some(dir) = directory {
+            rt.remember(&image, value, cache::Purpose::Field, control)?;
+            assert_eq!(rt.search(&image, 0, 999, control)?, (value.clone(), 0));
             let before = std::fs::read(dir.join("extension.json"))?;
             assert_eq!(rt.leaf(lift, control)?, Some(value.clone()));
             assert_eq!(std::fs::read(dir.join("extension.json"))?, before);
         }
     }
     Ok(value)
+}
+pub(in crate::sieve::logarithms::values) fn workspace_cached_curve(
+    base: Verified,
+    directory: &Path,
+    control: &linear::Control,
+) -> Result<()> {
+    let rt = Runtime::configured(base, None, Some(directory), control)?;
+    curve::test_cached_curve(&rt, control)
 }
 fn control() -> linear::Control {
     linear::Control::new(

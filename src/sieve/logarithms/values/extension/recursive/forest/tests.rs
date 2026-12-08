@@ -1,5 +1,5 @@
 use super::*;
-use crate::sieve::logarithms::values::descent::workspace_lift;
+use crate::sieve::logarithms::values::descent::{workspace_cached_curve, workspace_lift};
 
 fn vector() -> serde_json::Value {
     serde_json::from_str(include_str!(
@@ -177,5 +177,17 @@ fn stopped_updates_require_reopen_and_changed_plan_or_roster_is_refused() {
     plan.base_record_sha256 = "0".repeat(64);
     runtime::atomic_json(&path, &plan).unwrap();
     assert!(Forest::open(Arc::new(assumed_base()), &dir, &ctl).is_err());
+    cleanup(&dir);
+}
+
+#[test]
+fn actual_curve_generator_and_target_answers_recover_with_zero_trials() {
+    let dir = directory();
+    let ctl = control();
+    prepare(&assumed_base(), &dir);
+    workspace_cached_curve(assumed_base(), &dir, &ctl).unwrap();
+    assert!(dir.join("field-results/generator.json").exists());
+    // Reopening with another runtime still uses the same self-contained answers.
+    workspace_cached_curve(assumed_base(), &dir, &ctl).unwrap();
     cleanup(&dir);
 }

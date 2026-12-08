@@ -1,0 +1,568 @@
+{
+  "schema": "ecdlp-participant/validation-field-answer-cache/v1",
+  "version": "0.7.0-dev",
+  "binary_sha256": "f687193aa105a68fa42f0356103c2bfb58675ec965e928b28c85866226d291bd",
+  "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+  "prior_full_python_base_audit_files": {
+    "field-logs.json": {
+      "bytes": 162516,
+      "sha256": "373399a97ed2dbceb46cdc2c53ff6f473ef9464321f103530cce593774a4603d"
+    },
+    "log-context.json": {
+      "bytes": 901804,
+      "sha256": "ad472668fe6735ec789e5b4b1551489b9024d99a3044a13f1a24e21a3556b95e"
+    },
+    "rank.json": {
+      "bytes": 835593,
+      "sha256": "1f5c04d0bc294b45e2c42a3395a452425f16105e3eeb2e42c8856c8777cb40ed"
+    },
+    "solution.json": {
+      "bytes": 161956,
+      "sha256": "f2a4a7ca5837de1dcd1da3b4bcddab762bab22f391f514b631c6f7d8b0fcd8d4"
+    },
+    "source.json": {
+      "bytes": 66138379,
+      "sha256": "1c2580e6b403fe4ee0c4df03b34b6f1dfd1d0466ab3cda21fceb17cec21b3399"
+    },
+    "system.json": {
+      "bytes": 12329319,
+      "sha256": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd"
+    }
+  },
+  "current_base_all_six_files_match_prior_full_python_audit": true,
+  "dataset": {
+    "curve": "ss-36",
+    "initial_registered_jobs": 64,
+    "initial_certified_ideal_logs": 55,
+    "description": "Stopped prepared workspace from the earlier shared-descent validation, copied before any answer-cache directory existed."
+  },
+  "cache_policy": {
+    "normal_answers": 64,
+    "reserved_generator_answers": 1,
+    "pending_files": 1,
+    "max_bytes_per_file": 65536,
+    "identity": "Versioned SHA-256 index over polynomial digest and full input. Every hit also compares full polynomial and exact input, then checks finite-field exponentiation.",
+    "rotation": "Oldest ordinary file by modification time is removed before new publication. Generator is reserved. Reads do not update age.",
+    "pending": "One fixed .pending path; never used as an answer, even if its bytes form a valid proof."
+  },
+  "generator_answer": {
+    "element": [
+      "417302ecd",
+      "176fa81f98"
+    ],
+    "logarithm": "abfa1d186",
+    "bytes": 897,
+    "sha256": "9d10dd10542ee55cbd50e889e5d2564d8467d218002734ab863879067eb64cc1",
+    "independent_audit": {
+      "valid": true,
+      "curve": "ss-36",
+      "logarithm": "abfa1d186",
+      "complete_nfs": false
+    }
+  },
+  "curve": {
+    "cold": {
+      "label": "cold-curve",
+      "exit_code": 0,
+      "seconds": 48.801844,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          502,
+          564
+        ]
+      }
+    },
+    "warm": {
+      "label": "warm-curve",
+      "exit_code": 0,
+      "seconds": 47.285811,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          0
+        ]
+      }
+    },
+    "independent_audit": {
+      "valid": true,
+      "curve": "ss-36",
+      "scalar": "75bcd15",
+      "complete_nfs": false
+    },
+    "warm_proof_and_ideal_extension_bytes_unchanged": true
+  },
+  "participant": {
+    "date": "2026-12-06",
+    "round": 34570612,
+    "new_target": {
+      "label": "participant-new-target",
+      "exit_code": 0,
+      "seconds": 47.659452,
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          307
+        ]
+      }
+    },
+    "reused_target": {
+      "label": "participant-reused-target",
+      "exit_code": 0,
+      "seconds": 45.89767,
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          0
+        ]
+      }
+    },
+    "both_native_verifiers_passed": true,
+    "both_independent_ecdsa_audits_passed": true,
+    "warm_proof_sha256": "98bca19272188d5863c07c69641596e540c74e304f41d21fc701c1c598c8efc5",
+    "no_live_solve_or_submission": true
+  },
+  "lift": {
+    "coefficients": [
+      2,
+      1
+    ],
+    "logarithm": "ff63a50bd",
+    "field_target_reuses_lift": {
+      "label": "lift-reused-as-field-target",
+      "exit_code": 0,
+      "seconds": 44.079433,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "logarithm": "ff63a50bd",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "quartic-smooth-lift/v1",
+        "trials": 0
+      }
+    },
+    "independent_audit": {
+      "valid": true,
+      "curve": "ss-36",
+      "logarithm": "ff63a50bd",
+      "complete_nfs": false
+    }
+  },
+  "interruption": {
+    "forced_exit": {
+      "return_code": 1,
+      "trigger": "Generator answer published, outer curve proof absent; process termination, not power loss."
+    },
+    "pending_partial_json_injected": true,
+    "published_generator_independent_audit": {
+      "valid": true,
+      "curve": "ss-36",
+      "logarithm": "abfa1d186",
+      "complete_nfs": false
+    },
+    "resumed": {
+      "label": "resumed-curve",
+      "exit_code": 0,
+      "seconds": 42.814959,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          796
+        ]
+      }
+    },
+    "independent_curve_audit": {
+      "valid": true,
+      "curve": "ss-36",
+      "scalar": "75bcd15",
+      "complete_nfs": false
+    },
+    "generator_and_curve_proof_bytes_unchanged": true
+  },
+  "rejection": {
+    "changed_generator_logarithm": true,
+    "valid_proof_under_wrong_key": true,
+    "rejected_files_unchanged": true,
+    "no_outer_proofs_written": true,
+    "wrong_key_proof_independently_valid": {
+      "valid": true,
+      "curve": "ss-36",
+      "logarithm": "75bcd15",
+      "complete_nfs": false
+    }
+  },
+  "previous_client_workspace_compatibility": {
+    "exit_code": 0,
+    "seconds": 45.57740899990313,
+    "binary_sha256": "ffa9dc0eeb9849dff21594d0be315ff61c7c66aeeda3de8f937a1906a454248f",
+    "search": {
+      "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+      "method": "tate-quartic-smooth-lift/v1",
+      "trials": [
+        502,
+        564
+      ]
+    },
+    "curve_proof_byte_identical": true
+  },
+  "full_cache": {
+    "ordinary_entries": 64,
+    "reserved_generator_entries": 1,
+    "oldest_evicted": true,
+    "generator_unchanged": true,
+    "all_65_values_independently_verified": true,
+    "new_target_reused": true,
+    "run": {
+      "label": "full-cache-curve",
+      "exit_code": 0,
+      "seconds": 42.851042,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          564
+        ]
+      }
+    },
+    "warm_run": {
+      "label": "full-cache-reused-curve",
+      "exit_code": 0,
+      "seconds": 42.416042,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "validation": {
+    "native_tests_passed": 199,
+    "native_tests_seconds": 10.39,
+    "sieve_cli_tests_passed": 108,
+    "sieve_cli_tests_seconds": 271.778,
+    "clippy_cpu_cuda_all_targets": true,
+    "fmt": true,
+    "release_helper_tests_passed": 6,
+    "native_all_five_ss_cache_widths": true,
+    "full_polynomial_and_input_binding": true,
+    "normal_to_generator_promotion": true,
+    "capacity_rotation_and_generator_reservation": true,
+    "partial_and_complete_uncommitted_pending_ignored": true,
+    "invalid_log_polynomial_structure_and_expired_budget_rejected": true,
+    "orphan_cache_refused_before_workspace_creation": true
+  },
+  "commands": [
+    {
+      "label": "cold-curve",
+      "exit_code": 0,
+      "seconds": 48.801844,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          502,
+          564
+        ]
+      }
+    },
+    {
+      "label": "cold-curve-audit",
+      "exit_code": 0,
+      "seconds": 0.076847,
+      "result": {
+        "valid": true,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "complete_nfs": false
+      }
+    },
+    {
+      "label": "generator-audit",
+      "exit_code": 0,
+      "seconds": 0.074623,
+      "result": {
+        "valid": true,
+        "curve": "ss-36",
+        "logarithm": "abfa1d186",
+        "complete_nfs": false
+      }
+    },
+    {
+      "label": "target-cache-audit",
+      "exit_code": 0,
+      "seconds": 0.077336,
+      "result": {
+        "valid": true,
+        "curve": "ss-36",
+        "logarithm": "5f33cc2ac",
+        "complete_nfs": false
+      }
+    },
+    {
+      "label": "warm-curve",
+      "exit_code": 0,
+      "seconds": 47.285811,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "label": "participant-new-target",
+      "exit_code": 0,
+      "seconds": 47.659452,
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          307
+        ]
+      }
+    },
+    {
+      "label": "participant-native-verify",
+      "exit_code": 0,
+      "seconds": 0.017865
+    },
+    {
+      "label": "participant-independent-ecdsa",
+      "exit_code": 0,
+      "seconds": 0.062748
+    },
+    {
+      "label": "participant-reused-target",
+      "exit_code": 0,
+      "seconds": 45.89767,
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "label": "participant-warm-native-verify",
+      "exit_code": 0,
+      "seconds": 0.014817
+    },
+    {
+      "label": "participant-warm-independent-ecdsa",
+      "exit_code": 0,
+      "seconds": 0.066725
+    },
+    {
+      "label": "explicit-lift",
+      "exit_code": 0,
+      "seconds": 44.670429,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "logarithm": "ff63a50bd",
+        "verified": true
+      }
+    },
+    {
+      "label": "lift-reused-as-field-target",
+      "exit_code": 0,
+      "seconds": 44.079433,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "logarithm": "ff63a50bd",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "quartic-smooth-lift/v1",
+        "trials": 0
+      }
+    },
+    {
+      "label": "lift-result-audit",
+      "exit_code": 0,
+      "seconds": 0.081065,
+      "result": {
+        "valid": true,
+        "curve": "ss-36",
+        "logarithm": "ff63a50bd",
+        "complete_nfs": false
+      }
+    },
+    {
+      "label": "interrupted-generator-audit",
+      "exit_code": 0,
+      "seconds": 0.079442,
+      "result": {
+        "valid": true,
+        "curve": "ss-36",
+        "logarithm": "abfa1d186",
+        "complete_nfs": false
+      }
+    },
+    {
+      "label": "resumed-curve",
+      "exit_code": 0,
+      "seconds": 42.814959,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          796
+        ]
+      }
+    },
+    {
+      "label": "resumed-curve-audit",
+      "exit_code": 0,
+      "seconds": 0.085029,
+      "result": {
+        "valid": true,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "complete_nfs": false
+      }
+    },
+    {
+      "label": "bad-generator-refused",
+      "exit_code": 1,
+      "seconds": 43.139913
+    },
+    {
+      "label": "wrong-key-proof-valid-by-itself",
+      "exit_code": 0,
+      "seconds": 0.108913,
+      "result": {
+        "valid": true,
+        "curve": "ss-36",
+        "logarithm": "75bcd15",
+        "complete_nfs": false
+      }
+    },
+    {
+      "label": "wrong-key-refused",
+      "exit_code": 1,
+      "seconds": 42.873555
+    },
+    {
+      "label": "full-cache-curve",
+      "exit_code": 0,
+      "seconds": 42.851042,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          564
+        ]
+      }
+    },
+    {
+      "label": "full-cache-reused-curve",
+      "exit_code": 0,
+      "seconds": 42.416042,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "scalar": "75bcd15",
+        "verified": true
+      },
+      "search": {
+        "field_logs_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "method": "tate-quartic-smooth-lift/v1",
+        "trials": [
+          0,
+          0
+        ]
+      }
+    }
+  ],
+  "limits": [
+    "Real cached recovery uses SS-36. Five-field native arithmetic/verification vectors do not establish SS-52/128/192/256 precomputation or full-size recovery.",
+    "Every invocation still fully replays the supplied precomputation before opening the answer cache. Zero search trials do not remove startup verification cost.",
+    "The source workspace already contained 55 certified ideal logs; cold means no completed field answers, not no NFS precomputation.",
+    "Curve proof byte equality excludes participant computation telemetry: warm participant proofs have separately measured compute_ms and independently checked signatures.",
+    "Rotation may discard one ordinary answer before an interrupted publication completes; remaining answers and the reserved generator stay independently checkable. Pending data is never trusted as an answer.",
+    "Cache proofs certify mathematical answers, not search effort or their method of discovery. Hashes locate entries; complete polynomial/input comparison and exponentiation determine validity.",
+    "No external-reference performance or end-to-end speedup claim: samples overlap other validation, use uncontrolled caches/affinity and include full base replay.",
+    "Resident precomputation reuse, active trial/cofactor checkpoints, full-rank large-field bases, complete NFS/TNFS, wider tower attacks and hardware-validated GPU performance remain unfinished.",
+    "All participant runs use a signed historical beacon. No live round was solved or submitted."
+  ]
+}

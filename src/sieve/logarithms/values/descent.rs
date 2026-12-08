@@ -5,6 +5,7 @@ use crate::sieve::{polynomial, schirokauer::Evaluator};
 use ecdlp_core::rho::SplitMix64;
 use num_traits::ToPrimitive;
 use std::cell::RefCell;
+pub(in crate::sieve::logarithms::values) mod cache;
 pub(in crate::sieve) mod curve;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-field-logarithm/v1";
@@ -56,6 +57,21 @@ fn verify(proof: &Proof) -> Result<()> {
     Ok(())
 }
 impl Runtime {
+    fn remember(
+        &self,
+        input: &Fp2,
+        value: &BigUint,
+        purpose: cache::Purpose,
+        control: &linear::Control,
+    ) -> Result<()> {
+        if let Some(forest) = &self.forest {
+            forest
+                .try_borrow()
+                .map_err(|_| "recursive workspace is already in use")?
+                .remember_field(input, value, purpose, control)?;
+        }
+        Ok(())
+    }
     fn configured(
         verified: Verified,
         path: Option<&Path>,
@@ -260,7 +276,29 @@ impl Runtime {
         seed: u64,
         control: &linear::Control,
     ) -> Result<(BigUint, u64)> {
+        self.search_with_purpose(input, trials, seed, control, cache::Purpose::Field)
+    }
+    fn search_with_purpose(
+        &self,
+        input: &Fp2,
+        trials: u64,
+        seed: u64,
+        control: &linear::Control,
+        purpose: cache::Purpose,
+    ) -> Result<(BigUint, u64)> {
         control.check()?;
+        if let Some(forest) = &self.forest {
+            let forest = forest
+                .try_borrow()
+                .map_err(|_| "recursive workspace is already in use")?;
+            if let Some(value) = forest.cached_field(input, purpose, control)? {
+                // A generic entry for G can be promoted to its reserved slot.
+                if purpose == cache::Purpose::CurveGenerator {
+                    forest.remember_field(input, &value, purpose, control)?;
+                }
+                return Ok((value, 0));
+            }
+        }
         let h = (&self.group.p * &self.group.p - 1u32) / &self.group.n;
         if input.pow(&h, &self.group.p) == Fp2::one() {
             return Ok((BigUint::zero(), 0));
@@ -303,6 +341,7 @@ impl Runtime {
                 {
                     return Err("smooth-lift result failed exact field verification".into());
                 }
+                self.remember(input, &result, purpose, control)?;
                 return Ok((result, trial));
             }
             shift = (shift + 1u32) % &self.group.n;
@@ -458,6 +497,7 @@ pub(in crate::sieve) fn run_lift(args: LiftArgs) -> Result<()> {
         logarithm: value.to_str_radix(16),
     };
     verify(&proof)?;
+    runtime.remember(&image, &value, cache::Purpose::Field, &control)?;
     control.check()?;
     crate::save_new(&args.out, &proof)?;
     println!(
@@ -469,5 +509,7 @@ pub(in crate::sieve) fn run_lift(args: LiftArgs) -> Result<()> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use tests::workspace_cached_curve;
 #[cfg(test)]
 pub(super) use tests::workspace_lift;

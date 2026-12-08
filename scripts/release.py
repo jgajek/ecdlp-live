@@ -103,6 +103,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-log-extension.json": (root / "docs/validation-log-extension.json").read_bytes(),
         "docs/validation-recursive-descent.json": (root / "docs/validation-recursive-descent.json").read_bytes(),
         "docs/validation-field-descent.json": (root / "docs/validation-field-descent.json").read_bytes(),
+        "docs/validation-field-cache.json": (root / "docs/validation-field-cache.json").read_bytes(),
         "docs/validation-log-cycles.json": (root / "docs/validation-log-cycles.json").read_bytes(),
         "docs/validation-multi-source.json": (root / "docs/validation-multi-source.json").read_bytes(),
         "docs/validation-special-q-batch.json": (root / "docs/validation-special-q-batch.json").read_bytes(),
