@@ -108,6 +108,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "scripts/benchmark_q_orbits.py": (root / "scripts/benchmark_q_orbits.py").read_bytes(),
         "docs/validation-q-orbits.json": (root / "docs/validation-q-orbits.json").read_bytes(),
         "docs/validation-wide-norms.json": (root / "docs/validation-wide-norms.json").read_bytes(),
+        "docs/validation-relation-core.json": (root / "docs/validation-relation-core.json").read_bytes(),
         "docs/validation-external-ss256.json": (root / "docs/validation-external-ss256.json").read_bytes(),
         "scripts/audit_q_selection.py": (root / "scripts/audit_q_selection.py").read_bytes(),
         "docs/validation-generated-q.json": (root / "docs/validation-generated-q.json").read_bytes(),

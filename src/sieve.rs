@@ -130,6 +130,12 @@ pub enum Command {
         /// Pool identical factor bases; supports up to 4096 sources within shared row/byte limits
         #[arg(long)]
         compact_sources: bool,
+        /// Retain the normalized large-prime core; protect the largest input factor-base bound
+        #[arg(long)]
+        prune_singletons: bool,
+        /// Protect ideals up to this prime; default is the largest input factor-base bound
+        #[arg(long,requires="prune_singletons",value_parser=clap::value_parser!(u32).range(2..=1000000))]
+        core_bound: Option<u32>,
         #[arg(long)]
         unit_maps: PathBuf,
         #[arg(long)]
@@ -549,6 +555,8 @@ pub fn run(command: Command) -> Result<()> {
             snapshots,
             batch,
             compact_sources,
+            prune_singletons,
+            core_bound,
             unit_maps,
             directory,
         } => {
@@ -561,6 +569,8 @@ pub fn run(command: Command) -> Result<()> {
                 &unit_maps,
                 &directory,
                 compact_sources,
+                prune_singletons,
+                core_bound,
             )?;
         }
         Command::VerifyLogSystem { directory } => logarithms::verify_file(&directory)?,

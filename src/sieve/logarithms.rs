@@ -1,5 +1,6 @@
 //! Verified NFS equations and uniquely reconstructed virtual ideal logarithms.
 //! Frobenius eigenprojections permit signed ideal orbits and remove J/ramified2.
+mod core;
 mod sources;
 pub(super) mod values;
 use super::{
@@ -314,13 +315,25 @@ pub(super) fn build(
     unit_maps: &Path,
     directory: &Path,
     compact: bool,
+    prune: bool,
+    core_bound: Option<u32>,
 ) -> Result<()> {
     if directory.try_exists()? {
         return Err("logarithm output directory already exists; refusing overwrite".into());
     }
     let proof: units::Witness = super::read(unit_maps)?;
     let source = sources::Data::from_inputs(relations, snapshots, compact)?;
+    let (source, mut pruning) = if prune {
+        let (s, stats) = core::select(source, proof.clone(), core_bound)?;
+        (s, Some(stats))
+    } else {
+        (source, None)
+    };
     let (system, context) = source.construct(proof)?;
+    if let Some(stats) = &mut pruning {
+        stats.retained_columns = system.columns;
+    }
+
     if let Some(parent) = directory.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
@@ -329,7 +342,11 @@ pub(super) fn build(
     save(&directory.join("system.json"), &system)?;
     // Publish the context last. A partial folder is never a verified bundle.
     save(&directory.join("log-context.json"), &context)?;
-    println!("{}", status(&system, &context));
+    let mut result = status(&system, &context);
+    if let Some(stats) = pruning {
+        result["pruning"] = serde_json::to_value(stats)?;
+    }
+    println!("{}", result);
     Ok(())
 }
 pub(super) fn verify_file(directory: &Path) -> Result<()> {

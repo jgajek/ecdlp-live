@@ -33,6 +33,85 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def core_fixture(self):
+        polynomial,base=self.root/'core-poly.json',self.root/'core-base.json'
+        self.call('sieve','select-fp2','--curve','ss-36','--out',polynomial)
+        self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound','1000','--out',base)
+        journal=self.root/'core-relations'
+        self.collect(journal,'--factor-base',base,'--radius','64','--b-max','64',
+                     '--large-primes','2','--large-prime-bound','100000','--cofactor-work','100000')
+        original=self.root/'original-core-equations'
+        self.call('sieve','build-log-system','--relations',journal,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',original)
+        return original
+
+    def test_native_core_pruning_matches_independent_fixed_point_and_portable_replay(self):
+        original=self.core_fixture()
+        system=json.loads((original/'system.json').read_text(encoding='utf-8'))
+        context=json.loads((original/'log-context.json').read_text(encoding='utf-8'))
+        def equations(system,context,indices):
+            return [([(context['columns'][c],v) for c,v in system['rows'][i]],system['rhs'][i]) for i in indices]
+        for compact in [False,True]:
+            for threshold in [1000,100]:
+                live=list(range(len(system['rows'])))
+                while True:
+                    counts=[0]*system['columns']
+                    for i in live:
+                        for c,_ in system['rows'][i]:counts[c]+=1
+                    remaining=[i for i in live if not any(context['columns'][c]['kind']=='ideal' and
+                        context['columns'][c]['prime']>threshold and counts[c]==1 for c,_ in system['rows'][i])]
+                    if len(remaining)==len(live):break
+                    live=remaining
+                out=self.root/('retained-'+str(threshold)+'-'+str(compact))
+                extra=(['--compact-sources'] if compact else [])+([] if threshold==1000 else ['--core-bound',str(threshold)])
+                result=self.call('sieve','build-log-system','--prune-singletons',*extra,
+                                 '--snapshots',original/'source.json','--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json',
+                                 '--directory',out,ok=bool(live))
+                if not live:self.assertFalse(out.exists());continue
+                status=json.loads(result.stdout);stats=status['pruning']
+                self.assertEqual(stats['retained_equations'],len(live));self.assertGreater(stats['discarded_equations'],0)
+                self.assertEqual(stats['protected_prime_bound'],threshold)
+                self.call('sieve','verify-log-system',out);self.assertTrue(audit_log_system(out)['valid'])
+                actual=json.loads((out/'system.json').read_text(encoding='utf-8'));names=json.loads((out/'log-context.json').read_text(encoding='utf-8'))
+                self.assertEqual(equations(actual,names,range(len(actual['rows']))),equations(system,context,live))
+                replay=self.root/('replayed-'+str(threshold)+'-'+str(compact))
+                self.call('sieve','build-log-system',*(['--compact-sources'] if compact else []),'--snapshots',out/'source.json',
+                          '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',replay)
+                for name in ['source.json','system.json','log-context.json']:
+                    self.assertEqual((out/name).read_bytes(),(replay/name).read_bytes())
+
+    def test_core_pruning_deduplicates_before_peeling_and_checks_discarded_math(self):
+        original=self.core_fixture();source=json.loads((original/'source.json').read_text(encoding='utf-8'))
+        row=next(r for r in source['rows'] if any(p['prime']>1000 for side in r['powers'] for p in side))
+        source['rows']=[row];snapshot=self.root/'singleton.json';snapshot.write_text(json.dumps(source),encoding='utf-8')
+        for copies in [1,2]:
+            out=self.root/('duplicate-'+str(copies))
+            result=self.call('sieve','build-log-system','--compact-sources','--prune-singletons',
+                             '--snapshots',*([snapshot]*copies),'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json',
+                             '--directory',out,ok=False)
+            self.assertIn('no equations remain',result.stderr);self.assertFalse(out.exists())
+        row['forms'][1]=str(int(row['forms'][1])+1);snapshot.write_text(json.dumps(source),encoding='utf-8')
+        out=self.root/'bad-discarded-math'
+        self.call('sieve','build-log-system','--prune-singletons','--snapshots',snapshot,
+                  '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',out,ok=False)
+        self.assertFalse(out.exists())
+
+    def test_core_pruning_noop_preserves_legacy_artifacts_and_rejects_invalid_bounds(self):
+        base=self.relation_base();journal=self.root/'smooth-core'
+        self.collect(journal,'--factor-base',base,'--radius','32','--b-max','32')
+        outputs=[]
+        for name,extra in [('ordinary',[]),('noop',['--prune-singletons'])]:
+            out=self.root/name
+            self.call('sieve','build-log-system',*extra,'--relations',journal,
+                      '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',out)
+            outputs.append(out)
+        for name in ['source.json','system.json','log-context.json']:
+            self.assertEqual((outputs[0]/name).read_bytes(),(outputs[1]/name).read_bytes())
+        for i,extra in enumerate([['--core-bound','100'],['--prune-singletons','--core-bound','10001'],['--prune-singletons','--core-bound','1']]):
+            out=self.root/('bad-core-'+str(i))
+            self.call('sieve','build-log-system',*extra,'--relations',journal,
+                      '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',out,ok=False)
+            self.assertFalse(out.exists())
+
     def wide_relation_base(self,curve,bound):
         polynomial,base=self.root/(curve+'-poly.json'),self.root/(curve+'-base.json')
         self.call('sieve','select-fp2','--curve',curve,'--out',polynomial)

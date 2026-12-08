@@ -1,0 +1,591 @@
+{
+  "schema": "ecdlp-participant/validation-relation-core/v1",
+  "version": "0.7.0-dev",
+  "scope": "Verified singleton pruning and collection diagnostics; no full-rank SS-128 field logarithms or complete NFS solve.",
+  "host": {
+    "os": "Windows 11 x64",
+    "cpu": "Intel Core Ultra 7 155H",
+    "logical_processors": 22,
+    "rustc": "1.98.1 (48a229cea 2026-09-01)"
+  },
+  "collection_binary": {
+    "source_commit": "ff3e6960279ee70eda5233cdac8efe00bbeb5346",
+    "bytes": 11190784,
+    "sha256": "46f3d90d924f5130d5a47fb6964210c4fb78835391a24ba4e5efcb879ac3fb12"
+  },
+  "pruning_binary": {
+    "bytes": 11219968,
+    "sha256": "554942afddc60cc934189bc6222749631072b5e8b9a5726934f46b135094e388"
+  },
+  "unit_witness": {
+    "path": "fixtures/sieve-unit-class-ss128.json",
+    "bytes": 4549797,
+    "sha256": "6f8b853596dbe0f3977befbc96fa215288adc0989d14f1572d36cf50347ec05e"
+  },
+  "algorithm": {
+    "normalize_and_deduplicate_before_pruning": true,
+    "verify_all_input_relations_before_discard": true,
+    "incidence_queue_complexity": "O(matrix nonzeros + rows + columns)",
+    "protected_columns": "Quadratic unit and ideal primes <= selected bound; default largest input factor-base bound.",
+    "retained_provenance": "One original relation per retained unique equation when any equations are pruned; original manifests and journal grid indexes preserved.",
+    "original_journals_unchanged": true,
+    "empty_core_rejected_before_output_directory": true,
+    "formats": "Existing portable source, system and context schemas; selected source hashes recomputed."
+  },
+  "pilots": {
+    "collections": [
+      {
+        "name": "small-tight",
+        "base_bound": 10000,
+        "large_prime_bound": 100000,
+        "elapsed_seconds": 2.0069952001795173,
+        "jobs": 192,
+        "finished": 192,
+        "rows": 27
+      },
+      {
+        "name": "small-wide",
+        "base_bound": 10000,
+        "large_prime_bound": 1000000,
+        "elapsed_seconds": 2.4469602999743074,
+        "jobs": 192,
+        "finished": 192,
+        "rows": 522
+      },
+      {
+        "name": "large-wide",
+        "base_bound": 100000,
+        "large_prime_bound": 1000000,
+        "elapsed_seconds": 6.084514900110662,
+        "jobs": 192,
+        "finished": 192,
+        "rows": 1570
+      }
+    ],
+    "independent_normalized_core_counts": [
+      {
+        "name": "small-tight",
+        "input_status": {
+          "columns": 145,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 14,
+          "equations": 13,
+          "full_field_logs_certified": false,
+          "source_rows": 27,
+          "zero_rows": 0
+        },
+        "large_prime_columns": 37,
+        "core_rows": 1,
+        "core_columns": 12,
+        "core_large_columns": 0
+      },
+      {
+        "name": "small-wide",
+        "input_status": {
+          "columns": 1902,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 181,
+          "equations": 341,
+          "full_field_logs_certified": false,
+          "source_rows": 522,
+          "zero_rows": 0
+        },
+        "large_prime_columns": 1150,
+        "core_rows": 1,
+        "core_columns": 12,
+        "core_large_columns": 0
+      },
+      {
+        "name": "large-wide",
+        "input_status": {
+          "columns": 6052,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 346,
+          "equations": 1224,
+          "full_field_logs_certified": false,
+          "source_rows": 1570,
+          "zero_rows": 0
+        },
+        "large_prime_columns": 2722,
+        "core_rows": 35,
+        "core_columns": 327,
+        "core_large_columns": 0
+      }
+    ],
+    "common_parameters": {
+      "curve": "ss-128",
+      "side": "quadratic",
+      "q_min": 1000,
+      "q_max": 4000,
+      "jobs": 192,
+      "frobenius_q": true,
+      "radius": 512,
+      "b_max": 128,
+      "large_primes_per_side": 2,
+      "cofactor_work": 20000,
+      "workers": 4,
+      "seconds": 120
+    }
+  },
+  "campaigns": [
+    {
+      "name": "broader",
+      "curve": "ss-128",
+      "factor_base_bound": 100000,
+      "side": "quadratic",
+      "q_min": 1000,
+      "q_max": 30000,
+      "requested_jobs": 4096,
+      "planned_jobs": 1534,
+      "finished_jobs": 1534,
+      "frobenius_q": true,
+      "radius": 1024,
+      "b_max": 64,
+      "large_primes_per_side": 2,
+      "large_prime_bound": 1000000,
+      "cofactor_work": 20000,
+      "workers": 4,
+      "collection_budget_seconds": 300,
+      "collection_elapsed_seconds": 45.0244524,
+      "grid_positions": 201162624,
+      "maximum_absolute_coordinate_bound": 405440,
+      "raw_rows": 6796,
+      "unique_equations": 4399,
+      "columns": 16433,
+      "duplicate_rows": 2397,
+      "collection_plan": {
+        "bytes": 1438698,
+        "sha256": "ac7a5a29c814342a813653688231b83b38370093a6ca4788edae94f7900732b7"
+      },
+      "original_files": {
+        "source.json": {
+          "bytes": 6902653,
+          "sha256": "59c058ed1fb4767a8136d3da1ae8d9dc9790fc3cab07a8a6c821e8a15488e0d5"
+        },
+        "system.json": {
+          "bytes": 3504516,
+          "sha256": "529e30d800080691c8f72994aa72adf2a515a37135b818f36dbcdcae9f20d8c2"
+        },
+        "log-context.json": {
+          "bytes": 14222458,
+          "sha256": "6cf8b69ee6edcf19f021e36cc727b05b2f775e73fff754b21a4cefdaa1fe9b9f"
+        }
+      }
+    },
+    {
+      "name": "wider",
+      "curve": "ss-128",
+      "factor_base_bound": 100000,
+      "side": "quadratic",
+      "q_min": 1000,
+      "q_max": 30000,
+      "requested_jobs": 4096,
+      "planned_jobs": 1534,
+      "finished_jobs": 1534,
+      "frobenius_q": true,
+      "radius": 4096,
+      "b_max": 64,
+      "large_primes_per_side": 2,
+      "large_prime_bound": 1000000,
+      "cofactor_work": 20000,
+      "workers": 4,
+      "collection_budget_seconds": 300,
+      "collection_elapsed_seconds": 115.27445750008337,
+      "grid_positions": 804355968,
+      "maximum_absolute_coordinate_bound": 686592,
+      "raw_rows": 9551,
+      "unique_equations": 6820,
+      "columns": 22489,
+      "duplicate_rows": 2731,
+      "collection_plan": {
+        "bytes": 1438698,
+        "sha256": "2f68636bb6517ee69fefe8c9f8de83f70e1898da7af8de0b50740d3ff0287eb1"
+      },
+      "original_files": {
+        "source.json": {
+          "bytes": 9448070,
+          "sha256": "10399ed64db140a2566026747ae8e18237814a0dbb0c97fcc5b8d622b8a2f492"
+        },
+        "system.json": {
+          "bytes": 5662708,
+          "sha256": "85df3c07383b8ab70ddf46c7c0464784f01afffe435640ea535c081253a35a0b"
+        },
+        "log-context.json": {
+          "bytes": 14944388,
+          "sha256": "413e448ed4e5a39bc448d1da934b6302f2c9df8418d07ac2cdb819ab55bfc196"
+        }
+      }
+    }
+  ],
+  "cores": [
+    {
+      "bound": 100000,
+      "exit_code": 0,
+      "status": {
+        "columns": 870,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 104,
+        "full_field_logs_certified": false,
+        "pruning": {
+          "discarded_equations": 4295,
+          "input_columns": 16433,
+          "input_equations": 4399,
+          "input_large_prime_columns": 9620,
+          "input_source_rows": 6796,
+          "protected_prime_bound": 100000,
+          "retained_columns": 870,
+          "retained_equations": 104,
+          "retained_source_rows": 104
+        },
+        "source_rows": 104,
+        "zero_rows": 0
+      },
+      "campaign": "broader",
+      "independent_exact_core": true,
+      "native_verification": {
+        "columns": 870,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 104,
+        "full_field_logs_certified": false,
+        "source_rows": 104,
+        "zero_rows": 0
+      },
+      "independent_audit": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 104,
+        "columns": 870,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "retained_unprotected_columns": 3,
+      "underdetermined_by_dimensions": true,
+      "files": {
+        "source.json": {
+          "bytes": 437495,
+          "sha256": "5d1a95a7ca42aa01a81f939e54a901711d2e1d3d933370704e426fc590124a43"
+        },
+        "system.json": {
+          "bytes": 87238,
+          "sha256": "d45db2435acab2fd568b7776b62e184aabeb6a2c90488a19feda31be71634ff4"
+        },
+        "log-context.json": {
+          "bytes": 12386602,
+          "sha256": "a96a822e4c632b9e5d08644de3c60f9a31d56bd526253f9e437b98506e0e1a14"
+        }
+      }
+    },
+    {
+      "bound": 10000,
+      "exit_code": 0,
+      "status": {
+        "columns": 12,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1,
+        "full_field_logs_certified": false,
+        "pruning": {
+          "discarded_equations": 4398,
+          "input_columns": 16433,
+          "input_equations": 4399,
+          "input_large_prime_columns": 15254,
+          "input_source_rows": 6796,
+          "protected_prime_bound": 10000,
+          "retained_columns": 12,
+          "retained_equations": 1,
+          "retained_source_rows": 1
+        },
+        "source_rows": 1,
+        "zero_rows": 0
+      },
+      "campaign": "broader",
+      "independent_exact_core": true,
+      "native_verification": {
+        "columns": 12,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1,
+        "full_field_logs_certified": false,
+        "source_rows": 1,
+        "zero_rows": 0
+      },
+      "independent_audit": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1,
+        "columns": 12,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "retained_unprotected_columns": 0,
+      "underdetermined_by_dimensions": true,
+      "files": {
+        "source.json": {
+          "bytes": 293794,
+          "sha256": "6f6cc7b317fb84d850f9d15a95cb3586ac34363d545760553cad1de6b34a5e0b"
+        },
+        "system.json": {
+          "bytes": 910,
+          "sha256": "51bdedb1a041f970ae3e7a647bacbc94b6103b313a6027e38acf141e8d2348c5"
+        },
+        "log-context.json": {
+          "bytes": 12293674,
+          "sha256": "87a746c93f1d4401428e36ccb25d833082df161a01e417cabe764f8045494f8f"
+        }
+      }
+    },
+    {
+      "bound": 1000,
+      "exit_code": 1,
+      "status": "Error: no equations remain after pruning large-prime singletons; collect more connected relations",
+      "campaign": "broader",
+      "independent_empty_core": true
+    },
+    {
+      "bound": 100000,
+      "exit_code": 0,
+      "seconds": 22.07356859999709,
+      "status": {
+        "columns": 1238,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 155,
+        "full_field_logs_certified": false,
+        "pruning": {
+          "discarded_equations": 6665,
+          "input_columns": 22489,
+          "input_equations": 6820,
+          "input_large_prime_columns": 14505,
+          "input_source_rows": 9551,
+          "protected_prime_bound": 100000,
+          "retained_columns": 1238,
+          "retained_equations": 155,
+          "retained_source_rows": 155
+        },
+        "source_rows": 155,
+        "zero_rows": 0
+      },
+      "campaign": "wider",
+      "independent_exact_core": true,
+      "native_verification": {
+        "columns": 1238,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 155,
+        "full_field_logs_certified": false,
+        "source_rows": 155,
+        "zero_rows": 0
+      },
+      "independent_audit": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 155,
+        "columns": 1238,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "retained_unprotected_columns": 9,
+      "underdetermined_by_dimensions": true,
+      "files": {
+        "source.json": {
+          "bytes": 510069,
+          "sha256": "6425226e0e692fdfc2c2af7b5501d16b00c37c8ceb23b58d7d8afa53eea04599"
+        },
+        "system.json": {
+          "bytes": 133503,
+          "sha256": "51e6d831572c007c63d6d57e7feb1d22166e5c36b77dd6044fa4626ab70f7c22"
+        },
+        "log-context.json": {
+          "bytes": 12427297,
+          "sha256": "182406552d61dc550c96aa22c3b3fdca1697d0363d8ee3cbfb84d702dc095f17"
+        }
+      }
+    },
+    {
+      "bound": 10000,
+      "exit_code": 0,
+      "seconds": 21.230117000173777,
+      "status": {
+        "columns": 12,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1,
+        "full_field_logs_certified": false,
+        "pruning": {
+          "discarded_equations": 6819,
+          "input_columns": 22489,
+          "input_equations": 6820,
+          "input_large_prime_columns": 21302,
+          "input_source_rows": 9551,
+          "protected_prime_bound": 10000,
+          "retained_columns": 12,
+          "retained_equations": 1,
+          "retained_source_rows": 1
+        },
+        "source_rows": 1,
+        "zero_rows": 0
+      },
+      "campaign": "wider",
+      "independent_exact_core": true,
+      "native_verification": {
+        "columns": 12,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1,
+        "full_field_logs_certified": false,
+        "source_rows": 1,
+        "zero_rows": 0
+      },
+      "independent_audit": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1,
+        "columns": 12,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "retained_unprotected_columns": 0,
+      "underdetermined_by_dimensions": true,
+      "files": {
+        "source.json": {
+          "bytes": 293795,
+          "sha256": "6d9a1dfd23db6e135a9f19884e25a6fe27e88b8f001f27defb2d900cfef3cc65"
+        },
+        "system.json": {
+          "bytes": 910,
+          "sha256": "51bdedb1a041f970ae3e7a647bacbc94b6103b313a6027e38acf141e8d2348c5"
+        },
+        "log-context.json": {
+          "bytes": 12293674,
+          "sha256": "e39550923ccebfee2a901fb6e86366ab05860dc9744c128ca9fafa16fcc73432"
+        }
+      }
+    },
+    {
+      "bound": 1000,
+      "exit_code": 1,
+      "seconds": 20.2562084000092,
+      "status": "Error: no equations remain after pruning large-prime singletons; collect more connected relations",
+      "campaign": "wider",
+      "independent_empty_core": true
+    }
+  ],
+  "rank_refusal": {
+    "exit_code": 1,
+    "stderr": "Error: free columns prevent a full-column-rank certificate",
+    "no_certificate_written": true
+  },
+  "validation": {
+    "native_release_tests_passed": 165,
+    "native_release_tests_ignored": 2,
+    "ignored_reason": "NVIDIA hardware/NVRTC tests unavailable locally.",
+    "full_cli_sieve_tests_passed": 79,
+    "full_cli_seconds": 244.347,
+    "expanded_targeted_core_tests_passed": 3,
+    "expanded_targeted_core_tests_seconds": 0.906,
+    "release_helper_tests_passed": 6,
+    "rustfmt": "passed",
+    "cuda_feature_clippy_warnings_denied": "passed",
+    "independent_core_method": "Repeated full degree scans until a fixed point, then exact retained normalized coefficients/RHS compared by named columns.",
+    "replay_checks": [
+      "Native and independent Python reconstruction of every nonempty real core.",
+      "Legacy and compact selected-source bundles replay byte-identically in CLI tests.",
+      "Exact duplicate equations cannot fake a large-prime cycle.",
+      "Mathematical forgery is rejected even when its relation would be discarded.",
+      "No-op pruning preserves artifact bytes; invalid bounds and empty cores write no output directory.",
+      "Native incidence queue matches independent repeated scans for 1767 generated graph cases."
+    ]
+  },
+  "reproduction": {
+    "collect": [
+      "ecdlp",
+      "sieve",
+      "collect-batch",
+      "--directory",
+      "BATCH",
+      "--factor-base",
+      "BASE100000",
+      "--side",
+      "quadratic",
+      "--q-min",
+      "1000",
+      "--q-max",
+      "30000",
+      "--jobs",
+      "4096",
+      "--frobenius-q",
+      "--radius",
+      "1024_OR_4096",
+      "--b-max",
+      "64",
+      "--large-primes",
+      "2",
+      "--large-prime-bound",
+      "1000000",
+      "--cofactor-work",
+      "20000",
+      "--workers",
+      "4",
+      "--seconds",
+      "300"
+    ],
+    "export": [
+      "ecdlp",
+      "sieve",
+      "build-log-system",
+      "--compact-sources",
+      "--batch",
+      "BATCH",
+      "--unit-maps",
+      "fixtures/sieve-unit-class-ss128.json",
+      "--directory",
+      "ORIGINAL"
+    ],
+    "prune": [
+      "ecdlp",
+      "sieve",
+      "build-log-system",
+      "--compact-sources",
+      "--prune-singletons",
+      "--core-bound",
+      "BOUND",
+      "--snapshots",
+      "ORIGINAL/source.json",
+      "--unit-maps",
+      "fixtures/sieve-unit-class-ss128.json",
+      "--directory",
+      "CORE"
+    ],
+    "verify": [
+      "ecdlp sieve verify-log-system CORE",
+      "python scripts/audit_log_system.py CORE"
+    ]
+  },
+  "limits": [
+    "Collection times are single process measurements with concurrent build/validation load, not matched performance comparisons.",
+    "Queue complexity excludes input verification, equation construction, hashing and artifact writes; export currently repeats some construction work.",
+    "Collection status was advisory; build-log-system independently reread and mathematically verified all journals before exporting.",
+    "Every nonempty SS-128 core here has fewer equations than columns and cannot certify full column rank.",
+    "Core-bound 1000 yields an empty result for both larger campaigns; lower protection does not create missing constraints.",
+    "Existing source/row/term/64 MiB limits are checked before pruning; this is not unbounded streaming.",
+    "Singleton removal does not merge rows or prove rank. Original discarded relations may remain useful for later peripheral-log extension.",
+    "Shaped collection, full-rank SS-128/192/256 precomputation, complete recursive descent, native TNFS and hardware-validated larger GPU solvers remain unfinished."
+  ]
+}

@@ -47,14 +47,14 @@ pub(super) fn digest(sources: &[Snapshot], multiple: bool) -> Result<String> {
     })
 }
 impl Data {
-    fn into_sources(self) -> Vec<Snapshot> {
+    pub(super) fn into_sources(self) -> Vec<Snapshot> {
         match self {
             Self::Single(source) => vec![*source],
             Self::Multiple(bundle) => bundle.sources,
             Self::Shared(bundle) => bundle.into_sources(),
         }
     }
-    fn sources(&self) -> &[Snapshot] {
+    pub(super) fn sources(&self) -> &[Snapshot] {
         match self {
             Self::Single(source) => std::slice::from_ref(source.as_ref()),
             Self::Multiple(bundle) => &bundle.sources,
@@ -109,6 +109,24 @@ impl Data {
             Self::Shared(_) => shared::save(path, self),
             _ => super::save(path, self),
         }
+    }
+    pub(super) fn from_selected(mut sources: Vec<Snapshot>, compact: bool) -> Result<Self> {
+        let data = if compact {
+            let mut builder = shared::Builder::new();
+            for source in sources {
+                builder.push(source)?;
+            }
+            Self::Shared(builder.finish())
+        } else if sources.len() == 1 {
+            Self::Single(Box::new(sources.remove(0)))
+        } else {
+            Self::Multiple(Aggregate {
+                schema: SCHEMA.into(),
+                sources,
+            })
+        };
+        data.verify()?;
+        Ok(data)
     }
     pub(super) fn from_inputs(
         journals: &[PathBuf],
