@@ -146,6 +146,8 @@ enum Backend {
     Generic,
     Cuda,
     Native,
+    /// Native negation/cycle engine with specialized small-prime arithmetic
+    Crandall,
     Mov,
 }
 
@@ -316,6 +318,13 @@ fn solve(args: SolveArgs) -> Result<()> {
     if matches!(backend, Backend::Cuda) {
         require_cuda()?;
     }
+    if matches!(backend, Backend::Crandall)
+        && !native::crandall_supported(CurveId::from_str(&curve).ok_or("unknown curve")?)
+    {
+        return Err(
+            "Crandall CPU supports ECDLP-36/52/64/80/96 and SS-36/52 in 64-bit builds".into(),
+        );
+    }
     if field_logs.is_some()
         && (!matches!(backend, Backend::Auto)
             || !matches!(
@@ -367,7 +376,8 @@ fn solve(args: SolveArgs) -> Result<()> {
     let use_sieve = field_logs.is_some();
     let use_cuda = matches!(backend, Backend::Cuda);
     let use_mov = matches!(backend, Backend::Mov);
-    let use_native = matches!(backend, Backend::Native | Backend::Mov)
+    let use_crandall = matches!(backend, Backend::Crandall);
+    let use_native = matches!(backend, Backend::Native | Backend::Mov | Backend::Crandall)
         || (matches!(backend, Backend::Auto)
             && get_small_curve(cid).is_none()
             && !matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96));
@@ -417,7 +427,13 @@ fn solve(args: SolveArgs) -> Result<()> {
     } else if use_native {
         let group = general::Group::for_curve(cid);
         let target = group.target(&pk)?;
-        let engine_name = if use_mov { "mov" } else { "native" };
+        let engine_name = if use_mov {
+            "mov"
+        } else if use_crandall {
+            "crandall"
+        } else {
+            "native"
+        };
         let path = checkpoint.unwrap_or_else(|| {
             PathBuf::from(format!(
                 "checkpoints/{curve}-{round}-{engine_name}-{orbit:?}.json"
@@ -425,6 +441,8 @@ fn solve(args: SolveArgs) -> Result<()> {
         });
         let solve_engine = if use_mov {
             native::solve_mov
+        } else if use_crandall {
+            native::solve_crandall
         } else {
             native::solve
         };
@@ -622,6 +640,8 @@ fn solve(args: SolveArgs) -> Result<()> {
         } else if use_native {
             let engine = if use_mov {
                 "native-mov-fp2-v1"
+            } else if use_crandall {
+                "native-crandall-rho-v1"
             } else {
                 "native-montgomery-rho-v1"
             };
@@ -987,6 +1007,10 @@ fn run() -> Result<()> {
                 row["cuda_compiled"] = serde_json::json!(cfg!(feature = "cuda"));
                 row["cuda_supported"] = serde_json::json!(supported);
                 row["native_supported"] = serde_json::json!(true);
+                row["crandall_supported"] = serde_json::json!(row["curve"]
+                    .as_str()
+                    .and_then(CurveId::from_str)
+                    .is_some_and(native::crandall_supported));
                 row["mov_supported"] = serde_json::json!(matches!(
                     row["curve"].as_str(),
                     Some("ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256")

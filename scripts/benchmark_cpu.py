@@ -21,6 +21,8 @@ CURVES=('ecdlp-36','ecdlp-52','ecdlp-64','ecdlp-80','ecdlp-96','ss-36','ss-52')
 START='<!-- actual-solves:start -->';END='<!-- actual-solves:end -->'
 METHODS={'auto':[], 'native':['--backend','native'],
          'native-none':['--backend','native','--orbit','none'],
+         'crandall':['--backend','crandall'],
+         'crandall-none':['--backend','crandall','--orbit','none'],
          'mov':['--backend','mov'], 'mov-none':['--backend','mov','--orbit','none'],
          'generic':['--backend','generic']}
 

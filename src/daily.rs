@@ -104,6 +104,13 @@ impl Config {
         }
         for curve in &self.curves {
             crate::parse_curve(curve)?;
+            if matches!(self.backend, Backend::Crandall)
+                && !crate::native::crandall_supported(
+                    ecdlp_core::curves::CurveId::from_str(curve).ok_or("invalid curve")?,
+                )
+            {
+                return Err(format!("Crandall CPU does not support {curve}").into());
+            }
             if !seen.insert(curve) {
                 return Err(format!("duplicate daily curve {curve}").into());
             }
@@ -254,6 +261,7 @@ fn backend_name(backend: Backend) -> &'static str {
     match backend {
         Backend::Auto => "auto",
         Backend::Native => "native",
+        Backend::Crandall => "crandall",
         Backend::Generic => "generic",
         Backend::Mov => "mov",
         Backend::Cuda => "cuda",

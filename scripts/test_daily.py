@@ -99,6 +99,21 @@ class DailyProcessTests(unittest.TestCase):
             time.sleep(0.1)
         self.fail("condition did not become true before the deadline")
 
+    def test_crandall_daily_route_solves_actual_targets_and_rejects_unsupported_curves(self):
+        self.call('daily','init','--handle','daily_test','--curves','ss-128',
+                  '--backend','crandall','--out',self.root/'invalid.json',ok=False)
+        self.assertFalse((self.root/'invalid.json').exists())
+        self.init('ecdlp-36,ss-36','crandall')
+        self.call(*self.run_args())
+        self.assertTrue(all(j['status']=='solved' for j in self.status()['jobs']))
+        proofs=list((self.root/'daily-state/daily_test'/DATE).glob('*-daily_test.json'))
+        self.assertEqual(len(proofs),2)
+        for path in proofs:
+            self.call('verify',path)
+            proof=json.loads(path.read_text(encoding='utf-8'))
+            audit(proof)
+            self.assertIn('+native-crandall-rho-v1+',proof['engine_revision'])
+
     def test_complete_offline_run_and_reuse_immutable_proofs(self):
         self.init("ecdlp-36,ss-36")
         self.call(*self.run_args())

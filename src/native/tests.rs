@@ -1,7 +1,7 @@
 use super::*;
 use ecdlp_core::curves::ALL_CURVES;
 
-fn invariant<const L: usize>(engine: &Engine<L>, w: Walk<L>) {
+fn invariant<const L: usize, const C: u32>(engine: &Engine<L, C>, w: Walk<L>) {
     let a = engine.s.decode(w.a);
     let b = engine.s.decode(w.b);
     let q = engine.model.group.plus(
@@ -19,9 +19,9 @@ fn invariant<const L: usize>(engine: &Engine<L>, w: Walk<L>) {
     };
     assert_eq!(actual, expected);
 }
-fn check_engine<const L: usize>(model: Model) {
+fn check_engine<const L: usize, const C: u32>(model: Model) {
     for orbit in [Orbit::None, Orbit::Negation, Orbit::Endomorphism] {
-        let engine = Engine::<L>::new(model.clone(), orbit).unwrap();
+        let engine = Engine::<L, C>::new(model.clone(), orbit).unwrap();
         let g = engine.encode(Some(model.generator.clone()), &1u32.into(), &0u32.into());
         let target = engine.encode(Some(model.q.clone()), &0u32.into(), &1u32.into());
         invariant(&engine, g);
@@ -96,14 +96,68 @@ fn all_catalog_native_models_batches_and_orbits_match_reference() {
             .max(model.n.bits())
             .div_ceil(u64::from(Word::BITS))
         {
-            1 => check_engine::<1>(model),
-            2 => check_engine::<2>(model),
-            3 => check_engine::<3>(model),
-            4 => check_engine::<4>(model),
-            6 => check_engine::<6>(model),
+            1 => check_engine::<1, 0>(model),
+            2 => check_engine::<2, 0>(model),
+            3 => check_engine::<3, 0>(model),
+            4 => check_engine::<4, 0>(model),
+            6 => check_engine::<6, 0>(model),
             _ => panic!("unsupported width"),
         }
     }
+}
+
+#[test]
+fn crandall_models_batches_and_orbits_match_original_curve_arithmetic() {
+    for id in [
+        CurveId::Ecdlp36,
+        CurveId::Ecdlp52,
+        CurveId::Ecdlp64,
+        CurveId::Ecdlp80,
+        CurveId::Ecdlp96,
+        CurveId::Ss36,
+        CurveId::Ss52,
+    ] {
+        let group = general::Group::for_curve(id);
+        let target = group.scale(&group.generator(), &1234567u32.into());
+        let model = Model::new(id, &target).unwrap();
+        match id {
+            CurveId::Ecdlp36 => check_engine::<1, 36>(model),
+            CurveId::Ecdlp52 => check_engine::<1, 52>(model),
+            CurveId::Ecdlp64 => check_engine::<1, 64>(model),
+            CurveId::Ecdlp80 => check_engine::<2, 80>(model),
+            CurveId::Ecdlp96 => check_engine::<2, 96>(model),
+            CurveId::Ss36 => check_engine::<1, 38>(model),
+            CurveId::Ss52 => check_engine::<1, 54>(model),
+            _ => unreachable!(),
+        }
+    }
+}
+
+#[test]
+fn crandall_checkpoint_resumes_and_rejects_montgomery_transition_state() {
+    let id = CurveId::Ecdlp80;
+    let group = general::Group::for_curve(id);
+    let target = group.scale(&group.generator(), &1234567u32.into());
+    let path = std::env::temp_dir().join(format!("crandall-rho-test-{}.json", std::process::id()));
+    let options = |limit| Options {
+        threads: 1,
+        dp_bits: 1,
+        seed: 42,
+        seconds: 10,
+        max_points: limit,
+        checkpoint: Some(&path),
+        orbit: Orbit::Negation,
+    };
+    let first = solve_crandall(id, &target, options(4)).unwrap();
+    assert_eq!(first.dps, 4);
+    let second = solve_crandall(id, &target, options(8)).unwrap();
+    assert_eq!(second.dps, 8);
+    assert!(second.ops >= first.ops);
+    assert!(solve(id, &target, options(8)).is_err());
+    fs::remove_file(&path).unwrap();
+    solve(id, &target, options(4)).unwrap();
+    assert!(solve_crandall(id, &target, options(8)).is_err());
+    fs::remove_file(path).unwrap();
 }
 #[test]
 fn native_rho_completes_nontrivial_36_bit_solves_with_and_without_negation() {
@@ -151,10 +205,10 @@ fn native_mov_fields_batches_and_coefficients_match_pairing_reference() {
             .max(model.n.bits())
             .div_ceil(u64::from(Word::BITS))
         {
-            1 => check_engine::<1>(model),
-            2 => check_engine::<2>(model),
-            3 => check_engine::<3>(model),
-            4 => check_engine::<4>(model),
+            1 => check_engine::<1, 0>(model),
+            2 => check_engine::<2, 0>(model),
+            3 => check_engine::<3, 0>(model),
+            4 => check_engine::<4, 0>(model),
             _ => panic!("unexpected supersingular field width"),
         }
     }

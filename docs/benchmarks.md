@@ -67,6 +67,7 @@ Method names have these meanings:
 - `auto`: the normal CPU route selected by the client. For the five curves in the first comparison, this is the optimized small-curve solver.
 - `native`: fixed-width Montgomery rho with the production negation reduction.
 - `native-none`: the same native engine with orbit reduction disabled.
+- `crandall` and `crandall-none`: development builds after v0.7.0 combine specialized small-prime coordinate arithmetic with the native engine, with and without its negation quotient. Select these methods explicitly when using a compatible binary; they are not available in v0.7.0.
 - `mov`: native Tate pairing followed by rho in the supersingular finite-field image, with its production reduction.
 - `mov-none`: the MOV route with orbit reduction disabled.
 - `generic`: the general arithmetic reference route, available for explicit comparisons.

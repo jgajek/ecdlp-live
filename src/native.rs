@@ -67,16 +67,23 @@ impl<const L: usize> Walk<L> {
         (self.selector().wrapping_mul(0x9e3779b97f4a7c15) >> 58) as usize
     }
 }
-struct Engine<const L: usize> {
+struct Engine<const L: usize, const C: u32 = 0> {
     model: Model,
-    f: Field<L>,
+    f: Field<L, C>,
     s: Field<L>,
     curve_a: Uint<L>,
     orbit: Orbit,
     beta: Option<Uint<L>>,
     lambda: Option<Uint<L>>,
 }
-impl<const L: usize> Engine<L> {
+impl<const L: usize, const C: u32> Engine<L, C> {
+    fn representation(&self) -> String {
+        if C == 0 {
+            self.model.representation().into()
+        } else {
+            format!("{}+crandall-{C}-v1", self.model.representation())
+        }
+    }
     fn new(model: Model, orbit: Orbit) -> Result<Self> {
         let f = Field::new(&model.p);
         let s = Field::new(&model.n);
@@ -500,11 +507,11 @@ struct Envelope {
     sha256: String,
 }
 type Shard<const L: usize> = Mutex<HashMap<(Uint<L>, Uint<L>), Walk<L>>>;
-fn save<const L: usize>(
+fn save<const L: usize, const C: u32>(
     path: &Path,
     mut s: Snapshot,
     shards: &[Shard<L>],
-    engine: &Engine<L>,
+    engine: &Engine<L, C>,
 ) -> Result<()> {
     for shard in shards {
         for w in shard.lock().unwrap().values() {
@@ -535,10 +542,10 @@ fn save<const L: usize>(
     fs::rename(tmp, path)?;
     Ok(())
 }
-fn load<const L: usize>(
+fn load<const L: usize, const C: u32>(
     path: &Path,
     id: CurveId,
-    engine: &Engine<L>,
+    engine: &Engine<L, C>,
     o: &Options<'_>,
     shards: &[Shard<L>],
 ) -> Result<(u64, u64, usize)> {
@@ -556,7 +563,7 @@ fn load<const L: usize>(
         || s.seed != o.seed
         || s.dp_bits != o.dp_bits
         || s.orbit != o.orbit
-        || s.representation != engine.model.representation()
+        || s.representation != engine.representation()
     {
         return Err("native checkpoint engine, target, seed, DP or orbit mismatch".into());
     }
@@ -600,7 +607,37 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
 pub fn solve_mov(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     solve_model(id, Model::mov(id, target)?, o)
 }
-fn solve_model(id: CurveId, model: Model, o: Options<'_>) -> Result<Stats> {
+pub fn crandall_supported(id: CurveId) -> bool {
+    Word::BITS == 64
+        && matches!(
+            id,
+            CurveId::Ecdlp36
+                | CurveId::Ecdlp52
+                | CurveId::Ecdlp64
+                | CurveId::Ecdlp80
+                | CurveId::Ecdlp96
+                | CurveId::Ss36
+                | CurveId::Ss52
+        )
+}
+pub fn solve_crandall(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
+    if !crandall_supported(id) {
+        return Err("Crandall CPU requires a supported small curve and a 64-bit build".into());
+    }
+    validate_options(&o)?;
+    let model = Model::new(id, target)?;
+    match id {
+        CurveId::Ecdlp36 => solve_inner::<1, 36>(id, model, o),
+        CurveId::Ecdlp52 => solve_inner::<1, 52>(id, model, o),
+        CurveId::Ecdlp64 => solve_inner::<1, 64>(id, model, o),
+        CurveId::Ecdlp80 => solve_inner::<2, 80>(id, model, o),
+        CurveId::Ecdlp96 => solve_inner::<2, 96>(id, model, o),
+        CurveId::Ss36 => solve_inner::<1, 38>(id, model, o),
+        CurveId::Ss52 => solve_inner::<1, 54>(id, model, o),
+        _ => unreachable!("validated curve"),
+    }
+}
+fn validate_options(o: &Options<'_>) -> Result<()> {
     if o.threads == 0
         || o.seconds == 0
         || !(1..=30).contains(&o.dp_bits)
@@ -609,24 +646,32 @@ fn solve_model(id: CurveId, model: Model, o: Options<'_>) -> Result<Stats> {
     {
         return Err("invalid native solve limits".into());
     }
+    Ok(())
+}
+fn solve_model(id: CurveId, model: Model, o: Options<'_>) -> Result<Stats> {
+    validate_options(&o)?;
     match model
         .p
         .bits()
         .max(model.n.bits())
         .div_ceil(u64::from(Word::BITS))
     {
-        1 => solve_inner::<1>(id, model, o),
-        2 => solve_inner::<2>(id, model, o),
-        3 => solve_inner::<3>(id, model, o),
-        4 => solve_inner::<4>(id, model, o),
-        6 => solve_inner::<6>(id, model, o),
+        1 => solve_inner::<1, 0>(id, model, o),
+        2 => solve_inner::<2, 0>(id, model, o),
+        3 => solve_inner::<3, 0>(id, model, o),
+        4 => solve_inner::<4, 0>(id, model, o),
+        6 => solve_inner::<6, 0>(id, model, o),
         _ => Err("unsupported native limb count".into()),
     }
 }
-fn solve_inner<const L: usize>(id: CurveId, model: Model, o: Options<'_>) -> Result<Stats> {
+fn solve_inner<const L: usize, const C: u32>(
+    id: CurveId,
+    model: Model,
+    o: Options<'_>,
+) -> Result<Stats> {
     let _checkpoint_lock = crate::runtime::lock_checkpoint(o.checkpoint)?;
     let start = Instant::now();
-    let engine = Engine::<L>::new(model, o.orbit)?;
+    let engine = Engine::<L, C>::new(model, o.orbit)?;
     let target =
         engine.canonical(engine.encode(Some(engine.model.q.clone()), &0u32.into(), &1u32.into()));
     if !engine.valid(target) {
@@ -662,7 +707,7 @@ fn solve_inner<const L: usize>(id: CurveId, model: Model, o: Options<'_>) -> Res
         seed: o.seed,
         dp_bits: o.dp_bits,
         orbit: o.orbit,
-        representation: engine.model.representation().into(),
+        representation: engine.representation(),
         ops: ops.load(Ordering::Relaxed),
         compute_ms: old_ms + start.elapsed().as_millis() as u64,
         entries: Vec::new(),

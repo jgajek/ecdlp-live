@@ -27,7 +27,9 @@ macro_rules! word_backend {
         pub fn mul(a: u128, b: u128) -> u128 {
             // Exact double-width product in half-width limbs; 2^bits = offset mod p.
             const M: u128 = (1u128 << ($bits / 2)) - 1;
-            let (a0, a1, b0, b1) = (a & M, a >> ($bits / 2), b & M, b >> ($bits / 2));
+            // Reduced inputs fit two half-width limbs. Mask the high halves
+            // explicitly so LLVM can use widening u64 products for both.
+            let (a0, a1, b0, b1) = (a & M, (a >> ($bits / 2)) & M, b & M, (b >> ($bits / 2)) & M);
             let lo = a0 * b0;
             let hi = a1 * b1;
             let cross = (a0 + a1) * (b0 + b1) - lo - hi;

@@ -34,6 +34,10 @@ Ed25519 is converted exactly through its Montgomery model to a short Weierstrass
 
 ## Automorphisms and cycles
 
+Development builds after v0.7.0 offer `solve --backend crandall` for ECDLP-36/52/64/80/96 and SS-36/52 in 64-bit builds. This combines compile-time small-prime coordinate arithmetic with the native engine's batched inversion, negation quotient, cycle handling, bounded point store and checkpoints. Scalar arithmetic remains Montgomery. Choose `--orbit none` for a comparison without the quotient. Automatic routing remains unchanged until complete actual daily solves establish a benefit; use the [running solve record](benchmarks.md) for measured results.
+
+This method has its own checkpoint representation and default filename. Montgomery-native checkpoints and legacy automatic 80/96-bit binary checkpoints remain separate; a mismatched file is refused. The explicit method is also available in `daily init --backend crandall` for supported curves.
+
 Negation identifies P and -P, reducing the effective search space by two. For secp256k1, BN-128, BN254 and BLS12-381, the native engine derives a cube root beta in the coordinate field and its matching scalar lambda. It checks lambda G = (beta Gx, Gy) before enabling the six-point quotient. Coefficients are multiplied by lambda or negated whenever the point representative changes.
 
 Quotients introduce short, fruitless cycles. The implementation uses the doubling countermeasure from section 3.3 of [Bos, Kleinjung and Lenstra](https://www.joppebos.com/files/negation.pdf), followed by per-walk Brent cycle detection. Detected short cycles choose a deterministic minimum representative and force a doubling step; longer cycles and exceptionally long paths are reseeded. This is an implementation adaptation, not a claim to reproduce the paper's measured performance.
