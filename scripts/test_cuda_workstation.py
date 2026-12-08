@@ -59,6 +59,9 @@ sys.exit(1 if mode=='failed-proof' else 0)
         self.environment = dict(os.environ, CALL_LOG=str(self.calls), NATIVE_BINARY=str(BINARY),
                                 PROOF_FIXTURE=str(ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'))
         self.environment['PATH'] = str(self.root) + os.pathsep + self.environment['PATH']
+        # A PowerShell 7 parent can export its incompatible module search path.
+        # Let the Windows PowerShell 5 child construct its own standard paths.
+        self.environment.pop('PSModulePath', None)
 
     def collect(self, mode='ok'):
         environment = dict(self.environment, COLLECTOR_TEST_MODE=mode)

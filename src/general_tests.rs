@@ -238,6 +238,44 @@ fn new_edwards_groups_sign_for_the_exact_scalar_and_message() {
 }
 
 #[test]
+fn ed448_matches_rfc8032_blank_vector_and_fourq_canonical_generator() {
+    // RFC 8032 section 7.4, Blank. Expanded/pruned scalar computed independently
+    // from the published seed with Python hashlib.shake_256 (section 5.2.5).
+    let scalar = BigUint::from_bytes_le(&hex::decode("e83930a0cea0808ec7ed6667f472a588b411f0545ba4f3ee75025e1d38519cb905c036d81eeed17483f9f56615ceee4fa70501a71fc0bbb700").unwrap());
+    let key = hex::decode(concat!(
+        "5fd7449b59b461fd2ce787ec616ad46a",
+        "1da1342485a70e1f8a0ea75d80e96778",
+        "edf124769b46c7061bd6783df1e50f6c",
+        "d1fa1abeafe8256180"
+    ))
+    .unwrap();
+    let signature = hex::decode(concat!(
+        "533a37f6bbe457251f023c0d88f976ae",
+        "2dfb504a843e34d2074fd823d41a591f",
+        "2b233f034f628281f2fd7a22ddd47d78",
+        "28c59bd0a21bfd3980ff0d2028d4b18a",
+        "9df63e006c5d1c2d345b925d8dc00b41",
+        "04852db99ac5c7cdda8530a113a0f4db",
+        "b61149f05a7363268c71d95808ff2e65",
+        "2600"
+    ))
+    .unwrap();
+    let group = Group::Ed448;
+    assert_eq!(group.key(&group.scale(&group.generator(), &scalar)), key);
+    group.validate(&group.decode(&key).unwrap()).unwrap();
+    assert!(ecdlp_core::ed448::verify_strict_ed448(&key, b"", &signature).unwrap());
+    assert!(!ecdlp_core::ed448::verify_strict_ed448(&key, b"changed", &signature).unwrap());
+    let fourq = Group::FourQ;
+    assert_eq!(
+        hex::encode(fourq.key(&fourq.generator())),
+        "87b2cb2b46a224b95a7820a19bee3f0e5c8b4c8444c3a74942020e63f84a1c6e"
+    );
+    let p = ecdlp_core::fourq::field_p();
+    let torsion = Point::FourQ(((0u32.into(), 0u32.into()), (p - 1u32, 0u32.into())));
+    assert!(fourq.validate(&torsion).is_err());
+}
+
+#[test]
 fn generic_rho_completes_a_real_36_bit_known_answer() {
     let id = CurveId::Ecdlp36;
     let group = Group::for_curve(id);

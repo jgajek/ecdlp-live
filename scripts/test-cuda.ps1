@@ -1,7 +1,7 @@
 # Hardware diagnostics followed by actual signed daily solves. Never submits.
 [CmdletBinding()]
 param(
-    [string]$Binary = (Join-Path $PSScriptRoot '../ecdlp.exe'),
+    [string]$Binary = '',
     [int]$Device = 0,
     [int]$Seconds = 30,
     [int]$GpuThreads = 32768,
@@ -9,10 +9,19 @@ param(
     [ValidateSet('ecdlp-36','ecdlp-52','ecdlp-64','ecdlp-80','ecdlp-96','ss-36','ss-52')]
     [string[]]$Curves = @('ecdlp-36','ecdlp-52','ecdlp-64','ss-36','ss-52'),
     [string]$Date = '2026-12-08',
-    [string]$Beacon = (Join-Path $PSScriptRoot '../fixtures/beacon-2026-12-08.json'),
+    [string]$Beacon = '',
     [ValidatePattern('^[A-Za-z0-9_]{1,15}$')][string]$Handle = 'CUDA_CHECK'
 )
 $ErrorActionPreference = 'Stop'
+if (-not $Binary) { $Binary = Join-Path $PSScriptRoot '../ecdlp.exe' }
+if (-not $Beacon) { $Beacon = Join-Path $PSScriptRoot '../fixtures/beacon-2026-12-08.json' }
+function Get-Sha256 {
+    param([string]$LiteralPath)
+    $Hasher = [Security.Cryptography.SHA256]::Create()
+    $Stream = [IO.File]::OpenRead($LiteralPath)
+    try { return [BitConverter]::ToString($Hasher.ComputeHash($Stream)).Replace('-', '').ToLowerInvariant() }
+    finally { $Stream.Dispose(); $Hasher.Dispose() }
+}
 $Curves = @($Curves | ForEach-Object { $_.ToLowerInvariant() })
 function Invoke-CapturedNative {
     param([string[]]$Arguments, [string]$Stdout, [string]$Stderr)
@@ -45,13 +54,13 @@ $Report = [ordered]@{
     schema = 'ecdlp-participant/gpu-actual-curve-solves/v1'
     utc = [datetime]::UtcNow.ToString('o')
     binary_version = [string]$Version
-    binary_sha256 = (Get-FileHash -LiteralPath $Binary -Algorithm SHA256).Hash.ToLowerInvariant()
+    binary_sha256 = Get-Sha256 -LiteralPath $Binary
     os = [Environment]::OSVersion.VersionString
     logical_cpus = [Environment]::ProcessorCount
     device = $Device; gpu_threads = $GpuThreads; seconds_per_curve = $Seconds
     date = $Date; handle = $Handle; curves = $Curves
     beacon = $BeaconData
-    beacon_sha256 = (Get-FileHash -LiteralPath $Beacon -Algorithm SHA256).Hash.ToLowerInvariant()
+    beacon_sha256 = Get-Sha256 -LiteralPath $Beacon
     conditions = 'Fresh client process and case directory per actual daily target, after hardware diagnostics. Driver caches, power, thermals and background activity uncontrolled. Timed launch through proof output; subsequent verification excluded. No submissions.'
     independent_verification = 'Pending: independently audit the saved proofs before publishing comparisons.'
     runs = @(); complete = $false
@@ -61,7 +70,7 @@ function Save-Results {
     $Pending = Join-Path $OutputDirectory 'results.pending.json'
     $Report | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $Pending -Encoding UTF8
     # Both absolute file paths are fixed children of the chosen output directory.
-    if ([IO.File]::Exists($Destination)) { [IO.File]::Replace($Pending, $Destination, $null) }
+    if ([IO.File]::Exists($Destination)) { [IO.File]::Replace($Pending, $Destination, [NullString]::Value) }
     else { [IO.File]::Move($Pending, $Destination) }
 }
 Save-Results
@@ -96,7 +105,7 @@ foreach ($Curve in $Curves) {
             $Entry.solve_wall_seconds = $Timer.Elapsed.TotalSeconds
             $Entry.reported_compute_ms = $Value.compute_ms
             $Entry.proof = "cases/$Curve/proof.json"
-            $Entry.proof_sha256 = (Get-FileHash -LiteralPath $Proof -Algorithm SHA256).Hash.ToLowerInvariant()
+            $Entry.proof_sha256 = Get-Sha256 -LiteralPath $Proof
             $Entry.native_beacon_target_signature_verified = $true
             $Entry.independent_ecdsa_verified = $false
         } else {
