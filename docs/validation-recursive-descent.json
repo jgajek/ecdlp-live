@@ -1,0 +1,375 @@
+{
+  "schema": "ecdlp-participant/validation-recursive-descent/v1",
+  "version": "0.7.0-dev",
+  "binary_sha256": "7b35bc2d91e555d47c0608583b6f77e5d75a9a3fa35f4dc317dc6a1c91ba96c1",
+  "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+  "prior_full_python_base_audit_files": {
+    "field-logs.json": {
+      "bytes": 162516,
+      "sha256": "373399a97ed2dbceb46cdc2c53ff6f473ef9464321f103530cce593774a4603d"
+    },
+    "log-context.json": {
+      "bytes": 901804,
+      "sha256": "ad472668fe6735ec789e5b4b1551489b9024d99a3044a13f1a24e21a3556b95e"
+    },
+    "rank.json": {
+      "bytes": 835593,
+      "sha256": "1f5c04d0bc294b45e2c42a3395a452425f16105e3eeb2e42c8856c8777cb40ed"
+    },
+    "solution.json": {
+      "bytes": 161956,
+      "sha256": "f2a4a7ca5837de1dcd1da3b4bcddab762bab22f391f514b631c6f7d8b0fcd8d4"
+    },
+    "source.json": {
+      "bytes": 66138379,
+      "sha256": "1c2580e6b403fe4ee0c4df03b34b6f1dfd1d0466ab3cda21fceb17cec21b3399"
+    },
+    "system.json": {
+      "bytes": 12329319,
+      "sha256": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd"
+    }
+  },
+  "current_base_all_six_files_match_prior_full_python_audit": true,
+  "parameters": {
+    "curve": "ss-36",
+    "factor_base_bound": 100000,
+    "target": {
+      "kind": "ideal",
+      "side": 1,
+      "prime": 306464819,
+      "root": 11404705
+    },
+    "collection": {
+      "radius": 32,
+      "b_max": 64,
+      "large_prime_bound": 1000000000,
+      "large_primes": 3,
+      "cofactor_work": 20000
+    },
+    "max_nodes": 64,
+    "max_depth": 12,
+    "rows_per_node": 64,
+    "seconds": 600
+  },
+  "fresh_run": {
+    "label": "final-fresh",
+    "exit_code": 0,
+    "seconds": 49.329418,
+    "result": {
+      "complete_nfs": false,
+      "logarithm": "460f75679",
+      "new_ideal_logs": 21,
+      "registered_jobs": 22,
+      "target": {
+        "kind": "ideal",
+        "prime": 306464819,
+        "root": 11404705,
+        "side": 1
+      },
+      "verified": true
+    }
+  },
+  "certificate": {
+    "bytes": 1407996,
+    "sha256": "ac314967369b8f2b77f62a29b6dd6971f9ad66c49cddec3ddcbb30af9b55118c",
+    "sources": 1,
+    "steps": 21
+  },
+  "independent_audit": {
+    "valid": true,
+    "curve": "ss-36",
+    "new_ideal_logs": 21,
+    "cyclic_blocks": 0,
+    "cycle_ideal_logs": 0,
+    "unresolved_ideals": 0,
+    "duplicate_equations": 0,
+    "maximum_dependency_depth": 7,
+    "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+    "base_rank_replayed": false,
+    "trusted_base_record_pinned": true,
+    "complete_nfs": false
+  },
+  "recovery": {
+    "relocated_completed": {
+      "label": "final-relocated-resume",
+      "exit_code": 0,
+      "seconds": 54.858601,
+      "result": {
+        "complete_nfs": false,
+        "logarithm": "460f75679",
+        "resumed": true,
+        "target": {
+          "kind": "ideal",
+          "prime": 306464819,
+          "root": 11404705,
+          "side": 1
+        },
+        "verified": true
+      }
+    },
+    "completed_certificate_unchanged": true,
+    "creation_options_refused": true,
+    "forced_exit": {
+      "return_code": 1,
+      "observed_journals": 1,
+      "trigger": "First nonempty child journal observed; interruption may fall within a frame. Process termination, not power-loss simulation."
+    },
+    "torn_tail_bytes_added": 2,
+    "resumed": {
+      "label": "final-crash-torn-resume",
+      "exit_code": 0,
+      "seconds": 47.213414,
+      "result": {
+        "complete_nfs": false,
+        "logarithm": "460f75679",
+        "new_ideal_logs": 21,
+        "registered_jobs": 22,
+        "target": {
+          "kind": "ideal",
+          "prime": 306464819,
+          "root": 11404705,
+          "side": 1
+        },
+        "verified": true
+      }
+    },
+    "independent_audit": {
+      "valid": true,
+      "curve": "ss-36",
+      "new_ideal_logs": 21,
+      "cyclic_blocks": 0,
+      "cycle_ideal_logs": 0,
+      "unresolved_ideals": 0,
+      "duplicate_equations": 0,
+      "maximum_dependency_depth": 7,
+      "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+      "base_rank_replayed": false,
+      "trusted_base_record_pinned": true,
+      "complete_nfs": false
+    }
+  },
+  "integration": {
+    "coefficients": [
+      4399,
+      5807
+    ],
+    "without_extension_rejected": true,
+    "without_extension_wrote_no_proof": true,
+    "with_extension": {
+      "label": "final-lift-with-extension",
+      "exit_code": 0,
+      "seconds": 46.076972,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "logarithm": "9d1eccd2e",
+        "verified": true
+      }
+    },
+    "independent_field_exponentiation": {
+      "valid": true,
+      "curve": "ss-36",
+      "logarithm": "9d1eccd2e",
+      "complete_nfs": false
+    },
+    "portable_fixture": {
+      "path": "fixtures/sieve-recursive-lift-ss36.json",
+      "bytes": 898,
+      "sha256": "5398c38b8ccc6d84545ee31bf4ffb5cf89056782fbda7823032a461340047620"
+    }
+  },
+  "changed_logarithm_rejected": {
+    "native": true,
+    "independent": true
+  },
+  "certificate_storage": {
+    "before_coalescing_bytes": 28837891,
+    "after_coalescing_bytes": 1407996,
+    "explanation": "Checked selected rows are coalesced onto physical-coordinate snapshots; original special-q journals retain collection provenance. Both final derivation and independent auditing check rewritten witnesses."
+  },
+  "known_answer_vector": {
+    "path": "fixtures/sieve-recursive-descent-ss36.json",
+    "bytes": 68153,
+    "sha256": "1daed4368da407238ed6a6f9bb71880f68459164dba6f544a07d96b3c514f42c",
+    "nodes": 21,
+    "assumed_frontier_logs": 100,
+    "target_subtree_nodes": 17,
+    "maximum_dependency_depth": 7,
+    "scope": "Small search test with explicit frontier assumptions, not a standalone certified logarithm database. Runtime paths still require full source/rank/residual replay."
+  },
+  "validation": {
+    "native_tests_passed": 191,
+    "native_tests_seconds": 14.83,
+    "sieve_cli_tests_passed": 105,
+    "sieve_cli_tests_seconds": 294.807,
+    "final_vector_and_cli_limit_cases_after_portable_lift_added": 2,
+    "independent_vector_equations_and_decreasing_dependencies": true,
+    "expired_control_and_unknown_unit_rejected": true,
+    "depth_and_node_limits_exercised": true,
+    "shallower_retry_and_new_known_generation_exercised": true,
+    "roster_and_manifest_changes_and_unregistered_jobs_rejected": true,
+    "partial_journal_repair_and_relocation": true,
+    "clippy_cpu_cuda_all_targets": true,
+    "fmt": true,
+    "release_helper_tests_passed": 6
+  },
+  "commands": [
+    {
+      "label": "final-fresh",
+      "exit_code": 0,
+      "seconds": 49.329418,
+      "result": {
+        "complete_nfs": false,
+        "logarithm": "460f75679",
+        "new_ideal_logs": 21,
+        "registered_jobs": 22,
+        "target": {
+          "kind": "ideal",
+          "prime": 306464819,
+          "root": 11404705,
+          "side": 1
+        },
+        "verified": true
+      }
+    },
+    {
+      "label": "final-native-audit",
+      "exit_code": 0,
+      "seconds": 54.074456,
+      "result": {
+        "complete_nfs": false,
+        "cyclic_blocks": 0,
+        "duplicate_equations": 0,
+        "new_ideal_logs": 21,
+        "unresolved_ideals": 0,
+        "verified": true
+      }
+    },
+    {
+      "label": "final-independent-audit",
+      "exit_code": 0,
+      "seconds": 55.018412,
+      "result": {
+        "valid": true,
+        "curve": "ss-36",
+        "new_ideal_logs": 21,
+        "cyclic_blocks": 0,
+        "cycle_ideal_logs": 0,
+        "unresolved_ideals": 0,
+        "duplicate_equations": 0,
+        "maximum_dependency_depth": 7,
+        "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "base_rank_replayed": false,
+        "trusted_base_record_pinned": true,
+        "complete_nfs": false
+      }
+    },
+    {
+      "label": "final-relocated-resume",
+      "exit_code": 0,
+      "seconds": 54.858601,
+      "result": {
+        "complete_nfs": false,
+        "logarithm": "460f75679",
+        "resumed": true,
+        "target": {
+          "kind": "ideal",
+          "prime": 306464819,
+          "root": 11404705,
+          "side": 1
+        },
+        "verified": true
+      }
+    },
+    {
+      "label": "final-immutable-plan",
+      "exit_code": 1,
+      "seconds": 48.886741
+    },
+    {
+      "label": "final-native-tamper",
+      "exit_code": 1,
+      "seconds": 49.687613
+    },
+    {
+      "label": "final-independent-tamper",
+      "exit_code": 1,
+      "seconds": 51.128866
+    },
+    {
+      "label": "final-lift-without-extension",
+      "exit_code": 1,
+      "seconds": 46.034687
+    },
+    {
+      "label": "final-lift-with-extension",
+      "exit_code": 0,
+      "seconds": 46.076972,
+      "result": {
+        "complete_nfs": false,
+        "curve": "ss-36",
+        "logarithm": "9d1eccd2e",
+        "verified": true
+      }
+    },
+    {
+      "label": "final-lift-independent",
+      "exit_code": 0,
+      "seconds": 0.081905,
+      "result": {
+        "valid": true,
+        "curve": "ss-36",
+        "logarithm": "9d1eccd2e",
+        "complete_nfs": false
+      }
+    },
+    {
+      "label": "final-crash-torn-resume",
+      "exit_code": 0,
+      "seconds": 47.213414,
+      "result": {
+        "complete_nfs": false,
+        "logarithm": "460f75679",
+        "new_ideal_logs": 21,
+        "registered_jobs": 22,
+        "target": {
+          "kind": "ideal",
+          "prime": 306464819,
+          "root": 11404705,
+          "side": 1
+        },
+        "verified": true
+      }
+    },
+    {
+      "label": "final-crash-independent-audit",
+      "exit_code": 0,
+      "seconds": 48.150571,
+      "result": {
+        "valid": true,
+        "curve": "ss-36",
+        "new_ideal_logs": 21,
+        "cyclic_blocks": 0,
+        "cycle_ideal_logs": 0,
+        "unresolved_ideals": 0,
+        "duplicate_equations": 0,
+        "maximum_dependency_depth": 7,
+        "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+        "base_rank_replayed": false,
+        "trusted_base_record_pinned": true,
+        "complete_nfs": false
+      }
+    }
+  ],
+  "limits": [
+    "Real recursive validation is SS-36 only; no SS-52/128/192/256 recursive recovery or complete NFS/TNFS solve established.",
+    "Explicit ordinary-ideal target only. Arbitrary field-target initial splitting does not dispatch this collector automatically.",
+    "Every unknown child must have a strictly smaller rational prime. Unknown exceptional ideals/units and cyclic/nondecreasing search paths are unsupported.",
+    "Primes through 10^12, conservative transformed-coordinate envelope through one million, at most 64 registered jobs, depth 32, 4096 accepted rows per job and eight MiB per child journal. Resource limits are immutable on resume; failed branches consume jobs.",
+    "Shared deadline/cancellation is cooperative. Parsing, individual operations and durable writes can extend wall time.",
+    "Independent bundle audits pinned the exact previously fully audited base; they rebuilt equations, checked residuals and bindings, but did not repeat its Python rank recurrence. Native commands repeated full rank replay.",
+    "Single-run timings overlap other tests/compilation and include full base replay; no external comparison or performance/speedup claim.",
+    "The 105-case CLI run preceded the final portable lift assertion; the two affected vector/CLI-limit cases passed again afterward.",
+    "No full-rank SS-128 basis, BN/BLS tower attack, GPU execution or cross-host NFS throughput established. No live daily solve or submission performed."
+  ]
+}

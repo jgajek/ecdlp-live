@@ -1,0 +1,3278 @@
+{
+  "schema": "ecdlp-participant/recursive-ideal-test-vector/v1",
+  "provenance": {
+    "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+    "description": "Known-answer search vector extracted from an independently audited SS-36 recursive extension. Frontier values are test assumptions, not a standalone certified field-log database."
+  },
+  "factor_base_bound": 100000,
+  "collection": {
+    "radius": 32,
+    "b_max": 64,
+    "large_prime_bound": 1000000000,
+    "large_primes": 3,
+    "cofactor_work": 20000
+  },
+  "target": {
+    "kind": "ideal",
+    "side": 1,
+    "prime": 306464819,
+    "root": 11404705
+  },
+  "logarithm": "460f75679",
+  "known": [
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 17,
+        "root": 2
+      },
+      "logarithm": "a8781bec4"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 17,
+        "root": 9
+      },
+      "logarithm": "fa55e85a1"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 41,
+        "root": 3
+      },
+      "logarithm": "9575e5a27"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 41,
+        "root": 14
+      },
+      "logarithm": "dec33cf7e"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 73,
+        "root": 10
+      },
+      "logarithm": "ba3d645ff"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 89,
+        "root": 12
+      },
+      "logarithm": "590fd7394"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 97,
+        "root": 50
+      },
+      "logarithm": "e20a23d31"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 113,
+        "root": 18
+      },
+      "logarithm": "52742636b"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 113,
+        "root": 44
+      },
+      "logarithm": "134039a4b"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 193,
+        "root": 43
+      },
+      "logarithm": "f7b1feb3d"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 241,
+        "root": 8
+      },
+      "logarithm": "9c9ec92e3"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 257,
+        "root": 4
+      },
+      "logarithm": "f1af0c298"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 353,
+        "root": 116
+      },
+      "logarithm": "3c1e3eb0e"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 409,
+        "root": 66
+      },
+      "logarithm": "7626dbb48"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 433,
+        "root": 148
+      },
+      "logarithm": "128743802"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 569,
+        "root": 292
+      },
+      "logarithm": "70185fc22"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 577,
+        "root": 391
+      },
+      "logarithm": "c188b032"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 593,
+        "root": 392
+      },
+      "logarithm": "6ec31b50e"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 601,
+        "root": 59
+      },
+      "logarithm": "286239cd1"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 641,
+        "root": 256
+      },
+      "logarithm": "7b28aade0"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 881,
+        "root": 177
+      },
+      "logarithm": "bfdde1a96"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 1009,
+        "root": 192
+      },
+      "logarithm": "298ef6312"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 1049,
+        "root": 223
+      },
+      "logarithm": "9b703267b"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 1753,
+        "root": 489
+      },
+      "logarithm": "6e999a2b"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 1777,
+        "root": 108
+      },
+      "logarithm": "95cc9ce60"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 1777,
+        "root": 181
+      },
+      "logarithm": "a3a4ada87"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 2689,
+        "root": 653
+      },
+      "logarithm": "1ae762153"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 3329,
+        "root": 2580
+      },
+      "logarithm": "2f0ada2fa"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 3889,
+        "root": 427
+      },
+      "logarithm": "82c014d63"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 5657,
+        "root": 4841
+      },
+      "logarithm": "1a5f1fbfe"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 6833,
+        "root": 428
+      },
+      "logarithm": "a67db70a1"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 6961,
+        "root": 528
+      },
+      "logarithm": "6a6bc8518"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 7393,
+        "root": 2652
+      },
+      "logarithm": "23b31498b"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 7649,
+        "root": 3354
+      },
+      "logarithm": "cdb2c678c"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 8081,
+        "root": 1876
+      },
+      "logarithm": "46e6ea2d2"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 8609,
+        "root": 5081
+      },
+      "logarithm": "c95ef1ca1"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 8969,
+        "root": 5433
+      },
+      "logarithm": "7f81cf182"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 12289,
+        "root": 4043
+      },
+      "logarithm": "c7f009a10"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 12721,
+        "root": 10319
+      },
+      "logarithm": "332425bbe"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 16673,
+        "root": 8074
+      },
+      "logarithm": "cb52546aa"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 18433,
+        "root": 350
+      },
+      "logarithm": "fcb6631bb"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 22937,
+        "root": 12538
+      },
+      "logarithm": "eff0d4397"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 24137,
+        "root": 15570
+      },
+      "logarithm": "39777e52c"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 24793,
+        "root": 3325
+      },
+      "logarithm": "189b5bc59"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 30577,
+        "root": 510
+      },
+      "logarithm": "85f4af35f"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 35281,
+        "root": 16723
+      },
+      "logarithm": "f5fb7ed39"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 36457,
+        "root": 27365
+      },
+      "logarithm": "7dba11f2d"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 39217,
+        "root": 18477
+      },
+      "logarithm": "b2955378b"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 47521,
+        "root": 19260
+      },
+      "logarithm": "20d2f6b15"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 49921,
+        "root": 4500
+      },
+      "logarithm": "96b65eab0"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 60209,
+        "root": 4722
+      },
+      "logarithm": "b995a3fb2"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 67033,
+        "root": 10478
+      },
+      "logarithm": "1d4d183f4"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 23,
+        "root": 8
+      },
+      "logarithm": "826fe46af"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 29,
+        "root": 1
+      },
+      "logarithm": "3554bd0c0"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 61,
+        "root": 34
+      },
+      "logarithm": "8d2cf2922"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 71,
+        "root": 42
+      },
+      "logarithm": "7bd29ee16"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 79,
+        "root": 48
+      },
+      "logarithm": "d9138ce04"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 97,
+        "root": 39
+      },
+      "logarithm": "dad996768"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 131,
+        "root": 64
+      },
+      "logarithm": "59be6adaa"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 167,
+        "root": 138
+      },
+      "logarithm": "bac01b85d"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 173,
+        "root": 51
+      },
+      "logarithm": "9777bd471"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 241,
+        "root": 57
+      },
+      "logarithm": "ab534b96c"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 271,
+        "root": 7
+      },
+      "logarithm": "647be5ef8"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 317,
+        "root": 130
+      },
+      "logarithm": "1ae654110"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 491,
+        "root": 166
+      },
+      "logarithm": "b202a66b"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 547,
+        "root": 86
+      },
+      "logarithm": "cd5d1d025"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 719,
+        "root": 263
+      },
+      "logarithm": "85056cf74"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 823,
+        "root": 662
+      },
+      "logarithm": "626e0ec7c"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 853,
+        "root": 62
+      },
+      "logarithm": "454bace3"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 953,
+        "root": 668
+      },
+      "logarithm": "7624a1186"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1033,
+        "root": 592
+      },
+      "logarithm": "8df84c489"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1249,
+        "root": 303
+      },
+      "logarithm": "55135c066"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1499,
+        "root": 1377
+      },
+      "logarithm": "6469dc144"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1879,
+        "root": 1701
+      },
+      "logarithm": "7f22af482"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 2131,
+        "root": 263
+      },
+      "logarithm": "4358122f0"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 2347,
+        "root": 2278
+      },
+      "logarithm": "1a452024e"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 2423,
+        "root": 90
+      },
+      "logarithm": "582d68a6b"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 2521,
+        "root": 1008
+      },
+      "logarithm": "589f9f5b6"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 2741,
+        "root": 345
+      },
+      "logarithm": "d8066cc3f"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 2909,
+        "root": 2458
+      },
+      "logarithm": "1c3bef016"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 3041,
+        "root": 2005
+      },
+      "logarithm": "d320c18d2"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 3307,
+        "root": 526
+      },
+      "logarithm": "c426b5284"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 4733,
+        "root": 854
+      },
+      "logarithm": "f014e933"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 6481,
+        "root": 4058
+      },
+      "logarithm": "eb6d9e2e0"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 7789,
+        "root": 4371
+      },
+      "logarithm": "1343249fa"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 8969,
+        "root": 1627
+      },
+      "logarithm": "9011c3b22"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 9041,
+        "root": 5224
+      },
+      "logarithm": "57ccbd051"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 9533,
+        "root": 1776
+      },
+      "logarithm": "9c2ccb04a"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 10331,
+        "root": 5974
+      },
+      "logarithm": "df3bd6c5e"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 14983,
+        "root": 6872
+      },
+      "logarithm": "6effd0267"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 15199,
+        "root": 3024
+      },
+      "logarithm": "5dddd6117"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 15277,
+        "root": 2674
+      },
+      "logarithm": "7a3063719"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 23719,
+        "root": 611
+      },
+      "logarithm": "a3af7819a"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 26927,
+        "root": 9071
+      },
+      "logarithm": "43b681ae8"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 33083,
+        "root": 15454
+      },
+      "logarithm": "1fb3ce3b9"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 36527,
+        "root": 12931
+      },
+      "logarithm": "cb916125e"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 41761,
+        "root": 4614
+      },
+      "logarithm": "75143bc4e"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 53551,
+        "root": 22710
+      },
+      "logarithm": "fc2b31609"
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 78367,
+        "root": 7509
+      },
+      "logarithm": "fcf3ccd13"
+    },
+    {
+      "column": {
+        "kind": "quadratic-unit"
+      },
+      "logarithm": "9337cc165"
+    }
+  ],
+  "nodes": [
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 295777,
+        "root": 106045
+      },
+      "logarithm": "97d5df980",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 0,
+          "prime": 295777,
+          "root": 106045,
+          "basis": [
+            [
+              147,
+              463
+            ],
+            [
+              622,
+              -53
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 244,
+        "a": 4399,
+        "b": 5807,
+        "forms": [
+          "1511591614262402",
+          "-3674323262537"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 193,
+              "root": 184,
+              "exponent": 1
+            },
+            {
+              "prime": 433,
+              "root": 148,
+              "exponent": 1
+            },
+            {
+              "prime": 30577,
+              "root": 510,
+              "exponent": 1
+            },
+            {
+              "prime": 295777,
+              "root": 106045,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 547,
+              "root": 159,
+              "exponent": 1
+            },
+            {
+              "prime": 953,
+              "root": 668,
+              "exponent": 1
+            },
+            {
+              "prime": 2423,
+              "root": 2073,
+              "exponent": 1
+            },
+            {
+              "prime": 2909,
+              "root": 2780,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 1,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "8bc0d1c6a",
+            "283b00f92",
+            "e46ee1e99",
+            "863957420"
+          ],
+          [
+            "4bdbd11c3",
+            "983afbb8a"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 108377,
+        "root": 9608
+      },
+      "logarithm": "b547c7d25",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 0,
+          "prime": 108377,
+          "root": 9608,
+          "basis": [
+            [
+              -31,
+              282
+            ],
+            [
+              393,
+              -79
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 45,
+        "a": 52,
+        "b": 3023,
+        "forms": [
+          "83512719595457",
+          "-3352278623189"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 113,
+              "root": 18,
+              "exponent": 1
+            },
+            {
+              "prime": 409,
+              "root": 378,
+              "exponent": 1
+            },
+            {
+              "prime": 16673,
+              "root": 12735,
+              "exponent": 1
+            },
+            {
+              "prime": 108377,
+              "root": 9608,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 1499,
+              "root": 1377,
+              "exponent": 1
+            },
+            {
+              "prime": 41761,
+              "root": 4614,
+              "exponent": 1
+            },
+            {
+              "prime": 53551,
+              "root": 22710,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "fa227b473",
+            "343f7494b",
+            "93bdf7150",
+            "1a6d57007"
+          ],
+          [
+            "dd792595a",
+            "ee7e41b16"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 131711,
+        "root": 23989
+      },
+      "logarithm": "b6ba38065",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 1,
+          "prime": 131711,
+          "root": 23989,
+          "basis": [
+            [
+              -116,
+              291
+            ],
+            [
+              -341,
+              -280
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 24,
+        "a": -703,
+        "b": 2899,
+        "forms": [
+          "70874836984082",
+          "-3039857874227"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 8969,
+              "root": 5433,
+              "exponent": 1
+            },
+            {
+              "prime": 36457,
+              "root": 27365,
+              "exponent": 1
+            },
+            {
+              "prime": 108377,
+              "root": 9608,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 71,
+              "root": 42,
+              "exponent": 1
+            },
+            {
+              "prime": 173,
+              "root": 78,
+              "exponent": 1
+            },
+            {
+              "prime": 1879,
+              "root": 1701,
+              "exponent": 1
+            },
+            {
+              "prime": 131711,
+              "root": 23989,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 1,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "9e81fcb3c",
+            "bc2b7a89f",
+            "9f873db7a",
+            "6190e7830"
+          ],
+          [
+            "33afa187c",
+            "829293687"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 130681,
+        "root": 17746
+      },
+      "logarithm": "92f95da",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 0,
+          "prime": 130681,
+          "root": 17746,
+          "basis": [
+            [
+              -65,
+              -81
+            ],
+            [
+              981,
+              -788
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 103,
+        "a": -1507,
+        "b": 2143,
+        "forms": [
+          "26248251378002",
+          "-1058408632691"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 41,
+              "root": 14,
+              "exponent": 1
+            },
+            {
+              "prime": 433,
+              "root": 148,
+              "exponent": 1
+            },
+            {
+              "prime": 5657,
+              "root": 5040,
+              "exponent": 1
+            },
+            {
+              "prime": 130681,
+              "root": 17746,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 79,
+              "root": 48,
+              "exponent": 1
+            },
+            {
+              "prime": 97,
+              "root": 92,
+              "exponent": 1
+            },
+            {
+              "prime": 9041,
+              "root": 8392,
+              "exponent": 1
+            },
+            {
+              "prime": 15277,
+              "root": 2674,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 1,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "9144253b1",
+            "4096efbb2",
+            "eadec52ea",
+            "34e76666a"
+          ],
+          [
+            "cc8660d2a",
+            "6d49e5aa1"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 701903,
+        "root": 92944
+      },
+      "logarithm": "49308944e",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 1,
+          "prime": 701903,
+          "root": 92944,
+          "basis": [
+            [
+              -451,
+              -219
+            ],
+            [
+              -810,
+              1163
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 431,
+        "a": -11533,
+        "b": 5294,
+        "forms": [
+          "18477164890650017",
+          "34778438030243"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 41,
+              "root": 27,
+              "exponent": 1
+            },
+            {
+              "prime": 353,
+              "root": 116,
+              "exponent": 1
+            },
+            {
+              "prime": 601,
+              "root": 438,
+              "exponent": 1
+            },
+            {
+              "prime": 35281,
+              "root": 16723,
+              "exponent": 1
+            },
+            {
+              "prime": 60209,
+              "root": 4722,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 3307,
+              "root": 1993,
+              "exponent": 1
+            },
+            {
+              "prime": 14983,
+              "root": 6905,
+              "exponent": 1
+            },
+            {
+              "prime": 701903,
+              "root": 92944,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "b046c8b5c",
+            "a4cb9062b",
+            "2695a8296",
+            "ebfa18afe"
+          ],
+          [
+            "ceab4b564",
+            "a44f90887"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 102653,
+        "root": 26649
+      },
+      "logarithm": "d40d7ce0",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 1,
+          "prime": 102653,
+          "root": 26649,
+          "basis": [
+            [
+              -135,
+              -104
+            ],
+            [
+              412,
+              -443
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 854,
+        "a": -9413,
+        "b": 3394,
+        "forms": [
+          "7983462445699457",
+          "26350521176423"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 17,
+              "root": 15,
+              "exponent": 1
+            },
+            {
+              "prime": 881,
+              "root": 219,
+              "exponent": 1
+            },
+            {
+              "prime": 1777,
+              "root": 1596,
+              "exponent": 1
+            },
+            {
+              "prime": 7649,
+              "root": 3354,
+              "exponent": 1
+            },
+            {
+              "prime": 39217,
+              "root": 20397,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 9533,
+              "root": 7241,
+              "exponent": 1
+            },
+            {
+              "prime": 26927,
+              "root": 9071,
+              "exponent": 1
+            },
+            {
+              "prime": 102653,
+              "root": 26649,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "c2dc8034c",
+            "1bf8aedb0",
+            "b6772e545",
+            "93ff82a68"
+          ],
+          [
+            "953764aa1",
+            "a4b7cb250"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 102019,
+        "root": 23427
+      },
+      "logarithm": "5913ce8d3",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 1,
+          "prime": 102019,
+          "root": 23427,
+          "basis": [
+            [
+              56,
+              -135
+            ],
+            [
+              -669,
+              -209
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 11,
+        "a": -1733,
+        "b": 2356,
+        "forms": [
+          "39830414959217",
+          "-1195529749243"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 73,
+              "root": 10,
+              "exponent": 1
+            },
+            {
+              "prime": 1777,
+              "root": 181,
+              "exponent": 1
+            },
+            {
+              "prime": 12721,
+              "root": 10319,
+              "exponent": 1
+            },
+            {
+              "prime": 24137,
+              "root": 23103,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 29,
+              "root": 28,
+              "exponent": 1
+            },
+            {
+              "prime": 491,
+              "root": 166,
+              "exponent": 1
+            },
+            {
+              "prime": 823,
+              "root": 662,
+              "exponent": 1
+            },
+            {
+              "prime": 102019,
+              "root": 23427,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "b1152d101",
+            "946aae7c",
+            "e3c79e52e",
+            "e6fe21873"
+          ],
+          [
+            "db487c8d",
+            "d2e0eca49"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 254257,
+        "root": 45833
+      },
+      "logarithm": "d5d54d925",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 0,
+          "prime": 254257,
+          "root": 45833,
+          "basis": [
+            [
+              -295,
+              233
+            ],
+            [
+              424,
+              527
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 21,
+        "a": -3964,
+        "b": 2269,
+        "forms": [
+          "273413292169937",
+          "3319800381019"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 241,
+              "root": 30,
+              "exponent": 1
+            },
+            {
+              "prime": 641,
+              "root": 256,
+              "exponent": 1
+            },
+            {
+              "prime": 6961,
+              "root": 646,
+              "exponent": 1
+            },
+            {
+              "prime": 254257,
+              "root": 45833,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 317,
+              "root": 130,
+              "exponent": 1
+            },
+            {
+              "prime": 102019,
+              "root": 23427,
+              "exponent": 1
+            },
+            {
+              "prime": 102653,
+              "root": 26649,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "87690396d",
+            "d3bc5a5a2",
+            "87cc7ce31",
+            "972469873"
+          ],
+          [
+            "3aa0eaee6",
+            "b1a70bbfd"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 353161,
+        "root": 26591
+      },
+      "logarithm": "2ba6a8d67",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 1,
+          "prime": 353161,
+          "root": 26591,
+          "basis": [
+            [
+              -23,
+              425
+            ],
+            [
+              836,
+              -93
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 203,
+        "a": -4057,
+        "b": 13547,
+        "forms": [
+          "33950941030465682",
+          "-64955966500189"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 1049,
+              "root": 223,
+              "exponent": 1
+            },
+            {
+              "prime": 7393,
+              "root": 2652,
+              "exponent": 1
+            },
+            {
+              "prime": 8609,
+              "root": 8099,
+              "exponent": 1
+            },
+            {
+              "prime": 254257,
+              "root": 45833,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 2347,
+              "root": 2278,
+              "exponent": 1
+            },
+            {
+              "prime": 78367,
+              "root": 7509,
+              "exponent": 1
+            },
+            {
+              "prime": 353161,
+              "root": 26591,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 1,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "495ff7dd7",
+            "5b189bd87",
+            "f899ab46b",
+            "ddd87a8f3"
+          ],
+          [
+            "c4cafdf3e",
+            "130a7ddb4"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 1951153,
+        "root": 1403295
+      },
+      "logarithm": "7774f407c",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 0,
+          "prime": 1951153,
+          "root": 1403295,
+          "basis": [
+            [
+              -547,
+              203
+            ],
+            [
+              1253,
+              3102
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 33,
+        "a": 2347,
+        "b": 2696,
+        "forms": [
+          "83172440860337",
+          "-247884765383"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 97,
+              "root": 64,
+              "exponent": 1
+            },
+            {
+              "prime": 113,
+              "root": 69,
+              "exponent": 1
+            },
+            {
+              "prime": 3889,
+              "root": 592,
+              "exponent": 1
+            },
+            {
+              "prime": 1951153,
+              "root": 1403295,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 353161,
+              "root": 26591,
+              "exponent": 1
+            },
+            {
+              "prime": 701903,
+              "root": 92944,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "a2aaf544c",
+            "b38e5f630",
+            "856a0c1aa",
+            "dae59c54d"
+          ],
+          [
+            "f4f755f4d",
+            "fdfe8b2b"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 706229,
+        "root": 79798
+      },
+      "logarithm": "770ebcd1b",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 1,
+          "prime": 706229,
+          "root": 79798,
+          "basis": [
+            [
+              -334,
+              -177
+            ],
+            [
+              867,
+              -1655
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 33,
+        "a": -1201,
+        "b": 1478,
+        "forms": [
+          "6852490991057",
+          "-385274049973"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 241,
+              "root": 30,
+              "exponent": 1
+            },
+            {
+              "prime": 593,
+              "root": 392,
+              "exponent": 1
+            },
+            {
+              "prime": 1009,
+              "root": 762,
+              "exponent": 1
+            },
+            {
+              "prime": 47521,
+              "root": 19260,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 23,
+              "root": 20,
+              "exponent": 1
+            },
+            {
+              "prime": 23719,
+              "root": 21778,
+              "exponent": 1
+            },
+            {
+              "prime": 706229,
+              "root": 79798,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "55aa19e37",
+            "575ac2f01",
+            "1f145dd12",
+            "ffed9e9c8"
+          ],
+          [
+            "1ef82e155",
+            "3e68b7271"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 11116849,
+        "root": 435294
+      },
+      "logarithm": "cc6d8263a",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 0,
+          "prime": 11116849,
+          "root": 435294,
+          "basis": [
+            [
+              1429,
+              332
+            ],
+            [
+              -2266,
+              7253
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 167,
+        "a": -13943,
+        "b": 20099,
+        "forms": [
+          "200985778583727602",
+          "-94832926598987"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 41,
+              "root": 14,
+              "exponent": 1
+            },
+            {
+              "prime": 113,
+              "root": 95,
+              "exponent": 1
+            },
+            {
+              "prime": 1951153,
+              "root": 1644390,
+              "exponent": 1
+            },
+            {
+              "prime": 11116849,
+              "root": 435294,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 61,
+              "root": 52,
+              "exponent": 1
+            },
+            {
+              "prime": 1033,
+              "root": 592,
+              "exponent": 1
+            },
+            {
+              "prime": 2131,
+              "root": 263,
+              "exponent": 1
+            },
+            {
+              "prime": 706229,
+              "root": 79798,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 1,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "3e6c0dfc5",
+            "79c83547e",
+            "c78a28377",
+            "3c560f92c"
+          ],
+          [
+            "93af9b9d9",
+            "bdff54d4a"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 593689,
+        "root": 13658
+      },
+      "logarithm": "4d8489348",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 0,
+          "prime": 593689,
+          "root": 13658,
+          "basis": [
+            [
+              319,
+              652
+            ],
+            [
+              -868,
+              87
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 28,
+        "a": 2144,
+        "b": 2521,
+        "forms": [
+          "61521612158177",
+          "-305698536041"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 89,
+              "root": 12,
+              "exponent": 1
+            },
+            {
+              "prime": 433,
+              "root": 354,
+              "exponent": 1
+            },
+            {
+              "prime": 2689,
+              "root": 653,
+              "exponent": 1
+            },
+            {
+              "prime": 593689,
+              "root": 13658,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 29,
+              "root": 28,
+              "exponent": 1
+            },
+            {
+              "prime": 131,
+              "root": 64,
+              "exponent": 1
+            },
+            {
+              "prime": 7789,
+              "root": 4371,
+              "exponent": 1
+            },
+            {
+              "prime": 10331,
+              "root": 5974,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "df9cf7ef2",
+            "b13ec9bab",
+            "7b7d1fad",
+            "a1c33d02f"
+          ],
+          [
+            "16272ea31",
+            "7181eaa2d"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 3127783,
+        "root": 1605744
+      },
+      "logarithm": "33d3d61a",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 1,
+          "prime": 3127783,
+          "root": 1605744,
+          "basis": [
+            [
+              -1429,
+              -411
+            ],
+            [
+              -1244,
+              1831
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 29,
+        "a": 3043,
+        "b": 3064,
+        "forms": [
+          "173881150008017",
+          "541979110457"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 113,
+              "root": 18,
+              "exponent": 2
+            },
+            {
+              "prime": 22937,
+              "root": 12538,
+              "exponent": 1
+            },
+            {
+              "prime": 593689,
+              "root": 513664,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 241,
+              "root": 93,
+              "exponent": 1
+            },
+            {
+              "prime": 719,
+              "root": 263,
+              "exponent": 1
+            },
+            {
+              "prime": 3127783,
+              "root": 1605744,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "6c3468302",
+            "e725134e",
+            "266dc538e",
+            "c4eaecc6e"
+          ],
+          [
+            "fd98cf4e",
+            "e935b45d0"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 60692713,
+        "root": 39227183
+      },
+      "logarithm": "3931031e2",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 0,
+          "prime": 60692713,
+          "root": 39227183,
+          "basis": [
+            [
+              -5315,
+              -721
+            ],
+            [
+              -257,
+              -11454
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 249,
+        "a": 70123,
+        "b": 55189,
+        "forms": [
+          "33456255636576816482",
+          "933275770425377"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 24793,
+              "root": 16643,
+              "exponent": 1
+            },
+            {
+              "prime": 11116849,
+              "root": 435294,
+              "exponent": 1
+            },
+            {
+              "prime": 60692713,
+              "root": 39227183,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 23,
+              "root": 8,
+              "exponent": 1
+            },
+            {
+              "prime": 2741,
+              "root": 1875,
+              "exponent": 1
+            },
+            {
+              "prime": 4733,
+              "root": 4273,
+              "exponent": 1
+            },
+            {
+              "prime": 3127783,
+              "root": 1605744,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 1,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "c9be74ac1",
+            "2158ee3ac",
+            "d61f0a5e6",
+            "448240ecd"
+          ],
+          [
+            "5a645c9ed",
+            "457d5e428"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 272369,
+        "root": 153068
+      },
+      "logarithm": "ffa6db53c",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 1,
+          "prime": 272369,
+          "root": 153068,
+          "basis": [
+            [
+              136,
+              -121
+            ],
+            [
+              -1009,
+              -1105
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 6,
+        "a": -4681,
+        "b": 2162,
+        "forms": [
+          "501973827092657",
+          "5704323926423"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 17,
+              "root": 2,
+              "exponent": 1
+            },
+            {
+              "prime": 569,
+              "root": 493,
+              "exponent": 1
+            },
+            {
+              "prime": 593,
+              "root": 534,
+              "exponent": 1
+            },
+            {
+              "prime": 1753,
+              "root": 1563,
+              "exponent": 1
+            },
+            {
+              "prime": 49921,
+              "root": 5336,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 71,
+              "root": 42,
+              "exponent": 1
+            },
+            {
+              "prime": 97,
+              "root": 39,
+              "exponent": 1
+            },
+            {
+              "prime": 3041,
+              "root": 2451,
+              "exponent": 1
+            },
+            {
+              "prime": 272369,
+              "root": 153068,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "f21f38c1f",
+            "894d0c211",
+            "10610405b",
+            "f2e01e631"
+          ],
+          [
+            "3858b0973",
+            "e71b93793"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 182593,
+        "root": 144030
+      },
+      "logarithm": "b5c7be69b",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 0,
+          "prime": 182593,
+          "root": 144030,
+          "basis": [
+            [
+              40,
+              393
+            ],
+            [
+              441,
+              -232
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 103,
+        "a": 1082,
+        "b": 1501,
+        "forms": [
+          "6446608190177",
+          "-295677627263"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 17,
+              "root": 8,
+              "exponent": 1
+            },
+            {
+              "prime": 257,
+              "root": 64,
+              "exponent": 1
+            },
+            {
+              "prime": 8081,
+              "root": 2675,
+              "exponent": 1
+            },
+            {
+              "prime": 182593,
+              "root": 144030,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 1249,
+              "root": 303,
+              "exponent": 1
+            },
+            {
+              "prime": 6481,
+              "root": 4058,
+              "exponent": 1
+            },
+            {
+              "prime": 36527,
+              "root": 19005,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "628a6a02b",
+            "8c990b9aa",
+            "19114b8aa",
+            "b1a029b44"
+          ],
+          [
+            "a1efbce0a",
+            "d6b442071"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 122957,
+        "root": 61132
+      },
+      "logarithm": "998114ed7",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 1,
+          "prime": 122957,
+          "root": 61132,
+          "basis": [
+            [
+              -148,
+              177
+            ],
+            [
+              397,
+              356
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 47,
+        "a": -1823,
+        "b": 3011,
+        "forms": [
+          "93239065628882",
+          "-2460349773923"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 17,
+              "root": 2,
+              "exponent": 1
+            },
+            {
+              "prime": 3329,
+              "root": 2580,
+              "exponent": 1
+            },
+            {
+              "prime": 12289,
+              "root": 7143,
+              "exponent": 1
+            },
+            {
+              "prime": 67033,
+              "root": 32237,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 23,
+              "root": 20,
+              "exponent": 1
+            },
+            {
+              "prime": 97,
+              "root": 92,
+              "exponent": 1
+            },
+            {
+              "prime": 8969,
+              "root": 1627,
+              "exponent": 1
+            },
+            {
+              "prime": 122957,
+              "root": 61132,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 1,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "ea9831bea",
+            "9bbcb35b",
+            "ca086b676",
+            "af91229d5"
+          ],
+          [
+            "ecdfbd032",
+            "3a71f3170"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 146449,
+        "root": 38121
+      },
+      "logarithm": "e6a557912",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 0,
+          "prime": 146449,
+          "root": 38121,
+          "basis": [
+            [
+              -302,
+              73
+            ],
+            [
+              -99,
+              -461
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 363,
+        "a": 3916,
+        "b": 1963,
+        "forms": [
+          "250012395173297",
+          "4711303899803"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 433,
+              "root": 148,
+              "exponent": 1
+            },
+            {
+              "prime": 577,
+              "root": 391,
+              "exponent": 1
+            },
+            {
+              "prime": 6833,
+              "root": 910,
+              "exponent": 1
+            },
+            {
+              "prime": 146449,
+              "root": 38121,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 2521,
+              "root": 1263,
+              "exponent": 1
+            },
+            {
+              "prime": 15199,
+              "root": 11736,
+              "exponent": 1
+            },
+            {
+              "prime": 122957,
+              "root": 61132,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "f41236094",
+            "816b8167b",
+            "11bce5875",
+            "e416e60b3"
+          ],
+          [
+            "752256137",
+            "b7c5cfa49"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 1246481,
+        "root": 728960
+      },
+      "logarithm": "ed8417a6b",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 64,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 0,
+          "prime": 1246481,
+          "root": 728960,
+          "basis": [
+            [
+              -118,
+              619
+            ],
+            [
+              1971,
+              224
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 133,
+        "a": -8509,
+        "b": 12946,
+        "forms": [
+          "33331602782667617",
+          "-41995410643049"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 146449,
+              "root": 116868,
+              "exponent": 1
+            },
+            {
+              "prime": 182593,
+              "root": 178038,
+              "exponent": 1
+            },
+            {
+              "prime": 1246481,
+              "root": 728960,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 23,
+              "root": 8,
+              "exponent": 1
+            },
+            {
+              "prime": 29,
+              "root": 1,
+              "exponent": 1
+            },
+            {
+              "prime": 271,
+              "root": 7,
+              "exponent": 1
+            },
+            {
+              "prime": 853,
+              "root": 62,
+              "exponent": 1
+            },
+            {
+              "prime": 272369,
+              "root": 210284,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "7aae599db",
+            "8a990bf77",
+            "9d7075638",
+            "69ad72576"
+          ],
+          [
+            "2c6e5f35b",
+            "2ce4543ee"
+          ]
+        ]
+      }
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 306464819,
+        "root": 11404705
+      },
+      "logarithm": "460f75679",
+      "manifest": {
+        "schema": "ecdlp-participant/sieve-relations/v1",
+        "method": "primitive-special-q-large-prime-phi8-quadratic/v1",
+        "radius": 32,
+        "b_max": 12,
+        "quadratic_denominator": {
+          "norm": "368025",
+          "theta_polynomial": [
+            "-135442400625",
+            "-63191",
+            "1"
+          ],
+          "theta_shift": "-63191"
+        },
+        "large_primes": {
+          "bound": 1000000000,
+          "max_per_side": 3,
+          "cofactor_work": 20000
+        },
+        "special_q": {
+          "side": 1,
+          "prime": 306464819,
+          "root": 11404705,
+          "basis": [
+            [
+              2899,
+              -1048
+            ],
+            [
+              35012,
+              93057
+            ]
+          ]
+        },
+        "cofactor_seed": "norm-v1",
+        "quadratic_root": true
+      },
+      "row": {
+        "index": 39,
+        "a": 92992,
+        "b": 72097,
+        "forms": [
+          "101798434041499893377",
+          "1693175526365159"
+        ],
+        "powers": [
+          [
+            {
+              "prime": 73,
+              "root": 51,
+              "exponent": 1
+            },
+            {
+              "prime": 18433,
+              "root": 350,
+              "exponent": 1
+            },
+            {
+              "prime": 1246481,
+              "root": 961264,
+              "exponent": 1
+            },
+            {
+              "prime": 60692713,
+              "root": 49593312,
+              "exponent": 1
+            }
+          ],
+          [
+            {
+              "prime": 167,
+              "root": 138,
+              "exponent": 1
+            },
+            {
+              "prime": 33083,
+              "root": 32794,
+              "exponent": 1
+            },
+            {
+              "prime": 306464819,
+              "root": 11404705,
+              "exponent": 1
+            }
+          ]
+        ],
+        "quartic_two_exponent": 0,
+        "quadratic_denominator_exponent": -1,
+        "full_maps": [
+          [
+            "6f5f636f",
+            "554de9692",
+            "9a19e2216",
+            "1bc218cd0"
+          ],
+          [
+            "2637c6c0a",
+            "201cd5c3f"
+          ]
+        ]
+      }
+    }
+  ]
+}

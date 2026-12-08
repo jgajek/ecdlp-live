@@ -35,6 +35,60 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_recursive_descent_known_answer_rows_have_strictly_decreasing_dependencies(self):
+        # Frontier logs are explicit test assumptions; runtime commands still
+        # require a complete certified source/rank/residual bundle.
+        from audit_log_extension import key, rebuild
+        from audit_log_system import prepare_witness
+        vector=json.loads((ROOT/'fixtures/sieve-recursive-descent-ss36.json').read_text())
+        unit=json.loads((ROOT/'fixtures/sieve-unit-maps-ss-36.json').read_text())
+        unit_data=prepare_witness(unit)
+        ell=unit_data[0]
+        polynomial,base_path=self.root/'polynomial.json',self.root/'base.json'
+        self.call('sieve','select-fp2','--curve','ss-36','--out',polynomial)
+        self.call('sieve','build-factor-base','--polynomial',polynomial,
+                  '--bound',str(vector['factor_base_bound']),'--out',base_path)
+        base=json.loads(base_path.read_text())
+        logs={key(v['column']):int(v['logarithm'],16) for v in vector['known']}
+        frontier=set(logs)
+        depths={c:0 for c in logs}
+        for node in vector['nodes']:
+            manifest=dict(node['manifest'],factor_base=base)
+            equations=rebuild(dict(manifest=manifest,rows=[node['row']]),unit_data)
+            self.assertEqual(len(equations),1)
+            terms,rhs=equations[0]
+            target=key(node['column'])
+            self.assertNotIn(target,logs)
+            self.assertIn(target,terms)
+            dependencies=[c for c in terms if c!=target]
+            for c in dependencies:
+                self.assertIn(c,logs)
+                if c not in frontier:
+                    self.assertIn(c[0],(0,1))
+                    self.assertLess(c[1],target[1])
+            computed=(rhs-sum(v*logs[c] for c,v in terms.items() if c!=target))*pow(terms[target],-1,ell)%ell
+            self.assertEqual(computed,int(node['logarithm'],16))
+            logs[target]=computed
+            depths[target]=1+max((depths[c] for c in dependencies),default=0)
+        self.assertEqual(len(logs)-len(frontier),21)
+        self.assertEqual(max(depths.values()),7)
+        self.assertEqual(logs[key(vector['target'])],int(vector['logarithm'],16))
+        recovered=ROOT/'fixtures/sieve-recursive-lift-ss36.json'
+        self.call('sieve','verify-field-target',recovered)
+        checked=audit_field_target(json.loads(recovered.read_text()))
+        self.assertEqual(checked['logarithm'],'9d1eccd2e')
+
+    def test_recursive_descent_cli_limits_fail_before_creating_state(self):
+        directory=self.root/'descent'
+        for flag,value in (('--large-primes','4'),('--max-nodes','65'),('--max-depth','33'),
+                           ('--rows-per-node','4097'),('--prime','1000000000001'),('--seconds','0')):
+            self.call('sieve','descend-ideal','--logs',self.root/'missing','--directory',directory,
+                      flag,value,ok=False)
+            self.assertFalse(directory.exists())
+        help=self.call('sieve','descend-ideal','--help').stdout
+        for flag in ('--logs','--directory','--factor-base','--max-depth','--rows-per-node'):
+            self.assertIn(flag,help)
+
     def test_adaptive_q_trims_before_collection_and_skips_before_the_job_cap(self):
         polynomial,base=self.root/'ss128.json',self.root/'ss128-base.json'
         self.call('sieve','select-fp2','--curve','ss-128','--out',polynomial)

@@ -3,6 +3,7 @@
 pub(super) mod batch;
 mod buckets;
 pub(super) mod coalesce;
+pub(super) mod descent;
 pub(in crate::sieve) mod exceptional;
 mod journal;
 mod lattice;

@@ -3,6 +3,7 @@
 use super::*;
 use std::collections::VecDeque;
 mod cycle;
+pub(in crate::sieve) mod recursive;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-log-extension/v1";
 const CYCLE_SCHEMA: &str = "ecdlp-participant/sieve-log-extension/v2";

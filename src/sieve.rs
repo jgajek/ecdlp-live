@@ -72,6 +72,8 @@ pub enum Command {
     VerifyCurveTarget { certificate: PathBuf },
     /// Recover an ell-primary target log through a bounded smooth-lift search
     FieldTarget(logarithms::values::descent::Args),
+    /// Find and certify a bounded recursive ordinary-ideal descent using durable journals
+    DescendIdeal(logarithms::values::extension::recursive::Args),
     /// Verify an individual field result by exact exponentiation, without search
     VerifyFieldTarget { certificate: PathBuf },
     /// Reconstruct certified virtual ideal logs from equations, rank and residual
@@ -538,6 +540,7 @@ pub fn run(command: Command) -> Result<()> {
             logarithms::values::descent::curve::verify_file(&certificate)?
         }
         Command::FieldTarget(args) => logarithms::values::descent::run(args)?,
+        Command::DescendIdeal(args) => logarithms::values::extension::recursive::run(args)?,
         Command::VerifyFieldTarget { certificate } => {
             logarithms::values::descent::verify_file(&certificate)?
         }

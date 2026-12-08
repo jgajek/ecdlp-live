@@ -3,3 +3,4 @@ fixtures/sieve-unit-class-ss128.json text eol=lf
 fixtures/new-curves.json text eol=lf
 fixtures/mnt4-*.json text eol=lf
 fixtures/sieve-pairings.json text eol=lf
+fixtures/sieve-recursive-*.json text eol=lf

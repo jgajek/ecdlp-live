@@ -23,6 +23,12 @@ pub(super) struct Control {
     pub applications: u64,
 }
 impl Control {
+    pub(in crate::sieve) fn deadline(&self) -> Instant {
+        self.deadline
+    }
+    pub(in crate::sieve) fn stop_flag(&self) -> Arc<AtomicBool> {
+        self.stop.clone()
+    }
     pub fn new(deadline: Instant, stop: Arc<AtomicBool>) -> Self {
         Self {
             deadline,
