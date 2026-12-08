@@ -2,7 +2,7 @@
 
 A cluster lets several GPUs work on the same puzzle. **Workers** do the calculations. A **coordinator** remembers selected points from every worker, checks when paths meet, and saves the final verified proof. Workers make outbound connections, so they need to reach only the coordinator.
 
-v0.5.1 includes native TLS authentication, multiple device streams per worker process, durable batch replay and persistent per-job GPU contexts. The network workflow is tested with the production GPU arithmetic running on CPUs; real NVIDIA execution, multi-machine measurements and large-cluster capacity remain to be verified. It currently supports seven of the 22 challenges. Automatic daily assignment scheduling, GPU prewarming across different jobs, journal compaction and distributed sieve computation remain development work.
+v0.5.1 includes native TLS authentication, multiple device streams per worker process, durable batch replay and persistent per-job GPU contexts. The network workflow is tested with the production GPU arithmetic running on CPUs; real NVIDIA execution, multi-machine measurements and large-cluster capacity remain to be verified. It currently supports seven of the 22 challenges. Development after v0.7.0 prepares CUDA sessions before assignment polling and reuses them between assignments. Automatic daily assignment scheduling, journal compaction and distributed sieve computation remain development work.
 
 ## Quick setup: download, join, and keep checking in
 
@@ -25,7 +25,7 @@ Workers download and extract the CUDA client, open a terminal in that folder and
 
 Enter the password at the hidden prompt. The worker authenticates the coordinator, creates a local private key, receives a client certificate and saves `worker/cluster.json`. It immediately starts checking in for assignments. The password is never sent directly over the network or saved on the worker. For automation, use `--password-file PATH`; keep that input file private and remove it yourself when no longer needed. `--no-start` enrolls without starting computation.
 
-Use `--devices 0,1` to select multiple GPUs when joining. Use `cluster start --devices 0,1` for a temporary override later. `--seconds 3600` bounds the worker agent's runtime; without it, an enrolled agent keeps checking in until stopped with Ctrl+C. It waits after a solve or while assignments are paused, then takes the next available assignment. Check-ins normally occur every two seconds. A GPU context persists while the same job is running; switching jobs creates a new context.
+Use `--devices 0,1` to select multiple GPUs when joining. Use `cluster start --devices 0,1` for a temporary override later. `--seconds 3600` bounds the worker agent's runtime; without it, an enrolled agent keeps checking in until stopped with Ctrl+C. It waits after a solve or while assignments are paused, then takes the next available assignment. Check-ins normally occur every two seconds. Releases through v0.7.0 retain a GPU context for the current job; development builds also reuse it across assignments as described below.
 
 Workers initiate outbound connections to TCP **7639** for enrollment and **7638** for authenticated work and check-ins. Allow both through the coordinator's firewall on the intended network. Setup does not change firewall rules, provision machines or install background services. `--port 9000` changes the work port and defaults enrollment to 9001; `--join-port N` chooses enrollment separately. Setup listens on all IPv4 interfaces unless you use `--listen-ip 127.0.0.1` for local practice or `--listen-ip ::` for IPv6.
 
@@ -207,6 +207,16 @@ Each journal frame has a SHA-256 checksum for its length header and a separate S
 Defaults allow one million unique points and a 1 GiB journal. `--max-points` and `--max-journal-bytes` are independent hard record/disk limits. Batches that exceed either limit are rejected before acknowledgement or mutation. The point table is in RAM; these limits are not a byte-accurate RAM limiter. Large settings require enough physical memory. Repeated points and worker metadata still consume journal space. Journal compaction, partitioning and high-volume measurements remain work before making large-cluster capacity claims.
 
 ## Validation
+
+### Development: resident GPU sessions
+
+A worker process retains up to 16 CUDA device sessions and one compiled PTX program. Moving to another assignment reuses the device context, module and kernel handles. Target parameters, transition tables, walk state and output buffers are allocated separately for each assignment, and every target still passes the hardware arithmetic and batch checks. Device initialization can run concurrently on different devices; simultaneous requests for one device share one constructor. Failed construction remains retryable. If all cache slots are occupied, additional device callers use an uncached session.
+
+After replaying saved pending work, a CUDA agent prepares all selected devices concurrently before polling for assignments. A private test job loads and launches the production kernels, and its output is checked against CPU replay. These warmup records never enter an assignment's upload or operation counts. Every real assignment still creates fresh buffers and runs its target-specific checks. `--replay-only` returns before any GPU initialization.
+
+Idle agents retain some GPU memory for these sessions until the process exits. Restarting an agent rebuilds them and follows the existing pending-batch recovery procedure. GPU execution errors still stop the affected worker process. Setup can extend a short agent runtime limit; the agent checks its stop/deadline again before assignment polling. Reuse across the separate child processes of the standalone daily runner remains unfinished.
+
+`cuda-check` now drops the caller's original session handle, reopens the session on another host thread, and interleaves two curve jobs with separate buffers. It compares their complete distinguished-point outputs against independent CPU replay. The packaged `test-cuda.ps1` invokes this diagnostic automatically. Real RTX 4090 execution and complete GPU solve timings remain required before claiming a startup or solve-time improvement.
 
 Tests cover a constructed collision contributed by two workers, ACK loss/retry, replay/restart, wrong job identities, invalid endpoints, conflicting/skipped sequences, resource limits, damaged checksums, interrupted appends and write failure. The CUDA-feature suite also executes two independent instances of the actual C++/CUDA walk kernel on the CPU against a signed historical daily target, requires a cross-worker collision, saves a verified proof, then replays and preserves that proof. This tests shared mathematical work and storage, not NVIDIA execution or network throughput.
 

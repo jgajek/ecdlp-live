@@ -30,6 +30,12 @@ fn layouts_match_cuda_abi() {
     assert_eq!(std::mem::align_of::<Walk>(), 4);
 }
 #[test]
+fn prewarm_rejects_invalid_device_selections_before_loading_cuda() {
+    assert!(prewarm(&[]).is_err());
+    assert!(prewarm(&[0, 0]).is_err());
+    assert!(prewarm(&(0..17).collect::<Vec<_>>()).is_err());
+}
+#[test]
 fn shared_device_arithmetic_matches_big_integers_all_seven_curves() {
     for id in CURVES {
         let r = Reference::new(id).unwrap();
@@ -248,20 +254,20 @@ fn shared_kernel_recovers_a_nontrivial_36_bit_known_answer() {
 #[test]
 #[ignore = "requires NVIDIA NVRTC on PATH, but does not require an NVIDIA GPU"]
 fn nvrtc_compiles_device_kernels() {
-    let ptx = compile_ptx_with_opts(
-        SOURCE,
-        CompileOptions {
-            arch: Some("compute_75"),
-            options: vec!["--std=c++14".into()],
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let ptx = compiled_kernels().unwrap();
     assert!(ptx.to_src().contains(".entry walk"));
+    let old = Arc::downgrade(&ptx);
+    drop(ptx);
+    let again = std::thread::spawn(|| compiled_kernels().map_err(|e| e.to_string()))
+        .join()
+        .unwrap()
+        .unwrap();
+    assert!(Arc::ptr_eq(&old.upgrade().unwrap(), &again));
 }
 #[test]
 #[ignore = "requires an NVIDIA GPU and CUDA Toolkit; run cuda-check on the target workstation"]
 fn hardware_self_test_and_small_known_answer() {
+    prewarm(&[0]).unwrap();
     diagnose(0).unwrap();
     let r = Reference::new(CurveId::Ecdlp36).unwrap();
     let secret = BigUint::from(0x123456789u64);

@@ -5,7 +5,7 @@ use cudarc::{
         CudaContext, CudaFunction, CudaSlice, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
         ValidAsZeroBits,
     },
-    nvrtc::{compile_ptx_with_opts, CompileOptions},
+    nvrtc::{compile_ptx_with_opts, CompileOptions, Ptx},
 };
 use ecdlp_core::{curves::CurveId, rho::SplitMix64};
 use num_bigint::BigUint;
@@ -17,7 +17,7 @@ use std::{
     fs::{self, File},
     io::{BufReader, Write},
     path::Path,
-    sync::Arc,
+    sync::{Arc, OnceLock},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -25,6 +25,21 @@ const SOURCE: &str = include_str!("cuda_kernel.cu");
 const BATCH: usize = 8;
 const CAPACITY: usize = 65536;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
+mod resident;
+
+fn compiled_kernels() -> Result<Arc<Ptx>> {
+    static PTX: OnceLock<resident::Resident<Ptx>> = OnceLock::new();
+    PTX.get_or_init(|| resident::Resident::new(1)).get(0, || {
+        Ok(compile_ptx_with_opts(
+            SOURCE,
+            CompileOptions {
+                arch: Some("compute_75"),
+                options: vec!["--std=c++14".into()],
+                ..Default::default()
+            },
+        )?)
+    })
+}
 pub fn devices() -> Result<serde_json::Value> {
     use cudarc::driver::{
         result,
@@ -80,7 +95,7 @@ struct Device {
 
 /// A persistent device search stream; collision storage lives in the coordinator.
 pub(crate) struct ClusterDevice {
-    device: Device,
+    device: Arc<Device>,
     states: CudaSlice<u32>,
     table: CudaSlice<Walk>,
     params: CudaSlice<Params>,
@@ -213,8 +228,96 @@ impl ClusterDevice {
         Ok((records, ops))
     }
 }
+
+// Bounded diagnostic replay, before a job reaches its reseed boundary.
+fn check_initial_batch(
+    job: &mut ClusterDevice,
+    r: &Reference,
+    states: &mut [Walk],
+    table: &[Walk],
+) -> Result<()> {
+    let iterations = job.iterations;
+    if job.age + u64::from(iterations) > 32 * (1u64 << job.dp) {
+        return Err("CUDA diagnostic crossed its initial-state bound".into());
+    }
+    let (mut points, _) = job.next()?;
+    let mut expected = Vec::new();
+    for _ in 0..iterations {
+        for state in &mut *states {
+            let t = table[selector(*state)];
+            *state = r.encode(
+                r.group.plus(&r.point(*state), &r.point(t)),
+                (integer(state.a) + integer(t.a)) % &r.c.n,
+                (integer(state.b) + integer(t.b)) % &r.c.n,
+            );
+            if (state.x != U::default() || state.y != U::default())
+                && state.x.0[0] & ((1u32 << job.dp) - 1) == 0
+            {
+                expected.push(*state);
+            }
+        }
+    }
+    points.sort_unstable();
+    expected.sort_unstable();
+    if points != expected {
+        return Err("CUDA assignment output differs from independent CPU replay".into());
+    }
+    Ok(())
+}
+
+/// Prepare the selected devices before an agent receives its first assignment.
+/// This private test job never reaches the uploader or any job's operation count.
+pub(crate) fn prewarm(devices: &[usize]) -> Result<()> {
+    if devices.is_empty()
+        || devices.len() > 16
+        || devices
+            .iter()
+            .enumerate()
+            .any(|(i, d)| devices[..i].contains(d))
+    {
+        return Err("choose 1–16 distinct CUDA devices for prewarming".into());
+    }
+    let results = std::thread::scope(|scope| {
+        let handles: Vec<_> = devices
+            .iter()
+            .map(|&index| {
+                scope.spawn(move || {
+                    (|| -> Result<()> {
+                        let r = Reference::new(CurveId::Ecdlp36)?;
+                        let target = r.group.generator();
+                        let mut job = ClusterDevice::new(&r, &target, 42, 43, index, 128, 8)?;
+                        let mut states = r.states(&target, 43, 128 * BATCH);
+                        check_initial_batch(&mut job, &r, &mut states, &r.table(&target, 42))?;
+                        eprintln!("CUDA device {index} prepared for the next verified assignment");
+                        Ok(())
+                    })()
+                    .map_err(|e| e.to_string())
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .map(|h| {
+                h.join()
+                    .unwrap_or_else(|_| Err("CUDA prewarming thread panicked".into()))
+            })
+            .collect::<Vec<_>>()
+    });
+    for result in results {
+        result?;
+    }
+    Ok(())
+}
 impl Device {
-    fn new(index: usize) -> Result<Self> {
+    fn new(index: usize) -> Result<Arc<Self>> {
+        static DEVICES: OnceLock<resident::Resident<Device>> = OnceLock::new();
+        // Workers support at most 16 devices. Additional callers remain valid
+        // but receive an uncached session instead of growing residency forever.
+        DEVICES
+            .get_or_init(|| resident::Resident::new(16))
+            .get(index, || Self::open(index))
+    }
+    fn open(index: usize) -> Result<Self> {
         // SAFETY: these only probe library availability; CUDA retains its own handles.
         if !unsafe { cudarc::driver::sys::is_culib_present() } {
             return Err(
@@ -236,15 +339,7 @@ impl Device {
             return Err("CUDA backend requires compute capability 7.5 or newer".into());
         }
         let stream = context.default_stream();
-        let ptx = compile_ptx_with_opts(
-            SOURCE,
-            CompileOptions {
-                arch: Some("compute_75"),
-                options: vec!["--std=c++14".into()],
-                ..Default::default()
-            },
-        )?;
-        let module = context.load_module(ptx)?;
+        let module = context.load_module((*compiled_kernels()?).clone())?;
         Ok(Self {
             context,
             stream,
@@ -426,6 +521,43 @@ pub fn diagnose(device: usize) -> Result<()> {
             id.as_str()
         );
     }
+    let resident = Arc::downgrade(&d);
+    drop(d);
+    // Exercise producer-thread turnover and two independent job buffers on the
+    // retained session. Target-specific checks are never replaced by residency.
+    std::thread::spawn(move || -> std::result::Result<(), String> {
+        (|| -> Result<()> {
+            let d = Device::new(device)?;
+            let old = resident
+                .upgrade()
+                .ok_or("CUDA session did not remain resident")?;
+            if !Arc::ptr_eq(&d, &old) {
+                return Err("CUDA session was rebuilt on thread turnover".into());
+            }
+            let mut jobs = Vec::new();
+            for id in [CurveId::Ecdlp36, CurveId::Ss52] {
+                let r = Reference::new(id)?;
+                let target = r
+                    .group
+                    .scale(&r.group.generator(), &BigUint::from(987654321u32));
+                let job = ClusterDevice::new(&r, &target, 42, 43, device, 128, 8)?;
+                let states = r.states(&target, 43, 128 * BATCH);
+                let table = r.table(&target, 42);
+                jobs.push((job, r, states, table));
+            }
+            for _ in 0..3 {
+                for (job, r, states, table) in &mut jobs {
+                    check_initial_batch(job, r, states, table)?;
+                }
+            }
+            Ok(())
+        })()
+        .map_err(|e| e.to_string())
+    })
+    .join()
+    .map_err(|_| "CUDA residency self-test thread panicked")?
+    .map_err(|e| format!("CUDA residency self-test: {e}"))?;
+    eprintln!("CUDA session reuse, thread turnover and independent assignment buffers passed");
     Ok(())
 }
 
