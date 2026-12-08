@@ -80,6 +80,9 @@ impl Coalescer {
             index
         };
         let group = &mut self.groups[index];
+        if source.manifest.has_quadratic_exceptions() {
+            group.manifest.quadratic_exceptions = source.manifest.quadratic_exceptions;
+        }
         // Equal bytes permit rebinding to the exact object covered by the proof.
         source.manifest.rebind(group.manifest.base().clone());
         group.proof.verify(&source)?;

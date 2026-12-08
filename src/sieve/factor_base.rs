@@ -214,6 +214,13 @@ fn expected_count(side: usize, poly: &[BigInt], disc: &BigInt, prime: u32) -> us
 }
 
 impl FactorBase {
+    pub(in crate::sieve) fn exceptional_primes(&self, side: usize) -> Vec<u32> {
+        self.sides[side]
+            .exceptional
+            .iter()
+            .map(|e| e.prime)
+            .collect()
+    }
     pub(super) fn load(path: &Path) -> Result<Self> {
         let base: Self = super::read(path)?;
         base.verify()?;

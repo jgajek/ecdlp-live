@@ -25,6 +25,7 @@ def canonical_context(meta):
         unit=canonical_pell(meta['unit_maps'])
     context['unit_maps'] = unit
     context['columns'] = [ordered(c, ('kind', 'side', 'prime', 'root')) if c['kind'] == 'ideal'
+                          else ordered(c, ('kind', 'prime')) if c['kind'] == 'quadratic-exceptional'
                           else ordered(c, ('kind',)) for c in meta['columns']]
     if 'aggregation' in context:
         aggregation = ordered(context['aggregation'], ('source_sha256', 'equation_sources'))
@@ -125,7 +126,7 @@ def check_values(system, meta, solution, rank, record):
     require(type(record.get('factor_base_logs_certified')) is bool and type(record.get('complete_nfs')) is bool,
             'invalid certification flag type')
     require(record == expected, 'field-log record, normalization, binding or value mismatch')
-    return dict(curve=system['curve'], virtual_ideal_logs=sum(c['kind'] == 'ideal' for c in meta['columns']))
+    return dict(curve=system['curve'], virtual_ideal_logs=sum(c['kind'] in ('ideal', 'quadratic-exceptional') for c in meta['columns']))
 
 
 def audit(directory):

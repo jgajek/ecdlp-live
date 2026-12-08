@@ -54,6 +54,9 @@ impl Certificate {
     }
 }
 fn system(source: &Snapshot, order: &BigUint) -> Result<System> {
+    if source.manifest.has_quadratic_exceptions() {
+        return Err("full-divisor unit-class construction requires ordinary-only sources".into());
+    }
     let mut ideals = BTreeMap::new();
     for row in &source.rows {
         for p in &row.powers[1] {
@@ -160,6 +163,7 @@ fn verify(proof: &Certificate, control: &linear::Control) -> Result<()> {
         || proof.method != METHOD
         || !proof.unit_rank_certified
         || proof.complete_nfs
+        || proof.source.manifest.has_quadratic_exceptions()
     {
         return Err("unsupported unit-class certificate or claim".into());
     }

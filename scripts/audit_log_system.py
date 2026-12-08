@@ -11,6 +11,7 @@ from audit_relations import prepare as prepare_relations, audit_row, canonical_m
 from audit_units import prepare as prepare_units
 from audit_schirokauer import full_map
 from audit_unit_class import audit as audit_unit_class
+from audit_quadratic_exceptions import contribution as exceptional_contribution
 
 
 def digest(value):
@@ -74,6 +75,17 @@ def orbit(side, prime, root):
     return (side, prime, min(root, other)), (1 if root < other else -1)
 
 
+def power_contribution(fields, side, power, row):
+    if side == 1:
+        local = exceptional_contribution(fields[1], power['prime'], row['a'], row['b'], power['exponent'])
+        if local is not None:
+            tag, exponent = local
+            require(tag == power['root'], 'wrong exceptional logarithm branch')
+            return ((2, power['prime'], 0), exponent) if exponent else None
+    column, sign = orbit(side, power['prime'], power['root'])
+    return column, sign*power['exponent']
+
+
 def audit(directory):
     directory = Path(directory)
     def read(name):
@@ -115,7 +127,8 @@ def audit(directory):
     ordered(meta, ("schema", "method", "source_sha256", "system_sha256", "unit_maps", "field_generator", "columns",
                    "source_rows", "zero_rows", "duplicate_rows", "full_field_logs_certified") +
                    (('aggregation',) if multiple else ()))
-    require(meta["schema"] == f"ecdlp-participant/sieve-log-system/v{2 if multiple else 1}" and meta["method"] == "phi8-frobenius-anti-log/v1",
+    exceptional = any(s['manifest'].get('quadratic_exceptions') is not None for s in sources)
+    require(meta["schema"] == f"ecdlp-participant/sieve-log-system/v{2 if multiple else 1}" and meta["method"] == f"phi8-frobenius-anti-log/v{2 if exceptional else 1}",
             "unsupported log-system method")
     require(meta["full_field_logs_certified"] is False, "unproved field logarithm claim")
     ell, polynomials, degrees, polynomial, unit_vectors = prepare_witness(meta["unit_maps"])
@@ -140,7 +153,8 @@ def audit(directory):
             canonical_rows.append(canonical)
             for side, powers in enumerate(row["powers"]):
                 for p in powers:
-                    names.add(orbit(side, p["prime"], p["root"])[0])
+                    contribution = power_contribution(polynomials, side, p, row)
+                    if contribution is not None: names.add(contribution[0])
         canonical_sources.append(dict(manifest=canonical_manifest_object(s['manifest'], None if tokens is None else tokens[source_index].value), rows=canonical_rows))
     if shared:
         compact = []
@@ -153,13 +167,17 @@ def audit(directory):
     require(len(json.dumps(canonical_source, separators=(',', ':')).encode()) <= 64*1024*1024, 'source payload exceeds 64 MiB')
     require(meta["source_sha256"] == digest(canonical_source), "source identity mismatch")
     names = sorted(names)
-    columns = [dict(kind="ideal", side=s, prime=p, root=r) for s, p, r in names]+[dict(kind="quadratic-unit")]
+    columns = [dict(kind="ideal", side=s, prime=p, root=r) if s < 2 else dict(kind='quadratic-exceptional', prime=p)
+               for s, p, r in names]+[dict(kind="quadratic-unit")]
     require(isinstance(meta["columns"], list), "invalid column list")
     for column in meta["columns"]:
         require(isinstance(column, dict), "invalid column record")
         if column.get("kind") == "ideal":
             ordered(column, ("kind", "side", "prime", "root"))
             require(all(type(column[k]) is int for k in ("side", "prime", "root")), "invalid ideal column types")
+        elif column.get('kind') == 'quadratic-exceptional':
+            ordered(column, ('kind', 'prime'))
+            require(type(column['prime']) is int, 'invalid exceptional column type')
         else:
             require(column == dict(kind="quadratic-unit"), "unknown logarithm column")
     require(meta["columns"] == columns and len(columns) <= 100000, "wrong ideal orbit columns")
@@ -174,9 +192,11 @@ def audit(directory):
         values = {}
         for side, powers in enumerate(row["powers"]):
             for power in powers:
-                column, sign = orbit(side, power["prime"], power["root"])
+                contribution = power_contribution(polynomials, side, power, row)
+                if contribution is None: continue
+                column, exponent = contribution
                 i = indices[column]
-                values[i] = (values.get(i, 0)+(1 if side == 0 else -1)*sign*power["exponent"]) % ell
+                values[i] = (values.get(i, 0)+(1 if side == 0 else -1)*exponent) % ell
         vectors = [[int(s, 16) for s in side] for side in row["full_maps"]]
         first = (vectors[0][1]-vectors[0][3])*inverse_f % ell
         second = vectors[1][1]*inverse_g % ell

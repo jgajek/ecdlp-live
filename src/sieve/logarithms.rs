@@ -25,11 +25,21 @@ use std::{
 const SCHEMA: &str = "ecdlp-participant/sieve-log-system/v1";
 const MULTI_SCHEMA: &str = "ecdlp-participant/sieve-log-system/v2";
 const METHOD: &str = "phi8-frobenius-anti-log/v1";
+const EXCEPTIONAL_METHOD: &str = "phi8-frobenius-anti-log/v2";
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 enum Column {
     Ideal { side: usize, prime: u64, root: u64 },
+    QuadraticExceptional { prime: u64 },
     QuadraticUnit {},
+}
+impl Column {
+    fn prime(&self) -> Option<u64> {
+        match self {
+            Self::Ideal { prime, .. } | Self::QuadraticExceptional { prime } => Some(*prime),
+            Self::QuadraticUnit {} => None,
+        }
+    }
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -151,7 +161,9 @@ fn construct_many(
     for row in sources.iter().flat_map(|s| &s.rows) {
         for (side, powers) in row.powers.iter().enumerate() {
             for p in powers {
-                names.insert(orbit(side, p.prime, p.root)?.0);
+                if let Some((column, _)) = normalizer.contribution(side, p, row)? {
+                    names.insert(column);
+                }
             }
         }
     }
@@ -211,7 +223,15 @@ fn construct_many(
     system.validate()?;
     let context = Context {
         schema: if multiple { MULTI_SCHEMA } else { SCHEMA }.into(),
-        method: METHOD.into(),
+        method: if sources
+            .iter()
+            .any(|s| s.manifest.has_quadratic_exceptions())
+        {
+            EXCEPTIONAL_METHOD
+        } else {
+            METHOD
+        }
+        .into(),
         source_sha256: match identity {
             Some(identity) => identity,
             None => sources::digest(sources, multiple)?,

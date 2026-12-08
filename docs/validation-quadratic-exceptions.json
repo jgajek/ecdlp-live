@@ -1,0 +1,865 @@
+{
+  "schema": "ecdlp-participant/validation-quadratic-exceptions/v1",
+  "version": "0.7.0-dev",
+  "scope": "Native opt-in maximal-order quadratic exceptional anti-ideal arithmetic, full norm witnesses, logarithm equations and certified-basis extension. No complete large-field NFS/TNFS solver.",
+  "source_base_commit": "18b8367f93e6bd1426aae3a23f0e2f9e346f2b98",
+  "final_binary": {
+    "path": "target-public-check/release/ecdlp.exe",
+    "sha256": "8fb5c54df9774465cf7c61e3dea8121562288107a08318857b09f8726ccd5a7e",
+    "bytes": 11477504
+  },
+  "prototype_binary": {
+    "sha256": "fad8575dc21bbff1f8de25965ffea4374f753bfeba8f2ed6378909c5d0d464f3",
+    "bytes": 11477504,
+    "scope": "Full 90-test CLI suite and SS-36/SS-128 campaign. Final runtime changes replace an equivalent parity expression for clippy; another Rust change adds test-only rotation checks. Final binary repeats the two new CLI cases and runs the nine benchmark trials plus six core-bound checks."
+  },
+  "host": {
+    "os": "Windows 11 x64",
+    "cpu": "Intel Core Ultra 7 155H",
+    "logical_processors": 22,
+    "rustc": "1.98.1 (48a229cea 2026-09-01)"
+  },
+  "arithmetic": {
+    "flag": "--quadratic-exceptions",
+    "manifest": {
+      "quadratic_exceptions": "maximal-order-anti-v1"
+    },
+    "log_method": "phi8-frobenius-anti-log/v2",
+    "column": {
+      "kind": "quadratic-exceptional",
+      "prime": "proved rational prime; canonical branch derived from polynomial"
+    },
+    "ordinary_defaults_unchanged": true,
+    "local_oracle": {
+      "primitive_local_cases": 126150,
+      "branches": {
+        "two-split": 5046,
+        "odd-ramified": 32538,
+        "two-ramified": 10266,
+        "two-inert": 5220,
+        "odd-inert-conductor": 2610,
+        "leading": 69252,
+        "odd-split-conductor": 1218
+      },
+      "hensel_levels": 20,
+      "coefficient_range": {
+        "v": [
+          1,
+          24
+        ],
+        "u": [
+          -24,
+          24
+        ]
+      },
+      "physical_range": {
+        "a": [
+          -8,
+          8
+        ],
+        "b": [
+          1,
+          8
+        ]
+      },
+      "scope": "Independent integer/Hensel oracle for exceptional quadratic ideal decomposition. Native journal, equation and field-log integration are validated separately.",
+      "positive_norm_cases": 36920,
+      "positive_vectors_sha256": "1c043c036f0892ff01492d21551673ae5cab7313c11edd507d7936197eb91c32",
+      "vector_encoding": "<iIQiIIIQi: u, v, prime, a, b, norm_exponent, reserved_zero, branch_tag, signed_log_exponent; positive norm valuations only, loop order v/u/prime/a/b"
+    },
+    "small_factors": "Complete exceptional norm powers removed before first-side/secondary residual-cap selection. Branch tags computed for survivors and recomputed on replay.",
+    "large_factors": "Same proved-prime, per-side multiplicity and rational-prime bound limits as ordinary cofactors.",
+    "fixed_ideals": "Ramified/inert/scalar powers retain complete norm witnesses but contribute no anti-log column.",
+    "special_q": "Ordinary simple ideals only.",
+    "unit_class": "The earlier full-divisor unit-class/v1 proof method rejects exceptional-mode sources; existing ordinary-only or Pell unit witnesses can normalize the new log equations."
+  },
+  "gates": {
+    "native_tests": {
+      "passed": 179,
+      "failed": 0,
+      "ignored": 0,
+      "seconds": 10.18
+    },
+    "sieve_cli": {
+      "passed": 90,
+      "failed": 0,
+      "seconds": 259.172
+    },
+    "final_binary_new_cli_cases": 2,
+    "release_helpers": 6,
+    "cpu_clippy": true,
+    "cuda_all_targets_clippy": true,
+    "fmt": true,
+    "old_independent_core_replay": {
+      "equations": 192,
+      "columns": 1468,
+      "valid": true
+    }
+  },
+  "ss36": {
+    "binary_sha256": "fad8575dc21bbff1f8de25965ffea4374f753bfeba8f2ed6378909c5d0d464f3",
+    "ss36_statuses": {
+      "ordinary": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-36",
+        "grid_finished": true,
+        "grid_points": 8256,
+        "journal_bytes": 16914,
+        "large_prime_bound": null,
+        "large_primes_per_side": 0,
+        "next_index": 8256,
+        "quadratic_only": false,
+        "rows": 40,
+        "special_q": null,
+        "stop_reason": "grid_finished"
+      },
+      "exceptional": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-36",
+        "grid_finished": true,
+        "grid_points": 8256,
+        "journal_bytes": 130358,
+        "large_prime_bound": null,
+        "large_primes_per_side": 0,
+        "next_index": 8256,
+        "quadratic_only": false,
+        "rows": 291,
+        "special_q": null,
+        "stop_reason": "grid_finished"
+      }
+    },
+    "raw_rows_independently_verified": {
+      "ordinary": 40,
+      "exceptional": 291
+    },
+    "system_independent": {
+      "valid": true,
+      "curve": "ss-36",
+      "equations": 146,
+      "columns": 370,
+      "duplicate_rows": 145,
+      "full_field_logs_certified": false,
+      "complete_nfs": false
+    },
+    "dynamic_leading_row": {
+      "index": 1,
+      "a": 0,
+      "b": 1,
+      "forms": [
+        "1",
+        "-368025"
+      ],
+      "powers": [
+        [],
+        [
+          {
+            "prime": 3,
+            "root": 0,
+            "exponent": 1
+          },
+          {
+            "prime": 5,
+            "root": 0,
+            "exponent": 2
+          },
+          {
+            "prime": 7,
+            "root": 0,
+            "exponent": 1
+          },
+          {
+            "prime": 701,
+            "root": 0,
+            "exponent": 1
+          }
+        ]
+      ],
+      "quartic_two_exponent": 0,
+      "quadratic_denominator_exponent": -1,
+      "full_maps": [
+        [
+          "0",
+          "0",
+          "0",
+          "0"
+        ],
+        [
+          "5e093d556",
+          "5aa0012ee"
+        ]
+      ]
+    },
+    "certified_base_record_pin": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+    "certified_base_file_hashes": {
+      "field-logs.json": "373399a97ed2dbceb46cdc2c53ff6f473ef9464321f103530cce593774a4603d",
+      "log-context.json": "ad472668fe6735ec789e5b4b1551489b9024d99a3044a13f1a24e21a3556b95e",
+      "rank.json": "1f5c04d0bc294b45e2c42a3395a452425f16105e3eeb2e42c8856c8777cb40ed",
+      "solution.json": "f2a4a7ca5837de1dcd1da3b4bcddab762bab22f391f514b631c6f7d8b0fcd8d4",
+      "source.json": "1c2580e6b403fe4ee0c4df03b34b6f1dfd1d0466ab3cda21fceb17cec21b3399",
+      "system.json": "0c900f96b47174874588f89ac3211a289ec23d7df3f9223cd03c4bf3d5c5d1bd"
+    },
+    "extension": {
+      "complete_nfs": false,
+      "cyclic_blocks": 0,
+      "duplicate_equations": 0,
+      "new_ideal_logs": 4,
+      "unresolved_ideals": 0,
+      "verified": true
+    },
+    "new_columns": [
+      {
+        "kind": "quadratic-exceptional",
+        "prime": 5
+      },
+      {
+        "kind": "quadratic-exceptional",
+        "prime": 3
+      },
+      {
+        "kind": "quadratic-exceptional",
+        "prime": 7
+      },
+      {
+        "kind": "quadratic-exceptional",
+        "prime": 701
+      }
+    ],
+    "independent_extension": {
+      "valid": true,
+      "curve": "ss-36",
+      "new_ideal_logs": 4,
+      "cyclic_blocks": 0,
+      "cycle_ideal_logs": 0,
+      "unresolved_ideals": 0,
+      "duplicate_equations": 0,
+      "maximum_dependency_depth": 2,
+      "base_record_sha256": "3f2cf41d4097469ac322f87b28c76fefcfb1dd23bb79a4af77cb064b4cbfcdc3",
+      "base_rank_replayed": false,
+      "trusted_base_record_pinned": true,
+      "complete_nfs": false
+    },
+    "known_target": {
+      "complete_nfs": false,
+      "curve": "ss-36",
+      "logarithm": "75bcd15",
+      "verified": true
+    },
+    "scope": "The existing SS-36 basis was independently audited earlier; native extension commands repeat its full proof/rank replay. The independent extension auditor pins that exact earlier base record and checks the new equations and dependencies. Known-target recovery loads the exceptional extension but uses the existing quartic smooth-lift route; it does not require a new quadratic descent algorithm."
+  },
+  "compatibility": {
+    "old_sha256": "c64f9b63205d8814f9af68a715ac33b5626238117d0fbaa729fbbd768bc58de4",
+    "new_sha256": "fad8575dc21bbff1f8de25965ffea4374f753bfeba8f2ed6378909c5d0d464f3",
+    "legacy_artifacts_byte_identical": [
+      {
+        "artifact": "manifest.json",
+        "bytes": 128002,
+        "sha256": "5d93b05698d3884c8e4b5862d10ce86fa0970aab682d6566ef13055629e47010"
+      },
+      {
+        "artifact": "relations.bin",
+        "bytes": 7984,
+        "sha256": "f9e75a234c77eb15e4abc8f47904fb94dadace58fe9faacc469171d94edb3c37"
+      },
+      {
+        "artifact": "source.json",
+        "bytes": 160639,
+        "sha256": "4b598a89d1bd9a083c2ab33ef6c2fcb72fc942016ed3ed0bc072a2f012918c3a"
+      },
+      {
+        "artifact": "system.json",
+        "bytes": 2852,
+        "sha256": "a64f807eb900d2aaf1f4e019c13fe5c1c27ca663d3d79f509fd8fc2639afa7a4"
+      },
+      {
+        "artifact": "log-context.json",
+        "bytes": 6162,
+        "sha256": "8d9b56e0e9a7c87f693a6e37564b25082fd36245c8808e8a417d2a37bd830ab6"
+      }
+    ],
+    "old_reader_rejects_new_mode": "Error: data did not match any variant of untagged enum Data"
+  },
+  "ss128": {
+    "args": [
+      "sieve",
+      "collect-batch",
+      "--directory",
+      "benchmarks/quadratic-exception-validation/ss128-exceptional",
+      "--factor-base",
+      "benchmarks/connected-precomputation-validation/base-100000.json",
+      "--side",
+      "quadratic",
+      "--q-min",
+      "3001",
+      "--q-max",
+      "9859",
+      "--jobs",
+      "4096",
+      "--quadratic-root",
+      "--quadratic-exceptions",
+      "--radius",
+      "255",
+      "--b-max",
+      "512",
+      "--large-primes",
+      "2",
+      "--large-prime-bound",
+      "1000000",
+      "--cofactor-work",
+      "20000",
+      "--norm-cofactor-seeds",
+      "--workers",
+      "8",
+      "--seconds",
+      "600",
+      "--rows",
+      "1000000"
+    ],
+    "collection_seconds": 37.61917130020447,
+    "status": {
+      "complete_nfs": false,
+      "curve": "ss-128",
+      "errors": [],
+      "finished_jobs": 754,
+      "journals_verified": false,
+      "plan_sha256": "77bf4f5d057734b77ea2d191289fc9d627be8b5e9fee6655e47756c922b735b2",
+      "planned_jobs": 754,
+      "rows": 16018,
+      "schema": "ecdlp-participant/sieve-batch-status/v1"
+    },
+    "binary_sha256": "fad8575dc21bbff1f8de25965ffea4374f753bfeba8f2ed6378909c5d0d464f3",
+    "elapsed_scope": "Observational only; compilation overlapped this correctness experiment.",
+    "selection": {
+      "valid": true,
+      "curve": "ss-128",
+      "side": 1,
+      "minimum": 3001,
+      "maximum": 9859,
+      "maximum_ideals": 4096,
+      "selected_ideals": 754,
+      "plan_sha256": "77bf4f5d057734b77ea2d191289fc9d627be8b5e9fee6655e47756c922b735b2",
+      "complete_nfs": false,
+      "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+    },
+    "raw_rows_independently_audited": 16018,
+    "old_rows": 6391,
+    "common_rows_exactly_equal": 6391,
+    "old_positions_missing": 0,
+    "rows_with_small_exceptions": 9627,
+    "max_quadratic_norm_bits": 94,
+    "scanned_positions": 197270528,
+    "factor_base_sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58"
+  },
+  "ss128_retained_cores": [
+    {
+      "name": "ss128-new-core",
+      "seconds": 12.123782000038773,
+      "status": {
+        "columns": 1676,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 253,
+        "full_field_logs_certified": false,
+        "source_rows": 253,
+        "stream_filter": {
+          "discarded_equations": 6352,
+          "duplicate_equations": 9413,
+          "input_rows": 16018,
+          "input_sources": 754,
+          "input_supplied_terms": 226986,
+          "large_prime_columns": 13246,
+          "large_prime_incidences": 15300,
+          "mathematical_input_sha256": "688a4a40238e95f93b2ffd9f245f2c91063eb523e54e03968d3dbfa601cb811b",
+          "protected_prime_bound": 100000,
+          "retained_equations": 253,
+          "retained_supplied_terms": 3833,
+          "spool_bytes": 12790465,
+          "unique_equations": 6605,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 253,
+        "columns": 1676,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 253,
+      "free_variables": 1423
+    },
+    {
+      "name": "ss128-combined-core",
+      "seconds": 31.407968500163406,
+      "status": {
+        "columns": 2467,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 415,
+        "full_field_logs_certified": false,
+        "source_rows": 415,
+        "stream_filter": {
+          "discarded_equations": 37317,
+          "duplicate_equations": 26135,
+          "input_rows": 63867,
+          "input_sources": 760,
+          "input_supplied_terms": 840289,
+          "large_prime_columns": 75992,
+          "large_prime_incidences": 112753,
+          "mathematical_input_sha256": "48caca93b6afba1849f09aa68441aff14a8b8c83e72887b004700071c3431526",
+          "protected_prime_bound": 100000,
+          "retained_equations": 415,
+          "retained_supplied_terms": 6303,
+          "spool_bytes": 68484625,
+          "unique_equations": 37732,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 415,
+        "columns": 2467,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 415,
+      "free_variables": 2052
+    }
+  ],
+  "ss128_protected_bound_scan": [
+    {
+      "bound": 2,
+      "seconds": 1.1492238000500947,
+      "expected_rows": 0,
+      "code": 1,
+      "refusal": "Error: no equations remain after pruning large-prime singletons; collect more connected relations"
+    },
+    {
+      "bound": 257,
+      "seconds": 1.1424809000454843,
+      "expected_rows": 0,
+      "code": 1,
+      "refusal": "Error: no equations remain after pruning large-prime singletons; collect more connected relations"
+    },
+    {
+      "bound": 1000,
+      "seconds": 1.1489349999465048,
+      "expected_rows": 0,
+      "code": 1,
+      "refusal": "Error: no equations remain after pruning large-prime singletons; collect more connected relations"
+    },
+    {
+      "bound": 4096,
+      "seconds": 1.0582761999685317,
+      "expected_rows": 0,
+      "code": 1,
+      "refusal": "Error: no equations remain after pruning large-prime singletons; collect more connected relations"
+    },
+    {
+      "bound": 10000,
+      "seconds": 2.1707101000938565,
+      "expected_rows": 1,
+      "code": 0,
+      "status": {
+        "columns": 12,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 1,
+        "full_field_logs_certified": false,
+        "source_rows": 1,
+        "stream_filter": {
+          "discarded_equations": 414,
+          "duplicate_equations": 0,
+          "input_rows": 415,
+          "input_sources": 1,
+          "input_supplied_terms": 6303,
+          "large_prime_columns": 1584,
+          "large_prime_incidences": 1836,
+          "mathematical_input_sha256": "a372a90d8a11514645ed8784c2ae999da3bd40fa35206817138b58df4e23a013",
+          "protected_prime_bound": 10000,
+          "retained_equations": 1,
+          "retained_supplied_terms": 13,
+          "spool_bytes": 845542,
+          "unique_equations": 415,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 1,
+        "columns": 12,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 1,
+      "free_variables": 11
+    },
+    {
+      "bound": 30000,
+      "seconds": 2.1068178999703377,
+      "expected_rows": 24,
+      "code": 0,
+      "status": {
+        "columns": 256,
+        "complete_nfs": false,
+        "curve": "ss-128",
+        "duplicate_rows": 0,
+        "equations": 24,
+        "full_field_logs_certified": false,
+        "source_rows": 24,
+        "stream_filter": {
+          "discarded_equations": 391,
+          "duplicate_equations": 0,
+          "input_rows": 415,
+          "input_sources": 1,
+          "input_supplied_terms": 6303,
+          "large_prime_columns": 935,
+          "large_prime_incidences": 1044,
+          "mathematical_input_sha256": "a372a90d8a11514645ed8784c2ae999da3bd40fa35206817138b58df4e23a013",
+          "protected_prime_bound": 30000,
+          "retained_equations": 24,
+          "retained_supplied_terms": 386,
+          "spool_bytes": 845542,
+          "unique_equations": 415,
+          "zero_equations": 0
+        },
+        "zero_rows": 0
+      },
+      "independent": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 24,
+        "columns": 256,
+        "duplicate_rows": 0,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      },
+      "row_rank": 24,
+      "free_variables": 232
+    }
+  ],
+  "benchmark": {
+    "trials": [
+      {
+        "repeat": 0,
+        "mode": "old",
+        "seconds": 2.5042351000010967,
+        "rows": 899,
+        "jobs": 96,
+        "positions": 25116672
+      },
+      {
+        "repeat": 0,
+        "mode": "ordinary",
+        "seconds": 2.50750569999218,
+        "rows": 899,
+        "jobs": 96,
+        "positions": 25116672
+      },
+      {
+        "repeat": 0,
+        "mode": "exceptional",
+        "seconds": 3.803912000032142,
+        "rows": 2365,
+        "jobs": 96,
+        "positions": 25116672
+      },
+      {
+        "repeat": 1,
+        "mode": "exceptional",
+        "seconds": 4.028761500027031,
+        "rows": 2365,
+        "jobs": 96,
+        "positions": 25116672
+      },
+      {
+        "repeat": 1,
+        "mode": "ordinary",
+        "seconds": 2.5310638998635113,
+        "rows": 899,
+        "jobs": 96,
+        "positions": 25116672
+      },
+      {
+        "repeat": 1,
+        "mode": "old",
+        "seconds": 2.6749527000356466,
+        "rows": 899,
+        "jobs": 96,
+        "positions": 25116672
+      },
+      {
+        "repeat": 2,
+        "mode": "ordinary",
+        "seconds": 2.6243358000647277,
+        "rows": 899,
+        "jobs": 96,
+        "positions": 25116672
+      },
+      {
+        "repeat": 2,
+        "mode": "old",
+        "seconds": 2.988816099939868,
+        "rows": 899,
+        "jobs": 96,
+        "positions": 25116672
+      },
+      {
+        "repeat": 2,
+        "mode": "exceptional",
+        "seconds": 4.606580500025302,
+        "rows": 2365,
+        "jobs": 96,
+        "positions": 25116672
+      }
+    ],
+    "summary": {
+      "old": {
+        "median_seconds": 2.6749527000356466,
+        "rows": [
+          899,
+          899,
+          899
+        ]
+      },
+      "ordinary": {
+        "median_seconds": 2.5310638998635113,
+        "rows": [
+          899,
+          899,
+          899
+        ]
+      },
+      "exceptional": {
+        "median_seconds": 4.028761500027031,
+        "rows": [
+          2365,
+          2365,
+          2365
+        ]
+      }
+    },
+    "independent_audits": [
+      {
+        "repeat": 0,
+        "mode": "old",
+        "rows": 899,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 1,
+          "minimum": 3001,
+          "maximum": 9859,
+          "maximum_ideals": 96,
+          "selected_ideals": 96,
+          "plan_sha256": "5b8e23e910bdb446417e06f4e1c7ed41590c68c7694ac6cec2227b3ae153f237",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+        }
+      },
+      {
+        "repeat": 0,
+        "mode": "ordinary",
+        "rows": 899,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 1,
+          "minimum": 3001,
+          "maximum": 9859,
+          "maximum_ideals": 96,
+          "selected_ideals": 96,
+          "plan_sha256": "5b8e23e910bdb446417e06f4e1c7ed41590c68c7694ac6cec2227b3ae153f237",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+        }
+      },
+      {
+        "repeat": 0,
+        "mode": "exceptional",
+        "rows": 2365,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 1,
+          "minimum": 3001,
+          "maximum": 9859,
+          "maximum_ideals": 96,
+          "selected_ideals": 96,
+          "plan_sha256": "5d57bd8445a968667a1e556c838d86d0449a558c1f07b77d6c58828a9625b2c5",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+        }
+      },
+      {
+        "repeat": 1,
+        "mode": "old",
+        "rows": 899,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 1,
+          "minimum": 3001,
+          "maximum": 9859,
+          "maximum_ideals": 96,
+          "selected_ideals": 96,
+          "plan_sha256": "5b8e23e910bdb446417e06f4e1c7ed41590c68c7694ac6cec2227b3ae153f237",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+        }
+      },
+      {
+        "repeat": 1,
+        "mode": "ordinary",
+        "rows": 899,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 1,
+          "minimum": 3001,
+          "maximum": 9859,
+          "maximum_ideals": 96,
+          "selected_ideals": 96,
+          "plan_sha256": "5b8e23e910bdb446417e06f4e1c7ed41590c68c7694ac6cec2227b3ae153f237",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+        }
+      },
+      {
+        "repeat": 1,
+        "mode": "exceptional",
+        "rows": 2365,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 1,
+          "minimum": 3001,
+          "maximum": 9859,
+          "maximum_ideals": 96,
+          "selected_ideals": 96,
+          "plan_sha256": "5d57bd8445a968667a1e556c838d86d0449a558c1f07b77d6c58828a9625b2c5",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+        }
+      },
+      {
+        "repeat": 2,
+        "mode": "old",
+        "rows": 899,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 1,
+          "minimum": 3001,
+          "maximum": 9859,
+          "maximum_ideals": 96,
+          "selected_ideals": 96,
+          "plan_sha256": "5b8e23e910bdb446417e06f4e1c7ed41590c68c7694ac6cec2227b3ae153f237",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+        }
+      },
+      {
+        "repeat": 2,
+        "mode": "ordinary",
+        "rows": 899,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 1,
+          "minimum": 3001,
+          "maximum": 9859,
+          "maximum_ideals": 96,
+          "selected_ideals": 96,
+          "plan_sha256": "5b8e23e910bdb446417e06f4e1c7ed41590c68c7694ac6cec2227b3ae153f237",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+        }
+      },
+      {
+        "repeat": 2,
+        "mode": "exceptional",
+        "rows": 2365,
+        "selection": {
+          "valid": true,
+          "curve": "ss-128",
+          "side": 1,
+          "minimum": 3001,
+          "maximum": 9859,
+          "maximum_ideals": 96,
+          "selected_ideals": 96,
+          "plan_sha256": "5d57bd8445a968667a1e556c838d86d0449a558c1f07b77d6c58828a9625b2c5",
+          "complete_nfs": false,
+          "scope": "Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim."
+        }
+      }
+    ],
+    "all_repeats_equal": true,
+    "old_and_new_ordinary_rows_equal": true,
+    "ordinary_rows_preserved_in_exceptional_mode": true,
+    "scope": "Nine sequential collection subprocesses, three rotated mode orders, with no deliberate concurrent build/test workload. Raw row yield and time only; retained rank and complete-precomputation cost are measured separately. No universal throughput claim."
+  },
+  "evidence_files": [
+    {
+      "path": "benchmarks/quadratic-exception-validation/pipeline-verification.json",
+      "sha256": "4652ff6c5e71353628d921816e47b1fddca068c73e3f9a5558e1ca9fb1c9b65a"
+    },
+    {
+      "path": "benchmarks/quadratic-exception-validation/pipeline-commands.json",
+      "sha256": "6b227d666528138414d979e921746d0247ca0ea9774183079b6af0cdc4f37971"
+    },
+    {
+      "path": "benchmarks/quadratic-exception-validation/compatibility.json",
+      "sha256": "ab4fb4f30323a6ee9749c59182abc9aa7f164ff0506812a059422336759b5d43"
+    },
+    {
+      "path": "benchmarks/quadratic-exception-validation/ss128-collection.json",
+      "sha256": "3cfa26ede44dad0829f9c5717635e3cd64f6e0448398b44b7cbdee930413826b"
+    },
+    {
+      "path": "benchmarks/quadratic-exception-validation/ss128-core-verification.json",
+      "sha256": "fff1fb38e526fecf4aefcb3355a8f8bead3843b7b50c0c99a08c944f2203c79f"
+    },
+    {
+      "path": "benchmarks/quadratic-exception-validation/benchmark-verification.json",
+      "sha256": "b0d31855d67db9008a918f8d87fcf1c46e48072215bd78dcbef4ff9a41924a4a"
+    },
+    {
+      "path": "benchmarks/quadratic-exception-validation/benchmark-commands.json",
+      "sha256": "a5563b4fbdea67d59ff67f959adb4f2db1220384b8878db83a28501ba8f3562f"
+    },
+    {
+      "path": "benchmarks/quadratic-exception-validation/core-bound-verification.json",
+      "sha256": "10431d4da6d92dc1302c8002a0e0c90f40a2484f4df2f3ccfbeb472fa0de7797"
+    },
+    {
+      "path": "benchmarks/quadratic-exception-validation/native-tests-final.log",
+      "sha256": "0f1a28f0d9d549cd7a2e217050d2fadccb26bdb3cba24149796f55258c00e98f"
+    },
+    {
+      "path": "benchmarks/quadratic-exception-validation/cli-tests.log",
+      "sha256": "337f5c0dbb93b1ea2506c785984ae7c895c415b609d29cf76fdfb0aa2aac7ed1"
+    }
+  ],
+  "limits": [
+    "Local formulas are checked over a bounded small-coefficient domain; native fixed-word stripping additionally covers all five actual supersingular widths.",
+    "The SS-36 native commands repeat full base proof/rank replay. Its independent extension auditor pins the exact earlier audited base record, rechecks base equations/residuals/bindings, and verifies new dependencies; it does not repeat the earlier independent rank recurrence.",
+    "Known-target recovery loads and verifies the exceptional extension, then uses the existing quartic smooth-lift route. The target does not require new quadratic individual descent.",
+    "The SS-128 core remains underconstrained: rank 415 over 2467 columns, with 2052 free variables. Lowering protected bounds does not reveal a full-rank core.",
+    "The full SS-128 collection overlapped compilation; its wall time is observational, not a matched speed comparison.",
+    "The nine smaller sequential benchmark trials measure raw collection yield/time only. More rows do not establish full-rank precomputation or complete-solve performance.",
+    "Complete native NFS/TNFS, large-field full-rank logs, general recursive descent and state-of-the-art end-to-end comparisons remain outstanding.",
+    "CUDA type/lint checks do not demonstrate NVIDIA hardware execution or throughput."
+  ]
+}

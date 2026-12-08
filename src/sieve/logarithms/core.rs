@@ -82,7 +82,7 @@ pub(super) fn select(
     let large: Vec<_> = context
         .columns
         .iter()
-        .map(|c| matches!(c,Column::Ideal{prime,..} if *prime>u64::from(bound)))
+        .map(|c| c.prime().is_some_and(|p| p > u64::from(bound)))
         .collect();
     let live = peel(&system.rows, &large);
     let count = live.iter().filter(|&&x| x).count();

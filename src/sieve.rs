@@ -197,6 +197,9 @@ pub enum Command {
         /// New collection: sample a rational strip near a real quadratic-norm root
         #[arg(long)]
         quadratic_root: bool,
+        /// New collection: include proved maximal-order quadratic exceptional factors
+        #[arg(long)]
+        quadratic_exceptions: bool,
         /// Sieve this side first; factor sparse survivors on the other side with an exact prime-product tree
         #[arg(long, conflicts_with = "quadratic_only")]
         sieve_first: Option<relations::FirstSide>,
@@ -614,6 +617,7 @@ pub fn run(command: Command) -> Result<()> {
             factor_base,
             quadratic_only,
             quadratic_root,
+            quadratic_exceptions,
             sieve_first,
             special_q,
             special_q_side,
@@ -631,6 +635,7 @@ pub fn run(command: Command) -> Result<()> {
             factor_base,
             quadratic_only,
             quadratic_root,
+            quadratic_exceptions,
             sieve_first,
             special_q,
             special_q_side,

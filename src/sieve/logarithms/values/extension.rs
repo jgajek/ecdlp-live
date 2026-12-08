@@ -87,7 +87,7 @@ fn peel(
             .iter()
             .find(|(c, _)| !logs.contains_key(c))
             .ok_or("inconsistent descent dependency count")?;
-        if !matches!(column, Column::Ideal { .. }) {
+        if column.prime().is_none() {
             return Err("descent cannot invent a unit normalization".into());
         }
         let value = &right[index]

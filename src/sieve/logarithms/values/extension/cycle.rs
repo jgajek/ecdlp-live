@@ -135,7 +135,7 @@ pub(super) fn finish(
         .collect::<BTreeSet<_>>()
         .into_iter()
         .collect();
-    if columns.iter().any(|c| !matches!(c, Column::Ideal { .. })) {
+    if columns.iter().any(|c| c.prime().is_none()) {
         return Err("cycle cannot replace unit normalization".into());
     }
     let indices: BTreeMap<_, _> = columns.iter().enumerate().map(|(i, c)| (c, i)).collect();

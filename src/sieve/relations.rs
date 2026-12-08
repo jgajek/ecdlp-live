@@ -3,6 +3,7 @@
 pub(super) mod batch;
 mod buckets;
 pub(super) mod coalesce;
+pub(in crate::sieve) mod exceptional;
 mod journal;
 mod lattice;
 mod norms;
@@ -64,6 +65,7 @@ pub(super) struct Args {
     pub factor_base: Option<PathBuf>,
     pub quadratic_only: bool,
     pub quadratic_root: bool,
+    pub quadratic_exceptions: bool,
     pub sieve_first: Option<FirstSide>,
     pub special_q: Option<u64>,
     pub special_q_root: Option<u64>,
@@ -104,6 +106,8 @@ pub(super) struct Manifest<B = Arc<FactorBase>> {
     cofactor_seed: Option<CofactorSeed>,
     #[serde(default, skip_serializing_if = "is_false")]
     quadratic_root: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    quadratic_exceptions: Option<exceptional::Version>,
 }
 fn is_false(value: &bool) -> bool {
     !*value
@@ -126,6 +130,7 @@ impl<B> Manifest<B> {
             special_q: self.special_q,
             cofactor_seed: self.cofactor_seed,
             quadratic_root: self.quadratic_root,
+            quadratic_exceptions: self.quadratic_exceptions,
         }
     }
 }
@@ -157,6 +162,9 @@ struct LargePrimePlan {
     cofactor_work: u64,
 }
 impl Manifest {
+    pub(in crate::sieve) fn has_quadratic_exceptions(&self) -> bool {
+        self.quadratic_exceptions.is_some()
+    }
     fn quadratic_only(&self) -> bool {
         matches!(
             self.method.as_str(),
@@ -209,8 +217,8 @@ pub(super) struct Power {
 #[serde(deny_unknown_fields)]
 pub(super) struct Row {
     pub index: u64,
-    a: i32,
-    b: u32,
+    pub a: i32,
+    pub b: u32,
     forms: [String; 2],
     pub powers: [Vec<Power>; 2],
     // pi=1-zeta_8, Norm(pi)=2, (2)=(pi)^4. Never an ordinary root.
@@ -351,6 +359,8 @@ fn denominator(g: &[BigInt]) -> Denominator {
 }
 struct Context {
     quadratic_only: bool,
+    exceptions: Option<exceptional::Rules>,
+    exceptional_primes: Vec<(u32, u64)>,
     secondary: Option<(usize, secondary::ProductTree)>,
     lattice: Option<lattice::Plan>,
     sieve: OnceCell<SieveCache>,
@@ -463,6 +473,20 @@ impl Context {
         let maps = Evaluator::new(job.factor_base.polynomial())?;
         let ctx = Self {
             quadratic_only: job.quadratic_only(),
+            exceptions: if job.has_quadratic_exceptions() {
+                Some(exceptional::Rules::new(&fields[1])?)
+            } else {
+                None
+            },
+            exceptional_primes: if job.has_quadratic_exceptions() {
+                job.factor_base
+                    .exceptional_primes(1)
+                    .into_iter()
+                    .map(|p| (p, reciprocal::inverse(u64::from(p))))
+                    .collect()
+            } else {
+                Vec::new()
+            },
             secondary: None,
             lattice,
             sieve: OnceCell::new(),
@@ -507,7 +531,7 @@ impl Context {
     fn admissible(&self, a: i32, b: u32) -> bool {
         b != 0
             && gcd(u128::from(a.unsigned_abs()), u128::from(b)) == 1
-            && gcd(u128::from(b), self.model.v) == 1
+            && (self.exceptions.is_some() || gcd(u128::from(b), self.model.v) == 1)
     }
     fn vectors(&self, a: i32, b: u32) -> Result<[Vec<String>; 2]> {
         if self.quadratic_only {
@@ -526,6 +550,9 @@ impl Context {
         ]
     }
     fn ordinary_norm<N: Norm>(&self, n: N) -> bool {
+        if self.exceptions.is_some() {
+            return true;
+        }
         if let (Some(f), Some(n)) = (self.model.small, n.to_u128()) {
             return gcd(n, self.model.v) == 1 && gcd(n, f.discriminant) == 1;
         }
@@ -627,14 +654,31 @@ impl Context {
             for power in &row.powers[side] {
                 if power.prime <= previous
                     || !(1..=self.model.bits() as u32).contains(&power.exponent)
-                    || (i128::from(row.a) + i128::from(row.b) * i128::from(power.root))
-                        .rem_euclid(i128::from(power.prime))
-                        != 0
                 {
-                    return Err("invalid ordinary ideal, root, order or exponent".into());
+                    return Err("invalid ideal order or exponent".into());
+                }
+                let exceptional = if side == 1 {
+                    match &self.exceptions {
+                        Some(rules) => rules.rule(power.prime)?,
+                        None => None,
+                    }
+                } else {
+                    None
+                };
+                if let Some(rule) = &exceptional {
+                    if rule.contribution(row.a, row.b, power.exponent)?.0 != power.root {
+                        return Err("incorrect quadratic exceptional branch tag".into());
+                    }
+                } else if (i128::from(row.a) + i128::from(row.b) * i128::from(power.root))
+                    .rem_euclid(i128::from(power.prime))
+                    != 0
+                {
+                    return Err("incorrect ordinary ideal root".into());
                 }
                 if power.prime <= u64::from(job.factor_base.bound()) {
-                    if !self.ideals[side].contains(&(power.prime, power.root)) {
+                    if exceptional.is_none()
+                        && !self.ideals[side].contains(&(power.prime, power.root))
+                    {
                         return Err("unrecognized small ordinary ideal".into());
                     }
                 } else {
@@ -645,7 +689,8 @@ impl Context {
                     large_count += power.exponent;
                     if power.prime > plan.bound
                         || large_count > plan.max_per_side
-                        || !self.large_ideal(side, power.prime, power.root)
+                        || (exceptional.is_none()
+                            && !self.large_ideal(side, power.prime, power.root))
                     {
                         return Err("invalid large prime, root, multiplicity or bound".into());
                     }
@@ -783,7 +828,7 @@ fn block_with<N: Norm>(
     len: usize,
 ) -> [Sieve<N>; 2] {
     let mut values: [Vec<N>; 2] = std::array::from_fn(|_| Vec::with_capacity(len));
-    let denominator_unit = gcd(u128::from(b), ctx.model.v) == 1;
+    let denominator_unit = ctx.exceptions.is_some() || gcd(u128::from(b), ctx.model.v) == 1;
     for offset in 0..len {
         let a = lo + offset as i32;
         let forms = N::forms(form, a, b);
@@ -814,6 +859,20 @@ fn finish_sieves<N: Norm>(
     pair: impl Fn(usize) -> (i32, u32),
     divide: impl Fn(&mut Sieve<N>, usize),
 ) -> [Sieve<N>; 2] {
+    // Complete small exceptional powers must be removed BEFORE either side
+    // applies a residual cofactor cap. Branch tags are computed only for survivors.
+    for &(p, inverse) in &ctx.exceptional_primes {
+        for cell in 0..sieves[1].remaining.len() {
+            let n = &mut sieves[1].remaining[cell];
+            if *n == N::from_u128(0) {
+                continue;
+            }
+            let exponent = n.strip_cached(u64::from(p), inverse);
+            if exponent != 0 {
+                sieves[1].push(cell, p, 0, exponent);
+            }
+        }
+    }
     if let Some((first, tree)) = &ctx.secondary {
         let (first, second) = (*first, 1 - *first);
         divide(&mut sieves[first], first);
@@ -945,13 +1004,27 @@ fn candidate<N: Norm>(
             if prime <= u64::from(job.factor_base.bound())
                 || prime > plan.bound
                 || count > plan.max_per_side
-                || u64::from(b) % prime == 0
             {
                 return Ok(Candidate::Rejected);
             }
-            let negative_a = (-i128::from(a)).rem_euclid(i128::from(prime)) as u64;
-            let inverse = power_mod(u64::from(b) % prime, prime - 2, prime);
-            let root = (u128::from(negative_a) * u128::from(inverse) % u128::from(prime)) as u64;
+            let exceptional = if side == 1 {
+                match &ctx.exceptions {
+                    Some(rules) => rules.rule(prime)?,
+                    None => None,
+                }
+            } else {
+                None
+            };
+            let root = if let Some(rule) = exceptional {
+                rule.contribution(a, b, exponent)?.0
+            } else {
+                if u64::from(b) % prime == 0 {
+                    return Ok(Candidate::Rejected);
+                }
+                let negative_a = (-i128::from(a)).rem_euclid(i128::from(prime)) as u64;
+                let inverse = power_mod(u64::from(b) % prime, prime - 2, prime);
+                (u128::from(negative_a) * u128::from(inverse) % u128::from(prime)) as u64
+            };
             extras[side].push(Power {
                 prime,
                 root,
@@ -963,6 +1036,13 @@ fn candidate<N: Norm>(
     for (side, extra) in extras.into_iter().enumerate() {
         powers[side].extend(extra);
         powers[side].sort_unstable_by_key(|p| p.prime);
+    }
+    if let Some(rules) = &ctx.exceptions {
+        for power in &mut powers[1] {
+            if let Some(rule) = rules.rule(power.prime)? {
+                power.root = rule.contribution(a, b, power.exponent)?.0;
+            }
+        }
     }
     Ok(Candidate::Accepted(powers))
 }
@@ -1025,6 +1105,9 @@ fn new_manifest(args: &Args) -> Result<Manifest> {
         special_q,
         cofactor_seed: None,
         quadratic_root: args.quadratic_root,
+        quadratic_exceptions: args
+            .quadratic_exceptions
+            .then_some(exceptional::Version::MaximalOrderAntiV1),
     };
     Ok(job)
 }
@@ -1053,6 +1136,7 @@ fn collect_with(
             || args.special_q_side.is_some()
             || args.quadratic_only
             || args.quadratic_root
+            || args.quadratic_exceptions
             || args.radius.is_some()
             || args.b_max.is_some()
             || args.large_primes.is_some()

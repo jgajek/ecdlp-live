@@ -1,7 +1,7 @@
 //! Parallel native special-q jobs. Child journals, not a summary cache, certify work.
 use super::*;
 use std::sync::{atomic::AtomicUsize, Mutex};
-mod generate;
+pub(super) mod generate;
 mod orbits;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-batch/v1";
@@ -30,6 +30,9 @@ pub struct Args {
     /// Creation only; sample an exact strip near a real quadratic-norm root
     #[arg(long, conflicts_with = "frobenius_q")]
     quadratic_root: bool,
+    /// Creation only; include proved maximal-order quadratic exceptional factors
+    #[arg(long)]
+    quadratic_exceptions: bool,
     #[arg(long, value_enum)]
     side: Option<FirstSide>,
     #[arg(long,value_parser=clap::value_parser!(u64).range(3..=1000000000000))]
@@ -126,6 +129,7 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
         factor_base: args.factor_base.clone(),
         quadratic_only: false,
         quadratic_root: args.quadratic_root,
+        quadratic_exceptions: args.quadratic_exceptions,
         sieve_first: None,
         special_q: None,
         special_q_side: None,
@@ -219,6 +223,7 @@ fn creation_options(args: &Args) -> bool {
         || args.frobenius_q
         || args.norm_cofactor_seeds
         || args.quadratic_root
+        || args.quadratic_exceptions
         || args.factor_base.is_some()
         || args.q_factor_base.is_some()
         || args.side.is_some()
@@ -284,6 +289,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
                             factor_base: None,
                             quadratic_only: false,
                             quadratic_root: false,
+                            quadratic_exceptions: false,
                             sieve_first: Some(if plan.ideals[index].side == 0 {
                                 FirstSide::Quartic
                             } else {

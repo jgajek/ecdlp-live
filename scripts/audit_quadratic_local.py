@@ -4,8 +4,11 @@ This is a development oracle, not a native solver or a field-log certificate.
 All sampled coefficient pairs are primitive and have nonsquare discriminant.
 """
 import json
+import hashlib
 import math
+import struct
 from collections import Counter
+from audit_quadratic_exceptions import contribution
 primes = [2, 3, 5, 7, 11, 13, 17, 19]
 
 def val(n, p, cap=1000):
@@ -34,6 +37,8 @@ def require(ok, reason):
 def audit():
     counts = Counter()
     checks = 0
+    vectors = hashlib.sha256()
+    positive = 0
     for v in range(1, 25):
         for u in range(-24, 25):
             if math.gcd(u, v) != 1:
@@ -119,7 +124,23 @@ def audit():
                                 require((aa // p ** t + b * [z, p - z][branch]) % p == 0, 'quadratic local valuation invariant failed')
                                 expected = (n - 2 * t) * (1 if branch == 0 else -1)
                             require(values[0] - values[1] == expected, (u, v, p, a, b, n, values, expected))
-    report = dict(primitive_local_cases=checks, branches=dict(counts), hensel_levels=20, coefficient_range=dict(v=[1, 24], u=[-24, 24]), physical_range=dict(a=[-8, 8], b=[1, 8]), scope='Independent integer/Hensel oracle for proposed exceptional quadratic ideal decomposition; native support is not implemented yet.')
+                        if n:
+                            if kind == 'leading':
+                                signed = actual[0] - actual[1] - e
+                                tag = 0 if signed > 0 else p
+                            elif kind in ('two-split', 'odd-split-conductor'):
+                                signed = values[0] - values[1]
+                                tag = (0 if signed > 0 else 1) if kind == 'two-split' else (z if signed > 0 else p-z if signed < 0 else p)
+                            else:
+                                signed, tag = 0, 0
+                            require(contribution([-v, u, v], p, a, b, n) == (tag, signed),
+                                    ('independent local auditor mismatch', u, v, p, a, b, n))
+                            vectors.update(struct.pack('<iIQiIIIQi', u, v, p, a, b, n, 0, tag, signed))
+                            positive += 1
+    report = dict(primitive_local_cases=checks, branches=dict(counts), hensel_levels=20, coefficient_range=dict(v=[1, 24], u=[-24, 24]), physical_range=dict(a=[-8, 8], b=[1, 8]), scope='Independent integer/Hensel oracle for exceptional quadratic ideal decomposition. Native journal, equation and field-log integration are validated separately.')
+    report['positive_norm_cases'] = positive
+    report['positive_vectors_sha256'] = vectors.hexdigest()
+    report['vector_encoding'] = '<iIQiIIIQi: u, v, prime, a, b, norm_exponent, reserved_zero, branch_tag, signed_log_exponent; positive norm valuations only, loop order v/u/prime/a/b'
     return report
 if __name__ == '__main__':
     print(json.dumps(audit(), indent=2))

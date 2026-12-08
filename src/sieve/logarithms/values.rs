@@ -109,7 +109,7 @@ fn control(seconds: u64) -> Result<linear::Control> {
     ))
 }
 fn status(record: &Record, columns: &[Column]) -> serde_json::Value {
-    serde_json::json!({"curve":record.curve,"virtual_ideal_logs":columns.iter().filter(|c| matches!(c,Column::Ideal{..})).count(),"factor_base_logs_certified":true,"complete_nfs":false})
+    serde_json::json!({"curve":record.curve,"virtual_ideal_logs":columns.iter().filter(|c| c.prime().is_some()).count(),"factor_base_logs_certified":true,"complete_nfs":false})
 }
 pub(in crate::sieve) fn certify(
     directory: &Path,

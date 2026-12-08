@@ -16,7 +16,7 @@ from audit_polynomial import audit as audit_polynomial
 from audit_factor_base import audit as audit_factor_base
 from audit_schirokauer import audit as audit_schirokauer
 from audit_cofactor import audit as audit_cofactor
-from audit_relations import audit as audit_relations, frames as relation_frames
+from audit_relations import audit as audit_relations, frames as relation_frames, prepare as prepare_relations, audit_row
 from audit_units import audit as audit_units
 from audit_log_system import audit as audit_log_system
 from audit_rank import audit as audit_rank, ORDERS as RANK_ORDERS
@@ -34,6 +34,88 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_quadratic_exceptions_add_verified_rows_and_reject_branch_forgery(self):
+        base=self.relation_base(); ordinary=self.root/'ordinary'; extended=self.root/'exceptional'
+        args=['--factor-base',base,'--radius','32','--b-max','32','--large-primes','0']
+        self.collect(ordinary,*args)
+        self.collect(extended,*args,'--quadratic-exceptions')
+        old_rows=[r for frame in relation_frames(ordinary) for r in frame['rows']]
+        rows=[r for frame in relation_frames(extended) for r in frame['rows']]
+        positions=lambda items:{(r['a'],r['b']) for r in items}
+        self.assertLess(positions(old_rows),positions(rows))
+        manifest=json.loads((extended/'manifest.json').read_text())
+        self.assertEqual(manifest['quadratic_exceptions'],'maximal-order-anti-v1')
+        self.assertTrue(any(math.gcd(r['b'],int(manifest['quadratic_denominator']['norm']))>1 for r in rows))
+        self.call('sieve','verify-relations',extended)
+        self.assertEqual(audit_relations(extended)['rows'],len(rows))
+        common=['--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json']
+        output=self.root/'system'
+        self.call('sieve','build-log-system','--relations',extended,*common,'--directory',output)
+        self.call('sieve','verify-log-system',output)
+        self.assertTrue(audit_log_system(output)['valid'])
+        context=json.loads((output/'log-context.json').read_text())
+        self.assertEqual(context['method'],'phi8-frobenius-anti-log/v2')
+        self.assertTrue(any(c['kind']=='quadratic-exceptional' for c in context['columns']))
+        source=json.loads((output/'source.json').read_text()); forged=self.root/'forged.json'
+        changed=json.loads(json.dumps(source))
+        exceptions={e['prime'] for e in manifest['factor_base']['sides'][1]['exceptional']}
+        power=next(p for r in changed['rows'] for p in r['powers'][1] if p['prime'] in exceptions)
+        power['root']=power['prime'] if power['root']==0 else 0
+        with self.assertRaises(ValueError):
+            for row in changed['rows']:audit_row(row,prepare_relations(changed['manifest']))
+        forged.write_text(json.dumps(changed))
+        rejected=self.root/'rejected'
+        self.call('sieve','build-log-system','--snapshots',forged,*common,'--directory',rejected,ok=False)
+        self.assertFalse(rejected.exists())
+        changed=json.loads(json.dumps(source));changed['manifest'].pop('quadratic_exceptions')
+        forged.write_text(json.dumps(changed))
+        self.call('sieve','build-log-system','--snapshots',forged,*common,'--directory',rejected,ok=False)
+        self.assertFalse(rejected.exists())
+        # The old complete-divisor unit witness method cannot reinterpret anti-only tags.
+        self.call('sieve','unit-class','--relations',extended,'--out',self.root/'bad-unit.json',ok=False)
+        self.assertFalse((self.root/'bad-unit.json').exists())
+        merged=self.root/'merged';filtered=self.root/'filtered'
+        shared=['--relations',ordinary,extended,*common]
+        self.call('sieve','build-log-system',*shared,'--compact-sources','--coalesce-sources','--directory',merged)
+        self.call('sieve','filter-relations',*shared,'--core-bound','10000','--directory',filtered)
+        self.assertEqual(self.named_equations(output),self.named_equations(merged))
+        self.assertEqual(self.named_equations(output),self.named_equations(filtered))
+        self.assertTrue(audit_log_system(merged)['valid']);self.assertTrue(audit_log_system(filtered)['valid'])
+        tiny=self.root/'base13.json'
+        self.call('sieve','build-factor-base','--polynomial',self.root/'polynomial.json','--bound','13','--out',tiny)
+        dynamic=self.root/'dynamic'
+        self.collect(dynamic,'--factor-base',tiny,'--radius','1','--b-max','1','--quadratic-exceptions',
+                     '--large-primes','1','--large-prime-bound','1000')
+        row=next(r for f in relation_frames(dynamic) for r in f['rows'] if (r['a'],r['b'])==(0,1))
+        self.assertIn(dict(prime=701,root=0,exponent=1),row['powers'][1])
+
+    def test_quadratic_exceptions_selective_sieving_and_batch_resume(self):
+        base=self.relation_base();reference=None
+        for first in (None,'quartic','quadratic'):
+            folder=self.root/str(first)
+            args=['--factor-base',base,'--radius','32','--b-max','32','--large-primes','0','--quadratic-exceptions']
+            if first:args+=['--sieve-first',first]
+            self.collect(folder,*args)
+            rows=[r for frame in relation_frames(folder) for r in frame['rows']]
+            if reference is None:reference=rows
+            self.assertEqual(reference,rows)
+        batch=self.root/'batch'
+        first=json.loads(self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,
+            '--quadratic-exceptions','--quadratic-root','--q-min','101','--q-max','257','--jobs','4',
+            '--radius','16','--b-max','32','--large-primes','0','--workers','2','--rows','1').stdout)
+        self.assertEqual(first['rows'],4)
+        self.call('sieve','collect-batch','--directory',batch,'--quadratic-exceptions',ok=False)
+        self.call('sieve','collect-batch','--directory',batch,'--workers','2')
+        status=json.loads(self.call('sieve','batch-status',batch).stdout)
+        self.assertTrue(status['journals_verified']);self.assertEqual(status['finished_jobs'],4)
+        self.assertTrue(audit_q_selection(batch,101,257,4)['valid'])
+        for child in sorted((batch/'jobs').iterdir()):
+            self.assertGreater(audit_relations(child)['rows'],0)
+        output=self.root/'batch-system'
+        self.call('sieve','build-log-system','--batch',batch,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json',
+                  '--directory',output)
+        self.assertTrue(audit_log_system(output)['valid'])
+
     def stream_fixture(self):
         base=self.relation_base();journal=self.root/'stream-relations'
         self.collect(journal,'--factor-base',base,'--radius','64','--b-max','64',

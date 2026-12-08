@@ -9,7 +9,7 @@ import json
 from pathlib import Path
 
 from audit_field_logs import audit as audit_base, check_values
-from audit_log_system import audit as audit_equations, digest, orbit, prepare_witness, witness_polynomial
+from audit_log_system import audit as audit_equations, digest, power_contribution, prepare_witness, witness_polynomial
 from audit_polynomial import FIELDS, require, hex_value
 from audit_rank import read
 from audit_relations import prepare, audit_row, ordered
@@ -18,7 +18,7 @@ from audit_schirokauer import full_map
 RECORD_FIELDS=('schema','method','curve','source_sha256','system_sha256','context_sha256',
                'solution_sha256','rank_sha256','field_generator','values','quartic_unit_log',
                'quadratic_unit_log','quadratic_unit_image','factor_base_logs_certified','complete_nfs')
-UNIT=(2,0,0)
+UNIT=(3,0,0)
 
 
 def key(column):
@@ -26,6 +26,10 @@ def key(column):
     if column.get('kind')=='quadratic-unit':
         ordered(column,('kind',))
         return UNIT
+    if column.get('kind') == 'quadratic-exceptional':
+        ordered(column, ('kind', 'prime'))
+        require(type(column['prime']) is int, 'invalid exceptional column')
+        return 2, column['prime'], 0
     ordered(column,('kind','side','prime','root'))
     require(column['kind']=='ideal' and type(column['side']) is int and column['side'] in (0,1) and
             type(column['prime']) is int and type(column['root']) is int,'invalid ideal metadata')
@@ -55,8 +59,10 @@ def rebuild(source, unit_data):
         terms={}
         for side,powers in enumerate(row['powers']):
             for power in powers:
-                column,sign=orbit(side,power['prime'],power['root'])
-                terms[column]=(terms.get(column,0)+(1 if side==0 else -1)*sign*power['exponent'])%ell
+                contribution=power_contribution(fields,side,power,row)
+                if contribution is None: continue
+                column,exponent=contribution
+                terms[column]=(terms.get(column,0)+(1 if side==0 else -1)*exponent)%ell
         f,g=[[int(x,16) for x in v] for v in row['full_maps']]
         terms[UNIT]=(half-g[1]*inv_g)%ell
         terms={c:v for c,v in terms.items() if v}

@@ -13,6 +13,7 @@ pub(super) struct Normalizer {
     polynomial: String,
     alpha_half: BigUint,
     inverse_eight: BigUint,
+    exceptions: relations::exceptional::Rules,
 }
 impl Normalizer {
     pub fn new(proof: units::Witness) -> Result<Self> {
@@ -25,12 +26,15 @@ impl Normalizer {
             .modinv(p)
             .ok_or("invalid logarithm scale")?;
         let alpha_half = &units.alpha * inverse_two % p;
+        let exceptions =
+            relations::exceptional::Rules::new(&units.proof.polynomial().polynomials()?[1])?;
         Ok(Self {
             units,
             field_generator,
             polynomial,
             alpha_half,
             inverse_eight,
+            exceptions,
         })
     }
     pub fn check(&self, manifest: &relations::Manifest) -> Result<()> {
@@ -45,9 +49,11 @@ impl Normalizer {
         let mut row: BTreeMap<Column, BigUint> = BTreeMap::new();
         for (side, powers) in relation.powers.iter().enumerate() {
             for exponent in powers {
-                let (column, sign) = orbit(side, exponent.prime, exponent.root)?;
-                let value = BigUint::from(exponent.exponent) % p;
-                let negative = (sign < 0) ^ (side == 1);
+                let Some((column, signed)) = self.contribution(side, exponent, relation)? else {
+                    continue;
+                };
+                let value = BigUint::from(signed.unsigned_abs()) % p;
+                let negative = (signed < 0) ^ (side == 1);
                 let value = if negative && !value.is_zero() {
                     p - value
                 } else {
@@ -88,5 +94,28 @@ impl Normalizer {
                 .collect(),
             right: (right * scale % p).to_str_radix(16),
         }))
+    }
+    pub fn contribution(
+        &self,
+        side: usize,
+        power: &relations::Power,
+        relation: &relations::Row,
+    ) -> Result<Option<(Column, i32)>> {
+        if side == 1 {
+            if let Some(rule) = self.exceptions.rule(power.prime)? {
+                let (tag, exponent) = rule.contribution(relation.a, relation.b, power.exponent)?;
+                if power.root != tag {
+                    return Err("incorrect exceptional log branch".into());
+                }
+                return Ok((exponent != 0).then_some((
+                    Column::QuadraticExceptional { prime: power.prime },
+                    exponent,
+                )));
+            }
+        }
+        let (column, sign) = orbit(side, power.prime, power.root)?;
+        let exponent =
+            i32::try_from(power.exponent).map_err(|_| "log exponent exceeds signed range")?;
+        Ok(Some((column, sign * exponent)))
     }
 }

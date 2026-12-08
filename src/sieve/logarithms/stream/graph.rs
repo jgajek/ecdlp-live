@@ -61,7 +61,7 @@ impl Graph {
             return Err("filter unique equation budget exceeded".into());
         }
         for (column, _) in &key.terms {
-            if !matches!(column,Column::Ideal{prime,..} if *prime>u64::from(bound)) {
+            if !column.prime().is_some_and(|p| p > u64::from(bound)) {
                 continue;
             }
             let index = if let Some(&i) = self.columns.get(column) {

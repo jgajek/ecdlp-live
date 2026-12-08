@@ -12,6 +12,7 @@ from audit_factor_base import audit as audit_factor_base
 from audit_polynomial import FIELDS, decimal, require, resultant
 from audit_schirokauer import full_map
 from audit_cofactor import prime64
+from audit_quadratic_exceptions import contribution as exceptional_contribution
 
 QUADRATIC_METHODS = ('primitive-ordinary-smooth-quadratic-unit/v1',
                      'primitive-large-prime-quadratic-unit/v1')
@@ -44,7 +45,11 @@ class VerifiedFactorBase:
 
 def canonical_manifest_object(job, base_override=None):
     fields = ("schema", "method", "factor_base", "radius", "b_max", "quadratic_denominator")
-    job = ordered(job, fields + tuple(key for key in ('large_primes', 'special_q', 'cofactor_seed', 'quadratic_root') if key in job))
+    job = ordered(job, fields + tuple(key for key in ('large_primes', 'special_q', 'cofactor_seed', 'quadratic_root', 'quadratic_exceptions') if key in job))
+    if job.get('quadratic_exceptions') is None:
+        job.pop('quadratic_exceptions', None)
+    else:
+        require(job['quadratic_exceptions'] == 'maximal-order-anti-v1', 'unsupported exceptional arithmetic version')
     if 'quadratic_root' in job:
         require(type(job['quadratic_root']) is bool, 'invalid sampling rule')
         if not job['quadratic_root']: job.pop('quadratic_root')
@@ -122,6 +127,8 @@ def prepare(job, verified_base=None):
     f, g = [list(map(decimal, poly[key])) for key in ("f", "g")]
     require(f == [1, 0, 0, 0, 1] and len(g) == 3, "unsupported polynomial family")
     v, u = g[2], g[1]
+    exceptions = job.get('quadratic_exceptions') is not None
+    require(not exceptions or g[0] == -v, 'unsupported exceptional polynomial')
     require(0 < v < 2**128 and abs(u) < 2**128 and g[0] in (-v, v), "unsupported coefficient range")
     d = u*u-4*g[0]*v
     require(math.gcd(u, v) == math.gcd(v, d) == 1, "unproved denominator ideal")
@@ -165,11 +172,11 @@ def prepare(job, verified_base=None):
                     'transformed coefficient bound exceeds one million')
     slope=sampling_slope([f,g],special['basis'] if special else [[1,0],[0,1]],radius,b_max,job.get('quadratic_root',False))
     degrees = [1 if order % 8 == 1 else 2, 1 if pow(d % order, (order-1)//2, order) == 1 else 2]
-    return raw, radius, b_max, [f, g], order, ideals, degrees, plan, base["bound"], quadratic_only, special, slope
+    return raw, radius, b_max, [f, g], order, ideals, degrees, plan, base["bound"], quadratic_only, special, slope, exceptions
 
 
 def audit_row(row, context):
-    _, radius, b_max, fields, order, ideals, degrees, plan, bound, quadratic_only, special, slope = context
+    _, radius, b_max, fields, order, ideals, degrees, plan, bound, quadratic_only, special, slope, exceptions = context
     ordered(row, ("index", "a", "b", "forms", "powers", "quartic_two_exponent",
                   "quadratic_denominator_exponent", "full_maps"))
     index = uint(row["index"], 0, (2*radius+1)*b_max-1)
@@ -187,10 +194,10 @@ def audit_row(row, context):
         require((a, b) == (expected_a, expected_b), 'incorrect special-q relation position')
     v, u = fields[1][2], fields[1][1]
     d = u*u-4*fields[1][0]*v
-    require(math.gcd(a, b) == math.gcd(b, v) == 1, "pair is not primitive or b meets denominator")
+    require(math.gcd(a, b) == 1 and (exceptions or math.gcd(b, v) == 1), "pair is not primitive or b meets denominator")
     forms = [resultant(poly, [a, b]) for poly in fields]
     require(row["forms"] == list(map(str, forms)) and all(forms), "wrong integer resultants")
-    require(math.gcd(forms[1], v*d) == 1, "unhandled quadratic exceptional prime")
+    require(exceptions or math.gcd(forms[1], v*d) == 1, "unhandled quadratic exceptional prime")
     two = int(a % 2 and b % 2)
     require(type(row["quartic_two_exponent"]) is int and row["quartic_two_exponent"] == two,
             "wrong ramified-two valuation")
@@ -207,19 +214,20 @@ def audit_row(row, context):
         for power in powers:
             ordered(power, ("prime", "root", "exponent"))
             q = uint(power["prime"], 2, plan["bound"] if plan else bound)
-            root = uint(power["root"], 0, q-1)
+            root = uint(power["root"], 0, q if exceptions and side == 1 else q-1)
             exponent = uint(power["exponent"], 1, norm_bits)
-            require(q > previous and (a+b*root) % q == 0, "duplicated or incorrect ideal")
+            local = exceptional_contribution(fields[1], q, a, b, exponent) if exceptions and side == 1 else None
+            require(q > previous and ((a+b*root) % q == 0 if local is None else root == local[0]), "duplicated or incorrect ideal")
             if q <= bound:
-                require((q, root) in ideals[side], "unrecognized small ideal")
+                require(local is not None or (q, root) in ideals[side], "unrecognized small ideal")
             else:
                 require(plan is not None and prime64(q), "unproved large prime")
                 large_count += exponent
                 poly = fields[side]
                 derivative = [i*x for i, x in enumerate(poly) if i]
                 evaluate = lambda f: sum(x*pow(root, i, q) for i, x in enumerate(f)) % q
-                require(large_count <= plan["max_per_side"] and poly[-1] % q and
-                        (256 if side == 0 else d) % q and evaluate(poly) == 0 and evaluate(derivative),
+                require(large_count <= plan["max_per_side"] and (local is not None or (poly[-1] % q and
+                        (256 if side == 0 else d) % q and evaluate(poly) == 0 and evaluate(derivative))),
                         "large-prime root, exception or multiplicity mismatch")
             product *= q**exponent
             require(product.bit_length() <= norm_bits, "factor product exceeds norm bound")

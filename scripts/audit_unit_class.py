@@ -39,6 +39,7 @@ def audit(proof):
     require(isinstance(proof['coefficients'],list) and len(proof['coefficients'])==len(source['rows']),
             'wrong word dimensions')
     plan=prepare(source['manifest'])
+    require(not plan[12], 'full-divisor unit-class construction requires ordinary-only sources')
     _,_,_,fields,ell,*_=plan
     poly=source['manifest']['factor_base']['polynomial']
     p=int(poly['characteristic'],16)

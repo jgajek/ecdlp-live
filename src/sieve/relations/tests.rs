@@ -19,6 +19,42 @@ pub(super) fn job(curve: &str, bound: u32) -> Manifest {
         special_q: None,
         cofactor_seed: None,
         quadratic_root: false,
+        quadratic_exceptions: None,
+    }
+}
+#[test]
+fn exceptional_sieving_preserves_complete_norms_on_all_widths() {
+    for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
+        let mut job = job(curve, 4096);
+        job.quadratic_exceptions = Some(exceptional::Version::MaximalOrderAntiV1);
+        let ctx = Context::new(&job).unwrap();
+        let form = Wide::prepare(&ctx.model);
+        let mut hits = 0;
+        for b in 1..=16 {
+            let sieves = block_with::<Wide>(&ctx, &form, -16, b, 33);
+            for cell in 0..33 {
+                let a = cell as i32 - 16;
+                let n = Wide::forms(&form, a, b)[1].big();
+                if !ctx.admissible(a, b) {
+                    assert_eq!(sieves[1].remaining[cell], Wide::from_u128(0));
+                    continue;
+                }
+                let mut product = sieves[1].remaining[cell].big();
+                for power in sieves[1].powers(cell) {
+                    product *= BigUint::from(power.prime).pow(power.exponent);
+                    if let Some(rule) = ctx.exceptions.as_ref().unwrap().rule(power.prime).unwrap()
+                    {
+                        rule.contribution(a, b, power.exponent).unwrap();
+                        hits += 1;
+                    }
+                }
+                assert_eq!(product, n, "{curve} at ({a},{b})");
+                for &(p, _) in &ctx.exceptional_primes {
+                    assert_ne!(&sieves[1].remaining[cell].big() % p, BigUint::zero());
+                }
+            }
+        }
+        assert!(hits > 0, "no exceptional cases for {curve}");
     }
 }
 #[test]

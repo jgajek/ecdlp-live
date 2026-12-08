@@ -65,7 +65,7 @@ fn nonsquare(p: u64) -> Result<u64> {
 }
 // p is proved odd prime by select; all operands stay reduced. Each output is
 // checked by exact modular squaring before use, including the fast p=3 mod4 case.
-fn square_root(a: u64, p: u64) -> Result<Option<u64>> {
+pub(in crate::sieve::relations) fn square_root(a: u64, p: u64) -> Result<Option<u64>> {
     if a == 0 {
         return Ok(Some(0));
     }

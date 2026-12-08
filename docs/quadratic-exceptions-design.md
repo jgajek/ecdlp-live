@@ -1,10 +1,12 @@
-# Quadratic exceptional ideals: design and test oracle
+# Quadratic exceptional ideals: arithmetic and verification
 
-This is a design for the next native arithmetic change. **The collector still rejects these exceptional factors.** The accompanying Python oracle checks local valuation formulas against independent p-adic lifts; it does not implement a solver or certify the proposed native integration.
+The native collector supports these quadratic exceptional factors through the creation-only `--quadratic-exceptions` option on `collect-relations` and `collect-batch`. Ordinary-only collection remains the default. The option is saved as `quadratic_exceptions: "maximal-order-anti-v1"` in the immutable manifest, so resume needs no flag. Older readers reject this unknown field. A log system containing these sources uses method `phi8-frobenius-anti-log/v2`; the container schema and complete norm-power witnesses stay unchanged.
 
-The current SS-128 polynomial is `v*x^2 + u*x - v`, with `v=4868845840118456901` and `u=-12105109008043928083`. Its leading coefficient contains `3^2 * 181`; the remaining factor is `2988855641570569`. The ordinary collector requires both `b` and the quadratic norm to be coprime to `v`. Modulo 3, this permits only the four pairs with both coordinates nonzero among the eight primitive residue pairs. This exclusion alone removes half of primitive residue classes. Discriminant primes 53 and 3797 are also excluded; each has discriminant valuation one.
+The independent Python auditors use p-adic lifts to check the native local branch formulas. The local oracle is a mathematical test, not a solver. Native collection, complete journal replay, equation normalization and certified-basis extension have separate integration checks. None of these components supplies complete SS-128/192/256 NFS precomputation or descent.
 
-These exclusions are documented implementation limits, not evidence that the rows are mathematically invalid. Handling them requires actual ideal decomposition. Treating every factor as an ordinary simple root would give incorrect logarithm equations. In particular, primes dividing an order's discriminant require care about the maximal order and conductor. The [CADO-NFS class-group notes](https://github.com/cado-nfs/cado-nfs/blob/master/README.cl) explain this distinction; CADO-NFS is a reference here, not a runtime dependency.
+The current SS-128 polynomial is `v*x^2 + u*x - v`, with `v=4868845840118456901` and `u=-12105109008043928083`. Its leading coefficient contains `3^2 * 181`; the remaining factor is `2988855641570569`. The ordinary-only collector requires both `b` and the quadratic norm to be coprime to `v`. Modulo 3, this permits only the four pairs with both coordinates nonzero among the eight primitive residue pairs. This exclusion alone removes half of primitive residue classes. Discriminant primes 53 and 3797 are also excluded in ordinary-only mode; each has discriminant valuation one.
+
+Accepting these rows requires actual ideal decomposition. Treating every factor as an ordinary simple root would give incorrect logarithm equations. In particular, primes dividing an order's discriminant require care about the maximal order and conductor. The [CADO-NFS class-group notes](https://github.com/cado-nfs/cado-nfs/blob/master/README.cl) explain this distinction; CADO-NFS is a reference here, not a runtime dependency.
 
 ## Setting and conventions
 
@@ -18,7 +20,7 @@ For a primitive pair `(a,b)`, `b>0`, the linear element is `beta=a+b*alpha`, whe
 
 The stored norm is `G`, so a recorded exponent is always `nu=valuation_p(abs(G))`. The ideal contribution can differ from `nu` when a rational scalar has been removed locally. That scalar has zero logarithm in the existing Frobenius anti-projection: rational elements lie in the subfield, and their quadratic Schirokauer vectors have zero linear coefficient.
 
-The intended virtual-log argument retains the existing odd subgroup order, class-number coprimality and certified anti-unit projection. An inert ideal or a Galois-fixed ramified ideal contributes zero in this projection. Split conjugate ideals contribute opposite values. This must also be exercised through native field-log certification before the feature is considered complete.
+The virtual-log argument retains the existing odd subgroup order, class-number coprimality and certified anti-unit projection. An inert ideal or a Galois-fixed ramified ideal contributes zero in this projection. Split conjugate ideals contribute opposite values. A native SS-36 integration check reconstructs four exceptional logs against an already certified basis and checks all supplied equations; this does not establish full-rank SS-128 logs.
 
 ## Primes dividing the leading coefficient
 
@@ -34,7 +36,7 @@ For the positive numerator divisor of `beta`, add:
 | `p|b`, `p` does not divide `a` | `nu * P1` |
 | Neither coordinate divisible by `p` | None |
 
-Primitivity excludes the remaining case. One canonical logarithm suffices: `L(P1)=-L(P0)`. The proposed root tags are zero for `P0` and `p` for the projective branch. They are exceptional tags, not ordinary affine roots.
+Primitivity excludes the remaining case. One canonical logarithm suffices: `L(P1)=-L(P0)`. Serialized root tags are zero for `P0` and `p` for the projective branch. They are exceptional tags, not ordinary affine roots.
 
 The oracle independently lifts both roots of the monic polynomial for `theta`, evaluates `a*v+b*theta` on each branch, and subtracts the denominator valuation `e`. This checks the finite and projective cases, including cancellation when a coordinate's valuation equals `e`.
 
@@ -56,7 +58,7 @@ For even `d` with `m` a square modulo `p`, choose the smaller root `z` of `y^2=m
 | `nu>2*t`, `(A/p^t+b*z) mod p=0` | `+(nu-2*t)` times the canonical split logarithm |
 | `nu>2*t`, `(A/p^t-b*z) mod p=0` | `-(nu-2*t)` times that logarithm |
 
-The division by `p^t` must be exact. In the last two cases `b` is a unit modulo `p`; exactly one branch can vanish. For zero-contribution split cases, the proposed tag `p` distinguishes a rational scalar from either actual split branch. The oracle checks these claims with separately lifted roots of `y^2-m`.
+The division by `p^t` must be exact. In the last two cases `b` is a unit modulo `p`; exactly one branch can vanish. For zero-contribution split cases, tag `p` distinguishes a rational scalar from either actual split branch. The oracle checks these claims with separately lifted roots of `y^2-m`.
 
 ## The prime 2
 
@@ -72,9 +74,9 @@ In the split case,
 
 A positive norm valuation requires odd `a,b`, has `nu>=3`, and contains a common rational factor 2. The canonical branch is the root zero of the polynomial for `w`. The root tag is `(A'/2) mod 2`; the anti-log contribution is `+(nu-2)` for tag zero and `-(nu-2)` for tag one. Lifting the two simple roots of the polynomial for `w` verifies the valuation difference. For this polynomial family, split 2 implies `u` is divisible by 8, which permits a cheap native tag calculation from coordinate residues modulo 4.
 
-## Native integration requirements
+## Native integration
 
-The implementation must include all local cases above, rather than relabeling discriminant roots as ordinary ideals. Planned gates are:
+The implementation includes all local cases above. Its invariants are:
 
 - Explicit versioned acceptance metadata. Existing manifests, row hashes and ordinary-only behavior must remain reproducible; older consumers must reject new unsupported semantics.
 - Pre-strip supported factor-base exceptions before cofactor-cap selection, and handle exceptional larger primes through the same proved-prime, exponent and bound checks as other cofactors.
@@ -84,8 +86,16 @@ The implementation must include all local cases above, rather than relabeling di
 - Differential tests against p-adic lifts on all supported field widths, malformed branch/exponent rejection, complete source replay, and original-group checks for any recovered answer.
 - Matched collection comparisons must report independent retained equations and rank, as well as time. More raw rows alone will not establish a successful precomputation or a state-of-the-art solver.
 
+Small exceptional powers are stripped with exact fixed-word division before either side applies its residual cap, including selective-side collection and special-q batches. Branch tags are computed for survivors and recomputed during replay from coordinates and exact norm valuations. Larger exceptional primes use the existing proved-prime, bound and multiplicity limits. Special-q selection continues to require ordinary simple ideals.
+
+Nonzero contributions use columns of kind `quadratic-exceptional`, with the rational prime as their identity; the canonical branch is determined by the polynomial and rules above. Ordinary ideal columns sort first, exceptional columns next, and the quadratic unit last. Fixed ideals and rational scalars retain their full norm factor while adding no log column. Singleton peeling and certified log extensions include the new ideal columns. Coalescing can promote verified ordinary-only rows into this arithmetic mode without changing their equations.
+
+The existing `quadratic-full-divisor-mod-ell/v1` unit-class builder requires ordinary-only input: its full-divisor representation cannot reinterpret anti-projected exceptional tags. Existing ordinary-only unit-class witnesses and Pell witnesses can normalize the new log equations. Supporting exceptional sources in that separate full-divisor proof method requires another explicit representation change.
+
 ## Current evidence
 
-Run `python scripts/audit_quadratic_local.py`. It checks 126,150 primitive local cases over seven decomposition branches, with `1<=v<=24`, `-24<=u<=24`, nonsquare `D`, and small primitive coordinate pairs. Both split branches are lifted independently to 20 p-adic levels. This oracle uses ordinary integer arithmetic and checks every invariant even under Python's optimization mode.
+Run `python scripts/audit_quadratic_local.py`. It checks 126,150 primitive local cases over seven decomposition branches, with `1<=v<=24`, `-24<=u<=24`, nonsquare `D`, and small primitive coordinate pairs. Both split branches are lifted independently to 20 p-adic levels. This oracle uses ordinary integer arithmetic and checks every invariant even under Python's optimization mode. Its 36,920 positive-valuation cases produce a canonical vector digest checked by the native test suite; the standalone row auditor also independently lifts the relevant branches.
 
-These are bounded mathematical checks of the proposed formulas. Native exceptional-factor acceptance, new logarithm columns, large-field integration and end-to-end solver validation remain unimplemented.
+Native tests also check complete fixed-word norm stripping on all five supersingular widths, incorrect exponents, composite exceptional divisors and signed rotation of the local contributions. CLI checks exercise added rows, wrong/missing mode rejection, branch tampering, selective-side equivalence, generated batch identities, resume, mixed-source coalescing and stream filtering. Full-rank large-field precomputation, complete descent and representative end-to-end performance remain outstanding.
+
+[Validation](validation-quadratic-exceptions.json) records the exact binaries, all benchmark samples, independent checks and limits. On a 96-job SS-128 region, three repeated ordinary-mode trials produce 899 rows each, with median collection time 2.531 seconds; exceptional mode produces 2,365 rows each in a median 4.029 seconds. All ordinary rows are preserved. These are raw collection measurements, not complete-precomputation throughput. A separate 754-job campaign raises the combined retained rank to 415 over 2,467 columns. Lower protected-bound checks produce no core through bound 4,096, one equation over 12 columns at 10,000, and 24 equations over 256 columns at 30,000. None supplies full-rank field logs.
