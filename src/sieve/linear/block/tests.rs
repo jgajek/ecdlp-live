@@ -12,6 +12,89 @@ fn control(width: usize) -> Control {
     c
 }
 
+#[test]
+fn borrowed_vector_projections_and_parallel_block_updates_match_integer_equations() {
+    let p = crate::general::Group::for_curve(ecdlp_core::curves::CurveId::Ss128).order();
+    let f = Field::<2>::new(&p);
+    let rows = 4099;
+    let width = 3;
+    let inner = 7;
+    let original: Vec<_> = (0..rows * width).map(|i| &p - (i % 19 + 1)).collect();
+    let basis_values: Vec<_> = (0..rows * inner).map(|i| &p - (i % 31 + 1)).collect();
+    let coefficients: Vec<_> = (0..inner * width)
+        .map(|i| BigUint::from(i * 3 + 1))
+        .collect();
+    let right: Vec<_> = (0..rows).map(|i| BigUint::from(i * 13 + 7)).collect();
+    let basis = Block {
+        rows,
+        width: inner,
+        data: basis_values.iter().map(|v| f.encode(v)).collect(),
+    };
+    let encoded_coefficients: Vec<_> = coefficients.iter().map(|v| f.encode(v)).collect();
+    let encoded_right: Vec<_> = right.iter().map(|v| f.encode(v)).collect();
+    for threads in [1, 3] {
+        let mut work = control(4);
+        work.set_threads(threads).unwrap();
+        let mut out = Block {
+            rows,
+            width,
+            data: original.iter().map(|v| f.encode(v)).collect(),
+        };
+        subtract_product(&mut out, &basis, &encoded_coefficients, &f, &work).unwrap();
+        for row in 0..rows {
+            for j in 0..width {
+                let value = (0..inner).fold(original[row * width + j].clone(), |sum, i| {
+                    (&p + sum
+                        - (&basis_values[row * inner + i] * &coefficients[i * width + j] % &p))
+                        % &p
+                });
+                assert_eq!(f.decode(out.data[row * width + j]), value);
+            }
+        }
+        let projection = gram_inner(
+            basis.view(),
+            View {
+                rows,
+                width: 1,
+                data: &encoded_right,
+            },
+            &f,
+            &work,
+            false,
+        )
+        .unwrap();
+        for (i, &actual) in projection.iter().enumerate() {
+            let expected = (0..rows).fold(BigUint::zero(), |sum, row| {
+                (sum + &basis_values[row * inner + i] * &right[row]) % &p
+            });
+            assert_eq!(f.decode(actual), expected);
+        }
+        let saved = out.data.clone();
+        assert!(subtract_product(
+            &mut out,
+            &basis,
+            &encoded_coefficients[..encoded_coefficients.len() - 1],
+            &f,
+            &work
+        )
+        .is_err());
+        assert_eq!(out.data, saved);
+        assert!(gram_inner(
+            basis.view(),
+            View {
+                rows,
+                width: 1,
+                data: &encoded_right[..rows - 1]
+            },
+            &f,
+            &work,
+            false
+        )
+        .is_err());
+        assert_eq!(work.applications, 0);
+    }
+}
+
 fn parallel_blocks<const L: usize>(p: BigUint) {
     let system = System {
         schema: SYSTEM.into(),
