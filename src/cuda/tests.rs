@@ -248,16 +248,15 @@ fn shared_kernel_recovers_a_nontrivial_36_bit_known_answer() {
 #[test]
 #[ignore = "requires NVIDIA NVRTC on PATH, but does not require an NVIDIA GPU"]
 fn nvrtc_compiles_device_kernels() {
-    let ptx = compile_ptx_with_opts(
-        SOURCE,
-        CompileOptions {
-            arch: Some("compute_75"),
-            options: vec!["--std=c++14".into()],
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let ptx = compiled_kernels().unwrap();
     assert!(ptx.to_src().contains(".entry walk"));
+    let old = Arc::downgrade(&ptx);
+    drop(ptx);
+    let again = std::thread::spawn(|| compiled_kernels().map_err(|e| e.to_string()))
+        .join()
+        .unwrap()
+        .unwrap();
+    assert!(Arc::ptr_eq(&old.upgrade().unwrap(), &again));
 }
 #[test]
 #[ignore = "requires an NVIDIA GPU and CUDA Toolkit; run cuda-check on the target workstation"]
