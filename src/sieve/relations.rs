@@ -3,6 +3,8 @@
 pub(super) mod batch;
 mod journal;
 mod lattice;
+mod norms;
+use norms::{Norm, Wide};
 mod secondary;
 use super::{
     cofactor::{self, BatchResult},
@@ -338,10 +340,7 @@ struct Context {
     survivor_cap: u128,
     large_plan: Option<(u64, u32)>,
     fields: [Vec<BigInt>; 2],
-    u: i128,
-    v: i128,
-    c: i128,
-    discriminant: u128,
+    model: norms::Model,
     entries: [Vec<(u32, u32)>; 2],
     ideals: [BTreeSet<(u64, u64)>; 2],
     prime_cache: RefCell<BTreeSet<u64>>,
@@ -382,33 +381,10 @@ impl Context {
             return Err("relation collector requires Phi8 and a quadratic".into());
         }
         let g = &fields[1];
-        let u = g[1]
-            .to_i128()
-            .filter(|x| x.unsigned_abs() <= u128::from(u64::MAX))
-            .ok_or("quadratic coefficient magnitude exceeds 64 bits")?;
-        let v = g[2]
-            .to_u64()
-            .filter(|&x| x != 0)
-            .ok_or("invalid quadratic leading coefficient")? as i128;
-        let c = if g[0] == g[2] {
-            1
-        } else if g[0] == -&g[2] {
-            -1
-        } else {
-            return Err("unsupported quadratic constant".into());
-        };
-        let disc = &g[1] * &g[1] - BigInt::from(4) * &g[0] * &g[2];
-        let d = disc
-            .magnitude()
-            .to_u128()
-            .ok_or("quadratic discriminant exceeds 128 bits")?;
-        if gcd(u.unsigned_abs(), v as u128) != 1
-            || gcd(v as u128, d) != 1
-            || job.quadratic_denominator != denominator(g)
-        {
+        let model = norms::Model::new(g)?;
+        if job.quadratic_denominator != denominator(g) {
             return Err("unproved quadratic denominator ideal".into());
         }
-        // Bound all hot i128 operations: |u|,v<2^64, |a|,b<=10^6.
         let order = subgroup_order(&job.factor_base)?;
         if order <= job.factor_base.bound().into() {
             return Err("factor-base primes must be below the subgroup order".into());
@@ -454,10 +430,7 @@ impl Context {
                 .as_ref()
                 .map_or(1, |p| u128::from(p.bound).pow(p.max_per_side)),
             fields,
-            u,
-            v,
-            c,
-            discriminant: d,
+            model,
             entries,
             ideals,
             prime_cache: RefCell::new(BTreeSet::new()),
@@ -470,7 +443,7 @@ impl Context {
         }
         Ok(ctx)
     }
-    fn residual_cap(&self, sieve: &Sieve, cell: usize) -> u128 {
+    fn residual_cap<N: Norm>(&self, sieve: &Sieve<N>, cell: usize) -> u128 {
         let count = sieve.forced_count(cell);
         if count == 0 {
             return self.survivor_cap;
@@ -483,7 +456,7 @@ impl Context {
     fn admissible(&self, a: i32, b: u32) -> bool {
         b != 0
             && gcd(u128::from(a.unsigned_abs()), u128::from(b)) == 1
-            && gcd(u128::from(b), self.v as u128) == 1
+            && gcd(u128::from(b), self.model.v) == 1
     }
     fn vectors(&self, a: i32, b: u32) -> Result<[Vec<String>; 2]> {
         if self.quadratic_only {
@@ -492,15 +465,31 @@ impl Context {
             self.maps.vectors(a, b)
         }
     }
+    #[cfg(test)]
     fn forms(&self, a: i32, b: u32) -> [i128; 2] {
+        let f = self.model.small.expect("narrow test model");
         let (a, b) = (i128::from(a), i128::from(b));
         [
             a.pow(4) + b.pow(4),
-            self.v * a * a - self.u * a * b + self.c * self.v * b * b,
+            f.v * a * a - f.u * a * b + f.c * f.v * b * b,
         ]
     }
-    fn ordinary_norm(&self, n: u128) -> bool {
-        gcd(n, self.v as u128) == 1 && gcd(n, self.discriminant) == 1
+    fn ordinary_norm<N: Norm>(&self, n: N) -> bool {
+        if let (Some(f), Some(n)) = (self.model.small, n.to_u128()) {
+            return gcd(n, self.model.v) == 1 && gcd(n, f.discriminant) == 1;
+        }
+        let n = n.big();
+        [&BigUint::from(self.model.v), &self.model.discriminant]
+            .into_iter()
+            .all(|d| {
+                let (mut a, mut b) = (n.clone(), d.clone());
+                while !b.is_zero() {
+                    let r = &a % &b;
+                    a = b;
+                    b = r;
+                }
+                a.is_one()
+            })
     }
     fn prime(&self, q: u64) -> bool {
         if self.prime_cache.borrow().contains(&q) {
@@ -525,15 +514,18 @@ impl Context {
             let square = r * r % q;
             (square * square + 1) % q == 0 && (4 * square * r) % q != 0
         } else {
-            let (v, u, c) = (
-                (self.v.rem_euclid(q as i128)) as u128,
-                (self.u.rem_euclid(q as i128)) as u128,
-                ((self.c * self.v).rem_euclid(q as i128)) as u128,
-            );
+            let v = self.model.v % q;
+            let unsigned_u = self.model.u % q;
+            let u = if self.model.negative_u {
+                (q - unsigned_u) % q
+            } else {
+                unsigned_u
+            };
+            let c = if self.model.c < 0 { (q - v) % q } else { v };
             v != 0
-                && !self.discriminant.is_multiple_of(q)
-                && ((v * r + u) % q * r + c) % q == 0
-                && (2 * v * r + u) % q != 0
+                && (&self.model.discriminant % BigUint::from(q)) != BigUint::zero()
+                && ((v * r + u) % q * r + c).is_multiple_of(q)
+                && !(2 * v * r + u).is_multiple_of(q)
         }
     }
     fn verify(&self, job: &Manifest, row: &Row) -> Result<()> {
@@ -555,10 +547,7 @@ impl Context {
         if row.forms != [forms[0].to_string(), forms[1].to_string()]
             || forms.iter().any(Zero::is_zero)
             || !self.ordinary_norm(
-                forms[1]
-                    .magnitude()
-                    .to_u128()
-                    .ok_or("relation norm overflow")?,
+                Wide::from_big(forms[1].magnitude()).ok_or("relation norm overflow")?,
             )
         {
             return Err("relation resultant or exceptional-prime exclusion mismatch".into());
@@ -581,12 +570,12 @@ impl Context {
             };
             let mut previous = 0;
             let mut large_count = 0;
-            if row.powers[side].len() > 128 {
+            if row.powers[side].len() > self.model.bits() as usize {
                 return Err("too many factors in relation".into());
             }
             for power in &row.powers[side] {
                 if power.prime <= previous
-                    || !(1..=128).contains(&power.exponent)
+                    || !(1..=self.model.bits() as u32).contains(&power.exponent)
                     || (i128::from(row.a) + i128::from(row.b) * i128::from(power.root))
                         .rem_euclid(i128::from(power.prime))
                         != 0
@@ -612,7 +601,7 @@ impl Context {
                 }
                 previous = power.prime;
                 product *= BigInt::from(power.prime).pow(power.exponent);
-                if product.bits() > 128 {
+                if product.bits() > self.model.bits() {
                     return Err("relation factor product exceeds norm bound".into());
                 }
             }
@@ -635,14 +624,14 @@ struct Hit {
     root: u32,
     exponent: u32,
 }
-struct Sieve {
-    remaining: Vec<u128>,
+struct Sieve<N = u128> {
+    remaining: Vec<N>,
     heads: Vec<u32>,
     hits: Vec<Hit>,
     special: Option<(u64, u64, Vec<u32>)>,
 }
-impl Sieve {
-    fn new(remaining: Vec<u128>) -> Self {
+impl<N: Norm> Sieve<N> {
+    fn new(remaining: Vec<N>) -> Self {
         Self {
             heads: vec![u32::MAX; remaining.len()],
             remaining,
@@ -654,13 +643,10 @@ impl Sieve {
         let mut exponents = Vec::with_capacity(self.remaining.len());
         for n in &mut self.remaining {
             let mut exponent = 0;
-            if *n != 0 {
-                if !n.is_multiple_of(u128::from(prime)) {
+            if *n != N::from_u128(0) {
+                exponent = n.strip(prime);
+                if exponent == 0 {
                     return Err("validated special-q does not divide an active norm".into());
-                }
-                while n.is_multiple_of(u128::from(prime)) {
-                    *n /= u128::from(prime);
-                    exponent += 1;
                 }
             }
             exponents.push(exponent);
@@ -683,13 +669,9 @@ impl Sieve {
             let first = (residue - i64::from(lo).rem_euclid(q)).rem_euclid(q) as usize;
             for cell in (first..self.remaining.len()).step_by(prime as usize) {
                 let n = &mut self.remaining[cell];
-                if *n == 0 || !(*n).is_multiple_of(u128::from(prime)) {
+                let exponent = n.strip(u64::from(prime));
+                if exponent == 0 {
                     continue;
-                }
-                let mut exponent = 0;
-                while (*n).is_multiple_of(u128::from(prime)) {
-                    *n /= u128::from(prime);
-                    exponent += 1;
                 }
                 let next = self.heads[cell];
                 self.heads[cell] = self.hits.len() as u32;
@@ -737,25 +719,35 @@ impl Sieve {
         out
     }
 }
+#[cfg(test)]
 fn block(ctx: &Context, lo: i32, b: u32, len: usize) -> [Sieve; 2] {
-    let mut values: [Vec<u128>; 2] = std::array::from_fn(|_| Vec::with_capacity(len));
-    let denominator_unit = gcd(u128::from(b), ctx.v as u128) == 1;
+    block_with::<u128>(ctx, &u128::prepare(&ctx.model), lo, b, len)
+}
+fn block_with<N: Norm>(
+    ctx: &Context,
+    form: &N::Form,
+    lo: i32,
+    b: u32,
+    len: usize,
+) -> [Sieve<N>; 2] {
+    let mut values: [Vec<N>; 2] = std::array::from_fn(|_| Vec::with_capacity(len));
+    let denominator_unit = gcd(u128::from(b), ctx.model.v) == 1;
     for offset in 0..len {
         let a = lo + offset as i32;
-        let forms = ctx.forms(a, b);
+        let forms = N::forms(form, a, b);
         // Exceptional quadratic primes are absent from this side's sieve, so
         // any such divisor survives in the remainder. Check again on acceptance.
         let active = denominator_unit && gcd(u128::from(a.unsigned_abs()), u128::from(b)) == 1;
         values[0].push(if active {
             if ctx.quadratic_only {
-                1
+                N::from_u128(1)
             } else {
-                forms[0] as u128 >> u32::from(a & 1 != 0 && b & 1 != 0)
+                forms[0].remove_two(a & 1 != 0 && b & 1 != 0)
             }
         } else {
-            0
+            N::from_u128(0)
         });
-        values[1].push(if active { forms[1].unsigned_abs() } else { 0 });
+        values[1].push(if active { forms[1] } else { N::from_u128(0) });
     }
     finish_sieves(
         ctx,
@@ -764,12 +756,12 @@ fn block(ctx: &Context, lo: i32, b: u32, len: usize) -> [Sieve; 2] {
         |sieve, side| sieve.divide(lo, b, &ctx.entries[side]),
     )
 }
-fn finish_sieves(
+fn finish_sieves<N: Norm>(
     ctx: &Context,
-    mut sieves: [Sieve; 2],
+    mut sieves: [Sieve<N>; 2],
     pair: impl Fn(usize) -> (i32, u32),
-    divide: impl Fn(&mut Sieve, usize),
-) -> [Sieve; 2] {
+    divide: impl Fn(&mut Sieve<N>, usize),
+) -> [Sieve<N>; 2] {
     if let Some((first, tree)) = &ctx.secondary {
         let (first, second) = (*first, 1 - *first);
         divide(&mut sieves[first], first);
@@ -777,13 +769,16 @@ fn finish_sieves(
             .remaining
             .iter()
             .enumerate()
-            .filter_map(|(i, &n)| (n != 0 && n <= ctx.residual_cap(&sieves[first], i)).then_some(i))
+            .filter_map(|(i, &n)| {
+                (n != N::from_u128(0) && n <= N::from_u128(ctx.residual_cap(&sieves[first], i)))
+                    .then_some(i)
+            })
             .collect();
         // Exact root sieving wins on dense blocks. Bound product-tree queries
         // and use them only when the first side has removed almost every cell.
         if survivors.len() <= 64 {
             for cell in survivors {
-                let (remaining, factors) = tree.strip(sieves[second].remaining[cell]);
+                let (remaining, factors) = sieves[second].remaining[cell].secondary(tree);
                 sieves[second].remaining[cell] = remaining;
                 let (a, b) = pair(cell);
                 for (prime, exponent) in factors {
@@ -840,10 +835,10 @@ fn cofactor_seed(rule: Option<CofactorSeed>, norm: u128, side: usize, index: u64
         .wrapping_mul(0x9e3779b97f4a7c15)
         .wrapping_add(42 + side as u64)
 }
-fn candidate(
+fn candidate<N: Norm>(
     ctx: &Context,
     job: &Manifest,
-    sieves: &[Sieve; 2],
+    sieves: &[Sieve<N>; 2],
     cell: usize,
     index: u64,
     cofactoring: Option<&Cofactoring<'_>>,
@@ -852,12 +847,13 @@ fn candidate(
     if residual
         .iter()
         .enumerate()
-        .any(|(s, &n)| n == 0 || n > ctx.residual_cap(&sieves[s], cell))
+        .any(|(s, &n)| n == N::from_u128(0) || n > N::from_u128(ctx.residual_cap(&sieves[s], cell)))
     {
         return Ok(Candidate::Rejected);
     }
     let (a, b) = job.pair(index);
-    if !ctx.ordinary_norm(ctx.forms(a, b)[1].unsigned_abs()) {
+    let residual = residual.map(|n| n.to_u128().expect("accepted cofactor cap is below 2^80"));
+    if !ctx.ordinary_norm(N::forms(&N::prepare(&ctx.model), a, b)[1]) {
         return Ok(Candidate::Rejected);
     }
     let mut extras: [Vec<Power>; 2] = std::array::from_fn(|_| Vec::new());
@@ -1045,12 +1041,27 @@ fn collect_with(
         let first = first.index();
         ctx.secondary = Some((first, secondary::ProductTree::new(&ctx.entries[1 - first])));
     }
-    let mut log = journal::Log::open(&args.directory.join("relations.bin"), &job, &ctx, true)?;
+    let log = journal::Log::open(&args.directory.join("relations.bin"), &job, &ctx, true)?;
     if log.state.bytes > args.max_bytes {
         return Err(
             "existing relation journal exceeds --max-bytes; raise the budget to resume".into(),
         );
     }
+    if ctx.model.small.is_some() {
+        collect_grid::<u128>(&args, &job, &ctx, log, stop, deadline)
+    } else {
+        collect_grid::<Wide>(&args, &job, &ctx, log, stop, deadline)
+    }
+}
+fn collect_grid<N: Norm>(
+    args: &Args,
+    job: &Manifest,
+    ctx: &Context,
+    mut log: journal::Log,
+    stop: Arc<AtomicBool>,
+    deadline: Instant,
+) -> Result<serde_json::Value> {
+    let form = N::prepare(&ctx.model);
     let initial = log.state.rows;
 
     let batch = job
@@ -1071,8 +1082,8 @@ fn collect_with(
         let (lo, b) = job.coordinates(cursor);
         let len = BLOCK.min((job.radius as i64 - i64::from(lo) + 1) as usize);
         let sieves = match &job.special_q {
-            Some(plan) => lattice::block(&ctx, plan, lo, b, len)?,
-            None => block(&ctx, lo, b, len),
+            Some(plan) => lattice::block_with::<N>(ctx, &form, plan, lo, b, len)?,
+            None => block_with::<N>(ctx, &form, lo, b, len),
         };
         for cell in 0..len {
             if stop.load(Ordering::Relaxed) {
@@ -1083,7 +1094,7 @@ fn collect_with(
                 reason = "time_budget";
                 break 'outer;
             }
-            match candidate(&ctx, &job, &sieves, cell, cursor, cofactoring.as_ref())? {
+            match candidate(ctx, job, &sieves, cell, cursor, cofactoring.as_ref())? {
                 Candidate::Stopped => {
                     reason = if stop.load(Ordering::Relaxed) {
                         "interrupted"
@@ -1099,14 +1110,14 @@ fn collect_with(
                         index: cursor,
                         a,
                         b,
-                        forms: ctx.forms(a, b).map(|n| n.to_string()),
+                        forms: ctx.model.strings(a, b),
                         powers,
                         quartic_two_exponent: u32::from(a & 1 != 0 && b & 1 != 0),
                         quadratic_denominator_exponent: -1,
                         full_maps: ctx.vectors(a, b)?,
                     };
                     // An independent resultant/product check is required before durable publication.
-                    ctx.verify(&job, &row)?;
+                    ctx.verify(job, &row)?;
                     pending.push(row);
                 }
             }
@@ -1135,7 +1146,7 @@ fn collect_with(
             serde_json::json!({"first_side":if *first==0 {"quartic"} else {"quadratic"},"secondary":tree.statistics()})
         );
     }
-    Ok(status(&job, &log.state, reason))
+    Ok(status(job, &log.state, reason))
 }
 pub(super) fn verify_file(directory: &Path) -> Result<()> {
     let _lock = runtime::JobLock::acquire(&directory.join("collection.lock"))?;

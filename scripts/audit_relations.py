@@ -95,9 +95,9 @@ def prepare(job, verified_base=None):
     f, g = [list(map(decimal, poly[key])) for key in ("f", "g")]
     require(f == [1, 0, 0, 0, 1] and len(g) == 3, "unsupported polynomial family")
     v, u = g[2], g[1]
-    require(0 < v < 2**64 and abs(u) < 2**64 and g[0] in (-v, v), "unsupported coefficient range")
+    require(0 < v < 2**128 and abs(u) < 2**128 and g[0] in (-v, v), "unsupported coefficient range")
     d = u*u-4*g[0]*v
-    require(abs(d) < 2**128 and math.gcd(u, v) == math.gcd(v, d) == 1, "unproved denominator ideal")
+    require(math.gcd(u, v) == math.gcd(v, d) == 1, "unproved denominator ideal")
     require(job["quadratic_denominator"] == dict(norm=str(v), theta_polynomial=[str(g[0]*v), str(u), "1"],
                                                 theta_shift=str(u)), "incorrect denominator ideal")
     order = int(poly["subgroup_order"], 16)
@@ -167,8 +167,9 @@ def audit_row(row, context):
     require(type(row["quadratic_denominator_exponent"]) is int and row["quadratic_denominator_exponent"] == -1,
             "missing nonmonic denominator")
     require(isinstance(row["powers"], list) and len(row["powers"]) == 2, "wrong side dimensions")
+    norm_bits = 128 if v < 2**64 and abs(u) < 2**64 and abs(d) < 2**128 else 192
     for side, powers in enumerate(row["powers"]):
-        require(isinstance(powers, list) and len(powers) <= 128, "too many factors")
+        require(isinstance(powers, list) and len(powers) <= norm_bits, "too many factors")
         if quadratic_only and side == 0:
             require(powers == [], 'quadratic-only row supplies quartic factors')
             continue
@@ -177,7 +178,7 @@ def audit_row(row, context):
             ordered(power, ("prime", "root", "exponent"))
             q = uint(power["prime"], 2, plan["bound"] if plan else bound)
             root = uint(power["root"], 0, q-1)
-            exponent = uint(power["exponent"], 1, 128)
+            exponent = uint(power["exponent"], 1, norm_bits)
             require(q > previous and (a+b*root) % q == 0, "duplicated or incorrect ideal")
             if q <= bound:
                 require((q, root) in ideals[side], "unrecognized small ideal")
@@ -191,7 +192,7 @@ def audit_row(row, context):
                         (256 if side == 0 else d) % q and evaluate(poly) == 0 and evaluate(derivative),
                         "large-prime root, exception or multiplicity mismatch")
             product *= q**exponent
-            require(product.bit_length() <= 128, "factor product exceeds norm bound")
+            require(product.bit_length() <= norm_bits, "factor product exceeds norm bound")
             previous = q
         require(product == abs(forms[side]), "incomplete norm factorization")
     expected = [[] if quadratic_only and side == 0 else

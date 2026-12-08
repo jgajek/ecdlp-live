@@ -134,7 +134,7 @@ impl SievePlan {
             }),
         }
     }
-    fn divide(&self, sieve: &mut Sieve, side: usize, lo: i32, j: u32) {
+    fn divide<N: Norm>(&self, sieve: &mut Sieve<N>, side: usize, lo: i32, j: u32) {
         for entry in &self.entries[side] {
             let q = i64::from(entry.prime);
             let (first, step) = match entry.direction {
@@ -151,32 +151,39 @@ impl SievePlan {
             };
             for cell in (first..sieve.remaining.len()).step_by(step) {
                 let n = &mut sieve.remaining[cell];
-                if *n == 0 || !n.is_multiple_of(u128::from(entry.prime)) {
+                let exponent = n.strip(u64::from(entry.prime));
+                if exponent == 0 {
                     continue;
-                }
-                let mut exponent = 0;
-                while n.is_multiple_of(u128::from(entry.prime)) {
-                    *n /= u128::from(entry.prime);
-                    exponent += 1;
                 }
                 sieve.push(cell, entry.prime, entry.root, exponent);
             }
         }
     }
 }
+#[cfg(test)]
 pub(super) fn block(ctx: &Context, plan: &Plan, lo: i32, j: u32, len: usize) -> Result<[Sieve; 2]> {
+    block_with::<u128>(ctx, &u128::prepare(&ctx.model), plan, lo, j, len)
+}
+pub(super) fn block_with<N: Norm>(
+    ctx: &Context,
+    form: &N::Form,
+    plan: &Plan,
+    lo: i32,
+    j: u32,
+    len: usize,
+) -> Result<[Sieve<N>; 2]> {
     let pair = |cell| plan.pair(lo + cell as i32, j);
-    let mut values: [Vec<u128>; 2] = std::array::from_fn(|_| Vec::with_capacity(len));
+    let mut values: [Vec<N>; 2] = std::array::from_fn(|_| Vec::with_capacity(len));
     for cell in 0..len {
         let (a, b) = pair(cell);
-        let forms = ctx.forms(a, b);
+        let forms = N::forms(form, a, b);
         let active = b != 0 && ctx.admissible(a, b);
         values[0].push(if active {
-            forms[0] as u128 >> u32::from(a & 1 != 0 && b & 1 != 0)
+            forms[0].remove_two(a & 1 != 0 && b & 1 != 0)
         } else {
-            0
+            N::from_u128(0)
         });
-        values[1].push(if active { forms[1].unsigned_abs() } else { 0 });
+        values[1].push(if active { forms[1] } else { N::from_u128(0) });
     }
     let compiled = ctx
         .lattice

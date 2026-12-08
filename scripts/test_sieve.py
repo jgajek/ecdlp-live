@@ -33,6 +33,81 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def wide_relation_base(self,curve,bound):
+        polynomial,base=self.root/(curve+'-poly.json'),self.root/(curve+'-base.json')
+        self.call('sieve','select-fp2','--curve',curve,'--out',polynomial)
+        self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound',bound,'--out',base)
+        return base
+
+    def test_wide_relations_are_nonempty_independent_and_selective_sides_agree(self):
+        for curve,bound,radius,b_max in [('ss-192',10000,64,64),('ss-256',1000000,512,8)]:
+            base=self.wide_relation_base(curve,bound)
+            previous=None
+            for mode in [None,'quartic','quadratic']:
+                directory=self.root/(curve+'-'+str(mode))
+                extra=[] if mode is None else ['--sieve-first',mode]
+                status=self.collect(directory,'--factor-base',base,'--radius',radius,'--b-max',b_max,
+                                    '--large-primes','2','--large-prime-bound','1000000000000',
+                                    '--cofactor-work','100000','--rows','2',*extra)
+                self.assertEqual(status['rows'],2)
+                self.assertEqual(audit_relations(directory)['rows'],2)
+                self.call('sieve','verify-relations',directory)
+                rows=[r for f in relation_frames(directory) for r in f['rows']]
+                if curve=='ss-256':self.assertTrue(all(abs(int(r['forms'][1])).bit_length()>128 for r in rows))
+                if previous is not None:self.assertEqual(rows,previous)
+                previous=rows
+
+    def test_wide_journals_recover_torn_tails_and_reject_rechecksummed_math(self):
+        for curve,bound,radius,b_max in [('ss-192',10000,64,64),('ss-256',1000000,512,8)]:
+            base=self.wide_relation_base(curve,bound);directory=self.root/(curve+'-recover')
+            first=self.collect(directory,'--factor-base',base,'--radius',radius,'--b-max',b_max,
+                               '--large-primes','2','--large-prime-bound','1000000000000',
+                               '--cofactor-work','100000','--rows','1')
+            self.assertEqual(first['rows'],1)
+            path=directory/'relations.bin';original=path.read_bytes()
+            path.write_bytes(original+bytes([0,1,0,0])+b'torn')
+            self.call('sieve','verify-relations',directory,ok=False)
+            with self.assertRaises(ValueError):audit_relations(directory)
+            resumed=self.collect(directory,'--rows','1');self.assertEqual(resumed['rows'],2)
+            raw=path.read_bytes();self.assertTrue(raw.startswith(original))
+            self.assertEqual(audit_relations(directory)['rows'],2)
+            frames=list(relation_frames(directory));rows=[r for f in frames for r in f['rows']]
+            frame=dict(frames[-1],**{'from':0,'rows':rows})
+            mutations=[]
+            changed=json.loads(json.dumps(frame));changed['rows'][0]['forms'][1]=str(int(changed['rows'][0]['forms'][1])%(2**128));mutations.append(changed)
+            if changed==frame:changed['rows'][0]['forms'][1]='0'
+            changed=json.loads(json.dumps(frame));changed['rows'][0]['powers'][1][0]['exponent']=193;mutations.append(changed)
+            changed=json.loads(json.dumps(frame));changed['rows'][0]['quadratic_denominator_exponent']=0;mutations.append(changed)
+            for changed in mutations:
+                payload=json.dumps(changed,separators=(',',':')).encode();size=len(payload).to_bytes(4,'little')
+                path.write_bytes(raw[:40]+size+payload+hashlib.sha256(raw[8:40]+size+payload).digest())
+                self.call('sieve','verify-relations',directory,ok=False)
+                with self.assertRaises(ValueError):audit_relations(directory)
+            path.write_bytes(raw);self.call('sieve','verify-relations',directory)
+            before=path.read_bytes();self.collect(directory,'--radius','1',ok=False);self.assertEqual(path.read_bytes(),before)
+
+    def test_wide_quadratic_collection_and_generated_large_q_batches_replay(self):
+        for curve,bound,radius,b_max in [('ss-192',10000,64,64),('ss-256',1000000,512,8)]:
+            base=self.wide_relation_base(curve,bound);directory=self.root/(curve+'-unit-rows')
+            status=self.collect(directory,'--factor-base',base,'--radius',radius,'--b-max',b_max,
+                                '--quadratic-only','--large-primes','2','--large-prime-bound','1000000000000',
+                                '--cofactor-work','100000','--rows','2')
+            self.assertEqual(status['rows'],2);self.assertEqual(audit_relations(directory)['rows'],2)
+            self.call('sieve','verify-relations',directory)
+            for frame in relation_frames(directory):
+                for row in frame['rows']:
+                    self.assertEqual(row['powers'][0],[]);self.assertEqual(row['full_maps'][0],[])
+            batch=self.root/(curve+'-large-q')
+            status=json.loads(self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,
+                                       '--generate-q','--frobenius-q','--side','quadratic','--q-min','1000001',
+                                       '--q-max','1000500','--jobs','4','--radius','2','--b-max','2',
+                                       '--large-primes','2','--large-prime-bound','1000000000000',
+                                       '--cofactor-work','1000','--workers','2','--seconds','30').stdout)
+            self.assertTrue(audit_q_selection(batch,1000001,1000500,4,frobenius=True)['valid'])
+            self.assertEqual(status['finished_jobs'],status['planned_jobs'])
+            for child in (batch/'jobs').iterdir():
+                self.call('sieve','verify-relations',child);self.assertTrue(audit_relations(child)['valid'])
+
     def test_signed_ate_certificates_replay_full_reverse_tate_and_preserve_v1(self):
         fixture=ROOT/'fixtures/mnt4-ate-pairing.json'
         legacy=ROOT/'fixtures/mnt4-pairing.json'

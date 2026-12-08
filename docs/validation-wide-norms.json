@@ -1,0 +1,1242 @@
+{
+  "schema": "ecdlp-participant/validation-wide-norms/v1",
+  "binary_sha256": "46f3d90d924f5130d5a47fb6964210c4fb78835391a24ba4e5efcb879ac3fb12",
+  "version": "0.7.0-dev",
+  "scope": "Relation collection and replay foundations; no full-rank logarithm system or complete NFS solve.",
+  "norm_bound": {
+    "coefficient_magnitude_bits": 128,
+    "coordinate_absolute_bound": 1000000,
+    "quadratic_norm_strictly_below": "2^170",
+    "fixed_storage_bits": 192,
+    "cofactor_cap_strictly_below": "2^80",
+    "legacy_storage_bits": 128,
+    "legacy_manifest_hashes_preserved": true
+  },
+  "collections": [
+    {
+      "curve": "ss-192",
+      "factor_base_bound": 10000,
+      "radius": 64,
+      "b_max": 64,
+      "large_primes": 2,
+      "large_prime_bound": 1000000000000,
+      "cofactor_work": 100000,
+      "row_budget": 8,
+      "status": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-192",
+        "grid_finished": true,
+        "grid_points": 8256,
+        "journal_bytes": 3504,
+        "large_prime_bound": 1000000000000,
+        "large_primes_per_side": 2,
+        "next_index": 8256,
+        "quadratic_only": false,
+        "rows": 4,
+        "special_q": null,
+        "stop_reason": "grid_finished"
+      },
+      "native": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-192",
+        "grid_finished": true,
+        "grid_points": 8256,
+        "journal_bytes": 3504,
+        "large_prime_bound": 1000000000000,
+        "large_primes_per_side": 2,
+        "next_index": 8256,
+        "quadratic_only": false,
+        "rows": 4,
+        "special_q": null,
+        "stop_reason": "verified"
+      },
+      "independent": {
+        "valid": true,
+        "rows": 4,
+        "next_index": 8256,
+        "complete_nfs_logarithm_system": false
+      },
+      "norm_bits": [
+        101,
+        101,
+        106,
+        108
+      ],
+      "sample_rows": [
+        {
+          "index": 1242,
+          "a": 17,
+          "b": 10,
+          "forms": [
+            "93521",
+            "-1970004106265918906877486890723"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 41,
+                "root": 27,
+                "exponent": 1
+              },
+              {
+                "prime": 2281,
+                "root": 1595,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 31,
+                "root": 20,
+                "exponent": 1
+              },
+              {
+                "prime": 101,
+                "root": 69,
+                "exponent": 1
+              },
+              {
+                "prime": 227,
+                "root": 21,
+                "exponent": 1
+              },
+              {
+                "prime": 2557,
+                "root": 254,
+                "exponent": 1
+              },
+              {
+                "prime": 7561,
+                "root": 5291,
+                "exponent": 1
+              },
+              {
+                "prime": 1965983,
+                "root": 1769383,
+                "exponent": 1
+              },
+              {
+                "prime": 72923664169,
+                "root": 21877099249,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 0,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "24f0846efa04185bdc1ed475747cdbabd27f8e5806f7e00a",
+              "570a95bec86e52416083d17ee3f73fcc70aa822aeed3695",
+              "112960f97e5f6172d8dd7e8d1dc8316e41f9f115474183a8",
+              "fde4f2d9b4c1c735da71ccccd6ecf244d194edc1eebd400"
+            ],
+            [
+              "3bb99f274fe2208e7bb57e761b16cf275552191d1ff76ee",
+              "110ee5a04536d58eb0796b3ddb2ee3da3386df993f823235"
+            ]
+          ]
+        },
+        {
+          "index": 2118,
+          "a": -10,
+          "b": 17,
+          "forms": [
+            "93521",
+            "1970004106265918906877486890723"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 41,
+                "root": 3,
+                "exponent": 1
+              },
+              {
+                "prime": 2281,
+                "root": 1074,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 31,
+                "root": 17,
+                "exponent": 1
+              },
+              {
+                "prime": 101,
+                "root": 60,
+                "exponent": 1
+              },
+              {
+                "prime": 227,
+                "root": 54,
+                "exponent": 1
+              },
+              {
+                "prime": 2557,
+                "root": 151,
+                "exponent": 1
+              },
+              {
+                "prime": 7561,
+                "root": 4893,
+                "exponent": 1
+              },
+              {
+                "prime": 1965983,
+                "root": 809523,
+                "exponent": 1
+              },
+              {
+                "prime": 72923664169,
+                "root": 30027391129,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 0,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "24f0846efa04185bdc1ed475747cdbabd27f8e5806f7e00a",
+              "fde4f2d9b4c1c735da71ccccd6ecf244d194edc1eebd400",
+              "181ab535b670f6cc3d2be0a1a4bf29bc524be333f33d4073",
+              "570a95bec86e52416083d17ee3f73fcc70aa822aeed3695"
+            ],
+            [
+              "13d237a40f2c671eb46473a8f6315b7ed857a8341e40a15c",
+              "2604e8fa402cce3668814c19f41c476c0ad32ce0eace1033"
+            ]
+          ]
+        },
+        {
+          "index": 7530,
+          "a": -16,
+          "b": 59,
+          "forms": [
+            "12182897",
+            "-56544020935978715333289371176147"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 17,
+                "root": 2,
+                "exponent": 1
+              },
+              {
+                "prime": 73,
+                "root": 51,
+                "exponent": 1
+              },
+              {
+                "prime": 9817,
+                "root": 1165,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 13,
+                "root": 6,
+                "exponent": 1
+              },
+              {
+                "prime": 47,
+                "root": 17,
+                "exponent": 1
+              },
+              {
+                "prime": 107,
+                "root": 71,
+                "exponent": 1
+              },
+              {
+                "prime": 1123,
+                "root": 971,
+                "exponent": 1
+              },
+              {
+                "prime": 6983,
+                "root": 5563,
+                "exponent": 1
+              },
+              {
+                "prime": 10236102757,
+                "root": 9542129689,
+                "exponent": 1
+              },
+              {
+                "prime": 10774701947,
+                "root": 7670126810,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 0,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "171edc861958b592fcdba9a7df35dc8a2b3ad853d45466b3",
+              "1f53bf2f2aa93568efb83c4ca23f383e627562ff7809acaa",
+              "f613b04553641c5da85500492aa17e532a68fad2fbcb8d0",
+              "148d67114e0be38737737d41817f1be82add737509a980c4"
+            ],
+            [
+              "199f656be43b0007ca5b3eb737fc283a2a33288a4313c951",
+              "103363fd31cb77dc3d1824b0e7f5686685b3b74dc6b0077a"
+            ]
+          ]
+        },
+        {
+          "index": 7833,
+          "a": 29,
+          "b": 61,
+          "forms": [
+            "14553122",
+            "-170843538977347247015256773537693"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 17,
+                "root": 9,
+                "exponent": 1
+              },
+              {
+                "prime": 428033,
+                "root": 56135,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 59,
+                "root": 15,
+                "exponent": 1
+              },
+              {
+                "prime": 73,
+                "root": 45,
+                "exponent": 1
+              },
+              {
+                "prime": 1223,
+                "root": 601,
+                "exponent": 1
+              },
+              {
+                "prime": 4093,
+                "root": 1006,
+                "exponent": 1
+              },
+              {
+                "prime": 16115682871,
+                "root": 264191522,
+                "exponent": 1
+              },
+              {
+                "prime": 491707432571,
+                "root": 459464322238,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 1,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "3e8e80cb038d93f1a2fa20c48efdb8ce11651d8355e3f19",
+              "2770e51298dbc10477b26345b7d2b1332a367a52171e4f87",
+              "6834a84b650fd6eac575a97c48429b0dea0f2f0caf9b168",
+              "249d2c0688af0a68dd7a2ab86fb5a2bfa22c70ac95277c1f"
+            ],
+            [
+              "110364b0146de0b9c76422e573eebdafe6df6cf8b41eeabc",
+              "1447d6fdf847319436ce760bc71e793edee8894ea7d59e8f"
+            ]
+          ]
+        }
+      ],
+      "files": {
+        "manifest.json": {
+          "bytes": 134252,
+          "sha256": "c0d67896b0ef118fca89a7ad4bc98dd46ad411b2c916d21add600d4a0c9a438d"
+        },
+        "relations.bin": {
+          "bytes": 3504,
+          "sha256": "0f6f391205edadd48d7959a192af48bf67d0a1c533e5309d8eab99523cfc6c73"
+        }
+      }
+    },
+    {
+      "curve": "ss-256",
+      "factor_base_bound": 1000000,
+      "radius": 512,
+      "b_max": 512,
+      "large_primes": 2,
+      "large_prime_bound": 1000000000000,
+      "cofactor_work": 100000,
+      "row_budget": 8,
+      "status": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-256",
+        "grid_finished": false,
+        "grid_points": 524800,
+        "journal_bytes": 8391,
+        "large_prime_bound": 1000000000000,
+        "large_primes_per_side": 2,
+        "next_index": 55904,
+        "quadratic_only": false,
+        "rows": 8,
+        "special_q": null,
+        "stop_reason": "row_budget"
+      },
+      "native": {
+        "complete_nfs_logarithm_system": false,
+        "curve": "ss-256",
+        "grid_finished": false,
+        "grid_points": 524800,
+        "journal_bytes": 8391,
+        "large_prime_bound": 1000000000000,
+        "large_primes_per_side": 2,
+        "next_index": 55904,
+        "quadratic_only": false,
+        "rows": 8,
+        "special_q": null,
+        "stop_reason": "verified"
+      },
+      "independent": {
+        "valid": true,
+        "rows": 8,
+        "next_index": 55904,
+        "complete_nfs_logarithm_system": false
+      },
+      "norm_bits": [
+        145,
+        145,
+        145,
+        139,
+        140,
+        143,
+        143,
+        138
+      ],
+      "sample_rows": [
+        {
+          "index": 58,
+          "a": -454,
+          "b": 1,
+          "forms": [
+            "42483805457",
+            "28003104577369456980907969658202473029167583"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 41,
+                "root": 3,
+                "exponent": 1
+              },
+              {
+                "prime": 233,
+                "root": 221,
+                "exponent": 1
+              },
+              {
+                "prime": 4447169,
+                "root": 454,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 29,
+                "root": 19,
+                "exponent": 1
+              },
+              {
+                "prime": 547,
+                "root": 454,
+                "exponent": 1
+              },
+              {
+                "prime": 1327,
+                "root": 454,
+                "exponent": 1
+              },
+              {
+                "prime": 38261,
+                "root": 454,
+                "exponent": 1
+              },
+              {
+                "prime": 38723,
+                "root": 454,
+                "exponent": 1
+              },
+              {
+                "prime": 143879,
+                "root": 454,
+                "exponent": 1
+              },
+              {
+                "prime": 149077,
+                "root": 454,
+                "exponent": 1
+              },
+              {
+                "prime": 1710923,
+                "root": 454,
+                "exponent": 1
+              },
+              {
+                "prime": 24467303129,
+                "root": 454,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 0,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "96a280a39cade1a3b6a8109ea3cb1d00c5c959c5378b409aa1ee4f782ac9261",
+              "2b892c6713498e159d714bd9dd5b77e9cf88e564ebac10725d4733ea5629b691",
+              "98eadaf3a571b8e598e6cdc7ebe87257e4aa5b137ea4dcc7cad8c463431e8d4",
+              "2ba02372b903bc5312242fd7cde00e15109376b224784db3c458ea09daee6110"
+            ],
+            [
+              "268aedbe886dbb832234ff91b649a5a05fc4b7e59f4202ce643839f9a40a532f",
+              "25c4935f23526e6233cbc295563851771231d7f9d5a74d0411792ca529e549be"
+            ]
+          ]
+        },
+        {
+          "index": 6163,
+          "a": -499,
+          "b": 7,
+          "forms": [
+            "62001500402",
+            "33218949502983361395384575881923205742427553"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 11777,
+                "root": 6801,
+                "exponent": 1
+              },
+              {
+                "prime": 2632313,
+                "root": 376116,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 23,
+                "root": 22,
+                "exponent": 1
+              },
+              {
+                "prime": 43,
+                "root": 16,
+                "exponent": 1
+              },
+              {
+                "prime": 53,
+                "root": 41,
+                "exponent": 1
+              },
+              {
+                "prime": 6871,
+                "root": 3016,
+                "exponent": 1
+              },
+              {
+                "prime": 30773,
+                "root": 22052,
+                "exponent": 1
+              },
+              {
+                "prime": 125897,
+                "root": 107983,
+                "exponent": 1
+              },
+              {
+                "prime": 305551,
+                "root": 218322,
+                "exponent": 1
+              },
+              {
+                "prime": 1731628091,
+                "root": 742126396,
+                "exponent": 1
+              },
+              {
+                "prime": 44995619399,
+                "root": 25711782585,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 1,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "dfd4304237a24052219624730733174ce80fbca570a53267b4fef13e3faf356",
+              "187288ea615457070fe5d32cae230f40d4520c1df7625f61f6905066dc5e497c",
+              "2bbf1398021546d4aecea03fc979196bf412b4b111da403f626c009f2fc70f86",
+              "2b4ffec1fc68f753797da76398509c567476c8b9d01c25ecee1139ac3c44af62"
+            ],
+            [
+              "468b39047336ea92e8f95c48503b647c2139b9bdcd4d133de45f8654b169f1e",
+              "1e883fca8fbd89ec26756143af8164784bd7794aad14c8026d84c1cc2603c5f0"
+            ]
+          ]
+        },
+        {
+          "index": 6250,
+          "a": -412,
+          "b": 7,
+          "forms": [
+            "28813027937",
+            "22540086798846721828450539440075509304695273"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 28813027937,
+                "root": 4116146907,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 17,
+                "root": 3,
+                "exponent": 1
+              },
+              {
+                "prime": 6521,
+                "root": 1922,
+                "exponent": 1
+              },
+              {
+                "prime": 51679,
+                "root": 22207,
+                "exponent": 1
+              },
+              {
+                "prime": 269579,
+                "root": 154104,
+                "exponent": 1
+              },
+              {
+                "prime": 736387,
+                "root": 105257,
+                "exponent": 1
+              },
+              {
+                "prime": 823309,
+                "root": 235290,
+                "exponent": 1
+              },
+              {
+                "prime": 8977589,
+                "root": 3847597,
+                "exponent": 1
+              },
+              {
+                "prime": 2681412367,
+                "root": 766117878,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 0,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "19de126795fd580fd236c12451c8403761136c81af1b9d8cddddf20ef50db803",
+              "245933d84038ad2c9b43aafc44f25681dfb19d52e6992043709ac0b059eae946",
+              "29fc110ffabc575fb6cc2e4ded6017177173b765179d2c6bc9e646a181f743b8",
+              "12e9170b0e27618a8a98fb04fcd95c46e99976ef6f204086279710db2a502fd6"
+            ],
+            [
+              "11233639634b886b816e14496f2fce754e0c6ef7a7642d4c7ed6ce2b658c7fb9",
+              "2520bdc25315f1f05bb95c0976959e77d51f9988b47dad5f32d9a9f9adb64e76"
+            ]
+          ]
+        },
+        {
+          "index": 6721,
+          "a": 59,
+          "b": 7,
+          "forms": [
+            "12119762",
+            "552549306289202355340823956233423011829031"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 97,
+                "root": 47,
+                "exponent": 1
+              },
+              {
+                "prime": 62473,
+                "root": 17841,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 17,
+                "root": 11,
+                "exponent": 1
+              },
+              {
+                "prime": 47,
+                "root": 5,
+                "exponent": 1
+              },
+              {
+                "prime": 479,
+                "root": 60,
+                "exponent": 1
+              },
+              {
+                "prime": 5441,
+                "root": 3878,
+                "exponent": 1
+              },
+              {
+                "prime": 14753,
+                "root": 12637,
+                "exponent": 1
+              },
+              {
+                "prime": 238031,
+                "root": 33996,
+                "exponent": 1
+              },
+              {
+                "prime": 867431,
+                "root": 247829,
+                "exponent": 1
+              },
+              {
+                "prime": 63081877,
+                "root": 18023385,
+                "exponent": 1
+              },
+              {
+                "prime": 1380882131,
+                "root": 789075495,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 1,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "242179d1287e53b6daa3c571f89f5f5056f6e23d6e4ff38f7865c2a182ef80b6",
+              "bedc27311af3e9d77719c7a3ca15233f95c9e27bd2d10076de77f6f927f5659",
+              "1d1da35a8e3bb0a49184f82af941fa4e918ab0198a0e817749db4778ffdc9e6f",
+              "1545ef900d0c7ed83e7b1805df47e764cb0ea2978387c62773ff247049d970d8"
+            ],
+            [
+              "eb745bdcc774580a97c7d486f54f3f50b09a5cbde62f813fee564c2cdf68b43",
+              "27c31002eb1923cd2e6ceb2c2de511446763482575d73f1a747febc0a21d933b"
+            ]
+          ]
+        },
+        {
+          "index": 10841,
+          "a": 79,
+          "b": 11,
+          "forms": [
+            "38964722",
+            "1012502345647347504935027799957755998336447"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 761,
+                "root": 62,
+                "exponent": 1
+              },
+              {
+                "prime": 25601,
+                "root": 13957,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 53,
+                "root": 41,
+                "exponent": 1
+              },
+              {
+                "prime": 311,
+                "root": 219,
+                "exponent": 1
+              },
+              {
+                "prime": 457,
+                "root": 159,
+                "exponent": 1
+              },
+              {
+                "prime": 7043,
+                "root": 5115,
+                "exponent": 1
+              },
+              {
+                "prime": 14683,
+                "root": 13341,
+                "exponent": 1
+              },
+              {
+                "prime": 157799,
+                "root": 86065,
+                "exponent": 1
+              },
+              {
+                "prime": 832717,
+                "root": 302799,
+                "exponent": 1
+              },
+              {
+                "prime": 1377659,
+                "root": 375718,
+                "exponent": 1
+              },
+              {
+                "prime": 7180053509,
+                "root": 652732130,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 1,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "1c2e4681ef842703a9e6e9e62378a9d6bcc94628a40df59d4273a327efe4f0c7",
+              "21020d028d68bd912645596e36df5c05b8e59bb1126e116a9b061ac306627bdd",
+              "de14a7784c83505b5a2cc0c06952d75082432bf56b1f38644b90455753a76ff",
+              "2851679598b4b3addd9ce2c34698216c45299e09ee930a8f227a9a68acc55374"
+            ],
+            [
+              "264382f9754a05a3ee1d5aa5bc4e66b928c16319fa74705bcd6b5ca606f6258d",
+              "226ed605b46ac2c8e9cf08ac3c89ebef8a25c89976b7b8dda80f8d252b5af1fe"
+            ]
+          ]
+        },
+        {
+          "index": 35108,
+          "a": -254,
+          "b": 35,
+          "forms": [
+            "4163814881",
+            "6803740847983700617255215834524652157212331"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 4163814881,
+                "root": 713796844,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 419,
+                "root": 115,
+                "exponent": 1
+              },
+              {
+                "prime": 433,
+                "root": 32,
+                "exponent": 1
+              },
+              {
+                "prime": 18917,
+                "root": 9736,
+                "exponent": 1
+              },
+              {
+                "prime": 53861,
+                "root": 16935,
+                "exponent": 1
+              },
+              {
+                "prime": 755351,
+                "root": 129496,
+                "exponent": 1
+              },
+              {
+                "prime": 916583,
+                "root": 838026,
+                "exponent": 1
+              },
+              {
+                "prime": 1285397,
+                "root": 1211953,
+                "exponent": 1
+              },
+              {
+                "prime": 41358166669,
+                "root": 22451576199,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 0,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "2ba92ef03e21f1d03e7d95d3c92d6984c9f1b80692c4ec89ecef0c18415dd20",
+              "9359bddb11d207a10a834d919c13ffdc5ce29d464f93c507fde2ff62b2d1ae5",
+              "1f2097041c2e21053ae9df44b239f9d9904dfc430120e18b42171b9e87343015",
+              "966c99e51684805a1b7526dfc22379c7d555f4f498a574a6ced5c39c7a1123e"
+            ],
+            [
+              "11a20fbfc9ce82bfdc36181951ea1491cf88f3ea46d259549e3009de7c5cf503",
+              "16ab23989ecd4d53456000a17b1e8dc243c941e8fd1688b65ed74b07171c1b93"
+            ]
+          ]
+        },
+        {
+          "index": 53510,
+          "a": -302,
+          "b": 53,
+          "forms": [
+            "8326060097",
+            "8765995392286484039014145808448274516565847"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 17,
+                "root": 15,
+                "exponent": 1
+              },
+              {
+                "prime": 257,
+                "root": 253,
+                "exponent": 1
+              },
+              {
+                "prime": 1905713,
+                "root": 1833805,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 37,
+                "root": 5,
+                "exponent": 1
+              },
+              {
+                "prime": 109,
+                "root": 53,
+                "exponent": 1
+              },
+              {
+                "prime": 179,
+                "root": 80,
+                "exponent": 1
+              },
+              {
+                "prime": 1213,
+                "root": 349,
+                "exponent": 1
+              },
+              {
+                "prime": 29599,
+                "root": 3915,
+                "exponent": 1
+              },
+              {
+                "prime": 68473,
+                "root": 38764,
+                "exponent": 1
+              },
+              {
+                "prime": 79537,
+                "root": 78042,
+                "exponent": 1
+              },
+              {
+                "prime": 407061973,
+                "root": 253453687,
+                "exponent": 1
+              },
+              {
+                "prime": 152557319771,
+                "root": 69082559902,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 0,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "6333d11d965ab536b903fcc8f867c74f5fd5b972fded2b9804308c3ca335fc",
+              "1d780d8fc95002dfa4ceb1ba2cca9e91e1aed922132330af979f2dbdf3b7049f",
+              "3c05ae0a35838602bbcab6814c5c7bc2af13a9a0e225155137cf0c1c5b1ce10",
+              "20f7ee84b01c3265ed6082a87d7fa6829c291f2bfbd6aa96d129ccbfff5f9cb0"
+            ],
+            [
+              "1cd6565ea2960029b01ae2b20177292286a6ef919157389d3fc4c447dfc96105",
+              "15736630679765834393f0d5f562c8c3524515a2f7ae477923de735ed6c7fb0"
+            ]
+          ]
+        },
+        {
+          "index": 55903,
+          "a": 41,
+          "b": 55,
+          "forms": [
+            "11976386",
+            "279379424287538965430978790182218441771381"
+          ],
+          "powers": [
+            [
+              {
+                "prime": 5988193,
+                "root": 4028420,
+                "exponent": 1
+              }
+            ],
+            [
+              {
+                "prime": 17,
+                "root": 11,
+                "exponent": 1
+              },
+              {
+                "prime": 1321,
+                "root": 984,
+                "exponent": 1
+              },
+              {
+                "prime": 11161,
+                "root": 6290,
+                "exponent": 1
+              },
+              {
+                "prime": 41213,
+                "root": 31471,
+                "exponent": 1
+              },
+              {
+                "prime": 58661,
+                "root": 54394,
+                "exponent": 1
+              },
+              {
+                "prime": 213641,
+                "root": 139837,
+                "exponent": 1
+              },
+              {
+                "prime": 686555377,
+                "root": 599175601,
+                "exponent": 1
+              },
+              {
+                "prime": 3143371453,
+                "root": 2114631704,
+                "exponent": 1
+              }
+            ]
+          ],
+          "quartic_two_exponent": 1,
+          "quadratic_denominator_exponent": -1,
+          "full_maps": [
+            [
+              "21f08d544b38240d26e66c46e5fb4193048c93cca715c8a0cbe22d70c9fd8729",
+              "1dfe8e8debaf31c62f678425795cda6533e345c05c0a80286cc9aafac2e65190",
+              "2b709a89008effa1986df9ed35b9a755fd6e664fadb0f513dfca93f4a28c64dd",
+              "2a552129bb975be56cc3c3c245b01780196bbfb425e2b16e013b155af43020e"
+            ],
+            [
+              "1295e149d756a7d89b949ddcd99a7a26160aa28a7207a684d186d745d904acde",
+              "13bd1dbe73284edbbc38c10d1248c04f8239fe6f7191c0d541f6386c8fb5dd4"
+            ]
+          ]
+        }
+      ],
+      "files": {
+        "manifest.json": {
+          "bytes": 8694290,
+          "sha256": "8285cd6d6687610aa7735cc775e81c683aaa348c6c943952ffc96df30afe08fd"
+        },
+        "relations.bin": {
+          "bytes": 8391,
+          "sha256": "06e750ca57045c70712bd72d64d6f040f8c197e8522ee95886be15be8a200765"
+        }
+      }
+    }
+  ],
+  "validation": {
+    "native_passed": 163,
+    "optional_cuda_ignored": 2,
+    "sieve_process_passed": 76,
+    "daily_process_passed": 7,
+    "cluster_process_passed": 14,
+    "release_helpers_passed": 6,
+    "wide_native_tests": 5,
+    "wide_cli_tests": 3,
+    "cuda_hardware_execution": false
+  },
+  "narrow_compatibility_benchmark": {
+    "scope": "Matched complete CLI collections on one Intel Core Ultra 7 155H; alternating order, warm caches, unpinned affinity. No build or test processes intentionally run concurrently. Not a state-of-the-art or complete-solve comparison.",
+    "binaries": {
+      "before": "8f76ccd430e30d9e2a89f8d9796733a8092bc9573f54d4c443d45364cf229210",
+      "after": "46f3d90d924f5130d5a47fb6964210c4fb78835391a24ba4e5efcb879ac3fb12"
+    },
+    "cases": [
+      {
+        "curve": "ss-36",
+        "base_bound": 10000,
+        "radius": 512,
+        "b_max": 512,
+        "large_primes": 0,
+        "large_prime_bound": null,
+        "cofactor_work": null,
+        "samples": [
+          {
+            "repeat": 0,
+            "variant": "before",
+            "elapsed_ns": 87325100,
+            "rows": 230,
+            "journal_bytes": 112013
+          },
+          {
+            "repeat": 0,
+            "variant": "after",
+            "elapsed_ns": 85958900,
+            "rows": 230,
+            "journal_bytes": 112013
+          },
+          {
+            "repeat": 1,
+            "variant": "after",
+            "elapsed_ns": 89761000,
+            "rows": 230,
+            "journal_bytes": 112013
+          },
+          {
+            "repeat": 1,
+            "variant": "before",
+            "elapsed_ns": 100590400,
+            "rows": 230,
+            "journal_bytes": 112013
+          },
+          {
+            "repeat": 2,
+            "variant": "before",
+            "elapsed_ns": 84322500,
+            "rows": 230,
+            "journal_bytes": 112013
+          },
+          {
+            "repeat": 2,
+            "variant": "after",
+            "elapsed_ns": 83950800,
+            "rows": 230,
+            "journal_bytes": 112013
+          }
+        ],
+        "rows_sha256": "4d007dc844a1b2290e47b34ab16c4364b0c5c202e8999fa4ef62860bc6f02a76",
+        "rows": 230,
+        "median_ns": {
+          "before": 87325100,
+          "after": 85958900
+        },
+        "after_over_before": 0.9843550136215131
+      },
+      {
+        "curve": "ss-128",
+        "base_bound": 100000,
+        "radius": 512,
+        "b_max": 512,
+        "large_primes": 2,
+        "large_prime_bound": 1000000,
+        "cofactor_work": 20000,
+        "samples": [
+          {
+            "repeat": 0,
+            "variant": "before",
+            "elapsed_ns": 393212900,
+            "rows": 144,
+            "journal_bytes": 106865
+          },
+          {
+            "repeat": 0,
+            "variant": "after",
+            "elapsed_ns": 395374100,
+            "rows": 144,
+            "journal_bytes": 106865
+          },
+          {
+            "repeat": 1,
+            "variant": "after",
+            "elapsed_ns": 396372900,
+            "rows": 144,
+            "journal_bytes": 106865
+          },
+          {
+            "repeat": 1,
+            "variant": "before",
+            "elapsed_ns": 419002300,
+            "rows": 144,
+            "journal_bytes": 106865
+          },
+          {
+            "repeat": 2,
+            "variant": "before",
+            "elapsed_ns": 392557800,
+            "rows": 144,
+            "journal_bytes": 106865
+          },
+          {
+            "repeat": 2,
+            "variant": "after",
+            "elapsed_ns": 402878000,
+            "rows": 144,
+            "journal_bytes": 106865
+          }
+        ],
+        "rows_sha256": "57340e463c927d64e6a0e1239d3c4455284238effd117f0b6c48c1d040c300aa",
+        "rows": 144,
+        "median_ns": {
+          "before": 393212900,
+          "after": 396372900
+        },
+        "after_over_before": 1.0080363589292214
+      }
+    ]
+  },
+  "compiler": "rustc 1.98.1 (48a229cea 2026-09-01)",
+  "remaining_requirements": [
+    "SS-192/256 unit projections",
+    "Connected full-rank logarithm systems",
+    "Recursive descent",
+    "Complete native NFS/TNFS",
+    "Larger-curve GPU execution and hardware validation",
+    "Representative state-of-the-art comparisons"
+  ]
+}

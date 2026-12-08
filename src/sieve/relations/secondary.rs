@@ -76,6 +76,38 @@ impl ProductTree {
         }
         (value, factors)
     }
+    fn locate_wide(&self, level: usize, index: usize, value: &BigUint, out: &mut Vec<u32>) {
+        if let Some(value) = value.to_u128() {
+            self.locate(level, index, value, out);
+            return;
+        }
+        let mut a = value.clone();
+        let mut b = &self.products[level][index] % value;
+        while !b.is_zero() {
+            let r = &a % &b;
+            a = b;
+            b = r;
+        }
+        if a.is_one() {
+            return;
+        }
+        if level == 0 {
+            out.push(self.primes[index]);
+        } else {
+            self.locate_wide(level - 1, 2 * index, &a, out);
+            if 2 * index + 1 < self.products[level - 1].len() {
+                self.locate_wide(level - 1, 2 * index + 1, &a, out);
+            }
+        }
+    }
+    pub fn wide_divisors(&self, value: &BigUint) -> Vec<u32> {
+        self.queries.set(self.queries.get() + 1);
+        let mut out = Vec::new();
+        if !self.primes.is_empty() && value > &BigUint::one() {
+            self.locate_wide(self.products.len() - 1, 0, value, &mut out);
+        }
+        out
+    }
     pub fn statistics(&self) -> serde_json::Value {
         serde_json::json!({"ordinary_primes":self.primes.len(),"product_bits":self.products.iter().flatten().map(BigUint::bits).sum::<u64>(),"survivor_queries":self.queries.get()})
     }

@@ -1,0 +1,31 @@
+{
+  "proof_url": "https://ecdlp.live/proof/2481",
+  "bundle_sha256": "3e9969d2ed0e4db81bfbc1cc40798118987ff81be85ad89edc6f29aa04fdff57",
+  "utc_date": "2026-12-08",
+  "round": 34628212,
+  "handle": "Hatted_Magi",
+  "elapsed_ms": 428872,
+  "self_reported_compute_ms": 380827,
+  "client_meta": "Dual AMD EPYC 9455 (144t Zen 5 AVX-512) MOV/Tate + 3-way Racing Galois-_y NFS (380.83s racing online descent)",
+  "native_beacon_derivation_and_signature_check": "Valid: daily beacon, derived public key, handle-bound signature.",
+  "independent_affine_ecdsa_and_subgroup_check": true,
+  "bundled_parameters_match_pinned_curve": true,
+  "offline_precomputation_cost": "Not specified in the proof metadata.",
+  "metadata_verification": "The signature proves participation for this handle and target. Runtime, hardware and algorithm metadata are self-reported.",
+  "converted_format": "Signature and beacon copied without signing or submitting; total_ops=0 denotes unavailable work count.",
+  "schema": "ecdlp-participant/validation-external-ss256/v1",
+  "bundle_url": "https://ecdlp.live/api/proof/2481/bundle",
+  "verification_scope": [
+    "Hardcoded quicknet BLS beacon verification",
+    "Pinned RFC 9380 target derivation for SS-256",
+    "Handle-bound ECDSA signature verification",
+    "Independent Python affine arithmetic and subgroup/signature checks",
+    "Bundled curve parameters compared with pinned local constants"
+  ],
+  "limits": [
+    "Hardware, compute time and algorithm description are self-reported.",
+    "The ledger elapsed time is since challenge publication; it does not measure offline field precomputation.",
+    "No competitor source code, precomputation artifact, algorithm implementation or cold-start cost was verified.",
+    "The current participant still lacks a complete SS-256 NFS solve."
+  ]
+}

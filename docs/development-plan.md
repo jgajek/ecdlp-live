@@ -32,6 +32,10 @@ Explicit native q generation now removes the root-catalog ceiling for bounded in
 
 ## Work order and evidence
 
+- External SS-256 proof [2481](https://ecdlp.live/proof/2481), for December 8 UTC, now provides a concrete competitive reference: the ledger records 428.872 seconds after midnight; client metadata reports 380.827 seconds of online MOV/Tate + NFS descent on dual EPYC 9455 CPUs with 144 threads. Native beacon/target/signature verification and an independent affine ECDSA check pass. The metadata does not disclose offline precomputation cost or prove the claimed implementation/hardware. [Captured evidence and limits](validation-external-ss256.json). Reusable certified field logarithms and complete, parallel individual descent remain necessary; collector width or a handful of smooth rows cannot substitute for that end-to-end result. Future comparisons must report field setup and per-target work separately on stated hardware.
+
+- The development collector now uses fixed three-limb norms for SS-192/256 while retaining the smaller-field `u128` path. Signed coefficient magnitudes through 128 bits, wider discriminants, ordinary/large/special-q valuation checks, selective-side collection and journal replay are covered. Real SS-256 relations exceed 128 bits and pass independent integer audits. This closes the collector width barrier; large-field unit projections, connected full-rank logarithm systems, descent and complete NFS remain required.
+
 1. Build supported daily execution and durable state while preserving the existing fast small-curve routes; verify offline end-to-end behavior and restart semantics.
 2. Separate collision storage and worker execution from local solver loops; add the coordinator protocol and real cross-worker CPU/CUDA collision tests.
 3. Add persistent GPU workers, device discovery, multi-device orchestration, deployment/scheduling integration and hardware measurements.

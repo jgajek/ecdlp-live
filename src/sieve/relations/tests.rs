@@ -557,7 +557,8 @@ fn local_valuations_prove_ordinary_roots_denominator_and_ramified_two() {
     let job = job("ss-36", 10000);
     let ctx = Context::new(&job).unwrap();
     let found = rows(&job, &ctx);
-    let mut leading = ctx.v;
+    let small = ctx.model.small.unwrap();
+    let mut leading = small.v;
     let mut leading_primes = Vec::new();
     for p in super::super::factor_base::primes(10000).unwrap() {
         if leading % i128::from(p) == 0 {
@@ -583,15 +584,15 @@ fn local_valuations_prove_ordinary_roots_denominator_and_ramified_two() {
             }
         }
         for &(p, e) in &leading_primes {
-            let poly = [ctx.c * ctx.v * ctx.v, ctx.u, 1];
+            let poly = [small.c * small.v * small.v, small.u, 1];
             let (finite, _) = lift(&poly, 0, p, e + 1);
-            let (pole, _) = lift(&poly, (-ctx.u).rem_euclid(p), p, e + 1);
+            let (pole, _) = lift(&poly, (-small.u).rem_euclid(p), p, e + 1);
             // (a*v+b*theta)/(v) has valuation zero at the finite branch
             // and -e at the pole; J=(v,theta+u) has precisely (0,e).
-            assert_eq!(valuation(a * ctx.v + b * finite, p, e + 1), e);
-            assert_eq!(valuation(a * ctx.v + b * pole, p, e + 1), 0);
-            assert_eq!(valuation(finite + ctx.u, p, e + 1).min(e), 0);
-            assert_eq!(valuation(pole + ctx.u, p, e + 1).min(e), e);
+            assert_eq!(valuation(a * small.v + b * finite, p, e + 1), e);
+            assert_eq!(valuation(a * small.v + b * pole, p, e + 1), 0);
+            assert_eq!(valuation(finite + small.u, p, e + 1).min(e), 0);
+            assert_eq!(valuation(pole + small.u, p, e + 1).min(e), e);
         }
         assert_eq!(
             valuation(a.pow(4) + b.pow(4), 2, 4),
