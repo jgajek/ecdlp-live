@@ -1034,7 +1034,7 @@ For a normal participant proof, use the explicit experimental `--field-logs` opt
 ./ecdlp.exe verify proof.json
 ```
 
-This verifies the day's signed beacon, derives its exact target, runs the same native recovery path, signs with the recovered scalar and verifies the standard participant proof before saving it. It does not submit automatically. `--field-logs` requires the default `--backend auto`, an SS curve and a budget of at most 86,400 seconds; it conflicts with rho checkpoints and distinguished-point settings. Optional `--sieve-trials` sets the per-pairing trial cap (default 100,000). The deterministic search seed is the daily round. Precomputation/target curve mismatches are rejected, and exhaustion does not silently fall back to rho. The route is currently single-threaded. Its proof metadata reports one thread and `total_ops:0`, because smooth-lift trials and finite-field/matrix operations are not a measured count of rho curve operations. Reported computation time includes precomputation replay. Daily-runner configuration does not yet select this experimental route.
+This verifies the day's signed beacon, derives its exact target, runs the same native recovery path, signs with the recovered scalar and verifies the standard participant proof before saving it. It does not submit automatically. `--field-logs` requires the default `--backend auto`, an SS curve and a budget of at most 86,400 seconds; it conflicts with rho checkpoints and distinguished-point settings. Optional `--sieve-trials` sets the per-pairing trial cap (default 100,000). The deterministic search seed is the daily round. Precomputation/target curve mismatches are rejected, and exhaustion does not silently fall back to rho. With `--field-logs`, `--threads` defaults to one and accepts 1–256 workers for supported algebra during precomputation replay; lift and ideal searches remain serial. Proof metadata records this configured maximum, rather than measured utilization, and `total_ops:0`, because smooth-lift trials and finite-field/matrix operations are not a measured count of rho curve operations. Reported computation time includes precomputation replay. Daily-runner configuration does not yet select this experimental route.
 
 The successful SS-36 fixture and participant path close the scaled pairing-to-scalar integration step. Special-q collection, supplied-relation extensions and bounded ordinary-ideal descent are described above. Full-scale individual descent, full-rank SS-128 ideal logs, BN/BLS tower attacks and complete state-of-the-art performance remain unfinished. `complete_nfs` and the catalog's `pairing_nfs` remain false. The existing `--backend mov` still denotes finite-field rho.
 
@@ -1094,15 +1094,17 @@ The rectangular affine Wiedemann route searches the sparse augmented matrix `[A|
 
 ### Use several CPU cores for sparse algebra
 
-The development client accepts `--threads 1..256` on `sieve linear`, `sieve rank` and `sieve verify-rank`. The default is one. For example:
+The development client accepts `--threads 1..256` on `sieve linear`, `sieve rank` and `sieve verify-rank`. The same option controls algebra during `certify-field-logs`, `verify-field-logs`, `field-target`, `curve-target`, `field-lift`, `extend-field-logs`, `verify-log-extension`, `descend-ideal` and `prepare-descent`. The default is one. For example:
 
 ```powershell
 ./ecdlp.exe sieve linear --system equations/system.json --mode solve --filter --block-size 4 --threads 22 --out solution.json
 ./ecdlp.exe sieve rank --system equations/system.json --threads 22 --out rank.json
 ./ecdlp.exe sieve verify-rank --system equations/system.json --certificate rank.json --threads 22
+./ecdlp.exe sieve certify-field-logs --directory equations --solution solution.json --rank rank.json --threads 22 --out field-logs
+./ecdlp.exe sieve verify-field-logs field-logs --threads 22
 ```
 
-One private Rust thread pool is reused throughout the command. Large scalar/block sparse products and block Gram products can use its workers. Small passes stay serial below a fixed work cutoff. This cutoff is an engineering choice, not a measured solve-time crossover. Other vector operations, filtering and some setup remain serial; this is not a fully parallel NFS implementation.
+One private Rust thread pool is reused throughout the command, including field-log certification and rank replay before target recovery. Large scalar/block sparse products and block Gram products can use its workers. Small passes stay serial below a fixed work cutoff. This cutoff is an engineering choice, not a measured solve-time crossover. Lift search, recursive ideal collection, other vector operations, filtering and some setup remain serial; this is not a fully parallel NFS implementation. Worker budgets are execution settings and do not change certificate or durable descent-workspace identities, so a resumed workspace can use a different budget.
 
 Each worker owns separate output rows. The first parallel transpose product builds a checked compressed transpose and reuses it for later passes, avoiding locks, atomic arithmetic, repeated construction and copies of the input vector. The cache stores one coefficient and source index per nonzero, plus column offsets; a temporary cursor is used during construction. This extra memory is allocated only for matrices that need a large parallel transpose product. An interrupted construction does not publish a partial cache. Deadlines and Ctrl+C are checked inside long passes, and interrupted passes never count as completed matrix applications or produce a certificate.
 

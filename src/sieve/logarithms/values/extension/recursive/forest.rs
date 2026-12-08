@@ -30,6 +30,8 @@ impl ForestPlan {
 }
 #[derive(clap::Args)]
 pub struct PrepareArgs {
+    #[command(flatten)]
+    cpu: CpuArgs,
     #[arg(long)]
     logs: PathBuf,
     #[arg(long)]
@@ -71,7 +73,7 @@ pub(in crate::sieve) fn prepare(args: PrepareArgs) -> Result<()> {
             return Err("descent workspace state already exists; refusing replacement".into());
         }
     }
-    let mut control = control(args.seconds)?;
+    let mut control = args.cpu.control(args.seconds)?;
     let base = load(&args.logs, &mut control)?;
     let factor_base = Arc::new(FactorBase::load(&args.factor_base)?);
     let order =

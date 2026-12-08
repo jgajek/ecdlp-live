@@ -61,6 +61,8 @@ struct Roster {
 }
 #[derive(clap::Args)]
 pub struct Args {
+    #[command(flatten)]
+    cpu: CpuArgs,
     #[arg(long)]
     logs: PathBuf,
     #[arg(long)]
@@ -386,7 +388,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     if args.directory.join("forest.json").try_exists()? {
         return Err("prepared field-descent workspace cannot be used as a standalone ideal job; use --descent-directory on a target command".into());
     }
-    let mut control = control(args.seconds)?;
+    let mut control = args.cpu.control(args.seconds)?;
     let base = load(&args.logs, &mut control)?;
     let path = args.directory.join("plan.json");
     let plan: Plan = if path.try_exists()? {

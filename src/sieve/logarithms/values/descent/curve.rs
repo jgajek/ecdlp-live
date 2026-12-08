@@ -70,6 +70,8 @@ fn verify(proof: &Proof) -> Result<()> {
 }
 #[derive(clap::Args)]
 pub struct Args {
+    #[command(flatten)]
+    cpu: CpuArgs,
     #[arg(long)]
     logs: std::path::PathBuf,
     /// Verified relation-graph extension tied to this exact base precomputation
@@ -103,7 +105,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     for coordinate in &coordinates {
         crate::sieve::number(coordinate, &bound)?;
     }
-    let mut control = control(args.seconds)?;
+    let mut control = args.cpu.control(args.seconds)?;
     let verified = load(&args.logs, &mut control)?;
     let record_digest = digest(&verified.record)?;
     let runtime = Runtime::configured(
@@ -186,12 +188,13 @@ pub(in crate::sieve) fn solve(
         trials,
         seed,
         seconds,
+        threads,
     } = search;
     Supersingular::new(id)?;
     if !(1..=1000000).contains(&trials) || !(1..=86400).contains(&seconds) {
         return Err("invalid sieve search budget".into());
     }
-    let mut control = control(seconds)?;
+    let mut control = control_with_threads(seconds, threads)?;
     let verified = load(directory, &mut control)?;
     let record_digest = digest(&verified.record)?;
     if verified.record.curve != id.as_str() {

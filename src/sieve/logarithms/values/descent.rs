@@ -456,6 +456,8 @@ impl Runtime {
 }
 #[derive(clap::Args)]
 pub struct Args {
+    #[command(flatten)]
+    cpu: CpuArgs,
     #[arg(long)]
     logs: std::path::PathBuf,
     /// Verified relation-graph extension tied to this exact base precomputation
@@ -494,7 +496,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     if input == [String::from("0"), String::from("0")] {
         return Err("a field logarithm requires a nonzero element".into());
     }
-    let mut control = control(args.seconds)?;
+    let mut control = args.cpu.control(args.seconds)?;
     let verified = load(&args.logs, &mut control)?;
     let record_digest = digest(&verified.record)?;
     let runtime = Runtime::configured(
@@ -536,6 +538,8 @@ pub(in crate::sieve) fn verify_file(path: &Path) -> Result<()> {
 
 #[derive(clap::Args)]
 pub struct LiftArgs {
+    #[command(flatten)]
+    cpu: CpuArgs,
     #[arg(long)]
     logs: std::path::PathBuf,
     #[arg(long)]
@@ -577,7 +581,7 @@ pub(in crate::sieve) fn run_lift(args: LiftArgs) -> Result<()> {
     if lift.iter().all(Zero::is_zero) {
         return Err("zero algebraic descent lift".into());
     }
-    let mut control = control(args.seconds)?;
+    let mut control = args.cpu.control(args.seconds)?;
     let verified = load(&args.logs, &mut control)?;
     let runtime = Runtime::configured(
         verified,

@@ -226,6 +226,16 @@ fn thread_count(threads: Option<u16>) -> usize {
             .unwrap_or(1)
     })
 }
+fn solve_cpu_threads(threads: Option<u16>, field_logs: bool) -> Result<usize> {
+    if !field_logs {
+        return Ok(thread_count(threads));
+    }
+    let threads = threads.map_or(1, usize::from);
+    if !(1..=256).contains(&threads) {
+        return Err("field-log algebra supports between one and 256 CPU workers".into());
+    }
+    Ok(threads)
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -318,6 +328,7 @@ fn solve(args: SolveArgs) -> Result<()> {
     if matches!(backend, Backend::Cuda) {
         require_cuda()?;
     }
+    let threads = solve_cpu_threads(threads, field_logs.is_some())?;
     if matches!(backend, Backend::Native)
         && !native::supported(CurveId::from_str(&curve).ok_or("unknown curve")?)
     {
@@ -356,7 +367,6 @@ fn solve(args: SolveArgs) -> Result<()> {
     verify_beacon(&beacon)?;
     let cid = CurveId::from_str(curve).ok_or("unknown curve")?;
     let pk = derive_public_key(cid, round, &randomness_bytes(&beacon.randomness)?)?;
-    let threads = thread_count(threads);
     let path =
         out.unwrap_or_else(|| PathBuf::from(format!("proofs/{curve}-{round}-{handle}.json")));
     if path.exists() {
@@ -405,6 +415,7 @@ fn solve(args: SolveArgs) -> Result<()> {
                 trials: sieve_trials.unwrap_or(100000),
                 seed: round,
                 seconds: max_seconds,
+                threads,
             },
         )?;
         if group.scale(&group.generator(), &scalar) != target {
@@ -632,9 +643,7 @@ fn solve(args: SolveArgs) -> Result<()> {
         signature_hex: signature,
         compute_ms,
         total_ops,
-        threads: if use_sieve {
-            1
-        } else if use_cuda {
+        threads: if use_cuda {
             gpu_threads as usize
         } else {
             threads

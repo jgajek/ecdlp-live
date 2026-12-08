@@ -111,17 +111,44 @@ fn control(seconds: u64) -> Result<linear::Control> {
 fn status(record: &Record, columns: &[Column]) -> serde_json::Value {
     serde_json::json!({"curve":record.curve,"virtual_ideal_logs":columns.iter().filter(|c| c.prime().is_some()).count(),"factor_base_logs_certified":true,"complete_nfs":false})
 }
+/// Execution resources are absent from mathematical artifact identities.
+#[derive(clap::Args, Clone)]
+pub struct CpuArgs {
+    /// Maximum workers for supported algebra and rank replay; lift search stays serial
+    #[arg(long,default_value_t=1,value_parser=clap::value_parser!(u16).range(1..=256))]
+    threads: u16,
+}
+impl Default for CpuArgs {
+    fn default() -> Self {
+        Self { threads: 1 }
+    }
+}
+impl CpuArgs {
+    fn control(&self, seconds: u64) -> Result<linear::Control> {
+        self.configure(control(seconds)?)
+    }
+    fn configure(&self, mut control: linear::Control) -> Result<linear::Control> {
+        control.set_threads(self.threads.into())?;
+        Ok(control)
+    }
+}
+fn control_with_threads(seconds: u64, threads: usize) -> Result<linear::Control> {
+    let mut control = control(seconds)?;
+    control.set_threads(threads)?;
+    Ok(control)
+}
 pub(in crate::sieve) fn certify(
     directory: &Path,
     solution: &Path,
     rank: &Path,
     out: &Path,
     seconds: u64,
+    cpu: CpuArgs,
 ) -> Result<()> {
     if out.try_exists()? {
         return Err("field-log output directory already exists; refusing overwrite".into());
     }
-    let mut control = control(seconds)?;
+    let mut control = cpu.control(seconds)?;
     let (source, system, context) = load_verified(directory)?;
     let solution: Solution = crate::sieve::read(solution)?;
     let rank: rank::Certificate = crate::sieve::read(rank)?;
@@ -140,8 +167,8 @@ pub(in crate::sieve) fn certify(
     println!("{}", status(&record, &context.columns));
     Ok(())
 }
-pub(in crate::sieve) fn verify_file(directory: &Path, seconds: u64) -> Result<()> {
-    let mut control = control(seconds)?;
+pub(in crate::sieve) fn verify_file(directory: &Path, seconds: u64, cpu: CpuArgs) -> Result<()> {
+    let mut control = cpu.control(seconds)?;
     let verified = load(directory, &mut control)?;
     println!("{}", status(&verified.record, &verified.context.columns));
     Ok(())

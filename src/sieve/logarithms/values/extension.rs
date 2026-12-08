@@ -249,6 +249,8 @@ fn status(result: &Outcome) -> serde_json::Value {
 }
 #[derive(clap::Args)]
 pub struct Args {
+    #[command(flatten)]
+    cpu: CpuArgs,
     #[arg(long)]
     logs: std::path::PathBuf,
     /// One or more stopped relation journals, including special-q jobs
@@ -271,7 +273,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     {
         return Err("descent requires 1–64 relation journals".into());
     }
-    let mut control = control(args.seconds)?;
+    let mut control = args.cpu.control(args.seconds)?;
     let base = load(&args.logs, &mut control)?;
     let mut sources = Vec::new();
     let mut bytes = 0;
@@ -320,8 +322,13 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     println!("{}", status(&result));
     Ok(())
 }
-pub(in crate::sieve) fn verify_file(logs: &Path, certificate: &Path, seconds: u64) -> Result<()> {
-    let mut control = control(seconds)?;
+pub(in crate::sieve) fn verify_file(
+    logs: &Path,
+    certificate: &Path,
+    seconds: u64,
+    cpu: CpuArgs,
+) -> Result<()> {
+    let mut control = cpu.control(seconds)?;
     let base = load(logs, &mut control)?;
     let proof: Proof = crate::sieve::read(certificate)?;
     let result = replay(&base, &proof, &control)?;
