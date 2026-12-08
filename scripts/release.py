@@ -113,6 +113,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-batch-base-sharing.json": (root / "docs/validation-batch-base-sharing.json").read_bytes(),
         "docs/validation-coalesced-sources.json": (root / "docs/validation-coalesced-sources.json").read_bytes(),
         "docs/validation-exact-sieve.json": (root / "docs/validation-exact-sieve.json").read_bytes(),
+        "docs/validation-stream-filter.json": (root / "docs/validation-stream-filter.json").read_bytes(),
         "docs/validation-external-ss256.json": (root / "docs/validation-external-ss256.json").read_bytes(),
         "scripts/audit_q_selection.py": (root / "scripts/audit_q_selection.py").read_bytes(),
         "docs/validation-generated-q.json": (root / "docs/validation-generated-q.json").read_bytes(),

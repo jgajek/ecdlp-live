@@ -400,3 +400,19 @@ pub(in crate::sieve) fn sources(directory: &Path) -> Result<Vec<PathBuf>> {
         .map(|(i, _)| child(directory, i))
         .collect())
 }
+/// Hold the plan lock throughout import; the reader compares each loaded child
+/// against this exact expected job before using its rows.
+pub(in crate::sieve) fn visit_sources(
+    directory: &Path,
+    visitor: &mut impl FnMut(&Path, &Manifest) -> Result<()>,
+) -> Result<()> {
+    let _lock = runtime::JobLock::acquire(&directory.join("batch.lock"))?;
+    let (plan, _base) = load(directory)?;
+    for i in 0..plan.ideals.len() {
+        let path = child(directory, i);
+        if path.try_exists()? {
+            visitor(&path, &plan.job(i))?;
+        }
+    }
+    Ok(())
+}

@@ -6,6 +6,7 @@ pub(super) mod coalesce;
 mod journal;
 mod lattice;
 mod norms;
+pub(super) mod reader;
 mod reciprocal;
 mod sampling;
 use norms::{Norm, Wide};

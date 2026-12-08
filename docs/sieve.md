@@ -544,6 +544,38 @@ Coalescing can precede `--prune-singletons`. When mixing base bounds, default pr
 
 In the recorded SS-128 merge, 6,732 original manifests with 35,661 rows become two derived sources with 33,483 physical rows. Their 31,778 distinct equations exactly match the union of the original systems. Both the current and previous executable verify the result, and the independent auditor reconstructs every equation. Pruning above 100,000 retains 161 equations with 1,274 columns; independent exact elimination proves row rank 161, leaving 1,113 free variables. The native full-column-rank prover correctly refuses a certificate. Combining the three earlier campaigns increases retained row rank from 155 to 161; the added fully smooth pilot supplies no further surviving core equations. This removes an aggregation barrier, while the full-rank precomputation remains open.
 
+### Filter campaigns before applying portable output limits
+
+Development builds provide `filter-relations` for campaigns whose combined raw rows exceed the ordinary builder's limits. It verifies the inputs, removes duplicate normalized equations, and discards equations with a large-prime column that appears only once. Removing one equation can expose another singleton, so filtering continues to a fixed point. Ideals through the explicit `--core-bound` and the quadratic-unit column are protected.
+
+```powershell
+./ecdlp.exe sieve filter-relations --batch first-batch second-batch --snapshots transferred/source.json --unit-maps fixtures/sieve-unit-class-ss128.json --core-bound 100000 --directory filtered-system --seconds 600
+./ecdlp.exe sieve verify-log-system filtered-system
+python scripts/audit_log_system.py filtered-system
+```
+
+Use `--relations` for stopped standalone journals, `--batch` for stopped special-q batches, and `--snapshots` for portable inputs. Several paths can follow each option. Batch imports hold the batch lock and require every present child manifest to match its saved plan. Journal imports take the collection lock, check every frame and row, and refuse incomplete tails without repairing them. Resume the collector first if a journal needs recovery.
+
+Every supplied row is mathematically verified, including duplicates and rows later discarded. A shared normalizer preserves the builder's exact Frobenius signs, unit corrections, row scale and right-hand side. Hashes index possible duplicates; complete canonical equations decide equality. Full row payloads and coefficients are written to a temporary disk spool. Trusted in-memory record digests protect later reads, and compact incidence arrays support the large-prime graph. Memory still grows with the bounded graph, base pool and current portable input file; this is not a constant-memory filter.
+
+Default import limits are two million supplied rows, twenty million supplied factor terms, one million distinct large-prime columns and 4 GiB of spool data. Change them with `--max-rows`, `--max-terms`, `--max-columns` and `--max-spool-bytes`. Row/term limits count the original supplied data **before deduplication**. At most 100,000 logical sources are imported; the exact base pool remains bounded to 4,096 values and 64 MiB of canonical base bytes. Each portable JSON input retains its existing schema, row/term and 64 MiB bounds. Journals are streamed frame by frame and may exceed the old snapshot byte limit.
+
+After peeling, selected witnesses are coalesced and verified again. Output uses the existing compact source/system/context formats and can be read by earlier clients that support those formats. It retains the ordinary limits of 100,000 rows, one million supplied terms, 100,000 matrix columns and 64 MiB per artifact. An oversized retained core is rejected; it is never silently truncated. Derived indexes and source identities replace collection provenance, while the original inputs remain untouched. The mathematical-input hash in status identifies the ordered verified manifest/row stream, not original journal history.
+
+The filter is restart-only. `--seconds` and Ctrl+C request a stop before publication; an individual parse, arithmetic operation or synchronized write can extend wall time. Normal exits attempt to remove the private `ecdlp-filter-*.tmp` spool. A forced process exit can leave that file behind; it is not trusted or reused. Rerun from the original inputs. The context is published last, so a partial output folder is not a verified bundle; use a fresh output folder after an interrupted publication.
+
+Three alternating-order trials imported the same saved SS-128 campaign: 33,483 rows and 418,433 supplied terms. All paths produced the same 161-equation, 1,274-column core, checked by both executables and the independent Python auditor. Existing builder artifacts also remained byte-identical after the shared normalizer refactor.
+
+| Path | Median complete CLI time | Median peak working set |
+| --- | ---: | ---: |
+| Previous builder plus pruning (`f779432`) | 44.687 s | 255.73 MiB |
+| Current builder plus pruning | 38.016 s | 255.33 MiB |
+| Current disk-backed filter | 14.425 s | 260.81 MiB |
+
+The filter's peak memory is slightly higher on this portable-input sample. Times include mathematical input verification and durable output; caches were not flushed, affinity was not pinned, and all samples are retained. Four copies of the campaign supplied 133,932 rows and 1,673,732 terms, exceeding the old raw limits. The filter verified them in 70.144 seconds, removed 102,154 duplicate equations and used the same 56,836,336 spool bytes. Repetition adds no independent rank. The old builder refuses this input; its failure time is not a successful-processing comparison.
+
+[Validation](validation-stream-filter.json) records every sample, process CPU/memory measurements, large-input checks, independent graph oracles, corruption rejection and compatibility evidence. Singleton-free equations can still be dependent or underconstrained. Full-rank field logarithms, larger retained artifacts, resumable filtering and complete NFS/TNFS remain unfinished.
+
 ## Linear systems and certificates
 
 Relations give equations between unknown logarithms, modulo the curve's prime subgroup order. The linear component accepts sparse signed integers or full-width modular coefficients, uses fixed-width Montgomery arithmetic, and either solves `A*x=b` or finds a nonzero vector with `A*x=0`. Both modes accept rectangular matrices. The `curve` selects a published subgroup modulus, rather than accepting an unverified user-supplied prime.

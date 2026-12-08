@@ -47,6 +47,17 @@ impl Log {
         repair: bool,
         visitor: &mut impl FnMut(&Row) -> Result<()>,
     ) -> Result<Self> {
+        Self::visit_checked(path, job, ctx, repair, &|| Ok(()), visitor)
+    }
+    pub fn visit_checked(
+        path: &Path,
+        job: &Manifest,
+        ctx: &Context,
+        repair: bool,
+        check: &impl Fn() -> Result<()>,
+        visitor: &mut impl FnMut(&Row) -> Result<()>,
+    ) -> Result<Self> {
+        check()?;
         let mut options = OpenOptions::new();
         options.read(true);
         if repair {
@@ -81,6 +92,7 @@ impl Log {
             bytes: 40,
         };
         while state.bytes < length {
+            check()?;
             if length - state.bytes < 4 {
                 break;
             }
@@ -110,6 +122,7 @@ impl Log {
             }
             let mut previous = None;
             for row in &frame.rows {
+                check()?;
                 if row.index < frame.from
                     || row.index >= frame.to
                     || previous.is_some_and(|p| p >= row.index)

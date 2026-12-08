@@ -1,0 +1,673 @@
+{
+  "schema": "ecdlp-participant/validation-stream-filter/v1",
+  "version": "0.7.0-dev",
+  "scope": "Native disk-backed raw-relation filtering into existing bounded portable logarithm bundles; no additional independent equations, full-rank field logs or complete NFS/TNFS solve.",
+  "baseline_commit": "f7794322a5c13af6549f29438cbfa05776a2500a",
+  "binary": {
+    "bytes": 11429888,
+    "sha256": "c64f9b63205d8814f9af68a715ac33b5626238117d0fbaa729fbbd768bc58de4"
+  },
+  "host": {
+    "os": "Windows 11 x64",
+    "cpu": "Intel Core Ultra 7 155H",
+    "logical_processors": 22,
+    "rustc": "1.98.1 (48a229cea 2026-09-01)"
+  },
+  "command": "sieve filter-relations",
+  "defaults": {
+    "supplied_rows": 2000000,
+    "supplied_terms": 20000000,
+    "distinct_large_prime_columns": 1000000,
+    "spool_bytes": 4294967296,
+    "nonempty_logical_sources": 100000,
+    "exact_base_values": 4096,
+    "canonical_base_pool_bytes": 67108864,
+    "seconds": 600
+  },
+  "output_limits": {
+    "rows": 100000,
+    "supplied_terms": 1000000,
+    "matrix_columns": 100000,
+    "artifact_bytes": 67108864,
+    "base_groups": 4096
+  },
+  "inputs": {
+    "standalone_journals": "Exclusive collection lock; bounded frames, ordered positions, exact checksums and mathematical rows; no repair or journal-wide 64 MiB snapshot cap.",
+    "batches": "Hold batch lock; verify saved plan and require each present loaded child manifest to match its exact expected job before rebinding a base.",
+    "portable_files": "Existing strict single/aggregate/shared schemas and per-file row/term/64 MiB limits; exact pool layout and every row checked.",
+    "base_reuse": "Exact canonical value equality, then rebind to the pointer covered by VerifiedBase; retain all per-manifest and per-row checks."
+  },
+  "method": {
+    "normalization": "One shared named-equation normalizer for stream and legacy construction. Identical Frobenius signs, unit/denominator corrections, nonzero coefficients, row scaling and right-hand sides.",
+    "duplicate_index": "SHA-256 indexes candidates; compare complete canonical named coefficients and right-hand side from the protected spool. Hash-collision chains retain distinct exact keys.",
+    "spool": "Private randomly named create_new file; bounded buffered writes and record sizes. Trusted in-memory payload digests bind every reread, including against recomputed on-disk checksums.",
+    "graph": "Two compact u32/usize CSR incidence directions, degree counters, live bits and singleton queue. Protected ordinary primes and unit column are excluded from peeling. Degree counts unique normalized equations.",
+    "acceptance": "Verify all supplied rows before normalization/deduplication; raw row/term caps apply before deduplication. Recompute selected spool equations, coalesce selected physical witnesses and reverify ordinary output bundles.",
+    "provenance": "Derived source identities/indexes; original inputs are not modified. Status input hash covers the ordered canonical manifest/row stream, not journal frame history.",
+    "memory": "Bounded hash/column indexes, record metadata, incidence arrays, exact base pool and the current portable input file. Full coefficient/witness payloads are spooled; memory is not constant.",
+    "compatibility": "Existing source/system/context formats; legacy builder limits and commands retained. Three matched trials preserve every legacy artifact byte."
+  },
+  "recovery": {
+    "checkpointed": false,
+    "stop": "Cooperative Ctrl+C and deadline checks between frames/rows/graph operations. Individual parsing, arithmetic and synchronized output may extend wall time.",
+    "temporary_files": "Normal exits attempt owned-file cleanup. Forced exit can leave ecdlp-filter-*.tmp; these are never trusted or reused. Restart from original inputs.",
+    "output": "Existing refusal to overwrite; context published last. Partial output is not a verified bundle. No retained core is silently truncated."
+  },
+  "tests": {
+    "native_features_cuda": {
+      "profile": "debug",
+      "passed": 185,
+      "ignored": 2,
+      "failed": 0,
+      "command": "cargo test --locked --features cuda",
+      "ignored_scope": "NVIDIA hardware and NVRTC unavailable locally"
+    },
+    "clippy_all_targets_features_cuda_warnings_denied": true,
+    "format": true,
+    "cli": {
+      "passed": 88,
+      "failed": 0,
+      "seconds": 238.965
+    },
+    "release_helpers": 6,
+    "additional_post_suite_negative_case": "A forged row after a valid identical-equation candidate is still mathematically rejected; targeted CLI test passed.",
+    "graph_oracles": [
+      "16 synthetic 80-row graphs compared with independent repeated degree scans, including exact duplicate rows and protected columns.",
+      "Forced identical hash for distinct RHS/coefficients: preserve three exact keys and discard only the exact duplicate.",
+      "Synthetic incidence graph with 120001 rows and 120000 named large columns retains one protected row. This is a graph-scale test, not 120001 proved algebraic relations.",
+      "Changed spool payload plus recomputed disk checksum is rejected against the trusted original memory digest; owned cleanup leaves an unrelated file untouched.",
+      "Cancellation, graph column budget and spool byte budget fail without a result."
+    ],
+    "cli_scale": {
+      "supplied_rows": 106496,
+      "logical_sources": 8192,
+      "portable_inputs": 2,
+      "retained_unique_equations_at_most": 13,
+      "independent_audit": true
+    },
+    "cli_negative_cases": [
+      "Changed saved batch child identity",
+      "Torn readonly journal tail remains unchanged",
+      "Supplied row/term budgets checked before deduplication",
+      "Large-prime column and spool byte caps",
+      "Duplicate-created false cycle rejected",
+      "Forged singleton and later duplicate rows rejected before pruning",
+      "Invalid shared base pool",
+      "Existing output bytes preserved"
+    ]
+  },
+  "measurements": {
+    "binary_hashes": {
+      "before": "ee0510b785ffdf68aa5e402c3800235b5f55c2e0eb0f3da86716a96c31c3dc48",
+      "after": "c64f9b63205d8814f9af68a715ac33b5626238117d0fbaa729fbbd768bc58de4"
+    },
+    "input_hashes": {
+      "benchmarks\\coalesced-source-validation\\combined-equations\\source.json": "eb81041d84b67b7aaa73ef419534258128dcc856209d28963aea88ceb2da1859",
+      "fixtures\\sieve-unit-class-ss128.json": "6f8b853596dbe0f3977befbc96fa215288adc0989d14f1572d36cf50347ec05e"
+    },
+    "samples": [
+      {
+        "variant": "before-legacy",
+        "replicate": 0,
+        "status": {
+          "coalescing": {
+            "duplicate_physical_rows": 0,
+            "input_source_rows": 33483,
+            "input_sources": 2,
+            "input_supplied_terms": 418433,
+            "output_sources": 2,
+            "retained_source_rows": 33483,
+            "retained_supplied_terms": 418433
+          },
+          "columns": 1274,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 161,
+          "full_field_logs_certified": false,
+          "pruning": {
+            "discarded_equations": 31617,
+            "input_columns": 78066,
+            "input_equations": 31778,
+            "input_large_prime_columns": 68663,
+            "input_source_rows": 33483,
+            "protected_prime_bound": 100000,
+            "retained_columns": 1274,
+            "retained_equations": 161,
+            "retained_source_rows": 161
+          },
+          "source_rows": 161,
+          "zero_rows": 0
+        },
+        "seconds": 40.528443300165236,
+        "user_cpu_seconds": 39.078125,
+        "kernel_cpu_seconds": 0.3125,
+        "peak_working_set_bytes_observed": 268226560,
+        "memory_query_succeeded_after_exit": true
+      },
+      {
+        "variant": "after-legacy",
+        "replicate": 0,
+        "status": {
+          "coalescing": {
+            "duplicate_physical_rows": 0,
+            "input_source_rows": 33483,
+            "input_sources": 2,
+            "input_supplied_terms": 418433,
+            "output_sources": 2,
+            "retained_source_rows": 33483,
+            "retained_supplied_terms": 418433
+          },
+          "columns": 1274,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 161,
+          "full_field_logs_certified": false,
+          "pruning": {
+            "discarded_equations": 31617,
+            "input_columns": 78066,
+            "input_equations": 31778,
+            "input_large_prime_columns": 68663,
+            "input_source_rows": 33483,
+            "protected_prime_bound": 100000,
+            "retained_columns": 1274,
+            "retained_equations": 161,
+            "retained_source_rows": 161
+          },
+          "source_rows": 161,
+          "zero_rows": 0
+        },
+        "seconds": 38.016193700022995,
+        "user_cpu_seconds": 37.125,
+        "kernel_cpu_seconds": 0.375,
+        "peak_working_set_bytes_observed": 267759616,
+        "memory_query_succeeded_after_exit": true
+      },
+      {
+        "variant": "after-stream",
+        "replicate": 0,
+        "status": {
+          "columns": 1274,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 161,
+          "full_field_logs_certified": false,
+          "source_rows": 161,
+          "stream_filter": {
+            "discarded_equations": 31617,
+            "duplicate_equations": 1705,
+            "input_rows": 33483,
+            "input_sources": 2,
+            "input_supplied_terms": 418433,
+            "large_prime_columns": 68663,
+            "large_prime_incidences": 97840,
+            "mathematical_input_sha256": "2b44734c52fe12559ca5b522e26235d0d4896f6102c825e4e821c1697e7466fd",
+            "protected_prime_bound": 100000,
+            "retained_equations": 161,
+            "retained_supplied_terms": 2417,
+            "spool_bytes": 56836336,
+            "unique_equations": 31778,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 14.424520600121468,
+        "user_cpu_seconds": 14.03125,
+        "kernel_cpu_seconds": 0.21875,
+        "peak_working_set_bytes_observed": 273481728,
+        "memory_query_succeeded_after_exit": true
+      },
+      {
+        "variant": "after-stream",
+        "replicate": 1,
+        "status": {
+          "columns": 1274,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 161,
+          "full_field_logs_certified": false,
+          "source_rows": 161,
+          "stream_filter": {
+            "discarded_equations": 31617,
+            "duplicate_equations": 1705,
+            "input_rows": 33483,
+            "input_sources": 2,
+            "input_supplied_terms": 418433,
+            "large_prime_columns": 68663,
+            "large_prime_incidences": 97840,
+            "mathematical_input_sha256": "2b44734c52fe12559ca5b522e26235d0d4896f6102c825e4e821c1697e7466fd",
+            "protected_prime_bound": 100000,
+            "retained_equations": 161,
+            "retained_supplied_terms": 2417,
+            "spool_bytes": 56836336,
+            "unique_equations": 31778,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 14.41307060001418,
+        "user_cpu_seconds": 14.0625,
+        "kernel_cpu_seconds": 0.203125,
+        "peak_working_set_bytes_observed": 273354752,
+        "memory_query_succeeded_after_exit": true
+      },
+      {
+        "variant": "after-legacy",
+        "replicate": 1,
+        "status": {
+          "coalescing": {
+            "duplicate_physical_rows": 0,
+            "input_source_rows": 33483,
+            "input_sources": 2,
+            "input_supplied_terms": 418433,
+            "output_sources": 2,
+            "retained_source_rows": 33483,
+            "retained_supplied_terms": 418433
+          },
+          "columns": 1274,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 161,
+          "full_field_logs_certified": false,
+          "pruning": {
+            "discarded_equations": 31617,
+            "input_columns": 78066,
+            "input_equations": 31778,
+            "input_large_prime_columns": 68663,
+            "input_source_rows": 33483,
+            "protected_prime_bound": 100000,
+            "retained_columns": 1274,
+            "retained_equations": 161,
+            "retained_source_rows": 161
+          },
+          "source_rows": 161,
+          "zero_rows": 0
+        },
+        "seconds": 37.35306280013174,
+        "user_cpu_seconds": 36.546875,
+        "kernel_cpu_seconds": 0.171875,
+        "peak_working_set_bytes_observed": 267730944,
+        "memory_query_succeeded_after_exit": true
+      },
+      {
+        "variant": "before-legacy",
+        "replicate": 1,
+        "status": {
+          "coalescing": {
+            "duplicate_physical_rows": 0,
+            "input_source_rows": 33483,
+            "input_sources": 2,
+            "input_supplied_terms": 418433,
+            "output_sources": 2,
+            "retained_source_rows": 33483,
+            "retained_supplied_terms": 418433
+          },
+          "columns": 1274,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 161,
+          "full_field_logs_certified": false,
+          "pruning": {
+            "discarded_equations": 31617,
+            "input_columns": 78066,
+            "input_equations": 31778,
+            "input_large_prime_columns": 68663,
+            "input_source_rows": 33483,
+            "protected_prime_bound": 100000,
+            "retained_columns": 1274,
+            "retained_equations": 161,
+            "retained_source_rows": 161
+          },
+          "source_rows": 161,
+          "zero_rows": 0
+        },
+        "seconds": 44.68689569993876,
+        "user_cpu_seconds": 43.421875,
+        "kernel_cpu_seconds": 0.265625,
+        "peak_working_set_bytes_observed": 267464704,
+        "memory_query_succeeded_after_exit": true
+      },
+      {
+        "variant": "before-legacy",
+        "replicate": 2,
+        "status": {
+          "coalescing": {
+            "duplicate_physical_rows": 0,
+            "input_source_rows": 33483,
+            "input_sources": 2,
+            "input_supplied_terms": 418433,
+            "output_sources": 2,
+            "retained_source_rows": 33483,
+            "retained_supplied_terms": 418433
+          },
+          "columns": 1274,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 161,
+          "full_field_logs_certified": false,
+          "pruning": {
+            "discarded_equations": 31617,
+            "input_columns": 78066,
+            "input_equations": 31778,
+            "input_large_prime_columns": 68663,
+            "input_source_rows": 33483,
+            "protected_prime_bound": 100000,
+            "retained_columns": 1274,
+            "retained_equations": 161,
+            "retained_source_rows": 161
+          },
+          "source_rows": 161,
+          "zero_rows": 0
+        },
+        "seconds": 49.10748010012321,
+        "user_cpu_seconds": 47.96875,
+        "kernel_cpu_seconds": 0.4375,
+        "peak_working_set_bytes_observed": 268148736,
+        "memory_query_succeeded_after_exit": true
+      },
+      {
+        "variant": "after-legacy",
+        "replicate": 2,
+        "status": {
+          "coalescing": {
+            "duplicate_physical_rows": 0,
+            "input_source_rows": 33483,
+            "input_sources": 2,
+            "input_supplied_terms": 418433,
+            "output_sources": 2,
+            "retained_source_rows": 33483,
+            "retained_supplied_terms": 418433
+          },
+          "columns": 1274,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 161,
+          "full_field_logs_certified": false,
+          "pruning": {
+            "discarded_equations": 31617,
+            "input_columns": 78066,
+            "input_equations": 31778,
+            "input_large_prime_columns": 68663,
+            "input_source_rows": 33483,
+            "protected_prime_bound": 100000,
+            "retained_columns": 1274,
+            "retained_equations": 161,
+            "retained_source_rows": 161
+          },
+          "source_rows": 161,
+          "zero_rows": 0
+        },
+        "seconds": 51.28002079995349,
+        "user_cpu_seconds": 49.9375,
+        "kernel_cpu_seconds": 0.28125,
+        "peak_working_set_bytes_observed": 267587584,
+        "memory_query_succeeded_after_exit": true
+      },
+      {
+        "variant": "after-stream",
+        "replicate": 2,
+        "status": {
+          "columns": 1274,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 161,
+          "full_field_logs_certified": false,
+          "source_rows": 161,
+          "stream_filter": {
+            "discarded_equations": 31617,
+            "duplicate_equations": 1705,
+            "input_rows": 33483,
+            "input_sources": 2,
+            "input_supplied_terms": 418433,
+            "large_prime_columns": 68663,
+            "large_prime_incidences": 97840,
+            "mathematical_input_sha256": "2b44734c52fe12559ca5b522e26235d0d4896f6102c825e4e821c1697e7466fd",
+            "protected_prime_bound": 100000,
+            "retained_equations": 161,
+            "retained_supplied_terms": 2417,
+            "spool_bytes": 56836336,
+            "unique_equations": 31778,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 18.41722200019285,
+        "user_cpu_seconds": 17.671875,
+        "kernel_cpu_seconds": 0.296875,
+        "peak_working_set_bytes_observed": 273481728,
+        "memory_query_succeeded_after_exit": true
+      },
+      {
+        "variant": "after-stream-four-inputs",
+        "replicate": 0,
+        "status": {
+          "columns": 1274,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 161,
+          "full_field_logs_certified": false,
+          "source_rows": 161,
+          "stream_filter": {
+            "discarded_equations": 31617,
+            "duplicate_equations": 102154,
+            "input_rows": 133932,
+            "input_sources": 8,
+            "input_supplied_terms": 1673732,
+            "large_prime_columns": 68663,
+            "large_prime_incidences": 97840,
+            "mathematical_input_sha256": "847ac68e456aceb7ccd9b33730f57b6d3f8ae574734531a53cb9546be8eae1f9",
+            "protected_prime_bound": 100000,
+            "retained_equations": 161,
+            "retained_supplied_terms": 2417,
+            "spool_bytes": 56836336,
+            "unique_equations": 31778,
+            "zero_equations": 0
+          },
+          "zero_rows": 0
+        },
+        "seconds": 70.14427559985779,
+        "user_cpu_seconds": 67.28125,
+        "kernel_cpu_seconds": 1.453125,
+        "peak_working_set_bytes_observed": 289927168,
+        "memory_query_succeeded_after_exit": true
+      },
+      {
+        "variant": "before-legacy-four-inputs",
+        "replicate": 0,
+        "status": {
+          "error": "Error: coalescing input row or term budget exceeded before deduplication",
+          "output_directory_created": false
+        },
+        "seconds": 59.51670479984023,
+        "user_cpu_seconds": 58.5625,
+        "kernel_cpu_seconds": 0.3125,
+        "peak_working_set_bytes_observed": 315080704,
+        "memory_query_succeeded_after_exit": true
+      }
+    ],
+    "checks": [
+      {
+        "directory": "before-legacy-0",
+        "old_and_new_native_readers": true,
+        "independent_audit": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 161,
+          "columns": 1274,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "all_named_equations_equal": true
+      },
+      {
+        "directory": "after-legacy-0",
+        "old_and_new_native_readers": true,
+        "independent_audit": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 161,
+          "columns": 1274,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "all_named_equations_equal": true
+      },
+      {
+        "directory": "after-stream-0",
+        "old_and_new_native_readers": true,
+        "independent_audit": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 161,
+          "columns": 1274,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "all_named_equations_equal": true
+      },
+      {
+        "directory": "after-stream-1",
+        "old_and_new_native_readers": true,
+        "independent_audit": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 161,
+          "columns": 1274,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "all_named_equations_equal": true
+      },
+      {
+        "directory": "after-legacy-1",
+        "old_and_new_native_readers": true,
+        "independent_audit": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 161,
+          "columns": 1274,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "all_named_equations_equal": true
+      },
+      {
+        "directory": "before-legacy-1",
+        "old_and_new_native_readers": true,
+        "independent_audit": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 161,
+          "columns": 1274,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "all_named_equations_equal": true
+      },
+      {
+        "directory": "before-legacy-2",
+        "old_and_new_native_readers": true,
+        "independent_audit": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 161,
+          "columns": 1274,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "all_named_equations_equal": true
+      },
+      {
+        "directory": "after-legacy-2",
+        "old_and_new_native_readers": true,
+        "independent_audit": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 161,
+          "columns": 1274,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "all_named_equations_equal": true
+      },
+      {
+        "directory": "after-stream-2",
+        "old_and_new_native_readers": true,
+        "independent_audit": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 161,
+          "columns": 1274,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "all_named_equations_equal": true
+      },
+      {
+        "directory": "large-raw-stream",
+        "old_and_new_native_readers": true,
+        "independent_audit": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 161,
+          "columns": 1274,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        },
+        "all_named_equations_equal": true
+      }
+    ],
+    "exact_legacy_artifact_bytes_preserved": true,
+    "named_equation_set_sha256": "ab1e411bdffc54e5cd218ee19adee139ee3f97a7aa4d7a6feb00e581bdc5769b",
+    "medians": {
+      "before-legacy": {
+        "seconds": 44.68689569993876,
+        "user_cpu_seconds": 43.421875,
+        "kernel_cpu_seconds": 0.3125,
+        "peak_working_set_bytes_observed": 268148736
+      },
+      "after-legacy": {
+        "seconds": 38.016193700022995,
+        "user_cpu_seconds": 37.125,
+        "kernel_cpu_seconds": 0.28125,
+        "peak_working_set_bytes_observed": 267730944
+      },
+      "after-stream": {
+        "seconds": 14.424520600121468,
+        "user_cpu_seconds": 14.0625,
+        "kernel_cpu_seconds": 0.21875,
+        "peak_working_set_bytes_observed": 273481728
+      }
+    },
+    "memory_measurement": "K32GetProcessMemoryInfo PROCESS_MEMORY_COUNTERS_EX PeakWorkingSetSize, observed every 50 ms and queried after exit. Failed post-exit queries use the last observed OS lifetime peak.",
+    "memory_api": "https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex"
+  },
+  "timing_controls": "Three alternating-order repetitions on identical fixed saved input; caches not flushed, CPU affinity not pinned, every sample retained. Timed stages finish before independent audits and test/build workloads begin.",
+  "limits": [
+    "The four-input sample repeats the same relations; it demonstrates larger import capacity without adding independent rank.",
+    "The retained SS-128 core remains 161 equations for 1274 columns. Full-rank precomputation and general parallel descent remain required.",
+    "Single-input stream peak working set is slightly higher than legacy in these trials; no general memory reduction or external-solver speedup is claimed.",
+    "Large portable input parsing, all-graph indexes/CSR arrays, output size and matrix dimensions remain bounded. This is not an unlimited external-memory NFS filter.",
+    "Filter-prefix checkpoint/resume and parallel/cross-host NFS filtering are not implemented.",
+    "No new GPU code, NVIDIA execution or complete NFS/TNFS performance validated."
+  ]
+}

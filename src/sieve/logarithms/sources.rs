@@ -61,7 +61,7 @@ impl Data {
             Self::Shared(bundle) => bundle.sources(),
         }
     }
-    pub(super) fn verify(&self) -> Result<()> {
+    pub(super) fn check_bounds(&self) -> Result<()> {
         let sources = self.sources();
         if let Self::Multiple(bundle) = self {
             if bundle.schema != SCHEMA || !(2..=MAX_SOURCES).contains(&sources.len()) {
@@ -81,12 +81,20 @@ impl Data {
         }
         if let Self::Shared(bundle) = self {
             shared::check_size(self)?;
-            bundle.verify()?;
+            bundle.check_structure()?;
         } else {
             if serde_json::to_vec(self)?.len() as u64 > crate::sieve::MAX_BYTES {
                 return Err("aggregate relation byte budget exceeded".into());
             }
-            for source in sources {
+        }
+        Ok(())
+    }
+    pub(super) fn verify(&self) -> Result<()> {
+        self.check_bounds()?;
+        if let Self::Shared(bundle) = self {
+            bundle.verify()?;
+        } else {
+            for source in self.sources() {
                 source.verify()?;
             }
         }

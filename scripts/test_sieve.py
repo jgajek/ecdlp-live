@@ -34,6 +34,92 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def stream_fixture(self):
+        base=self.relation_base();journal=self.root/'stream-relations'
+        self.collect(journal,'--factor-base',base,'--radius','64','--b-max','64',
+                     '--large-primes','2','--large-prime-bound','100000','--cofactor-work','100000')
+        original=self.root/'stream-original'
+        self.call('sieve','build-log-system','--relations',journal,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',original)
+        return original
+
+    def named_equations(self, directory):
+        system=json.loads((directory/'system.json').read_text())
+        context=json.loads((directory/'log-context.json').read_text())
+        return {json.dumps([[(context['columns'][c],v) for c,v in row],rhs],sort_keys=True)
+                for row,rhs in zip(system['rows'],system['rhs'])}
+
+    def test_stream_filter_matches_legacy_core_across_journals_batches_and_snapshots(self):
+        original=self.stream_fixture();journal=self.root/'stream-relations';batch=self.root/'stream-batch'
+        self.call('sieve','collect-batch','--directory',batch,'--factor-base',self.root/'base.json',
+                  '--side','quadratic','--q-min','101','--q-max','257','--jobs','4','--radius','16','--b-max','32',
+                  '--large-primes','2','--large-prime-bound','100000','--cofactor-work','100000','--workers','2','--rows','2')
+        shared=['--relations',journal,'--batch',batch,'--snapshots',original/'source.json',
+                '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--core-bound','10000']
+        expected=self.root/'legacy-core';actual=self.root/'stream-core'
+        self.call('sieve','build-log-system',*shared,'--compact-sources','--coalesce-sources','--prune-singletons','--directory',expected)
+        result=json.loads(self.call('sieve','filter-relations',*shared,'--directory',actual).stdout)
+        self.assertEqual(self.named_equations(actual),self.named_equations(expected))
+        self.assertGreater(result['stream_filter']['duplicate_equations'],0)
+        self.assertGreater(result['stream_filter']['discarded_equations'],0)
+        self.assertEqual(result['stream_filter']['retained_equations'],result['equations'])
+        self.call('sieve','verify-log-system',actual);self.assertTrue(audit_log_system(actual)['valid'])
+        before={p.name:p.read_bytes() for p in actual.iterdir()}
+        self.call('sieve','filter-relations',*shared,'--directory',actual,ok=False)
+        self.assertEqual(before,{p.name:p.read_bytes() for p in actual.iterdir()})
+        manifest=next((batch/'jobs').glob('*/manifest.json'));raw=manifest.read_bytes()
+        changed=json.loads(raw);changed['radius']+=1;manifest.write_text(json.dumps(changed))
+        rejected=self.root/'changed-batch'
+        self.call('sieve','filter-relations',*shared,'--directory',rejected,ok=False)
+        self.assertFalse(rejected.exists());manifest.write_bytes(raw)
+        damaged=journal/'relations.bin';raw=damaged.read_bytes();damaged.write_bytes(raw+b'\x01')
+        rejected=self.root/'torn-stream'
+        self.call('sieve','filter-relations',*shared,'--directory',rejected,ok=False)
+        self.assertEqual(damaged.read_bytes(),raw+b'\x01');self.assertFalse(rejected.exists())
+        self.assertFalse(list(self.root.glob('ecdlp-filter-*.tmp')))
+
+    def test_stream_filter_rejects_limits_forgery_and_duplicate_created_cycles(self):
+        original=self.stream_fixture();source=json.loads((original/'source.json').read_text())
+        common=['--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--core-bound','10000']
+        for option,value in [('--max-rows','1'),('--max-terms','1'),('--max-columns','1'),('--max-spool-bytes','4096')]:
+            out=self.root/option[2:]
+            self.call('sieve','filter-relations','--snapshots',original/'source.json',*common,option,value,'--directory',out,ok=False)
+            self.assertFalse(out.exists());self.assertFalse(list(self.root.glob('ecdlp-filter-*.tmp')))
+        singleton=next(r for r in source['rows'] if any(p['prime']>10000 for side in r['powers'] for p in side))
+        source['rows']=[singleton];path=self.root/'singleton-stream.json';path.write_text(json.dumps(source))
+        out=self.root/'fake-cycle'
+        result=self.call('sieve','filter-relations','--snapshots',path,path,*common,'--directory',out,ok=False)
+        self.assertIn('no equations remain',result.stderr);self.assertFalse(out.exists())
+        valid=self.root/'valid-singleton-stream.json';valid.write_bytes(path.read_bytes())
+        singleton['forms'][1]=str(int(singleton['forms'][1])+1);path.write_text(json.dumps(source))
+        self.call('sieve','filter-relations','--snapshots',valid,path,*common,'--directory',out,ok=False)
+        self.assertFalse(out.exists());self.assertFalse(list(self.root.glob('ecdlp-filter-*.tmp')))
+        manifest=dict(source['manifest']);base=manifest['factor_base'];manifest['factor_base']=1
+        path.write_text(json.dumps(dict(schema='ecdlp-participant/sieve-relation-sources/v2',factor_bases=[base,base],
+                                       sources=[dict(manifest=manifest,rows=source['rows'])])))
+        self.call('sieve','filter-relations','--snapshots',path,*common,'--directory',out,ok=False)
+        self.assertFalse(out.exists())
+
+    def test_stream_filter_crosses_raw_row_and_source_caps_without_skipping_verification(self):
+        original=self.stream_fixture();source=json.loads((original/'source.json').read_text())
+        smooth=next(r for r in source['rows'] if all(p['prime']<=10000 for side in r['powers'] for p in side))
+        rows=sorted([smooth]+[r for r in source['rows'] if r['index']!=smooth['index']][:12],key=lambda r:r['index'])
+        self.assertEqual(len(rows),13)
+        manifest=dict(source['manifest']);base=manifest['factor_base'];manifest['factor_base']=0
+        full=self.root/'large-stream-input.json'
+        full.write_text(json.dumps(dict(schema='ecdlp-participant/sieve-relation-sources/v2',factor_bases=[base],
+                                       sources=[dict(manifest=manifest,rows=rows) for _ in range(4096)]),separators=(',',':')))
+        common=['--snapshots',full,full,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--core-bound','10000']
+        legacy=self.root/'raw-capped'
+        self.call('sieve','build-log-system',*common,'--compact-sources','--coalesce-sources','--prune-singletons',
+                  '--directory',legacy,ok=False,timeout=180)
+        self.assertFalse(legacy.exists())
+        out=self.root/'large-stream-core'
+        result=json.loads(self.call('sieve','filter-relations',*common,'--directory',out,'--seconds','180',timeout=180).stdout)
+        stats=result['stream_filter'];self.assertEqual(stats['input_rows'],106496);self.assertEqual(stats['input_sources'],8192)
+        self.assertLessEqual(stats['unique_equations'],13);self.assertGreater(stats['duplicate_equations'],100000)
+        self.call('sieve','verify-log-system',out);self.assertTrue(audit_log_system(out)['valid'])
+        self.assertFalse(list(self.root.glob('ecdlp-filter-*.tmp')))
+
     def test_coalescing_crosses_logical_source_cap_with_checked_physical_deduplication(self):
         original=self.core_fixture();source=json.loads((original/'source.json').read_text())
         single=dict(manifest=source['manifest'],rows=source['rows'][:1])

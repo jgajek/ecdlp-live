@@ -144,6 +144,8 @@ pub enum Command {
         #[arg(long)]
         directory: PathBuf,
     },
+    /// Verify and filter large campaigns using a bounded disk-backed relation graph
+    FilterRelations(logarithms::stream::Args),
     /// Rebuild every logarithm equation from its saved mathematical witnesses
     VerifyLogSystem { directory: PathBuf },
     /// Certify rank-one unit-map projections using a compact Pell-unit witness
@@ -583,6 +585,7 @@ pub fn run(command: Command) -> Result<()> {
                 core_bound,
             )?;
         }
+        Command::FilterRelations(args) => logarithms::stream::run(args)?,
         Command::VerifyLogSystem { directory } => logarithms::verify_file(&directory)?,
         Command::UnitMaps {
             polynomial,

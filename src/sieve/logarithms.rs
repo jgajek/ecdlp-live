@@ -1,7 +1,9 @@
 //! Verified NFS equations and uniquely reconstructed virtual ideal logarithms.
 //! Frobenius eigenprojections permit signed ideal orbits and remove J/ramified2.
 mod core;
+mod equation;
 mod sources;
+pub(super) mod stream;
 pub(super) mod values;
 use super::{
     relations::{self, Snapshot},
@@ -130,14 +132,6 @@ fn orbit(side: usize, prime: u64, root: u64) -> Result<(Column, i32)> {
         if root == representative { 1 } else { -1 },
     ))
 }
-fn add(row: &mut BTreeMap<usize, BigUint>, column: usize, value: BigUint, p: &BigUint) {
-    let value = (row.get(&column).cloned().unwrap_or_default() + value) % p;
-    if value.is_zero() {
-        row.remove(&column);
-    } else {
-        row.insert(column, value);
-    }
-}
 fn construct(source: &Snapshot, proof: impl Into<units::Witness>) -> Result<(System, Context)> {
     construct_many(std::slice::from_ref(source), proof, false, None)
 }
@@ -147,16 +141,12 @@ fn construct_many(
     multiple: bool,
     identity: Option<String>,
 ) -> Result<(System, Context)> {
-    let proof = proof.into();
-    let units = proof.into_anti()?;
-    let polynomial = units.proof.polynomial().digest()?;
+    let normalizer = equation::Normalizer::new(proof.into())?;
+    let units = &normalizer.units;
     for source in sources {
-        source.manifest.require_two_sided()?;
-        if source.manifest.polynomial().digest()? != polynomial {
-            return Err("unit witness and relation polynomials differ".into());
-        }
+        normalizer.check(&source.manifest)?;
     }
-    let generator = generator(units.proof.polynomial(), &units.order)?;
+    let generator = normalizer.field_generator.clone();
     let mut names = BTreeSet::from([Column::QuadraticUnit {}]);
     for row in sources.iter().flat_map(|s| &s.rows) {
         for (side, powers) in row.powers.iter().enumerate() {
@@ -175,74 +165,22 @@ fn construct_many(
         .enumerate()
         .map(|(i, c)| (c, i))
         .collect();
-    let unit_column = indices[&Column::QuadraticUnit {}];
-    let p = &units.order;
-    let inverse_two = BigUint::from(2u32).modinv(p).ok_or("even subgroup order")?;
-    let inverse_eight = BigUint::from(8u32)
-        .modinv(p)
-        .ok_or("invalid logarithm scale")?;
-    let alpha_half = &units.alpha * &inverse_two % p;
     let mut equations = BTreeSet::new();
     let (mut rows, mut rhs) = (Vec::new(), Vec::new());
     let (mut zero_rows, mut duplicate_rows) = (0, 0);
     let mut equation_sources = Vec::new();
     for (source_index, source) in sources.iter().enumerate() {
         for (row_index, relation) in source.rows.iter().enumerate() {
-            let mut row = BTreeMap::new();
-            for (side, powers) in relation.powers.iter().enumerate() {
-                for exponent in powers {
-                    let (column, sign) = orbit(side, exponent.prime, exponent.root)?;
-                    let value = BigUint::from(exponent.exponent) % p;
-                    let negative = (sign < 0) ^ (side == 1);
-                    add(
-                        &mut row,
-                        indices[&column],
-                        if negative && !value.is_zero() {
-                            p - value
-                        } else {
-                            value
-                        },
-                        p,
-                    );
-                }
-            }
-            let projected = units.project(&relation.full_maps)?;
-            // L(J)=kappa_g*lambda_g(alpha)/2, since (alpha)=Jbar/J,
-            // Jbar*v^-1=J^-1 and alpha maps to an eighth root of unity.
-            let correction = (&projected[1] + p - &alpha_half) % p;
-            add(
-                &mut row,
-                unit_column,
-                if correction.is_zero() {
-                    correction
-                } else {
-                    p - correction
-                },
-                p,
-            );
-            let mut right = (p - (&projected[0] * &inverse_eight % p)) % p;
-            let Some(first) = row.values().next().cloned() else {
-                if !right.is_zero() {
-                    return Err(
-                        "a proved relation produced a contradictory zero logarithm equation".into(),
-                    );
-                }
+            let Some(key) = normalizer.equation(relation)? else {
                 zero_rows += 1;
                 continue;
             };
-            // Normalize row scale before deduplication, so conjugate/sign-equivalent
-            // equations are not counted as independent collection progress.
-            let scale = if first.is_one() {
-                BigUint::one()
-            } else {
-                first.modinv(p).ok_or("noninvertible logarithm row pivot")?
-            };
-            let normalized: Vec<_> = row
+            let normalized: Vec<_> = key
+                .terms
                 .into_iter()
-                .map(|(c, v)| (c, (v * &scale % p).to_str_radix(16)))
+                .map(|(c, v)| (indices[&c], v))
                 .collect();
-            right = right * &scale % p;
-            let right = right.to_str_radix(16);
+            let right = key.right;
             if !equations.insert((normalized.clone(), right.clone())) {
                 duplicate_rows += 1;
                 continue;
@@ -279,7 +217,7 @@ fn construct_many(
             None => sources::digest(sources, multiple)?,
         },
         system_sha256: system.digest()?,
-        unit_maps: units.proof,
+        unit_maps: units.proof.clone(),
         field_generator: generator,
         columns,
         source_rows: sources.iter().map(|s| s.rows.len()).sum(),
@@ -339,14 +277,7 @@ pub(super) fn build(
         stats.retained_columns = system.columns;
     }
 
-    if let Some(parent) = directory.parent().filter(|p| !p.as_os_str().is_empty()) {
-        fs::create_dir_all(parent)?;
-    }
-    fs::create_dir(directory)?;
-    source.save(&directory.join("source.json"))?;
-    save(&directory.join("system.json"), &system)?;
-    // Publish the context last. A partial folder is never a verified bundle.
-    save(&directory.join("log-context.json"), &context)?;
+    publish(&source, &system, &context, directory)?;
     let mut result = status(&system, &context);
     if let Some(stats) = coalescing {
         result["coalescing"] = serde_json::to_value(stats)?;
@@ -355,6 +286,22 @@ pub(super) fn build(
         result["pruning"] = serde_json::to_value(stats)?;
     }
     println!("{}", result);
+    Ok(())
+}
+fn publish(
+    source: &sources::Data,
+    system: &System,
+    context: &Context,
+    directory: &Path,
+) -> Result<()> {
+    if let Some(parent) = directory.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent)?;
+    }
+    fs::create_dir(directory)?;
+    source.save(&directory.join("source.json"))?;
+    save(&directory.join("system.json"), system)?;
+    // Publish the context last. A partial folder is never a verified bundle.
+    save(&directory.join("log-context.json"), context)?;
     Ok(())
 }
 pub(super) fn verify_file(directory: &Path) -> Result<()> {

@@ -1,0 +1,92 @@
+//! Canonical named equations, independent of any finite matrix column table.
+use super::*;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Key {
+    pub terms: Vec<(Column, String)>,
+    pub right: String,
+}
+pub(super) struct Normalizer {
+    pub units: units::AntiUnits,
+    pub field_generator: [String; 2],
+    polynomial: String,
+    alpha_half: BigUint,
+    inverse_eight: BigUint,
+}
+impl Normalizer {
+    pub fn new(proof: units::Witness) -> Result<Self> {
+        let units = proof.into_anti()?;
+        let p = &units.order;
+        let polynomial = units.proof.polynomial().digest()?;
+        let field_generator = generator(units.proof.polynomial(), p)?;
+        let inverse_two = BigUint::from(2u32).modinv(p).ok_or("even subgroup order")?;
+        let inverse_eight = BigUint::from(8u32)
+            .modinv(p)
+            .ok_or("invalid logarithm scale")?;
+        let alpha_half = &units.alpha * inverse_two % p;
+        Ok(Self {
+            units,
+            field_generator,
+            polynomial,
+            alpha_half,
+            inverse_eight,
+        })
+    }
+    pub fn check(&self, manifest: &relations::Manifest) -> Result<()> {
+        manifest.require_two_sided()?;
+        if manifest.polynomial().digest()? != self.polynomial {
+            return Err("unit witness and relation polynomials differ".into());
+        }
+        Ok(())
+    }
+    pub fn equation(&self, relation: &relations::Row) -> Result<Option<Key>> {
+        let p = &self.units.order;
+        let mut row: BTreeMap<Column, BigUint> = BTreeMap::new();
+        for (side, powers) in relation.powers.iter().enumerate() {
+            for exponent in powers {
+                let (column, sign) = orbit(side, exponent.prime, exponent.root)?;
+                let value = BigUint::from(exponent.exponent) % p;
+                let negative = (sign < 0) ^ (side == 1);
+                let value = if negative && !value.is_zero() {
+                    p - value
+                } else {
+                    value
+                };
+                let value = (row.get(&column).cloned().unwrap_or_default() + value) % p;
+                if value.is_zero() {
+                    row.remove(&column);
+                } else {
+                    row.insert(column, value);
+                }
+            }
+        }
+        let projected = self.units.project(&relation.full_maps)?;
+        // L(J)=kappa_g*lambda_g(alpha)/2; the quartic unit sets scale eight.
+        let correction = (&projected[1] + p - &self.alpha_half) % p;
+        if !correction.is_zero() {
+            row.insert(Column::QuadraticUnit {}, p - correction);
+        }
+        let right = (p - (&projected[0] * &self.inverse_eight % p)) % p;
+        let Some(first) = row.values().next() else {
+            if !right.is_zero() {
+                return Err(
+                    "a proved relation produced a contradictory zero logarithm equation".into(),
+                );
+            }
+            return Ok(None);
+        };
+        let scale = if first.is_one() {
+            BigUint::one()
+        } else {
+            first.modinv(p).ok_or("noninvertible logarithm row pivot")?
+        };
+        Ok(Some(Key {
+            terms: row
+                .into_iter()
+                .map(|(c, v)| (c, (v * &scale % p).to_str_radix(16)))
+                .collect(),
+            right: (right * scale % p).to_str_radix(16),
+        }))
+    }
+}

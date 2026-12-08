@@ -111,7 +111,7 @@ impl Bundle {
             .position(|base| Arc::ptr_eq(base, source.manifest.base()))
             .ok_or_else(|| "unpooled factor base in shared source".into())
     }
-    pub(super) fn verify(&self) -> Result<()> {
+    pub(super) fn check_structure(&self) -> Result<()> {
         if self.schema != SCHEMA
             || self.sources.is_empty()
             || self.sources.len() > MAX_SOURCES
@@ -137,7 +137,6 @@ impl Bundle {
         }
         let mut values: Vec<Vec<u8>> = Vec::new();
         let mut hashes: BTreeMap<String, Vec<usize>> = BTreeMap::new();
-        let mut verified = Vec::new();
         for base in &self.bases {
             let bytes = serde_json::to_vec(base)?;
             let hash = hex::encode(Sha256::digest(&bytes));
@@ -149,8 +148,17 @@ impl Bundle {
             }
             hashes.entry(hash).or_default().push(values.len());
             values.push(bytes);
-            verified.push(VerifiedBase::new(base.clone())?);
         }
+        Ok(())
+    }
+    pub(super) fn verify(&self) -> Result<()> {
+        self.check_structure()?;
+        let verified = self
+            .bases
+            .iter()
+            .cloned()
+            .map(VerifiedBase::new)
+            .collect::<Result<Vec<_>>>()?;
         for source in &self.sources {
             verified[self.index(source)?].verify(source)?;
         }
