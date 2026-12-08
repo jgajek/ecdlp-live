@@ -14,6 +14,30 @@ fn dot(a: [i64; 2], b: [i64; 2]) -> i128 {
     i128::from(a[0]) * i128::from(b[0]) + i128::from(a[1]) * i128::from(b[1])
 }
 impl Plan {
+    /// Largest rectangular row end inside an exact physical coordinate box.
+    /// Absolute endpoint bounds are attainable on the symmetric i interval.
+    pub fn fit_b_max(&self, radius: u32, first: u32, last: u32, bound: u32) -> Result<Option<u32>> {
+        if !(1..=1_000_000).contains(&bound)
+            || !(1..=1_000_000).contains(&radius)
+            || first == 0
+            || first > last
+            || last > 1_000_000
+        {
+            return Err("invalid physical q bound or row range".into());
+        }
+        let mut end = u64::from(last);
+        for k in 0..2 {
+            let fixed = self.basis[0][k].unsigned_abs() * u64::from(radius);
+            let Some(room) = u64::from(bound).checked_sub(fixed) else {
+                return Ok(None);
+            };
+            let coefficient = self.basis[1][k].unsigned_abs();
+            if let Some(limit) = room.checked_div(coefficient) {
+                end = end.min(limit);
+            }
+        }
+        Ok((end >= u64::from(first)).then_some(end as u32))
+    }
     pub fn new(side: usize, prime: u64, root: u64) -> Result<Self> {
         if side > 1 || !(2..=1_000_000_000_000).contains(&prime) || root >= prime {
             return Err("invalid special-q side, prime or root".into());

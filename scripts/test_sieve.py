@@ -36,6 +36,138 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_physical_q_bounds_cover_all_widths_and_catalog_generated_prefixes(self):
+        from audit_q_selection import roots, reduced_basis, rectangular_end, adaptive_end
+        from audit_relations import sampling_slope
+        for curve in ('ss-36','ss-52','ss-128','ss-192','ss-256'):
+            polynomial,base=self.root/(curve+'.json'),self.root/(curve+'-base.json')
+            self.call('sieve','select-fp2','--curve',curve,'--out',polynomial)
+            self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound','257','--out',base)
+            for shaped in (False,True):
+                folders=[]
+                for generated in (False,True):
+                    batch=self.root/f'{curve}-{shaped}-{generated}'
+                    status=json.loads(self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,
+                        '--physical-bound','64','--radius','2','--b-min','2','--b-max','128','--jobs','6',
+                        '--q-min','3','--q-max','257','--large-primes','0','--rows','1000000','--workers','2',
+                        *(['--quadratic-root'] if shaped else ['--frobenius-q']),
+                        *(['--generate-q'] if generated else [])).stdout)
+                    self.assertEqual(status['finished_jobs'],6)
+                    checked=audit_q_selection(batch,3,257,6,not shaped)
+                    self.assertEqual(checked['plan_sha256'],status['plan_sha256'])
+                    self.assertEqual(checked['physical_bound'],64)
+                    self.assertGreater(checked['trimmed_jobs'],0)
+                    for child in sorted((batch/'jobs').iterdir()):
+                        self.assertTrue(audit_relations(child)['valid'])
+                        job=json.loads((child/'manifest.json').read_text(encoding='utf-8'))
+                        context=prepare_relations(job);basis=job['special_q']['basis']
+                        slope=sampling_slope(context[3],basis,2,job['b_max'],shaped)
+                        for j in range(2,job['b_max']+1):
+                            for i in range(-2,3):
+                                shifted=i+(slope*j//2**32 if shaped else 0)
+                                a,b=(basis[0][k]*shifted+basis[1][k]*j for k in range(2))
+                                self.assertLessEqual(max(abs(a),abs(b)),64)
+                    folders.append(batch)
+                self.assertEqual((folders[0]/'batch.json').read_bytes(),(folders[1]/'batch.json').read_bytes())
+                for i in range(6):
+                    for name in ('manifest.json','relations.bin'):
+                        self.assertEqual((folders[0]/'jobs'/f'{i:06}'/name).read_bytes(),
+                                         (folders[1]/'jobs'/f'{i:06}'/name).read_bytes())
+        # Find an interval whose first ordinary q does not fit, followed by
+        # admissible ideals. This proves exclusion occurs before the job cap.
+        base=self.root/'ss-128-base.json'
+        template=json.loads((self.root/'ss-128-False-False/batch.json').read_text(encoding='utf-8'))['template']
+        fields=prepare_relations(template)[3]
+        from audit_cofactor import prime64
+        candidates=[(q,r) for q in range(3,258) if prime64(q) for r in roots(fields[1],1,q)]
+        for shaped in (False,True):
+            fit=adaptive_end if shaped else rectangular_end
+            bound=30 if shaped else 25
+            fits=lambda q,r:fit(fields,reduced_basis(q,r),3,1,128,bound) is not None
+            lo=next(q for q,r in candidates if not fits(q,r) and
+                    sum(fits(p,s) for p,s in candidates if p>q)>=4)
+            for generated in (False,True):
+                batch=self.root/f'skipped-{shaped}-{generated}'
+                self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,
+                    '--physical-bound',str(bound),'--radius','3','--b-max','128',
+                    '--q-min',str(lo),'--q-max','257','--jobs','4','--large-primes','0',
+                    *(['--quadratic-root'] if shaped else []),*(['--generate-q'] if generated else []))
+                self.assertEqual(audit_q_selection(batch,lo,257,4)['selected_ideals'],4)
+
+    def test_physical_q_million_bound_preserves_existing_child_bytes(self):
+        base=self.relation_base()
+        for shaped in (False,True):
+            folders=[]
+            for physical in (False,True):
+                batch=self.root/f'compatible-{shaped}-{physical}'
+                self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,
+                    '--radius','2','--b-max','8','--q-min','17','--q-max','100','--side','quartic',
+                    '--jobs','4','--rows','1000000','--norm-cofactor-seeds',
+                    '--large-primes','2','--large-prime-bound','100000','--cofactor-work','1000',
+                    *(['--quadratic-root'] if shaped else ['--frobenius-q']),
+                    *(['--physical-bound','1000000'] if physical else []))
+                self.assertTrue(audit_q_selection(batch,17,100,4,not shaped)['valid'])
+                folders.append(batch)
+            for i in range(4):
+                for name in ('manifest.json','relations.bin'):
+                    self.assertEqual((folders[0]/'jobs'/f'{i:06}'/name).read_bytes(),
+                                     (folders[1]/'jobs'/f'{i:06}'/name).read_bytes())
+
+    def test_physical_q_resume_tampering_and_log_system_import(self):
+        base=self.relation_base();batch=self.root/'bounded'
+        first=json.loads(self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,
+            '--physical-bound','512','--radius','8','--b-max','128','--q-min','17','--q-max','257',
+            '--side','quartic','--jobs','3','--workers','2','--rows','1','--large-primes','2',
+            '--large-prime-bound','100000','--cofactor-work','1000','--frobenius-q').stdout)
+        self.assertEqual(first['rows'],3)
+        prefixes={p.name:(p/'relations.bin').read_bytes() for p in (batch/'jobs').iterdir()}
+        moved=self.root/'moved bounded';batch.rename(moved);base.unlink();(self.root/'polynomial.json').unlink()
+        self.call('sieve','collect-batch','--directory',moved,'--workers','3','--rows','1000000')
+        status=json.loads(self.call('sieve','batch-status',moved).stdout)
+        self.assertTrue(status['journals_verified']);self.assertEqual(status['finished_jobs'],3)
+        self.assertEqual(audit_q_selection(moved,17,257,3,True)['plan_sha256'],status['plan_sha256'])
+        before={p.name:(p/'relations.bin').read_bytes() for p in (moved/'jobs').iterdir()}
+        for name,raw in before.items():
+            self.assertTrue(raw.startswith(prefixes[name]));audit_relations(moved/'jobs'/name)
+        path=moved/'batch.json';raw=path.read_bytes()
+        for kind in ('lower','upper','missing-end','missing-bound','zero','excess','schema','seed'):
+            changed=json.loads(raw)
+            if kind=='lower':changed['q_b_max'][0]-=1
+            elif kind=='upper':changed['q_b_max'][0]+=1
+            elif kind=='missing-end':changed['q_b_max'].pop()
+            elif kind=='missing-bound':changed.pop('physical_bound')
+            elif kind=='zero':changed['physical_bound']=0
+            elif kind=='excess':changed['physical_bound']=1000001
+            elif kind=='schema':changed['schema']='ecdlp-participant/sieve-batch/v3'
+            else:changed['template'].pop('cofactor_seed')
+            path.write_text(json.dumps(changed),encoding='utf-8')
+            self.call('sieve','batch-status',moved,ok=False)
+            self.call('sieve','collect-batch','--directory',moved,ok=False)
+            with self.assertRaises(ValueError):audit_q_selection(moved,17,257,3,True)
+            for name,original in before.items():self.assertEqual((moved/'jobs'/name/'relations.bin').read_bytes(),original)
+        path.write_bytes(raw)
+        self.call('sieve','collect-batch','--directory',moved,'--physical-bound','512',ok=False)
+        manifest=moved/'jobs/000000/manifest.json';original=manifest.read_bytes();changed=json.loads(original)
+        changed['b_max']-=1;manifest.write_text(json.dumps(changed),encoding='utf-8')
+        self.call('sieve','batch-status',moved,ok=False)
+        output=self.root/'rejected-system'
+        self.call('sieve','build-log-system','--batch',moved,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json',
+            '--directory',output,ok=False)
+        self.assertFalse(output.exists());manifest.write_bytes(original)
+        self.call('sieve','build-log-system','--batch',moved,'--compact-sources','--coalesce-sources',
+            '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',self.root/'system')
+        self.assertTrue(audit_log_system(self.root/'system')['valid'])
+
+    def test_physical_q_invalid_bounds_modes_and_empty_selection_do_not_publish(self):
+        base=self.relation_base()
+        for index,extra in enumerate((['--physical-bound','0'],['--physical-bound','1000001'],
+            ['--physical-bound','64','--grid'],['--physical-bound','64','--adaptive-q','--quadratic-root'],
+            ['--physical-bound','64','--quadratic-root','--frobenius-q'],
+            ['--physical-bound','1','--radius','1000000'])):
+            batch=self.root/f'invalid-physical-{index}'
+            self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,*extra,ok=False)
+            self.assertFalse((batch/'batch.json').exists())
+
     def test_selected_field_unit_witness_replays_expanded_polynomial_and_full_divisor(self):
         path=ROOT/'fixtures/sieve-unit-class-ss128-selected.json'
         self.call('sieve','verify-unit-class',path)

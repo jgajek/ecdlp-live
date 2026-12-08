@@ -314,7 +314,7 @@ Generated selection requires an explicit inclusive interval of at most one milli
 
 The native implementation uses deterministic 64-bit primality witnesses, 128-bit products, Tonelli-Shanks quadratic roots and primitive eighth roots for the quartic. Tests compare catalogs/exhaustive small fields, independent BigUint primality and root counts across all five SS polynomials, primes near `10^12`, and two-adic square-root orders through 36. The separate Python selection auditor uses integer arithmetic; its quartic method takes successive square roots rather than the native primitive-root formula. It verifies the requested ordered prefix, ordinary roots, the saved factor base and lattice geometry. It does not certify sampling effort or rank.
 
-Selected ideals retain the original v1 batch format and all existing journal checks unless `--adaptive-q` is enabled. Requested interval/options are creation inputs; the saved ideal list determines resume. The selection auditor therefore takes the original interval and ideal cap explicitly. Larger q remains subject to the collector's one-million transformed-coordinate limit. Generation enables experiments outside the catalog; it does not establish that larger q or the example above produces more useful equations. See [generated-q validation](validation-generated-q.json) for accepted rows and connected-equation analysis.
+Selected ideals retain the original v1 batch format and all existing journal checks unless `--adaptive-q` or `--physical-bound` is enabled. Requested interval/options are creation inputs; the saved ideal list determines resume. The selection auditor therefore takes the original interval and ideal cap explicitly. Larger q remains subject to the collector's one-million transformed-coordinate limit. Generation enables experiments outside the catalog; it does not establish that larger q or the example above produces more useful equations. See [generated-q validation](validation-generated-q.json) for accepted rows and connected-equation analysis.
 
 ### Fitting special-q root strips
 
@@ -331,6 +331,34 @@ The saved v3 parent records one `q_b_max` per ideal. Loading it recomputes every
 The Python selection audit independently inverts the rational coordinate inequalities, whereas native selection uses monotone binary search. Audit each stopped child with `scripts/audit_relations.py` to check supplied row mathematics as well. Fitting to a coordinate envelope does not select the best relation region, predict yield, prove complete search or establish full matrix rank. [Adaptive-q validation](validation-adaptive-q.json) records the tested scope and retained-equation results.
 
 Two complete 512-job SS-128 campaigns near q=100,000 supply 4,531 independently audited rows. Combining them with earlier work retains rank 1,538 over 5,850 columns. Every earlier retained equation is preserved, but 4,312 variables remain free, 100 more than before. Smaller protected-bound cores also remain underconstrained. The result validates fitting and recovery; this q range does not improve readiness for a full-rank solve. Recorded collection times are observations during other validation work, without a matched-workload speed comparison.
+
+### Keep special-q samples inside a physical box
+
+A small special-q lattice rectangle can still represent very large physical coefficients. In development builds, `--physical-bound H` limits both `|a|` and `b` to `H`, where `H` is between one and one million. It keeps the requested local radius and first row, and shortens each job's last row as needed. An ideal whose first row cannot fit is skipped before it counts toward `--jobs`. Both catalog and generated q selection follow this rule.
+
+```powershell
+./ecdlp.exe sieve collect-batch --directory bounded-q --factor-base base.json --generate-q --q-min 10007 --q-max 20000 --side quadratic --jobs 32 --radius 64 --b-max 512 --physical-bound 65536 --frobenius-q --quadratic-exceptions --large-primes 2 --large-prime-bound 1000000 --cofactor-work 20000 --workers 4 --seconds 600 --rows 1000000
+python scripts/audit_q_selection.py bounded-q --q-min 10007 --q-max 20000 --jobs 32 --frobenius-q
+./ecdlp.exe sieve batch-status bounded-q
+./ecdlp.exe sieve collect-batch --directory bounded-q --workers 4 --seconds 600 --rows 1000000
+```
+
+The default rectangular mode uses exact endpoint inequalities. Adding `--quadratic-root` instead fits the existing conservative rational strip envelope. Rectangles can also use `--frobenius-q`: signed axis rotation preserves a square physical box, and each suppressed conjugate has the same fitted end. Root strips still cannot use Frobenius suppression. The physical-bound option conflicts with `--grid` and `--adaptive-q`; it supplies the fitting policy itself.
+
+For a rectangular basis `x,y`, the largest absolute value on physical axis `k` is exactly `|x[k]| * radius + |y[k]| * last_row`. The symmetric local column interval can attain that endpoint. Intersecting the two integer inequalities therefore gives the maximal rectangular row end. For root strips the fitted end is maximal under the conservative envelope, which can be smaller than the end obtained by enumerating actual points.
+
+A v4 parent saves `physical_bound` and the canonical `q_b_max` for every selected ideal. Loading it recomputes each end; a changed end, missing bound or mismatched child is rejected. Changing the bound can be mathematically equivalent if it leaves every canonical end unchanged. Large-prime jobs automatically use norm-based cofactor seeds. Child manifests and journals retain their existing formats, and resume requires only the saved directory. Earlier clients cannot load a v4 parent. Earlier v1/v2/v3 plans retain their original serialization and identities.
+
+This is a coordinate control, not a norm-quality optimizer or an optimal polynomial/sampling strategy. A tighter box can remove useful relations. Compare independent constraints on the same fixed base after eliminating auxiliary columns; raw rows, observed columns and total matrix rank alone can overstate progress. The selection auditor verifies geometry and the original ordered prefix; audit stopped child journals separately to verify their relations.
+
+Eight bounded selected-field SS-128 collections finish 256 jobs over 9,227,886 positions, supplying 1,266 independently audited rows. Each bound uses four 32-job profiles on both sides near q=10,000 and q=60,000, with local radius 64 and row ceiling 512. The previous combined data supplies 850 independent constraints against the same 9,596-column target base:
+
+| Physical bound | Audited new rows | Constraints after combining raw sources | Remaining deficit |
+| --- | ---: | ---: | ---: |
+| 32,768 | 545 | 850 | 8,746 |
+| 131,072 | 721 | 862 | 8,734 |
+
+The larger region adds twelve useful constraints and preserves every earlier retained equation. The smaller region adds none. Four comparisons against the previous frozen executable cover both sides and both shapes: at bound one million, all 64 compared child manifest/journal files are byte-identical. Local validation passes 209 native tests, 115 CLI tests and six release-helper tests, plus CPU/CUDA-feature static checks. The result validates fitting and provides a modest connectivity gain; it leaves the logarithm system far from full rank. Repeated inline child bases still dominate disk storage. [Physical-q validation](validation-physical-q.json) records inputs, hashes, rank definitions and the exact limits.
 
 Seven bounded SS-128 checks covered q intervals near 100,000 and 34 million, large-prime counts one/two, bounds from one million to `10^12`, and coordinate radii through 1,536. Every planned grid finished. The native and independent selection checks pass; each exported equation bundle also passes independent replay. The catalog-compatible case preserves the exact earlier plan and all 589 decoded rows. The wider interval supplies 52 accepted rows; the other tighter-plan/larger-region cases supply zero to 56 rows. All exported systems still disappear under recursive large-prime singleton removal. These checks validate candidate generation and report its present limits; they establish no new full-rank logarithm basis or complete-solve speedup, and the default catalog mode is retained.
 

@@ -68,6 +68,9 @@ impl Plan {
         Ok(slope)
     }
     fn check_bounds(&self, job: &Manifest, last: u32) -> Result<()> {
+        self.check_bounds_with_limit(job, last, 1_000_000)
+    }
+    fn check_bounds_with_limit(&self, job: &Manifest, last: u32, limit: u32) -> Result<()> {
         let slope = self.slope;
         let end = slope
             .checked_mul(i128::from(last))
@@ -88,8 +91,9 @@ impl Plan {
             let bound = (linear * last + BigUint::from((SCALE - 1) as u128))
                 / BigUint::from(SCALE as u128)
                 + x.magnitude() * BigUint::from(u64::from(job.radius) + 1);
-            if bound > 1_000_000u32.into() {
-                return Err("quadratic-root transformed coefficients exceed one million; reduce --radius/--b-max".into());
+            if bound > limit.into() {
+                return Err(if limit==1_000_000 {"quadratic-root transformed coefficients exceed one million; reduce --radius/--b-max"}
+                    else {"quadratic-root transformed coefficients exceed the physical bound"}.into());
             }
         }
         Ok(())
@@ -98,6 +102,16 @@ impl Plan {
     /// No rounding, radius or coordinate limit is relaxed. A monotone search
     /// also handles a requested end whose fixed-width slope product overflows.
     pub fn fit_b_max(job: &Manifest, model: &norms::Model) -> Result<Option<u32>> {
+        Self::fit_b_max_with_limit(job, model, 1_000_000)
+    }
+    pub fn fit_b_max_with_limit(
+        job: &Manifest,
+        model: &norms::Model,
+        limit: u32,
+    ) -> Result<Option<u32>> {
+        if !(1..=1_000_000).contains(&limit) {
+            return Err("physical q bound must be 1-1000000".into());
+        }
         if !job.quadratic_root || job.first_b() == 0 || job.first_b() > job.b_max {
             return Err("adaptive q requires a quadratic-root strip and valid row range".into());
         }
@@ -106,12 +120,12 @@ impl Plan {
         };
         let plan = Self { slope };
         let (mut low, mut high) = (job.first_b(), job.b_max);
-        if plan.check_bounds(job, low).is_err() {
+        if plan.check_bounds_with_limit(job, low, limit).is_err() {
             return Ok(None);
         }
         while low < high {
             let middle = low + (high - low).div_ceil(2);
-            if plan.check_bounds(job, middle).is_ok() {
+            if plan.check_bounds_with_limit(job, middle, limit).is_ok() {
                 low = middle;
             } else {
                 high = middle - 1;

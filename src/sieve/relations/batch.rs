@@ -3,10 +3,13 @@ use super::*;
 use std::sync::{atomic::AtomicUsize, Mutex};
 pub(super) mod generate;
 mod orbits;
+#[cfg(test)]
+mod physical_tests;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-batch/v1";
 const GRID_SCHEMA: &str = "ecdlp-participant/sieve-batch/v2";
 const ADAPTIVE_SCHEMA: &str = "ecdlp-participant/sieve-batch/v3";
+const PHYSICAL_SCHEMA: &str = "ecdlp-participant/sieve-batch/v4";
 const STATUS: &str = "ecdlp-participant/sieve-batch-status/v1";
 const MAX_JOBS: usize = 4096;
 
@@ -38,6 +41,9 @@ pub struct Args {
     /// Creation only; fit each q strip to the proved coordinate envelope before the job cap
     #[arg(long, requires = "quadratic_root", conflicts_with_all = ["grid", "frobenius_q"])]
     adaptive_q: bool,
+    /// Creation only; fit q row ends inside this physical |a|,b bound before the job cap
+    #[arg(long,conflicts_with_all=["grid","adaptive_q"],value_parser=clap::value_parser!(u32).range(1..=1000000))]
+    physical_bound: Option<u32>,
     /// Creation only; include proved maximal-order quadratic exceptional factors
     #[arg(long)]
     quadratic_exceptions: bool,
@@ -106,6 +112,7 @@ mod grid_tests {
             ideals,
             row_bands: None,
             q_b_max: Some(ends),
+            physical_bound: None,
         };
         original.verify().unwrap();
         for kind in 0..7 {
@@ -155,6 +162,7 @@ mod grid_tests {
             ideals: Vec::new(),
             row_bands: Some(bands),
             q_b_max: None,
+            physical_bound: None,
         };
         original.verify().unwrap();
         for kind in 0..6 {
@@ -182,6 +190,25 @@ struct Plan {
     row_bands: Option<Vec<[u32; 2]>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     q_b_max: Option<Vec<u32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    physical_bound: Option<u32>,
+}
+fn fit_end(
+    template: &Manifest,
+    ideal: &lattice::Plan,
+    model: &norms::Model,
+    bound: u32,
+) -> Result<Option<u32>> {
+    if template.quadratic_root {
+        let job = ideal_job(template, ideal);
+        if bound == 1_000_000 {
+            sampling::Plan::fit_b_max(&job, model)
+        } else {
+            sampling::Plan::fit_b_max_with_limit(&job, model, bound)
+        }
+    } else {
+        ideal.fit_b_max(template.radius, template.first_b(), template.b_max, bound)
+    }
 }
 fn ideal_job(template: &Manifest, ideal: &lattice::Plan) -> Manifest {
     let mut job = template.clone();
@@ -239,6 +266,7 @@ impl Plan {
         if let Some(bands) = &self.row_bands {
             if self.schema != GRID_SCHEMA
                 || self.q_b_max.is_some()
+                || self.physical_bound.is_some()
                 || !self.ideals.is_empty()
                 || self.template.quadratic_only()
                 || self.template.special_q.is_some()
@@ -254,19 +282,29 @@ impl Plan {
             return Ok(base);
         }
         let adaptive = self.q_b_max.is_some();
-        if self.schema != if adaptive { ADAPTIVE_SCHEMA } else { SCHEMA }
+        if self.schema
+            != if self.physical_bound.is_some() {
+                PHYSICAL_SCHEMA
+            } else if adaptive {
+                ADAPTIVE_SCHEMA
+            } else {
+                SCHEMA
+            }
             || self.ideals.is_empty()
             || self.ideals.len() > MAX_JOBS
             || self.template.quadratic_only()
             || self.template.special_q.is_some()
             || (adaptive
-                && (!self.template.quadratic_root
+                && ((!self.template.quadratic_root && self.physical_bound.is_none())
                     || (self.template.large_primes.is_some()
                         && self.template.cofactor_seed.is_none())
                     || self
                         .q_b_max
                         .as_ref()
                         .is_none_or(|ends| ends.len() != self.ideals.len())))
+            || self
+                .physical_bound
+                .is_some_and(|bound| !(1..=1_000_000).contains(&bound) || !adaptive)
         {
             return Err("invalid special-q batch schema, template or job count".into());
         }
@@ -277,10 +315,14 @@ impl Plan {
             if !seen.insert((ideal.side, ideal.prime, ideal.root)) {
                 return Err("duplicate special-q batch ideal".into());
             }
-            ideal.verify(&self.template, &ctx.entries)?;
+            ideal.verify(&self.job(index), &ctx.entries)?;
             if let Some(ends) = &self.q_b_max {
-                let expected =
-                    sampling::Plan::fit_b_max(&ideal_job(&self.template, ideal), &ctx.model)?;
+                let expected = fit_end(
+                    &self.template,
+                    ideal,
+                    &ctx.model,
+                    self.physical_bound.unwrap_or(1_000_000),
+                )?;
                 if expected != Some(ends[index]) {
                     return Err(
                         "adaptive q end differs from its canonical coordinate envelope".into(),
@@ -334,7 +376,11 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
     if args.norm_cofactor_seeds && template.large_primes.is_none() {
         return Err("--norm-cofactor-seeds requires --large-primes 1, 2 or 3".into());
     }
-    if (args.norm_cofactor_seeds || args.frobenius_q || args.grid || args.adaptive_q)
+    if (args.norm_cofactor_seeds
+        || args.frobenius_q
+        || args.grid
+        || args.adaptive_q
+        || args.physical_bound.is_some())
         && template.large_primes.is_some()
     {
         template.cofactor_seed = Some(CofactorSeed::NormV1);
@@ -351,6 +397,7 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
             ideals: Vec::new(),
             row_bands: Some(bands),
             q_b_max: None,
+            physical_bound: None,
         };
         let proof = plan.verify()?;
         return Ok((plan, proof));
@@ -360,7 +407,7 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
     if args.frobenius_q {
         orbits::require_family(&template)?;
     }
-    let adaptive_model = if args.adaptive_q {
+    let adaptive_model = if args.adaptive_q || args.physical_bound.is_some() {
         let base = VerifiedBase::new(template.base().clone())?;
         Some(template_context(&base, &template, true)?.model)
     } else {
@@ -368,21 +415,25 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
     };
     let fits = |ideal: &lattice::Plan| -> Result<bool> {
         match &adaptive_model {
-            Some(model) => {
-                Ok(sampling::Plan::fit_b_max(&ideal_job(&template, ideal), model)?.is_some())
-            }
+            Some(model) => Ok(fit_end(
+                &template,
+                ideal,
+                model,
+                args.physical_bound.unwrap_or(1_000_000),
+            )?
+            .is_some()),
             None => Ok(true),
         }
     };
     let ideals = if args.generate_q {
-        if args.adaptive_q {
+        if adaptive_model.is_some() {
             generate::select_where(
                 &template,
                 side,
                 args.q_min.ok_or("generated q requires --q-min")?,
                 args.q_max.ok_or("generated q requires --q-max")?,
                 limit,
-                false,
+                args.frobenius_q,
                 fits,
             )?
         } else {
@@ -434,14 +485,21 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
             ideals
                 .iter()
                 .map(|ideal| {
-                    sampling::Plan::fit_b_max(&ideal_job(&template, ideal), model)?
-                        .ok_or_else(|| "selected adaptive q no longer fits".into())
+                    fit_end(
+                        &template,
+                        ideal,
+                        model,
+                        args.physical_bound.unwrap_or(1_000_000),
+                    )?
+                    .ok_or_else(|| "selected adaptive q no longer fits".into())
                 })
                 .collect::<Result<Vec<_>>>()
         })
         .transpose()?;
     let plan = Plan {
-        schema: if args.adaptive_q {
+        schema: if args.physical_bound.is_some() {
+            PHYSICAL_SCHEMA
+        } else if args.adaptive_q {
             ADAPTIVE_SCHEMA
         } else {
             SCHEMA
@@ -451,6 +509,7 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
         ideals,
         row_bands: None,
         q_b_max,
+        physical_bound: args.physical_bound,
     };
     let base = plan.verify()?;
     Ok((plan, base))
@@ -472,6 +531,7 @@ fn summary(
 fn creation_options(args: &Args) -> bool {
     args.grid
         || args.adaptive_q
+        || args.physical_bound.is_some()
         || args.generate_q
         || args.frobenius_q
         || args.norm_cofactor_seeds

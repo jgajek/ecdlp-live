@@ -107,6 +107,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-internal-q.json": (root / "docs/validation-internal-q.json").read_bytes(),
         "docs/validation-polynomial-search.json": (root / "docs/validation-polynomial-search.json").read_bytes(),
         "docs/validation-selected-field.json": (root / "docs/validation-selected-field.json").read_bytes(),
+        "docs/validation-physical-q.json": (root / "docs/validation-physical-q.json").read_bytes(),
         "docs/validation-log-cycles.json": (root / "docs/validation-log-cycles.json").read_bytes(),
         "docs/validation-multi-source.json": (root / "docs/validation-multi-source.json").read_bytes(),
         "docs/validation-special-q-batch.json": (root / "docs/validation-special-q-batch.json").read_bytes(),

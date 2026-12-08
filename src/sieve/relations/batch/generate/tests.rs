@@ -172,6 +172,7 @@ fn bounded_selection_matches_catalog_order_and_refuses_invalid_intervals() {
     let plan = Plan {
         row_bands: None,
         q_b_max: None,
+        physical_bound: None,
         schema: super::super::SCHEMA.into(),
         template,
         ideals: selected,
