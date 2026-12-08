@@ -1,6 +1,17 @@
 use super::*;
 use sha2::{Digest, Sha256};
 
+#[test]
+fn field_log_worker_budgets_are_explicit_and_preserve_the_single_core_default() {
+    assert_eq!(solve_cpu_threads(None, true).unwrap(), 1);
+    assert_eq!(solve_cpu_threads(Some(3), true).unwrap(), 3);
+    assert_eq!(solve_cpu_threads(Some(256), true).unwrap(), 256);
+    assert!(solve_cpu_threads(Some(257), true).is_err());
+    assert!(solve_cpu_threads(Some(0), true).is_err());
+    assert_eq!(solve_cpu_threads(Some(1024), false).unwrap(), 1024);
+    assert_eq!(solve_cpu_threads(Some(3), false).unwrap(), 3);
+}
+
 pub(super) fn fixture() -> Proof {
     // Published server proof #6, also tested by the project's native CLI.
     let beacon = Beacon {

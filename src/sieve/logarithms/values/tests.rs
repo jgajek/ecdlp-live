@@ -93,3 +93,69 @@ fn scalar_assembly_requires_both_unique_residuals_and_the_correct_actual_unit_lo
         }
     }
 }
+
+#[test]
+fn field_log_assembly_replays_rank_with_the_configured_shared_controller() {
+    // Real compact-unit image and an independently checkable redundant system.
+    // Production additionally replays the supplied source relations before assembly.
+    let proof: units::Certificate = serde_json::from_str(include_str!(
+        "../../../../fixtures/sieve-unit-maps-ss-36.json"
+    ))
+    .unwrap();
+    let order = crate::general::Group::for_curve(CurveId::Ss36).order();
+    let value = String::from("9337cc165");
+    let rows = 8192;
+    let system = System {
+        schema: crate::sieve::SYSTEM.into(),
+        curve: "ss-36".into(),
+        columns: 1,
+        rows: vec![vec![(0, Coefficient::Signed(1))]; rows],
+        rhs: Some(vec![value.clone(); rows]),
+    };
+    let context = Context {
+        schema: super::super::SCHEMA.into(),
+        method: super::super::METHOD.into(),
+        source_sha256: "0".repeat(64),
+        system_sha256: system.digest().unwrap(),
+        unit_maps: proof.clone().into(),
+        field_generator: generator(proof.polynomial(), &order).unwrap(),
+        columns: vec![Column::QuadraticUnit {}],
+        source_rows: rows,
+        zero_rows: 0,
+        duplicate_rows: 0,
+        full_field_logs_certified: false,
+        aggregation: None,
+    };
+    let solution = Solution {
+        schema: crate::sieve::CERTIFICATE.into(),
+        system_sha256: system.digest().unwrap(),
+        curve: system.curve.clone(),
+        mode: Mode::Solve,
+        vector: vec![value],
+        attempts: 0,
+        matrix_applications: 0,
+        elapsed_ms: 0,
+    };
+    let fresh = || {
+        linear::Control::new(
+            Instant::now() + Duration::from_secs(60),
+            Arc::new(AtomicBool::new(false)),
+        )
+    };
+    let mut serial = CpuArgs::default().configure(fresh()).unwrap();
+    let rank = rank::build::<1>(&system, &order, false, 8, 42, &mut serial).unwrap();
+    serial.applications = 0;
+    let a = assemble(&system, &context, &solution, &rank, &mut serial).unwrap();
+    let mut parallel = CpuArgs { threads: 3 }.configure(fresh()).unwrap();
+    assert_eq!(parallel.thread_limit(), 3);
+    let b = assemble(&system, &context, &solution, &rank, &mut parallel).unwrap();
+    assert!(parallel.applications > 0);
+    assert_eq!(parallel.applications, serial.applications);
+    assert_eq!(parallel.thread_limit(), 3);
+    assert_eq!(
+        serde_json::to_value(a).unwrap(),
+        serde_json::to_value(b).unwrap()
+    );
+    assert!(CpuArgs { threads: 0 }.configure(fresh()).is_err());
+    assert!(CpuArgs { threads: 257 }.configure(fresh()).is_err());
+}

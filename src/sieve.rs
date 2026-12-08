@@ -34,6 +34,7 @@ pub(crate) struct FieldSearch<'a> {
     pub trials: u64,
     pub seed: u64,
     pub seconds: u64,
+    pub threads: usize,
 }
 pub(crate) fn solve_curve(
     id: CurveId,
@@ -63,6 +64,8 @@ pub enum Command {
         certificate: PathBuf,
         #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
         seconds: u64,
+        #[command(flatten)]
+        cpu: logarithms::values::CpuArgs,
     },
     /// Certify a quadratic unit class from verified complete relation divisors
     UnitClass(units::relation::Args),
@@ -92,12 +95,16 @@ pub enum Command {
         out: PathBuf,
         #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
         seconds: u64,
+        #[command(flatten)]
+        cpu: logarithms::values::CpuArgs,
     },
     /// Rebuild field-log witnesses, rank proof, normalization and every residual
     VerifyFieldLogs {
         directory: PathBuf,
         #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
         seconds: u64,
+        #[command(flatten)]
+        cpu: logarithms::values::CpuArgs,
     },
     /// Prove full column rank by exact elimination and nondegenerate CG replay
     Rank {
@@ -549,7 +556,8 @@ pub fn run(command: Command) -> Result<()> {
             logs,
             certificate,
             seconds,
-        } => logarithms::values::extension::verify_file(&logs, &certificate, seconds)?,
+            cpu,
+        } => logarithms::values::extension::verify_file(&logs, &certificate, seconds, cpu)?,
         Command::UnitClass(args) => units::relation::run(args)?,
         Command::VerifyUnitClass { certificate } => units::relation::verify_file(&certificate)?,
         Command::CurveTarget(args) => logarithms::values::descent::curve::run(args)?,
@@ -570,10 +578,13 @@ pub fn run(command: Command) -> Result<()> {
             rank,
             out,
             seconds,
-        } => logarithms::values::certify(&directory, &solution, &rank, &out, seconds)?,
-        Command::VerifyFieldLogs { directory, seconds } => {
-            logarithms::values::verify_file(&directory, seconds)?
-        }
+            cpu,
+        } => logarithms::values::certify(&directory, &solution, &rank, &out, seconds, cpu)?,
+        Command::VerifyFieldLogs {
+            directory,
+            seconds,
+            cpu,
+        } => logarithms::values::verify_file(&directory, seconds, cpu)?,
         Command::Rank {
             system,
             out,

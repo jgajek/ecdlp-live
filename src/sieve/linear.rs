@@ -27,6 +27,12 @@ pub(super) struct Control {
     pool: Option<rayon::ThreadPool>,
 }
 impl Control {
+    #[cfg(test)]
+    pub(in crate::sieve) fn thread_limit(&self) -> usize {
+        self.pool
+            .as_ref()
+            .map_or(1, rayon::ThreadPool::current_num_threads)
+    }
     pub(in crate::sieve) fn deadline(&self) -> Instant {
         self.deadline
     }

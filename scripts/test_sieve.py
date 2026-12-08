@@ -82,6 +82,39 @@ class SieveTests(unittest.TestCase):
             self.rank('--threads',threads,ok=False)
             self.assertFalse(self.certificate.exists())
 
+    def test_field_log_thread_limits_fail_before_files_or_workspaces_are_opened(self):
+        missing = self.root/'missing'
+        output = self.root/'output'
+        commands = [
+            ('certify-field-logs', '--directory', missing, '--solution', missing,
+             '--rank', missing, '--out', output),
+            ('verify-field-logs', missing),
+            ('field-target', '--logs', missing, '--element=1,1', '--out', output),
+            ('curve-target', '--logs', missing, '--target=1,1', '--out', output),
+            ('field-lift', '--logs', missing, '--coefficients=1,1', '--out', output),
+            ('extend-field-logs', '--logs', missing, '--snapshots', missing, '--out', output),
+            ('verify-log-extension', '--logs', missing, '--certificate', missing),
+            ('descend-ideal', '--logs', missing, '--directory', output),
+            ('prepare-descent', '--logs', missing, '--factor-base', missing, '--directory', output),
+        ]
+        for command in commands:
+            help_text = self.call('sieve', command[0], '--help').stdout
+            self.assertIn('--threads', help_text)
+            for threads in ('0', '257'):
+                with self.subTest(command=command[0], threads=threads):
+                    result = self.call('sieve', *command, '--threads', threads, ok=False)
+                    self.assertIn("invalid value", result.stderr)
+                    self.assertIn("--threads", result.stderr)
+                    self.assertFalse(output.exists())
+                    self.assertFalse(missing.exists())
+        # The participant CLI permits larger rho budgets, but field-log algebra
+        # rejects them before reading a beacon or touching the supplied paths.
+        result = self.call('solve', '--curve', 'ss-36', '--handle', 'CPU_BENCH',
+                           '--field-logs', missing, '--beacon', missing, '--out', output,
+                           '--threads', '257', ok=False)
+        self.assertIn('field-log algebra supports between one and 256 CPU workers', result.stderr)
+        self.assertFalse(output.exists())
+
     def test_block_krylov_solves_original_filtered_and_unfiltered_systems_with_portable_certificates(self):
         n=7
         dense=[[1+int(i==j) for j in range(n)] for i in range(n)]+[[i+j+2 for j in range(n)] for i in range(3)]
@@ -1701,9 +1734,10 @@ class SieveTests(unittest.TestCase):
         self.linear("solve","--filter")
         output=self.root/"field-logs"
         wrong_rank=ROOT/"fixtures/sieve-rank-ss128.json"
-        self.call("sieve","certify-field-logs","--directory",bundle,"--solution",self.certificate,
-                  "--rank",wrong_rank,"--out",output,ok=False)
-        self.assertFalse(output.exists())
+        for threads in ('1', '3'):
+            self.call("sieve","certify-field-logs","--directory",bundle,"--solution",self.certificate,
+                      "--rank",wrong_rank,"--out",output,"--threads",threads,ok=False)
+            self.assertFalse(output.exists())
         original=json.loads(self.certificate.read_text(encoding="utf-8"))
         original['mode']='kernel'
         self.certificate.write_text(json.dumps(original),encoding="utf-8")
