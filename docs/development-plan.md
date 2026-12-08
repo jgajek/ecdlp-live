@@ -4,6 +4,8 @@ The active objective is to close outstanding algorithm gaps for state-of-the-art
 
 ## Next CPU priority after v0.7.0
 
+Maintain the [running CPU solve benchmark record](benchmarks.md) using actual project challenges and verified original-curve proofs. Keep kernel throughput, synthetic-target timings and extrapolated solve times out of that record. Record cold precomputation and reuse separately for algorithms that need a logarithm database. A missing completed solve remains an explicit gap.
+
 Establish a complete native SS-128 solve on laptop resources before scaling the same attack to SS-192/256. First measure which stages prevent a full-rank reusable logarithm database; optimize collection, cofactorization, filtering and linear algebra according to those measurements, then validate original-curve recovery and total resource cost. Benchmark cold precomputation separately from daily online descent. Extend to larger fields only when measured CPU time, memory and disk use support doing so. Ordinary rho on large prime-order curves and unmeasured competitor online timings are not feasibility evidence. Hardware CUDA validation can continue independently when workstation results arrive.
 
 ## Acceptance requirements

@@ -109,12 +109,12 @@ The v0.7.0 client understands all 22 project challenges, but being able to attem
 | `ecdlp-36`, `ss-36` | Small puzzles for learning the workflow. |
 | `ecdlp-52`, `ss-52` | Good next steps after your first successful submission. |
 | `ecdlp-64` | More work; measure performance on your machine. |
-| `ecdlp-80` | A longer search. Short CPU measurements on one laptop suggested hours, with no completion guarantee. |
+| `ecdlp-80` | Two historical laptop solves recorded about 1.75 and 2.19 hours of solver compute time. New targets can take longer. |
 | `ecdlp-96` and the larger challenges | Supported for experiments, but a full solve may be far beyond a practical local run. |
 
 The numbers in the small challenge names describe their approximate size in **bits**. More bits mean many more possibilities. With this kind of search, adding two bits roughly doubles the expected work, even before differences between curves and implementations are considered.
 
-Search time also depends on hardware, cooling, and chance. A benchmark measures how quickly your computer performs calculations. It cannot predict exactly when two useful search paths will meet. A run taking longer than average is not by itself a sign that something is wrong.
+Search time also depends on hardware, cooling, and chance. The [running CPU benchmark record](docs/benchmarks.md) compares actual project challenges with verified proofs and retains the exact build and machine details. Past solve times cannot predict exactly when two useful search paths will meet. A run taking longer than average is not by itself a sign that something is wrong.
 
 Version 0.6.0 adds `eccp-109`, `ss-192`, `ss-256`, and `mnt4-126`. All four have native CPU search; the two new supersingular curves also support the explicit MOV method. These larger puzzles are experimental targets. Use v0.6.0 or later for these additions.
 

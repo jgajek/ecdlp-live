@@ -1,0 +1,102 @@
+# Running CPU solve benchmark record
+
+This is the running record of **actual ecdlp.live challenges solved on this laptop**. It identifies the shortest observed complete solve times among the methods tested. Update it when a solver changes, retaining the dated evidence in version control.
+
+The reference machine is an Intel Core Ultra 7 155H running Windows 11 x64, with 22 logical CPUs. Results from the separate RTX 4090 workstation belong in a separate hardware record when they are available.
+
+## What earns a timing
+
+Each measured case starts a fresh client process and an empty working directory. The client receives a signed beacon for an actual project day, derives that day's public target, searches for the unknown scalar, checks it against the original curve and writes a participant proof. It uses the explicit test handle `CPU_BENCH` and never submits.
+
+The primary time is the process wall time, including beacon checks, target derivation, solver setup, search, signing and proof output. After the timer stops, the native verifier checks the beacon, target and signature again, and independent Python integer arithmetic checks curve/subgroup membership and ECDSA. Both must pass before the solve enters the table. The separate verification time and exact client hash are retained in the raw record.
+
+Every method sees the same listed daily targets. Case order reverses on alternating days to reduce order effects. A median is shown only when that method finishes every scheduled challenge. An incomplete search is recorded as incomplete and supplies **no solve-time measurement**. Kernels, operation rates, synthetic targets and extrapolated completion times do not enter this record.
+
+The sample covers a small number of actual daily challenges. Random-walk luck, thread scheduling, power limits and thermal conditions affect results. The lowest observed median identifies the leader for this sample; it does not establish a universal fastest algorithm. Runtime metadata is not authenticated by the mathematical proof.
+
+## Current matched comparisons
+
+<!-- actual-solves:start -->
+
+Snapshot: **2026-12-08**, `ecdlp 0.7.0`, **Intel(R) Core(TM) Ultra 7 155H**, 22 CPU workers.
+
+Actual project dates: 2026-12-06, 2026-12-07, 2026-12-08; 1 fresh run per date/method. Budget 180 s plus 10 s process grace. No submissions.
+
+Client SHA-256: `8f0d385f45cc3161a77e8014f832e0c4701b15026061759bade8a521009a20f7`. [Raw measurements and signed proof paths](benchmarks/cpu-2026-12-08-v0.7.0/results.json).
+
+Conditions: Windows 11 x64 laptop, Intel Core Ultra 7 155H, 22 workers. No other solver or compiler jobs running. Fresh process and scratch directory per actual daily challenge. CPU power, thermals, background OS activity and caches uncontrolled. No synthetic targets or kernel measurements.
+
+| Curve | Lowest complete median in this sample | Time | Comparison coverage |
+|---|---|---:|---|
+| `ecdlp-36` | `auto` | 0.044 s | All scheduled methods finished |
+| `ecdlp-52` | `auto` | 0.248 s | All scheduled methods finished |
+| `ecdlp-64` | `auto` | 16.256 s | All scheduled methods finished |
+| `ss-36` | `auto` | 0.045 s | All scheduled methods finished |
+| `ss-52` | `auto` | 0.278 s | All scheduled methods finished |
+
+The leading method is selected only from methods that finished every listed challenge. When another method is incomplete, an overall winner is unproven. Results do not establish a winner beyond these rounds or outside the listed methods.
+
+| Curve | Method | Verified actual solves | Median complete wall time |
+|---|---|---:|---:|
+| `ecdlp-36` | `auto` | 3/3 | 0.044 s |
+| `ecdlp-36` | `native` | 3/3 | 0.571 s |
+| `ecdlp-36` | `native-none` | 3/3 | 0.489 s |
+| `ecdlp-52` | `auto` | 3/3 | 0.248 s |
+| `ecdlp-52` | `native` | 3/3 | 1.014 s |
+| `ecdlp-52` | `native-none` | 3/3 | 1.234 s |
+| `ecdlp-64` | `auto` | 3/3 | 16.256 s |
+| `ecdlp-64` | `native` | 3/3 | 44.088 s |
+| `ecdlp-64` | `native-none` | 3/3 | 17.870 s |
+| `ss-36` | `auto` | 3/3 | 0.045 s |
+| `ss-36` | `native` | 3/3 | 0.479 s |
+| `ss-36` | `native-none` | 3/3 | 0.437 s |
+| `ss-36` | `mov` | 3/3 | 0.454 s |
+| `ss-36` | `mov-none` | 3/3 | 0.605 s |
+| `ss-52` | `auto` | 3/3 | 0.278 s |
+| `ss-52` | `native` | 3/3 | 1.169 s |
+| `ss-52` | `native-none` | 3/3 | 3.333 s |
+| `ss-52` | `mov` | 3/3 | 1.133 s |
+| `ss-52` | `mov-none` | 3/3 | 1.414 s |
+
+Medians require every scheduled challenge for that method to finish and verify. An unfinished run contributes no solve time. These are observed results on the listed rounds, not a guaranteed winner on another daily target.
+
+<!-- actual-solves:end -->
+
+Method names have these meanings:
+
+- `auto`: the normal CPU route selected by the client. For the five curves in the first comparison, this is the optimized small-curve solver.
+- `native`: fixed-width Montgomery rho with the production negation reduction.
+- `native-none`: the same native engine with orbit reduction disabled.
+- `mov`: native Tate pairing followed by rho in the supersingular finite-field image, with its production reduction.
+- `mov-none`: the MOV route with orbit reduction disabled.
+- `generic`: the general arithmetic reference route, available for explicit comparisons.
+
+For these curves the native endomorphism setting uses the two-element negation orbit. Precomputation-dependent NFS methods will enter the table after they produce complete actual-curve proofs. Their records must include the cold precomputation cost and clearly distinguish it from reuse on subsequent project days.
+
+## Larger curves and historical completed solves
+
+Two saved ECDLP-80 daily proofs have been rechecked with the current client and the independent Python auditor. Their original solver-reported compute times are **1 h 44 m 55 s** for round 34570612 and **2 h 11 m 19 s** for round 34599412, each with 22 workers. The recorded engine identifiers are `participant-wide-v1` and `crandall-word-v2`, respectively.
+
+These are historical completed solves. The original process wall times, exact executable hashes and controlled machine conditions were not retained, and the rounds differ. Their compute-time fields are preserved as historical metadata; they do not establish a current fastest-method ranking. The [historical record and original signed proofs](benchmarks/historical-80/results.json) preserve the evidence and its limitations.
+
+No completed ECDLP-96 laptop solve is recorded here. SS-128/192/256 still need complete native finite-field precomputation and original-curve recovery; their component checks do not count as completed benchmarks. MNT4/BN/BLS pairing and tower work likewise has no complete laptop solve in this record. The [development plan](development-plan.md) tracks these outstanding algorithm requirements.
+
+## Reproduce and update
+
+The script works with the v0.7.0 CPU executable. Use the current repository's script and fixtures. From the repository root, run one comparison at a time, with other solver/compiler jobs stopped:
+
+```powershell
+python scripts/benchmark_cpu.py run --binary ./ecdlp.exe --threads 22 --seconds 180 --out benchmarks/my-actual-solves
+```
+
+The default comparison uses actual December 6, 7 and 8, 2026 challenges for ECDLP-36/52/64 and SS-36/52. Each method/date starts fresh. `--seconds` sets the native search budget; `--grace` allows process setup and cleanup before the harness stops a remaining child. Some older small-curve routes have no internal deadline, so the harness also enforces the overall process budget. Diagnostics and any checkpoints remain under the run directory, and existing output directories are refused.
+
+Use `--curves`, `--methods`, `--dates`, `--threads` and `--repeats` to select another comparison. ECDLP-80 and ECDLP-96 are explicit options for longer actual solves. New dates require a `beacon-DATE.json` in `--beacon-directory`; the client authenticates it. No beacon fetch or network request occurs inside the timed runs.
+
+After a series finishes, publish its verified proofs and update only the generated section of this page:
+
+```powershell
+python scripts/benchmark_cpu.py render --binary ./ecdlp.exe --report benchmarks/my-actual-solves/results.json --document docs/benchmarks.md --publish-directory docs/benchmarks/my-actual-solves
+```
+
+Choose a new snapshot directory each time. The publisher checks proof hashes and identities, replays both the native beacon/target/signature verifier and the independent signature audit, preserves the surrounding notes, and copies verified proofs with the measurement record. It does not publish checkpoints or raw process logs. Keep older snapshots in Git history or alongside the new snapshot so changes remain reviewable. An interrupted series preserves its completed evidence; start a fresh comparison directory for another attempt rather than mixing resumed work into cold timings.

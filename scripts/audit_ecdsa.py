@@ -20,6 +20,7 @@ CURVES = {
     "ecdlp-52": (2**52-173, 2**52-176, 124, 0xffffff93b7551, 2, 0xbaa6a51ea47ae, 7),
     "ecdlp-64": (2**64-189, 2**64-192, 147, 0xfffffffff4110c1d, 4, 0xc8ff979844ad4580, 8),
     "ecdlp-80": (2**80-65, 2**80-68, 5, 0xfffffffffe820ef79bab, 7, 0x1112b53010172edf2664, 10),
+    "ecdlp-96": (2**96-17, 2**96-20, 73, 0xffffffffffffc9e15e67db59, 2, 0x6eaad194bd901851b2f6cfaa, 12),
     "ss-36": (2**38-3213, 1, 0, 0xffffffcdd, 5, 0x12ef4e02f8, 5),
     "ss-52": (2**54-1341, 1, 0, 0x000f_ffff_ffff_feb1, 6, 0x12bd3ad70c8a42, 7),
 }

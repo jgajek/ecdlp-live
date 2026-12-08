@@ -1,0 +1,42 @@
+{
+  "schema": "ecdlp-participant/historical-actual-solves/v1",
+  "verified_utc": "2026-12-08",
+  "verification_binary_sha256": "8f0d385f45cc3161a77e8014f832e0c4701b15026061759bade8a521009a20f7",
+  "machine": "Intel Core Ultra 7 155H Windows x64; historical operating conditions not retained",
+  "runs": [
+    {
+      "date": "2026-12-06",
+      "curve": "ecdlp-80",
+      "round": 34570612,
+      "threads": 22,
+      "original_engine_revision": "a42866b2e0b27e3138e21fca99600efe1fdbb139+participant-wide-v1",
+      "historical_reported_compute_ms": 6295332,
+      "solve_wall_seconds": null,
+      "exact_original_binary_sha256": null,
+      "proof": "ecdlp-80-34570612-jgajek.json",
+      "proof_sha256": "2d28a5fc488971a4c223d060540e071b6ee04ddab3c311b450058e31d2a73f0e",
+      "native_beacon_target_signature_verified": true,
+      "independent_ecdsa_verified": true
+    },
+    {
+      "date": "2026-12-07",
+      "curve": "ecdlp-80",
+      "round": 34599412,
+      "threads": 22,
+      "original_engine_revision": "a42866b2e0b27e3138e21fca99600efe1fdbb139+crandall-word-v2",
+      "historical_reported_compute_ms": 7879187,
+      "solve_wall_seconds": null,
+      "exact_original_binary_sha256": null,
+      "proof": "ecdlp-80-34599412-jgajek.json",
+      "proof_sha256": "7b64fc843d38d186ea2b07c318de0e927fe0b491f66f12e8b7b6031b439b9fb3",
+      "native_beacon_target_signature_verified": true,
+      "independent_ecdsa_verified": true
+    }
+  ],
+  "limits": [
+    "These are completed actual daily curve solves, reverified in the current client and independent Python arithmetic.",
+    "Original process wall time, exact executable hash, interruptions and operating conditions are unavailable.",
+    "Compute time and engine metadata are not bound by the proof signature.",
+    "Different challenge rounds and different engine revisions do not establish a current fastest algorithm."
+  ]
+}

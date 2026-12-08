@@ -79,6 +79,10 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         binary_name: binary.read_bytes(),
         "README.md": (root / "README.md").read_bytes(),
         "docs/technical.md": (root / "docs/technical.md").read_bytes(),
+        "docs/benchmarks.md": (root / "docs/benchmarks.md").read_bytes(),
+        "scripts/benchmark_cpu.py": (root / "scripts/benchmark_cpu.py").read_bytes(),
+        "scripts/test_benchmark_cpu.py": (root / "scripts/test_benchmark_cpu.py").read_bytes(),
+        "fixtures/benchmark-proof-2026-12-08-ecdlp36.json": (root / "fixtures/benchmark-proof-2026-12-08-ecdlp36.json").read_bytes(),
         "docs/solvers.md": (root / "docs/solvers.md").read_bytes(),
         "docs/daily.md": (root / "docs/daily.md").read_bytes(),
         "docs/cluster.md": (root / "docs/cluster.md").read_bytes(),
@@ -192,13 +196,15 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/sieve-rank-ss128.json": (root / "fixtures/sieve-rank-ss128.json").read_bytes(),
         "fixtures/sieve-linear-ss128-legacy-certificate.json": (root / "fixtures/sieve-linear-ss128-legacy-certificate.json").read_bytes(),
         "fixtures/beacon-2026-12-06.json": (root / "fixtures/beacon-2026-12-06.json").read_bytes(),
+        "fixtures/beacon-2026-12-07.json": (root / "fixtures/beacon-2026-12-07.json").read_bytes(),
+        "fixtures/beacon-2026-12-08.json": (root / "fixtures/beacon-2026-12-08.json").read_bytes(),
         "scripts/test-cuda.ps1": (root / "scripts/test-cuda.ps1").read_bytes(),
         "SOURCE.txt": f"Tag: {tag}\nCommit: {commit}\nTarget: {target}\nVariant: {variant}\nSource: https://github.com/jgajek/ecdlp-live/tree/{commit}\n".encode(),
     }
     # Include versioned public notes so links in the walkthrough also work in
     # development archives. Never sweep untracked drafts into a public package.
     notes = subprocess.check_output(
-        ["git", "ls-files", "--", "docs/releases/*.md"], cwd=root, text=True
+        ["git", "ls-files", "--", "docs/releases/*.md", "docs/benchmarks/"], cwd=root, text=True
     ).splitlines()
     for note in notes:
         files[note] = (root / note).read_bytes()

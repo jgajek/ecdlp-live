@@ -1,0 +1,155 @@
+"""Guard real-challenge benchmark evidence and publishing; never submits."""
+import argparse
+import copy
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from types import SimpleNamespace
+
+import benchmark_cpu as bench
+
+BINARY=None
+FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
+
+
+class BenchmarkTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name)
+        self.proof=json.loads(FIXTURE.read_text(encoding='utf-8'))
+        self.item=dict(date='2026-12-08',repeat=0,round=self.proof['beacon']['round'],curve='ecdlp-36',
+                       threads=self.proof['threads'],method='auto',status='verified',solve_wall_seconds=0.075,
+                       compute_ms=self.proof['compute_ms'],proof='cases/proof.json',
+                       native_beacon_target_signature_verified=True,independent_ecdsa_verified=True)
+        proof_path=self.root/'cases/proof.json';proof_path.parent.mkdir();proof_path.write_bytes(FIXTURE.read_bytes())
+        self.item['proof_sha256']=bench.sha(proof_path)
+        self.report=dict(schema='ecdlp-participant/actual-curve-benchmarks/v1',complete=True,
+                         utc='2026-12-08T00:00:00+00:00',binary_version='test only',binary_sha256='0'*64,
+                         machine=dict(cpu='test only'),threads=self.proof['threads'],seconds=60,grace=10,
+                         repeats=1,curves=['ecdlp-36'],methods=['auto'],conditions='test fixture; not a measurement',
+                         beacons=[dict(date='2026-12-08',beacon=self.proof['beacon'])],runs=[self.item])
+
+    def publish(self):
+        report=self.root/'results.json';report.write_text(json.dumps(self.report))
+        document=self.root/'page.md'
+        if not document.exists():document.write_text('Keep before\n'+bench.START+'\nold\n'+bench.END+'\nKeep after\n')
+        return SimpleNamespace(report=report,document=document,publish_directory=self.root/'published',binary=BINARY)
+
+    def test_actual_proof_identity_and_independent_signature_required(self):
+        bench.validate_proof(self.proof,self.item,self.proof['beacon'])
+        for key,value in [('handle','WRONG'),('curve_id','ss-36'),('threads',99),('signature_hex','00'*10)]:
+            changed=copy.deepcopy(self.proof);changed[key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                bench.validate_proof(changed,self.item,self.proof['beacon'])
+        beacon=copy.deepcopy(self.proof['beacon']);beacon['round']+=1
+        with self.assertRaises(ValueError):bench.validate_proof(self.proof,self.item,beacon)
+
+    def test_published_evidence_hashes_and_actual_curve_proofs_survive_checkout(self):
+        reports=sorted((bench.ROOT/'docs/benchmarks').glob('*/results.json'))
+        self.assertTrue(reports,'the public benchmark evidence must be packaged')
+        for report_path in reports:
+            report=json.loads(report_path.read_text(encoding='utf-8'))
+            for item in report['runs']:
+                if item.get('status','verified')!='verified':continue
+                with self.subTest(report=report_path.parent.name,proof=item['proof']):
+                    path=(report_path.parent/item['proof']).resolve()
+                    self.assertTrue(path.is_relative_to(report_path.parent.resolve()))
+                    self.assertEqual(bench.sha(path),item['proof_sha256'])
+                    proof=json.loads(path.read_text(encoding='utf-8'))
+                    self.assertEqual(proof['curve_id'],item['curve'])
+                    self.assertEqual(proof['beacon']['round'],item['round'])
+                    bench.audit(proof)
+                    if BINARY is not None:
+                        result=subprocess.run([str(BINARY),'verify',str(path)],capture_output=True,text=True,timeout=30)
+                        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
+    def test_incomplete_cases_never_supply_a_solve_time_median(self):
+        self.report['repeats']=2
+        self.report['runs'].append(dict(self.item,repeat=1,status='incomplete',solve_wall_seconds=0.000001))
+        result=bench.summaries(self.report)[0]
+        self.assertEqual(result['verified'],1);self.assertIsNone(result['median_wall_seconds'])
+        self.report['runs'][1]['status']='verified'
+        self.assertIsNotNone(bench.summaries(self.report)[0]['median_wall_seconds'])
+
+    def test_missing_or_duplicate_cases_cannot_be_presented_as_a_complete_series(self):
+        self.report['methods'].append('native')
+        with self.assertRaises(ValueError):bench.summaries(self.report)
+        self.report['methods']=['auto'];self.report['runs'].append(copy.deepcopy(self.item))
+        with self.assertRaises(ValueError):bench.summaries(self.report)
+
+    def test_publish_preserves_notes_and_exports_only_verified_proofs(self):
+        if BINARY is None:self.skipTest('supply --binary for native publication proof checks')
+        args=self.publish();bench.render(args)
+        text=args.document.read_text()
+        self.assertTrue(text.startswith('Keep before\n'));self.assertTrue(text.endswith('Keep after\n'))
+        self.assertIn('0.075 s',text)
+        self.assertEqual((args.publish_directory/'cases/proof.json').read_bytes(),FIXTURE.read_bytes())
+        self.assertFalse((args.publish_directory/'checkpoint.bin').exists())
+        with self.assertRaises(ValueError):bench.render(args)
+
+    def test_publication_rechecks_beacon_authenticity_with_native_verifier(self):
+        if BINARY is None:self.skipTest('supply --binary for native publication proof checks')
+        self.proof['beacon']['randomness']='00'*32
+        path=self.root/self.item['proof'];path.write_text(json.dumps(self.proof))
+        self.item['proof_sha256']=bench.sha(path)
+        # The ECDSA audit alone intentionally does not check the BLS beacon.
+        bench.validate_proof(self.proof,self.item,self.proof['beacon'])
+        args=self.publish();before=args.document.read_bytes()
+        with self.assertRaisesRegex(ValueError,'native publication proof verification failed'):
+            bench.render(args)
+        self.assertEqual(args.document.read_bytes(),before)
+        self.assertFalse(args.publish_directory.exists())
+
+    def test_corrupt_proof_hash_or_escaped_path_leaves_page_and_destination_unchanged(self):
+        for path,digest in [('cases/proof.json','1'*64),('../outside.json',self.item['proof_sha256'])]:
+            with self.subTest(path=path):
+                self.item['proof']=path;self.item['proof_sha256']=digest
+                args=self.publish();before=args.document.read_bytes()
+                with self.assertRaises(ValueError):bench.render(args)
+                self.assertEqual(args.document.read_bytes(),before)
+                self.assertFalse(args.publish_directory.exists())
+
+    def test_partial_series_and_invalid_marker_refused_before_publishing(self):
+        self.report['complete']=False;args=self.publish()
+        with self.assertRaises(ValueError):bench.render(args)
+        self.report['complete']=True;args=self.publish();args.document.write_text('Keep this')
+        with self.assertRaises(ValueError):bench.render(args)
+        self.assertEqual(args.document.read_text(),'Keep this');self.assertFalse(args.publish_directory.exists())
+
+    def test_actual_signed_daily_solve_uses_fresh_state_and_verifies(self):
+        if BINARY is None:self.skipTest('supply --binary for actual challenge process checks')
+        output=self.root/'run'
+        command=[sys.executable,str(bench.ROOT/'scripts/benchmark_cpu.py'),'run','--binary',str(BINARY),
+                 '--out',str(output),'--curves','ecdlp-36','ss-36','--methods','auto','native','mov',
+                 '--dates','2026-12-08','--threads','2','--seconds','5','--grace','5']
+        result=subprocess.run(command,capture_output=True,text=True,timeout=60)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        report=json.loads((output/'results.json').read_text());self.assertTrue(report['complete'])
+        self.assertEqual(len(report['runs']),5)
+        self.assertTrue(all(x['status']=='verified' for x in report['runs']))
+        self.assertTrue(all(x['native_beacon_target_signature_verified'] and x['independent_ecdsa_verified'] for x in report['runs']))
+        self.assertNotEqual(subprocess.run(command,capture_output=True,text=True,timeout=15).returncode,0)
+
+    def test_unfinished_actual_80_bit_search_is_not_a_benchmark_result(self):
+        if BINARY is None:self.skipTest('supply --binary for actual challenge process checks')
+        output=self.root/'unfinished'
+        command=[sys.executable,str(bench.ROOT/'scripts/benchmark_cpu.py'),'run','--binary',str(BINARY),
+                 '--out',str(output),'--curves','ecdlp-80','--methods','auto','--dates','2026-12-08',
+                 '--threads','1','--seconds','1','--grace','4']
+        result=subprocess.run(command,capture_output=True,text=True,timeout=20)
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        report=json.loads((output/'results.json').read_text());self.assertTrue(report['complete'])
+        if report['runs'][0]['status']=='verified':self.skipTest('actual challenge finished before the budget')
+        self.assertEqual(report['runs'][0]['status'],'incomplete')
+        self.assertNotIn('solve_wall_seconds',report['runs'][0])
+        self.assertIsNone(bench.summaries(report)[0]['median_wall_seconds'])
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--binary',type=Path)
+    args,rest=parser.parse_known_args()
+    if args.binary:BINARY=args.binary.resolve(strict=True)
+    unittest.main(argv=[__file__,*rest])

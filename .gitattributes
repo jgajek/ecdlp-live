@@ -7,3 +7,6 @@ fixtures/sieve-recursive-*.json text eol=lf
 fixtures/sieve-polynomial-search-ss128.json text eol=lf
 fixtures/sieve-fp2-ss128-selected.json text eol=lf
 fixtures/sieve-unit-class-ss128-selected.json text eol=lf
+# Preserve byte hashes in the actual-solve benchmark evidence across checkouts.
+docs/benchmarks/**/*.json text eol=lf
+fixtures/benchmark-proof-*.json text eol=lf
