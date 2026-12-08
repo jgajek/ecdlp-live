@@ -189,6 +189,9 @@ pub enum Command {
         /// New collection: factor only quadratic norms for unit-class witnesses
         #[arg(long)]
         quadratic_only: bool,
+        /// New collection: sample a rational strip near a real quadratic-norm root
+        #[arg(long)]
+        quadratic_root: bool,
         /// Sieve this side first; factor sparse survivors on the other side with an exact prime-product tree
         #[arg(long, conflicts_with = "quadratic_only")]
         sieve_first: Option<relations::FirstSide>,
@@ -201,7 +204,7 @@ pub enum Command {
         /// New collection: ordinary root of the special-q ideal
         #[arg(long, requires="special_q", value_parser=clap::value_parser!(u64).range(0..1000000000000))]
         special_q_root: Option<u64>,
-        /// New collection: inclusive a range [-radius, radius]
+        /// New collection: inclusive offset range [-radius, radius]
         #[arg(long, value_parser=clap::value_parser!(u32).range(1..=1000000))]
         radius: Option<u32>,
         /// New collection: inclusive b range [1, b_max]
@@ -600,6 +603,7 @@ pub fn run(command: Command) -> Result<()> {
             directory,
             factor_base,
             quadratic_only,
+            quadratic_root,
             sieve_first,
             special_q,
             special_q_side,
@@ -616,6 +620,7 @@ pub fn run(command: Command) -> Result<()> {
             directory,
             factor_base,
             quadratic_only,
+            quadratic_root,
             sieve_first,
             special_q,
             special_q_side,

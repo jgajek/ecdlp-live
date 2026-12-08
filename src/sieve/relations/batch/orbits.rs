@@ -2,6 +2,9 @@
 use super::*;
 
 pub(super) fn require_family(job: &Manifest) -> Result<()> {
+    if job.quadratic_root {
+        return Err("Frobenius grid suppression is not proved for quadratic-root strips".into());
+    }
     let fields = job.polynomial().polynomials()?;
     // For this verified family alpha^p=alpha^3=-1/alpha. Multiplying
     // Frobenius(a+b*alpha) by alpha gives -b+a*alpha; alpha has order 8.

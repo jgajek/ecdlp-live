@@ -18,6 +18,7 @@ pub(super) fn job(curve: &str, bound: u32) -> Manifest {
         large_primes: None,
         special_q: None,
         cofactor_seed: None,
+        quadratic_root: false,
     }
 }
 fn rows(job: &Manifest, ctx: &Context) -> Vec<Row> {
@@ -58,7 +59,7 @@ fn quadratic_collection_matches_exact_smoothness_without_quartic_restrictions() 
         let positions: BTreeSet<_> = found.iter().map(|r| r.index).collect();
         let mut extra = false;
         for index in 0..quadratic.total() {
-            let (a, b) = quadratic.pair(index);
+            let (a, b) = ctx.pair(&quadratic, index);
             let mut norm = polynomial::resultant(&ctx.fields[1], &[a.into(), b.into()])
                 .unwrap()
                 .magnitude()
@@ -372,7 +373,7 @@ fn sieve_matches_independent_trial_division_and_resultants() {
         let found = rows(&job, &ctx);
         let positions: BTreeSet<_> = found.iter().map(|r| r.index).collect();
         for index in 0..job.total() {
-            let (a, b) = job.pair(index);
+            let (a, b) = ctx.pair(&job, index);
             let input = [a.into(), b.into()];
             let mut norms = ctx.fields.each_ref().map(|f| {
                 polynomial::resultant(f, &input)

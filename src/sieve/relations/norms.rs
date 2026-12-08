@@ -370,6 +370,46 @@ mod tests {
         }
     }
     #[test]
+    fn root_strip_blocks_match_independent_factorization_on_all_field_widths() {
+        for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
+            let mut job = super::super::tests::job(curve, 257);
+            job.quadratic_root = true;
+            job.radius = 16;
+            let initial = Context::new(&job).unwrap();
+            let ideals: Vec<_> = (0..2)
+                .map(|side| {
+                    let (q, r) = initial.entries[side]
+                        .iter()
+                        .copied()
+                        .find(|&(q, _)| q > 2)
+                        .unwrap();
+                    lattice::Plan::new(side, q.into(), r.into()).unwrap()
+                })
+                .collect();
+            for special in std::iter::once(None).chain(ideals.into_iter().map(Some)) {
+                job.special_q = special;
+                job.method = if job.special_q.is_some() {
+                    LATTICE_METHOD
+                } else {
+                    METHOD
+                }
+                .into();
+                let ctx = Context::new(&job).unwrap();
+                let form = Wide::prepare(&ctx.model);
+                for j in [1, 2, 15, 32] {
+                    let lo = ctx.sampling.shift(j) - 16;
+                    let block = match &job.special_q {
+                        Some(q) => lattice::block_with::<Wide>(&ctx, &form, q, lo, j, 33).unwrap(),
+                        None => block_with::<Wide>(&ctx, &form, lo, j, 33),
+                    };
+                    check_cells(&ctx, &block, |cell| {
+                        ctx.pair(&job, u64::from(j - 1) * job.width() + cell as u64)
+                    });
+                }
+            }
+        }
+    }
+    #[test]
     fn wide_rectangular_and_transformed_sieves_match_scalar_factorization() {
         for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
             let mut job = super::super::tests::job(curve, 257);

@@ -1,0 +1,803 @@
+{
+  "schema": "ecdlp-participant/validation-root-strips/v1",
+  "version": "0.7.0-dev",
+  "scope": "Exact optional shaped sampling, relation collection and connectivity diagnostics; no full field-log precomputation or complete NFS solve.",
+  "binary": {
+    "bytes": 11249152,
+    "sha256": "735d0829ffbe4da2fc70cd4a1a63ba700fbe4ab9e09be5dd0afe3a8c53a1f33b"
+  },
+  "host": {
+    "os": "Windows 11 x64",
+    "cpu": "Intel Core Ultra 7 155H",
+    "logical_processors": 22,
+    "rustc": "1.98.1 (48a229cea 2026-09-01)",
+    "affinity_pinned": false
+  },
+  "geometry": {
+    "manifest_field": "quadratic_root:true",
+    "semantics_version": 1,
+    "definition": "Transform the quadratic norm into A*i^2+B*i*j+C*j^2. Select the real root tau of smaller absolute value, plus at a tie after normalizing the quadratic formula to a positive denominator. Set s=floor(2^32*tau). Visit i=floor(s*j/2^32)+k, j=1..b_max, k=-radius..radius; apply the canonical q basis and physical sign folding when present.",
+    "slope_denominator": 4294967296,
+    "setup": "Exact integer square root and signed floor division.",
+    "per_position": "Bounded integer coordinate mapping; no floating-point or arbitrary-precision root operation.",
+    "envelope": "For each physical basis component (x,y): ceil(abs(x*s+y*2^32)*b_max/2^32)+abs(x)*(radius+1) <= 1000000.",
+    "native_lattice_coordinate_envelope": "abs(floor(s*b_max/2^32))+radius <= 2^31-1.",
+    "legacy_manifest_identities_preserved": true,
+    "frobenius_grid_suppression": "Explicitly refused for this region; the existing proof covers rectangles."
+  },
+  "common_parameters": {
+    "curve": "ss-128",
+    "factor_base_bound": 100000,
+    "side": "quadratic",
+    "q_min": 1000,
+    "q_max": 3000,
+    "jobs": 96,
+    "large_primes_per_side": 2,
+    "large_prime_bound": 1000000,
+    "cofactor_work": 20000,
+    "norm_cofactor_seeds": true,
+    "frobenius_q": false,
+    "workers": 4,
+    "seconds": 120
+  },
+  "factor_base": {
+    "bytes": 920003,
+    "sha256": "f66678f0e34676f11d89c87cef17d10cbed8b66ced26286f1624ac959c411f58"
+  },
+  "unit_witness": {
+    "bytes": 4549797,
+    "sha256": "6f8b853596dbe0f3977befbc96fa215288adc0989d14f1572d36cf50347ec05e"
+  },
+  "cases": [
+    {
+      "name": "narrow",
+      "radius": 16,
+      "b_max": 512,
+      "variants": [
+        {
+          "shaped": false,
+          "measurements": [
+            {
+              "case": "narrow",
+              "shaped": false,
+              "replicate": 0,
+              "seconds": 2.413507399847731,
+              "rows": 132,
+              "jobs": 96,
+              "grid_positions": 1622016
+            },
+            {
+              "case": "narrow",
+              "shaped": false,
+              "replicate": 1,
+              "seconds": 2.5420007000211626,
+              "rows": 132,
+              "jobs": 96,
+              "grid_positions": 1622016
+            },
+            {
+              "case": "narrow",
+              "shaped": false,
+              "replicate": 2,
+              "seconds": 2.3019391999114305,
+              "rows": 132,
+              "jobs": 96,
+              "grid_positions": 1622016
+            }
+          ],
+          "median_seconds": 2.413507399847731,
+          "validation": {
+            "case": "narrow",
+            "shaped": false,
+            "export": {
+              "columns": 513,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 68,
+              "equations": 64,
+              "full_field_logs_certified": false,
+              "source_rows": 132,
+              "zero_rows": 0
+            },
+            "core": {
+              "columns": 12,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 0,
+              "equations": 1,
+              "full_field_logs_certified": false,
+              "pruning": {
+                "discarded_equations": 63,
+                "input_columns": 513,
+                "input_equations": 64,
+                "input_large_prime_columns": 143,
+                "input_source_rows": 132,
+                "protected_prime_bound": 100000,
+                "retained_columns": 12,
+                "retained_equations": 1,
+                "retained_source_rows": 1
+              },
+              "source_rows": 1,
+              "zero_rows": 0
+            },
+            "native": {
+              "columns": 12,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 0,
+              "equations": 1,
+              "full_field_logs_certified": false,
+              "source_rows": 1,
+              "zero_rows": 0
+            },
+            "independent": {
+              "valid": true,
+              "curve": "ss-128",
+              "equations": 1,
+              "columns": 12,
+              "duplicate_rows": 0,
+              "full_field_logs_certified": false,
+              "complete_nfs": false
+            },
+            "narrow-rectangle-equations": {
+              "source.json": {
+                "bytes": 433784,
+                "sha256": "4be0aeced597074bf17dc75722074f9841ee86f10925bed150656b76d22db0e2"
+              },
+              "system.json": {
+                "bytes": 46678,
+                "sha256": "71f9709a87dc4647dd57da4d1ca1ae970ffb5c17277fe91f339c7eae3d53b59d"
+              },
+              "log-context.json": {
+                "bytes": 12348761,
+                "sha256": "7f2e4dfbd3a5c80be1d794855b5e7848675f64fd575720158cde6e01feedeec7"
+              }
+            },
+            "narrow-rectangle-core": {
+              "source.json": {
+                "bytes": 293791,
+                "sha256": "abfee886bf0d8f685b4f2d8de0ef65c5b4470d8a56f60ad910a74280c8eea466"
+              },
+              "system.json": {
+                "bytes": 910,
+                "sha256": "51bdedb1a041f970ae3e7a647bacbc94b6103b313a6027e38acf141e8d2348c5"
+              },
+              "log-context.json": {
+                "bytes": 12293674,
+                "sha256": "cfa8922d5eb8c8473efd56a3b993023d2ae1d30ee2359b25c59e45c4f2390aec"
+              }
+            }
+          },
+          "plan": {
+            "bytes": 1158660,
+            "sha256": "e79f91ce18a21b6424952add74f0d5a205de3db5f96692989dd86b97e36b14a4"
+          }
+        },
+        {
+          "shaped": true,
+          "measurements": [
+            {
+              "case": "narrow",
+              "shaped": true,
+              "replicate": 0,
+              "seconds": 2.056032999884337,
+              "rows": 133,
+              "jobs": 96,
+              "grid_positions": 1622016
+            },
+            {
+              "case": "narrow",
+              "shaped": true,
+              "replicate": 1,
+              "seconds": 2.1436821999959648,
+              "rows": 133,
+              "jobs": 96,
+              "grid_positions": 1622016
+            },
+            {
+              "case": "narrow",
+              "shaped": true,
+              "replicate": 2,
+              "seconds": 2.4822652000002563,
+              "rows": 133,
+              "jobs": 96,
+              "grid_positions": 1622016
+            }
+          ],
+          "median_seconds": 2.1436821999959648,
+          "validation": {
+            "case": "narrow",
+            "shaped": true,
+            "export": {
+              "columns": 504,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 69,
+              "equations": 64,
+              "full_field_logs_certified": false,
+              "source_rows": 133,
+              "zero_rows": 0
+            },
+            "core": {
+              "columns": 23,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 0,
+              "equations": 2,
+              "full_field_logs_certified": false,
+              "pruning": {
+                "discarded_equations": 62,
+                "input_columns": 504,
+                "input_equations": 64,
+                "input_large_prime_columns": 149,
+                "input_source_rows": 133,
+                "protected_prime_bound": 100000,
+                "retained_columns": 23,
+                "retained_equations": 2,
+                "retained_source_rows": 2
+              },
+              "source_rows": 2,
+              "zero_rows": 0
+            },
+            "native": {
+              "columns": 23,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 0,
+              "equations": 2,
+              "full_field_logs_certified": false,
+              "source_rows": 2,
+              "zero_rows": 0
+            },
+            "independent": {
+              "valid": true,
+              "curve": "ss-128",
+              "equations": 2,
+              "columns": 23,
+              "duplicate_rows": 0,
+              "full_field_logs_certified": false,
+              "complete_nfs": false
+            },
+            "narrow-root-equations": {
+              "source.json": {
+                "bytes": 439853,
+                "sha256": "be248f0351485318ddd76f03fc2385b1ba155f39a09079a41f0bc1f73cc462b2"
+              },
+              "system.json": {
+                "bytes": 46212,
+                "sha256": "84edd5a7bc1b895feb04c90c4364e467afd942614eda994d18105c59d99f0d54"
+              },
+              "log-context.json": {
+                "bytes": 12348506,
+                "sha256": "20a33243bbb6938fbd2071f8863a1038a4d31b3dfa9517f34806ee4bf1dbf05a"
+              }
+            },
+            "narrow-root-core": {
+              "source.json": {
+                "bytes": 295189,
+                "sha256": "a739ab5ad8ec3db03fa263402564cdb131972780f68b82ca070e9eae1b060d6c"
+              },
+              "system.json": {
+                "bytes": 1547,
+                "sha256": "3f702cfe936e910a58dfe329fd564200f7987450ba2cd3720db2e5a6d2a30f7d"
+              },
+              "log-context.json": {
+                "bytes": 12294817,
+                "sha256": "7f87a95daa52047078495d1b6688d1d7cf2f85428a627896efed4c3dd8d7db9c"
+              }
+            }
+          },
+          "plan": {
+            "bytes": 1158688,
+            "sha256": "62d4e6ca28f2c13a03567124e8c924baf17435f3e889747c276a36132c6ea514"
+          }
+        }
+      ],
+      "combined": {
+        "case": "narrow",
+        "export": {
+          "columns": 828,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 155,
+          "equations": 110,
+          "full_field_logs_certified": false,
+          "source_rows": 265,
+          "zero_rows": 0
+        },
+        "core": {
+          "columns": 23,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 2,
+          "full_field_logs_certified": false,
+          "pruning": {
+            "discarded_equations": 108,
+            "input_columns": 828,
+            "input_equations": 110,
+            "input_large_prime_columns": 258,
+            "input_source_rows": 265,
+            "protected_prime_bound": 100000,
+            "retained_columns": 23,
+            "retained_equations": 2,
+            "retained_source_rows": 2
+          },
+          "source_rows": 2,
+          "zero_rows": 0
+        },
+        "native": {
+          "columns": 23,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 2,
+          "full_field_logs_certified": false,
+          "source_rows": 2,
+          "zero_rows": 0
+        },
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 2,
+          "columns": 23,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        }
+      }
+    },
+    {
+      "name": "wide",
+      "radius": 64,
+      "b_max": 256,
+      "variants": [
+        {
+          "shaped": false,
+          "measurements": [
+            {
+              "case": "wide",
+              "shaped": false,
+              "replicate": 0,
+              "seconds": 1.917430799920112,
+              "rows": 318,
+              "jobs": 96,
+              "grid_positions": 3170304
+            },
+            {
+              "case": "wide",
+              "shaped": false,
+              "replicate": 1,
+              "seconds": 1.7947589000687003,
+              "rows": 318,
+              "jobs": 96,
+              "grid_positions": 3170304
+            },
+            {
+              "case": "wide",
+              "shaped": false,
+              "replicate": 2,
+              "seconds": 1.8331277000252157,
+              "rows": 318,
+              "jobs": 96,
+              "grid_positions": 3170304
+            }
+          ],
+          "median_seconds": 1.8331277000252157,
+          "validation": {
+            "case": "wide",
+            "shaped": false,
+            "export": {
+              "columns": 1041,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 168,
+              "equations": 150,
+              "full_field_logs_certified": false,
+              "source_rows": 318,
+              "zero_rows": 0
+            },
+            "core": {
+              "columns": 53,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 0,
+              "equations": 5,
+              "full_field_logs_certified": false,
+              "pruning": {
+                "discarded_equations": 145,
+                "input_columns": 1041,
+                "input_equations": 150,
+                "input_large_prime_columns": 342,
+                "input_source_rows": 318,
+                "protected_prime_bound": 100000,
+                "retained_columns": 53,
+                "retained_equations": 5,
+                "retained_source_rows": 5
+              },
+              "source_rows": 5,
+              "zero_rows": 0
+            },
+            "native": {
+              "columns": 53,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 0,
+              "equations": 5,
+              "full_field_logs_certified": false,
+              "source_rows": 5,
+              "zero_rows": 0
+            },
+            "independent": {
+              "valid": true,
+              "curve": "ss-128",
+              "equations": 5,
+              "columns": 53,
+              "duplicate_rows": 0,
+              "full_field_logs_certified": false,
+              "complete_nfs": false
+            },
+            "wide-rectangle-equations": {
+              "source.json": {
+                "bytes": 599556,
+                "sha256": "14076f5c6da74d6440fb06310f9b23a6d756ae10f48e1a9dc827b8518aab02ab"
+              },
+              "system.json": {
+                "bytes": 110138,
+                "sha256": "621a3f564c4d31314d6417b9bbde52fc560144f681f72cb2572bdfed69b6e973"
+              },
+              "log-context.json": {
+                "bytes": 12405339,
+                "sha256": "75f6179ed97a4e07d2146fe0938e60e07c7967e5d9a9a804d7e693181a306fc5"
+              }
+            },
+            "wide-rectangle-core": {
+              "source.json": {
+                "bytes": 299179,
+                "sha256": "9f5177c3eca69457d830d8ed5b624481a5ba474fc2e1e0077b7418426a858103"
+              },
+              "system.json": {
+                "bytes": 3798,
+                "sha256": "24c4b18cb1102ccdcc4c5563e4ae714fd07b71855b99413fbf65c49c52e743c6"
+              },
+              "log-context.json": {
+                "bytes": 12297967,
+                "sha256": "cfc8582df882085463825072f2f69f221de3cfafcf8ef202dfb3882cbe797e07"
+              }
+            }
+          },
+          "plan": {
+            "bytes": 1158660,
+            "sha256": "33c83859c959a469013d4c053c00f8874a2f3344fe249ed4c7c271a331a463b7"
+          }
+        },
+        {
+          "shaped": true,
+          "measurements": [
+            {
+              "case": "wide",
+              "shaped": true,
+              "replicate": 0,
+              "seconds": 1.8690199998673052,
+              "rows": 321,
+              "jobs": 96,
+              "grid_positions": 3170304
+            },
+            {
+              "case": "wide",
+              "shaped": true,
+              "replicate": 1,
+              "seconds": 1.8934247000142932,
+              "rows": 321,
+              "jobs": 96,
+              "grid_positions": 3170304
+            },
+            {
+              "case": "wide",
+              "shaped": true,
+              "replicate": 2,
+              "seconds": 1.876233900198713,
+              "rows": 321,
+              "jobs": 96,
+              "grid_positions": 3170304
+            }
+          ],
+          "median_seconds": 1.876233900198713,
+          "validation": {
+            "case": "wide",
+            "shaped": true,
+            "export": {
+              "columns": 1025,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 173,
+              "equations": 148,
+              "full_field_logs_certified": false,
+              "source_rows": 321,
+              "zero_rows": 0
+            },
+            "core": {
+              "columns": 86,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 0,
+              "equations": 8,
+              "full_field_logs_certified": false,
+              "pruning": {
+                "discarded_equations": 140,
+                "input_columns": 1025,
+                "input_equations": 148,
+                "input_large_prime_columns": 326,
+                "input_source_rows": 321,
+                "protected_prime_bound": 100000,
+                "retained_columns": 86,
+                "retained_equations": 8,
+                "retained_source_rows": 8
+              },
+              "source_rows": 8,
+              "zero_rows": 0
+            },
+            "native": {
+              "columns": 86,
+              "complete_nfs": false,
+              "curve": "ss-128",
+              "duplicate_rows": 0,
+              "equations": 8,
+              "full_field_logs_certified": false,
+              "source_rows": 8,
+              "zero_rows": 0
+            },
+            "independent": {
+              "valid": true,
+              "curve": "ss-128",
+              "equations": 8,
+              "columns": 86,
+              "duplicate_rows": 0,
+              "full_field_logs_certified": false,
+              "complete_nfs": false
+            },
+            "wide-root-equations": {
+              "source.json": {
+                "bytes": 607639,
+                "sha256": "3cebefb99d1a3e38bc60aa45908f031568da771a616ffef4d52ad3ca34178ec6"
+              },
+              "system.json": {
+                "bytes": 108087,
+                "sha256": "51106bc97127c410018180246b8f12bc3184b5f1ba818db382c81fff844f3c73"
+              },
+              "log-context.json": {
+                "bytes": 12404157,
+                "sha256": "eda6246e1365e416e90df4d81e60ee6aa83b2534d97a6d630dc55c7d2681601a"
+              }
+            },
+            "wide-root-core": {
+              "source.json": {
+                "bytes": 303037,
+                "sha256": "2fa90e1079ac89ad9180ea323aef644546c9c512576ce4fd1cf5af08c63b9d3f"
+              },
+              "system.json": {
+                "bytes": 6314,
+                "sha256": "b0ed522d8e870595cfa5f43c784f5b286c6baa0ab9c40cdd3995e5cedc5e6be7"
+              },
+              "log-context.json": {
+                "bytes": 12301316,
+                "sha256": "bb963f6b645ceef52658d6cfa5ebd87c7c45aa3b68c0ec9a08f6ad289b7bbbb7"
+              }
+            }
+          },
+          "plan": {
+            "bytes": 1158688,
+            "sha256": "fdd63063e4e134fbaa90042e0706e03c3d8f8a66c61329533c44c8ca4c7e3be2"
+          }
+        }
+      ],
+      "combined": {
+        "case": "wide",
+        "export": {
+          "columns": 1360,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 436,
+          "equations": 203,
+          "full_field_logs_certified": false,
+          "source_rows": 639,
+          "zero_rows": 0
+        },
+        "core": {
+          "columns": 86,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 8,
+          "full_field_logs_certified": false,
+          "pruning": {
+            "discarded_equations": 195,
+            "input_columns": 1360,
+            "input_equations": 203,
+            "input_large_prime_columns": 457,
+            "input_source_rows": 639,
+            "protected_prime_bound": 100000,
+            "retained_columns": 86,
+            "retained_equations": 8,
+            "retained_source_rows": 8
+          },
+          "source_rows": 8,
+          "zero_rows": 0
+        },
+        "native": {
+          "columns": 86,
+          "complete_nfs": false,
+          "curve": "ss-128",
+          "duplicate_rows": 0,
+          "equations": 8,
+          "full_field_logs_certified": false,
+          "source_rows": 8,
+          "zero_rows": 0
+        },
+        "independent": {
+          "valid": true,
+          "curve": "ss-128",
+          "equations": 8,
+          "columns": 86,
+          "duplicate_rows": 0,
+          "full_field_logs_certified": false,
+          "complete_nfs": false
+        }
+      }
+    }
+  ],
+  "replica_checks": [
+    {
+      "case": "narrow",
+      "kind": "rectangle",
+      "replicas": [
+        {
+          "rows": 132,
+          "manifest_and_rows_sha256": "0abdd7fa28a6df88c33738140b76be01db1a70e5a7a6285ec44fe9aa3f1a60d2"
+        },
+        {
+          "rows": 132,
+          "manifest_and_rows_sha256": "0abdd7fa28a6df88c33738140b76be01db1a70e5a7a6285ec44fe9aa3f1a60d2"
+        },
+        {
+          "rows": 132,
+          "manifest_and_rows_sha256": "0abdd7fa28a6df88c33738140b76be01db1a70e5a7a6285ec44fe9aa3f1a60d2"
+        }
+      ],
+      "independent_unpruned_audit": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 64,
+        "columns": 513,
+        "duplicate_rows": 68,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      }
+    },
+    {
+      "case": "narrow",
+      "kind": "root",
+      "replicas": [
+        {
+          "rows": 133,
+          "manifest_and_rows_sha256": "3a5ab3cb2dedbafd06ed47f5f70140adb2f3559ac54beb8004de4724a19ca51d"
+        },
+        {
+          "rows": 133,
+          "manifest_and_rows_sha256": "3a5ab3cb2dedbafd06ed47f5f70140adb2f3559ac54beb8004de4724a19ca51d"
+        },
+        {
+          "rows": 133,
+          "manifest_and_rows_sha256": "3a5ab3cb2dedbafd06ed47f5f70140adb2f3559ac54beb8004de4724a19ca51d"
+        }
+      ],
+      "independent_unpruned_audit": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 64,
+        "columns": 504,
+        "duplicate_rows": 69,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      }
+    },
+    {
+      "case": "wide",
+      "kind": "rectangle",
+      "replicas": [
+        {
+          "rows": 318,
+          "manifest_and_rows_sha256": "6d468612652042428d030abd9128deabecb580d6b9752fa549db4a64a6352749"
+        },
+        {
+          "rows": 318,
+          "manifest_and_rows_sha256": "6d468612652042428d030abd9128deabecb580d6b9752fa549db4a64a6352749"
+        },
+        {
+          "rows": 318,
+          "manifest_and_rows_sha256": "6d468612652042428d030abd9128deabecb580d6b9752fa549db4a64a6352749"
+        }
+      ],
+      "independent_unpruned_audit": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 150,
+        "columns": 1041,
+        "duplicate_rows": 168,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      }
+    },
+    {
+      "case": "wide",
+      "kind": "root",
+      "replicas": [
+        {
+          "rows": 321,
+          "manifest_and_rows_sha256": "8ae887c4ffcf7177eab58af3447c969fae13ed091a0cc6d28b3d9eac1ec81891"
+        },
+        {
+          "rows": 321,
+          "manifest_and_rows_sha256": "8ae887c4ffcf7177eab58af3447c969fae13ed091a0cc6d28b3d9eac1ec81891"
+        },
+        {
+          "rows": 321,
+          "manifest_and_rows_sha256": "8ae887c4ffcf7177eab58af3447c969fae13ed091a0cc6d28b3d9eac1ec81891"
+        }
+      ],
+      "independent_unpruned_audit": {
+        "valid": true,
+        "curve": "ss-128",
+        "equations": 148,
+        "columns": 1025,
+        "duplicate_rows": 173,
+        "full_field_logs_certified": false,
+        "complete_nfs": false
+      }
+    }
+  ],
+  "validation": {
+    "native_release_passed": 168,
+    "native_release_ignored": 2,
+    "native_release_seconds": 12.02,
+    "ignored_reason": "NVIDIA GPU/NVRTC tests unavailable locally; no GPU throughput claim.",
+    "full_cli_passed": 82,
+    "full_cli_seconds": 245.673,
+    "release_helper_passed": 6,
+    "cuda_feature_clippy_warnings_denied": "passed",
+    "rustfmt": "passed",
+    "checks": [
+      "Exact root floor inequalities checked with independent generic resultants and integer-square comparisons on all five SS widths and signed/rational synthetic forms.",
+      "Transformed and untransformed strip sieve cells checked against independent BigInt factorization on all five SS widths.",
+      "Complete small SS-36 grid independently enumerated using 100-digit decimal roots and scalar prime division.",
+      "Torn-tail recovery, immutable resume, changed-region rejection and portable equation replay exercised through the CLI.",
+      "Generated-q root-strip batches independently checked for complete ordered ideal selection and every child journal audited.",
+      "Frobenius plus strip creation and oversized coordinate envelopes refused.",
+      "Nonempty SS-192 and SS-256 root-strip rows independently audited, including selective-side collection.",
+      "Every first-replica equation bundle and every selected core mathematically reconstructed by the independent Python auditor.",
+      "All three replicas have identical manifest-and-row payload hashes, separately from checkpoint frame boundaries."
+    ]
+  },
+  "reproduction": {
+    "select": "ecdlp sieve select-fp2 --curve ss-128 --out polynomial.json",
+    "factor_base": "ecdlp sieve build-factor-base --polynomial polynomial.json --bound 100000 --out base.json",
+    "collect": "ecdlp sieve collect-batch --directory BATCH --factor-base base.json --side quadratic --q-min 1000 --q-max 3000 --jobs 96 --radius R --b-max M --large-primes 2 --large-prime-bound 1000000 --cofactor-work 20000 --norm-cofactor-seeds --workers 4 --seconds 120 [--quadratic-root]",
+    "export": "ecdlp sieve build-log-system --compact-sources --batch BATCH --unit-maps fixtures/sieve-unit-class-ss128.json --directory EQUATIONS",
+    "prune": "ecdlp sieve build-log-system --compact-sources --prune-singletons --snapshots EQUATIONS/source.json --unit-maps fixtures/sieve-unit-class-ss128.json --directory CORE",
+    "verify": [
+      "ecdlp sieve verify-log-system CORE",
+      "python scripts/audit_log_system.py CORE"
+    ]
+  },
+  "limits": [
+    "Small untuned samples; neither region provides full-column-rank SS-128 logs.",
+    "The wider strip produced 148 unique equations versus 150 for the rectangle, while retaining 8 core equations versus 5. Raw rows alone are not an independence or rank measure.",
+    "Complete CLI collection wall times include setup, child journal writes and status. Three alternating-order replicates used the same binary and exact q list; caches were warm, affinity was not pinned, and system background activity was not controlled.",
+    "Heavy compilation/full regression testing began only after collection timings finished. Later validation times are not used as comparative collection measurements.",
+    "Short timing differences do not establish a general collection or end-to-end NFS speedup.",
+    "The chosen rational strip covers a different region, not a superset of the rectangle. Quadratic norms can shrink while quartic norms grow.",
+    "The coordinate envelope is deliberately conservative and can reject otherwise bounded strips near the limit.",
+    "The exact rectangular Frobenius coverage proof has not been extended to these floor-defined strips; conjugate q jobs are retained.",
+    "Norm-balanced general regions, higher-rank unit domains, scalable relation filtering, full-rank SS-128/192/256 precomputation, recursive descent and native TNFS remain unfinished."
+  ]
+}

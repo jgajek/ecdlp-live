@@ -15,13 +15,14 @@ The judge analysis highlights one-sided sieving followed by secondary-norm proce
 | One-sided detection | New opt-in `collect-relations --sieve-first` path supports either polynomial side. |
 | Associate/Frobenius duplicate work | `collect-batch --frobenius-q` proves exact signed-rotation coverage before suppressing conjugate q jobs. Versioned norm-based cofactor seeds preserve bounded attempts across that rotation. General higher-rank unit domains remain unfinished. |
 | Recorded elimination pivots | Degree-one/two filtering already retains reverse reconstruction. Higher-degree product-form filtering and block Wiedemann remain unfinished. |
-| Tower automorphisms and shaped regions | BLS/BN polynomial construction, exact embeddings, ideal actions and finite-field isomorphisms remain to be implemented and verified before use. |
+| Shaped sampling regions | Opt-in `--quadratic-root` samples exact rational strips near a real zero of the SS quadratic norm, including special-q grids. Whole-grid bounds and independent position/factor audits are implemented; general norm-balanced regions and unit domains remain unfinished. |
+| Tower automorphisms | BLS/BN polynomial construction, exact embeddings, ideal actions and finite-field isomorphisms remain to be implemented and verified before use. |
 
 ## Exact first-side collection
 
 After v0.5.1, `--sieve-first quartic` or `--sieve-first quadratic` selects the first side. When at most 64 cells in a block can meet that side's current cofactor bound, an immutable tree of products of ordinary primes on the other side locates each survivor's small factors by exact GCDs. All repeated prime powers are divided from the original norm. Dense blocks retain ordinary root sieving on the other side. The selected side must fit the actual polynomial pair: the first matched-grid SS-128 test found quartic-first slightly slower than baseline, motivating explicit side selection rather than assuming the research's quartic-first choice transfers unchanged.
 
-This is a bounded, direct prime-product implementation, not the full scaled-remainder-tree/FFT machinery discussed in the research. It uses the existing factor-base limit of one million and 128-bit norm bound. It does not allocate extrapolated, full-production replay tables.
+This is a bounded, direct prime-product implementation, not the full scaled-remainder-tree/FFT machinery discussed in the research. It uses the existing factor-base limit of one million, with 128-bit norms on the smaller fields and the development collector's three-limb norms on SS-192/256. It does not allocate extrapolated, full-production replay tables.
 
 The remaining cofactors go through the existing proved-prime engine. Every accepted row still receives independent exact resultant, factor-product, ideal-root, denominator and Schirokauer checks on **both** sides. The saved manifest and mathematical row format are unchanged, so a journal can resume with either collection strategy. A quadratic-only unit journal is rejected by `--sieve-first`: that separate mode deliberately does not certify a quartic divisor.
 

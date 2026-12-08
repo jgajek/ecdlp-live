@@ -70,7 +70,7 @@ impl Plan {
         for k in 0..2 {
             let bound = self.basis[0][k].unsigned_abs() * u64::from(job.radius)
                 + self.basis[1][k].unsigned_abs() * u64::from(job.b_max);
-            if bound > 1_000_000 {
+            if !job.quadratic_root && bound > 1_000_000 {
                 return Err("special-q transformed coefficients exceed one million; reduce --radius/--b-max".into());
             }
         }

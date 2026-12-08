@@ -27,6 +27,9 @@ pub struct Args {
     /// Creation only; seed bounded cofactor attempts from residual norms, independently of grid orientation
     #[arg(long)]
     norm_cofactor_seeds: bool,
+    /// Creation only; sample an exact strip near a real quadratic-norm root
+    #[arg(long, conflicts_with = "frobenius_q")]
+    quadratic_root: bool,
     #[arg(long, value_enum)]
     side: Option<FirstSide>,
     #[arg(long,value_parser=clap::value_parser!(u64).range(3..=1000000000000))]
@@ -88,11 +91,14 @@ impl Plan {
         }
         let ctx = Context::new(&self.template)?;
         let mut seen = BTreeSet::new();
-        for ideal in &self.ideals {
+        for (index, ideal) in self.ideals.iter().enumerate() {
             if !seen.insert((ideal.side, ideal.prime, ideal.root)) {
                 return Err("duplicate special-q batch ideal".into());
             }
             ideal.verify(&self.template, &ctx.entries)?;
+            if self.template.quadratic_root {
+                sampling::Plan::new(&self.job(index), &ctx.model)?;
+            }
             if ideal.prime > u64::from(self.template.factor_base.bound())
                 && !ctx.large_ideal(ideal.side, ideal.prime, ideal.root)
             {
@@ -118,6 +124,7 @@ fn new_plan(args: &Args) -> Result<Plan> {
         directory: args.directory.clone(),
         factor_base: args.factor_base.clone(),
         quadratic_only: false,
+        quadratic_root: args.quadratic_root,
         sieve_first: None,
         special_q: None,
         special_q_side: None,
@@ -210,6 +217,7 @@ fn creation_options(args: &Args) -> bool {
     args.generate_q
         || args.frobenius_q
         || args.norm_cofactor_seeds
+        || args.quadratic_root
         || args.factor_base.is_some()
         || args.q_factor_base.is_some()
         || args.side.is_some()
@@ -267,6 +275,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
                             directory: child(&args.directory, index),
                             factor_base: None,
                             quadratic_only: false,
+                            quadratic_root: false,
                             sieve_first: Some(if plan.ideals[index].side == 0 {
                                 FirstSide::Quartic
                             } else {

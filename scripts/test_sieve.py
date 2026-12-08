@@ -3,6 +3,7 @@
 This tests a building block, not a complete NFS discrete-logarithm solver.
 """
 import argparse
+import decimal
 import hashlib
 import json
 import math
@@ -33,6 +34,84 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_quadratic_root_strip_has_exact_coverage_and_portable_replay(self):
+        base=self.relation_base();directory=self.root/'root-strip'
+        first=self.collect(directory,'--factor-base',base,'--quadratic-root','--radius','16','--b-max','48','--rows','1')
+        self.assertEqual(first['rows'],1)
+        raw=(directory/'relations.bin').read_bytes();(directory/'relations.bin').write_bytes(raw+bytes([0,1,0,0])+b'torn')
+        self.collect(directory,'--quadratic-root',ok=False)
+        status=self.collect(directory)
+        self.assertTrue(status['grid_finished']);self.assertEqual(audit_relations(directory)['rows'],status['rows'])
+        self.call('sieve','verify-relations',directory)
+        manifest=json.loads((directory/'manifest.json').read_text());self.assertIs(manifest['quadratic_root'],True)
+        g=list(map(int,manifest['factor_base']['polynomial']['g']));v,u=g[2],g[1]
+        # High precision decimal arithmetic is independent of the collector's
+        # integer-square-root implementation. Check the complete small grid.
+        with decimal.localcontext() as context:
+            context.prec=100
+            discriminant=decimal.Decimal(u*u-4*g[0]*v).sqrt()
+            roots=[(decimal.Decimal(u)+sign*discriminant)/(2*v) for sign in [-1,1]]
+            root=min(roots,key=abs)
+            slope=int((root*2**32).to_integral_value(rounding=decimal.ROUND_FLOOR))
+        primes=sorted({entry['prime'] for side in manifest['factor_base']['sides'] for entry in side['ordinary']})
+        expected=[]
+        def smooth(n):
+            for q in primes:
+                while n and n%q==0:n//=q
+            return n==1
+        for j in range(1,49):
+            center=slope*j//2**32
+            for offset in range(-16,17):
+                a,b=center+offset,j
+                qnorm=abs(v*a*a-u*a*b+g[0]*b*b)
+                if math.gcd(a,b)!=1 or math.gcd(b,v)!=1 or math.gcd(qnorm,v*(u*u-4*g[0]*v))!=1:continue
+                if smooth((a**4+b**4)//(2 if a%2 and b%2 else 1)) and smooth(qnorm):
+                    expected.append(((j-1)*33+offset+16,a,b))
+        rows=[r for frame in relation_frames(directory) for r in frame['rows']]
+        self.assertEqual([(r['index'],r['a'],r['b']) for r in rows],expected)
+        out=self.root/'root-equations'
+        self.call('sieve','build-log-system','--relations',directory,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',out)
+        self.assertTrue(audit_log_system(out)['valid']);self.call('sieve','verify-log-system',out)
+        # A rechecksummed manifest change must fail position reconstruction.
+        source=json.loads((out/'source.json').read_text());source['manifest'].pop('quadratic_root')
+        bad=self.root/'bad-root-source.json';bad.write_text(json.dumps(source))
+        self.call('sieve','build-log-system','--snapshots',bad,'--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json',
+                  '--directory',self.root/'forged-root-equations',ok=False)
+
+    def test_root_strip_batches_replay_selection_and_refuse_unproved_symmetry(self):
+        base=self.relation_base();batch=self.root/'root-batch'
+        status=json.loads(self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,
+            '--quadratic-root','--generate-q','--side','quadratic','--q-min','101','--q-max','257',
+            '--jobs','8','--radius','16','--b-max','32','--large-primes','2','--large-prime-bound','100000',
+            '--norm-cofactor-seeds','--workers','2','--rows','1').stdout)
+        self.assertEqual(status['planned_jobs'],8)
+        self.assertTrue(audit_q_selection(batch,101,257,8)['valid'])
+        resumed=json.loads(self.call('sieve','collect-batch','--directory',batch,'--workers','2').stdout)
+        self.assertEqual(resumed['finished_jobs'],8)
+        native=json.loads(self.call('sieve','batch-status',batch).stdout);self.assertTrue(native['journals_verified'])
+        for child in (batch/'jobs').iterdir():audit_relations(child)
+        out=self.root/'root-batch-equations'
+        self.call('sieve','build-log-system','--compact-sources','--batch',batch,
+            '--unit-maps',ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',out)
+        self.assertTrue(audit_log_system(out)['valid']);self.call('sieve','verify-log-system',out)
+        for extra in [['--quadratic-root'],['--frobenius-q','--quadratic-root']]:
+            self.call('sieve','collect-batch','--directory',batch,*extra,ok=False)
+        invalid=self.root/'unproved-symmetry'
+        self.call('sieve','collect-batch','--directory',invalid,'--factor-base',base,
+            '--frobenius-q','--quadratic-root',ok=False);self.assertFalse(invalid.exists())
+        invalid=self.root/'oversized-strip'
+        self.collect(invalid,'--factor-base',base,'--quadratic-root','--radius','1000000','--b-max','1000000',ok=False)
+        self.assertFalse((invalid/'manifest.json').exists())
+
+    def test_root_strip_wide_field_relations_have_independent_replay(self):
+        for curve,bound,radius,bmax in [('ss-192',10000,64,64),('ss-256',1000000,512,8)]:
+            base=self.wide_relation_base(curve,bound);directory=self.root/(curve+'-strip')
+            status=self.collect(directory,'--factor-base',base,'--quadratic-root','--radius',radius,'--b-max',bmax,
+                '--large-primes','2','--large-prime-bound','1000000000000','--cofactor-work','100000',
+                '--sieve-first','quadratic','--rows','2')
+            self.assertEqual(status['rows'],2);self.assertEqual(audit_relations(directory)['rows'],2)
+            self.call('sieve','verify-relations',directory)
+
     def core_fixture(self):
         polynomial,base=self.root/'core-poly.json',self.root/'core-base.json'
         self.call('sieve','select-fp2','--curve','ss-36','--out',polynomial)

@@ -4,6 +4,7 @@ pub(super) mod batch;
 mod journal;
 mod lattice;
 mod norms;
+mod sampling;
 use norms::{Norm, Wide};
 mod secondary;
 use super::{
@@ -58,6 +59,7 @@ pub(super) struct Args {
     pub directory: PathBuf,
     pub factor_base: Option<PathBuf>,
     pub quadratic_only: bool,
+    pub quadratic_root: bool,
     pub sieve_first: Option<FirstSide>,
     pub special_q: Option<u64>,
     pub special_q_root: Option<u64>,
@@ -96,6 +98,11 @@ pub(super) struct Manifest<B = Arc<FactorBase>> {
     special_q: Option<lattice::Plan>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     cofactor_seed: Option<CofactorSeed>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    quadratic_root: bool,
+}
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 #[derive(Clone, Copy, Serialize, Deserialize)]
 enum CofactorSeed {
@@ -114,6 +121,7 @@ impl<B> Manifest<B> {
             large_primes: self.large_primes,
             special_q: self.special_q,
             cofactor_seed: self.cofactor_seed,
+            quadratic_root: self.quadratic_root,
         }
     }
 }
@@ -169,8 +177,9 @@ impl Manifest {
     fn total(&self) -> u64 {
         self.width() * u64::from(self.b_max)
     }
-    fn pair(&self, index: u64) -> (i32, u32) {
+    fn pair(&self, index: u64, sampling: &sampling::Plan) -> (i32, u32) {
         let (i, j) = self.coordinates(index);
+        let i = i + sampling.shift(j);
         self.special_q
             .as_ref()
             .map_or((i, j), |plan| plan.pair(i, j))
@@ -336,6 +345,7 @@ struct Context {
     quadratic_only: bool,
     secondary: Option<(usize, secondary::ProductTree)>,
     lattice: Option<lattice::SievePlan>,
+    sampling: sampling::Plan,
     forced_special: bool,
     survivor_cap: u128,
     large_plan: Option<(u64, u32)>,
@@ -382,6 +392,7 @@ impl Context {
         }
         let g = &fields[1];
         let model = norms::Model::new(g)?;
+        let sampling = sampling::Plan::new(job, &model)?;
         if job.quadratic_denominator != denominator(g) {
             return Err("unproved quadratic denominator ideal".into());
         }
@@ -420,6 +431,7 @@ impl Context {
             quadratic_only: job.quadratic_only(),
             secondary: None,
             lattice,
+            sampling,
             forced_special: job
                 .special_q
                 .as_ref()
@@ -442,6 +454,9 @@ impl Context {
             }
         }
         Ok(ctx)
+    }
+    fn pair(&self, job: &Manifest, index: u64) -> (i32, u32) {
+        job.pair(index, &self.sampling)
     }
     fn residual_cap<N: Norm>(&self, sieve: &Sieve<N>, cell: usize) -> u128 {
         let count = sieve.forced_count(cell);
@@ -531,7 +546,7 @@ impl Context {
     fn verify(&self, job: &Manifest, row: &Row) -> Result<()> {
         if self.quadratic_only != job.quadratic_only()
             || row.index >= job.total()
-            || job.pair(row.index) != (row.a, row.b)
+            || self.pair(job, row.index) != (row.a, row.b)
             || !self.admissible(row.a, row.b)
             || row.quadratic_denominator_exponent != -1
         {
@@ -851,7 +866,7 @@ fn candidate<N: Norm>(
     {
         return Ok(Candidate::Rejected);
     }
-    let (a, b) = job.pair(index);
+    let (a, b) = ctx.pair(job, index);
     let residual = residual.map(|n| n.to_u128().expect("accepted cofactor cap is below 2^80"));
     if !ctx.ordinary_norm(N::forms(&N::prepare(&ctx.model), a, b)[1]) {
         return Ok(Candidate::Rejected);
@@ -972,6 +987,7 @@ fn new_manifest(args: &Args) -> Result<Manifest> {
         large_primes,
         special_q,
         cofactor_seed: None,
+        quadratic_root: args.quadratic_root,
     };
     Ok(job)
 }
@@ -998,6 +1014,7 @@ fn collect_with(
             || args.special_q_root.is_some()
             || args.special_q_side.is_some()
             || args.quadratic_only
+            || args.quadratic_root
             || args.radius.is_some()
             || args.b_max.is_some()
             || args.large_primes.is_some()
@@ -1081,6 +1098,7 @@ fn collect_grid<N: Norm>(
     'outer: while cursor < job.total() {
         let (lo, b) = job.coordinates(cursor);
         let len = BLOCK.min((job.radius as i64 - i64::from(lo) + 1) as usize);
+        let lo = lo + ctx.sampling.shift(b);
         let sieves = match &job.special_q {
             Some(plan) => lattice::block_with::<N>(ctx, &form, plan, lo, b, len)?,
             None => block_with::<N>(ctx, &form, lo, b, len),
@@ -1105,7 +1123,7 @@ fn collect_grid<N: Norm>(
                 }
                 Candidate::Rejected => {}
                 Candidate::Accepted(powers) => {
-                    let (a, b) = job.pair(cursor);
+                    let (a, b) = ctx.pair(job, cursor);
                     let row = Row {
                         index: cursor,
                         a,

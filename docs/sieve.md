@@ -129,6 +129,34 @@ A real SS-128 check used base bound 100,000 and 33,558,528 coordinate positions 
 
 The later larger-q check kept base bound 100,000 and allowed two large factors per side up to 10^12. On 2,080 coordinate positions each, quartic `(100049,38411)` supplied 21 audited rows and quadratic `(100019,67628)` supplied 25. The quartic sample builds 21 audited equations with 146 columns, still underconstrained. [The larger-q record](validation-large-special-q.json) pins the sampling work limit, exact bases, hashes, timings and separate wide-metadata check. These are functional samples with different smoothness plans from the earlier grids, not a throughput comparison.
 
+### Follow a quadratic-norm root
+
+Development builds after v0.6.0 can sample a strip near a real zero of the quadratic norm instead of centering every row at zero:
+
+```powershell
+./ecdlp.exe sieve collect-relations --factor-base base.json --directory root-strip --quadratic-root --radius 64 --b-max 256 --seconds 60
+./ecdlp.exe sieve collect-relations --directory root-strip --seconds 60
+```
+
+The same creation option works with special-q jobs and `collect-batch`. It can lower quadratic norms while increasing quartic norms, so its value depends on the polynomial, lattice and strip dimensions. The default remains the rectangle. Use retained unique equations and the pruned core to assess progress, rather than raw row counts alone.
+
+The manifest's optional `quadratic_root:true` has fixed version-one semantics. In the active coordinate basis, write the quadratic norm as `A*i^2+B*i*j+C*j^2`. Choose its real root `tau` with smaller absolute value (the plus root of the positive-denominator quadratic formula at a tie), and define `s=floor(2^32*tau)`. For each `j` from one through `b_max`, visit `i=floor(s*j/2^32)+k`, with every `k` in `[-radius,radius]`. Special-q jobs then apply their canonical lattice basis and physical sign normalization as usual. The rational slope is less than one part in `2^32` below the exact root; it defines the strip even at rounding boundaries.
+
+Setup uses exact integer square roots and division. Coordinate mapping uses bounded integer arithmetic, with no floating-point root or arbitrary-precision operation per position. A rational envelope proves both physical coefficients remain within one million for the entire strip, including every intermediate row and rounding discontinuity; conservative bounds can reject a region near that limit. Nonreal or degenerate norms are refused. Saved row indexes refer to the offset `k`, so the immutable manifest reproduces positions during resume, journal verification and portable equation replay. Old rectangular manifests omit the new field and retain their original identities.
+
+`--quadratic-root` and `--frobenius-q` cannot be combined: the existing signed-rotation proof covers rectangular grids, and has not established coverage for these strips. Native generated-q selection, large primes, selective-side sieving, bounded journals, torn-tail recovery and independent Python audits support the new region. Whole-grid SS-36 enumeration and nonempty SS-192/256 process checks supplement per-cell fixed-width tests on all five SS fields. [Validation and matched collection trials](validation-root-strips.json) record the measured limits. Complete full-rank precomputation and NFS remain unfinished.
+
+Two untuned SS-128 trials used the same 96 ideals, factor base 100,000 and four CPU workers. Three alternating-order repetitions produced identical rows within each mode. Times include the complete collection command; caches were warm and CPU affinity was not pinned.
+
+| Offset radius / rows | Mode | Unique equations | Retained core equations / columns | Median seconds |
+| --- | --- | ---: | ---: | ---: |
+| 16 / 512 | Rectangle | 64 | 1 / 12 | 2.414 |
+| 16 / 512 | Root strip | 64 | 2 / 23 | 2.144 |
+| 64 / 256 | Rectangle | 150 | 5 / 53 | 1.833 |
+| 64 / 256 | Root strip | 148 | 8 / 86 | 1.876 |
+
+Combining both wider regions supplies 203 distinct equations and the same eight-equation core. Every original bundle and selected core passes independent mathematical reconstruction. These small samples show additional coverage and a modest core gain, with mixed timing results; they do not establish a general speedup or sufficient rank.
+
 ### Run and resume a special-q batch
 
 `collect-batch` selects ordinary special-q ideals and runs their collectors on native CPU threads. You choose the worker count and a shared time budget. Start with a short run, inspect its verified progress, and repeat the same command to continue unfinished jobs:

@@ -44,7 +44,10 @@ class VerifiedFactorBase:
 
 def canonical_manifest_object(job, base_override=None):
     fields = ("schema", "method", "factor_base", "radius", "b_max", "quadratic_denominator")
-    job = ordered(job, fields + tuple(key for key in ('large_primes', 'special_q', 'cofactor_seed') if key in job))
+    job = ordered(job, fields + tuple(key for key in ('large_primes', 'special_q', 'cofactor_seed', 'quadratic_root') if key in job))
+    if 'quadratic_root' in job:
+        require(type(job['quadratic_root']) is bool, 'invalid sampling rule')
+        if not job['quadratic_root']: job.pop('quadratic_root')
     if job.get('cofactor_seed') is None:
         job.pop('cofactor_seed', None)
     else:
@@ -69,6 +72,30 @@ def canonical_manifest(job):
 def uint(n, low, high):
     require(type(n) is int and low <= n <= high, "integer outside its range")
     return n
+
+
+def sampling_slope(fields, basis, radius, b_max, enabled):
+    if not enabled: return None
+    g=fields[1]
+    def norm(i,j):
+        a,b=(basis[0][k]*i+basis[1][k]*j for k in range(2))
+        return g[2]*a*a-g[1]*a*b+g[0]*b*b
+    aa,cc=norm(1,0),norm(0,1)
+    bb=norm(1,1)-aa-cc
+    delta=bb*bb-4*aa*cc
+    require(aa and delta>0,'quadratic-root strip requires a real nondegenerate norm')
+    scale=2**32
+    linear=-bb*(1 if aa>0 else -1)
+    radicand=delta*scale*scale
+    root=math.isqrt(radicand)
+    radical=root if linear<=0 else -root-int(root*root!=radicand)
+    slope=(linear*scale+radical)//(2*abs(aa))
+    require(abs(slope*b_max//scale)+radius<=2**31-1,'strip exceeds native lattice coordinates')
+    for k in range(2):
+        x,y=basis[0][k],basis[1][k]
+        bound=(abs(x*slope+y*scale)*b_max+scale-1)//scale+abs(x)*(radius+1)
+        require(bound<=1000000,'strip transformed coefficients exceed one million')
+    return slope
 
 
 def prepare(job, verified_base=None):
@@ -133,19 +160,22 @@ def prepare(job, verified_base=None):
         require(abs(x[0]*y[1]-x[1]*y[0]) == q, 'wrong special-q lattice determinant')
         xx, yy, xy = sum(t*t for t in x), sum(t*t for t in y), sum(a*b for a,b in zip(x,y))
         require(0 < xx <= yy and 2*abs(xy) <= xx, 'lattice basis is not Gauss reduced')
-        require(all(abs(x[k])*radius+abs(y[k])*b_max <= 1000000 for k in range(2)),
-                'transformed coefficient bound exceeds one million')
+        if not job.get('quadratic_root',False):
+            require(all(abs(x[k])*radius+abs(y[k])*b_max <= 1000000 for k in range(2)),
+                    'transformed coefficient bound exceeds one million')
+    slope=sampling_slope([f,g],special['basis'] if special else [[1,0],[0,1]],radius,b_max,job.get('quadratic_root',False))
     degrees = [1 if order % 8 == 1 else 2, 1 if pow(d % order, (order-1)//2, order) == 1 else 2]
-    return raw, radius, b_max, [f, g], order, ideals, degrees, plan, base["bound"], quadratic_only, special
+    return raw, radius, b_max, [f, g], order, ideals, degrees, plan, base["bound"], quadratic_only, special, slope
 
 
 def audit_row(row, context):
-    _, radius, b_max, fields, order, ideals, degrees, plan, bound, quadratic_only, special = context
+    _, radius, b_max, fields, order, ideals, degrees, plan, bound, quadratic_only, special, slope = context
     ordered(row, ("index", "a", "b", "forms", "powers", "quartic_two_exponent",
                   "quadratic_denominator_exponent", "full_maps"))
     index = uint(row["index"], 0, (2*radius+1)*b_max-1)
     i, j = index % (2*radius+1)-radius, index // (2*radius+1)+1
-    a = uint(row['a'], -1000000 if special else -radius, 1000000 if special else radius)
+    if slope is not None: i+=slope*j//2**32
+    a = uint(row['a'], -1000000 if special or slope is not None else -radius, 1000000 if special or slope is not None else radius)
     b = uint(row['b'], 1, 1000000 if special else b_max)
     if special is None:
         require((a, b) == (i, j), 'incorrect relation position')

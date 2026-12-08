@@ -63,8 +63,10 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
     plan = ordered(json.loads(raw), ('schema','template','ideals'))
     require(plan['schema']=='ecdlp-participant/sieve-batch/v1', 'unsupported batch schema')
     context = prepare(plan['template'])
-    _, radius, b_max, fields, _, small_ideals, _, large, bound, quadratic_only, special = context
+    _, radius, b_max, fields, _, small_ideals, _, large, bound, quadratic_only, special, _ = context
+    shaped=plan['template'].get('quadratic_root',False)
     if frobenius:
+        require(not shaped,'Frobenius grid suppression is not proved for root strips')
         require(fields[0]==[1,0,0,0,1] and fields[1][0]==-fields[1][2], 'unsupported Frobenius family')
         require(large is None or plan['template'].get('cofactor_seed')=='norm-v1', 'Frobenius grid suppression requires norm-based cofactor seeds')
     require(not quadratic_only and special is None, 'expected two-sided batch template')
@@ -93,7 +95,11 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
         x,y = basis
         xx,yy,xy = sum(v*v for v in x),sum(v*v for v in y),sum(a*b for a,b in zip(x,y))
         require(abs(x[0]*y[1]-x[1]*y[0])==q and 0 < xx <= yy and 2*abs(xy)<=xx, 'incorrect reduced lattice')
-        require(all(abs(x[k])*radius+abs(y[k])*b_max <= 1000000 for k in range(2)), 'transformed coordinates exceed the limit')
+        if shaped:
+            from audit_relations import sampling_slope
+            sampling_slope(fields,basis,radius,b_max,True)
+        else:
+            require(all(abs(x[k])*radius+abs(y[k])*b_max <= 1000000 for k in range(2)), 'transformed coordinates exceed the limit')
         if frobenius:
             require(basis == reduced_basis(q,r), 'unexpected canonical q grid for Frobenius selection')
         chosen.append((q,r))
