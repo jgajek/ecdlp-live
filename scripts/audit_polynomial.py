@@ -91,8 +91,8 @@ def resultant(f, g):
 
 def audit(certificate):
     require(isinstance(certificate, dict) and set(certificate) == KEYS, "unknown/missing certificate fields")
-    require(certificate["schema"] == "ecdlp-participant/sieve-fp2-polynomial/v1", "wrong schema")
-    require(certificate["method"] == "cyclotomic8-conjugation-gauss-v1", "unsupported method")
+    expanded = (certificate['schema'],certificate['method']) == ('ecdlp-participant/sieve-fp2-polynomial/v2','cyclotomic8-conjugation-lattice-v2')
+    require(expanded or (certificate['schema'],certificate['method']) == ('ecdlp-participant/sieve-fp2-polynomial/v1','cyclotomic8-conjugation-gauss-v1'), 'unsupported schema/method')
     require(certificate["curve"] in CURVES, "unsupported curve")
     p, order = CURVES[certificate["curve"]]
     require(certificate["characteristic"] == format(p, "x") and certificate["subgroup_order"] == format(order, "x"),
@@ -116,7 +116,10 @@ def audit(certificate):
     require(v > 0 and math.gcd(u, v) == 1, "nonprimitive polynomial coefficients")
     f = array(certificate["f"], 5, decimal)
     g = array(certificate["g"], 3, decimal)
-    require(f == [1, 0, 0, 0, 1] and g == [c*v, u, v], "polynomial coefficient mismatch")
+    require(f == [1, 0, 0, 0, 1] and g[0] == c*g[2] and (expanded or g == [c*v,u,v]), "polynomial coefficient mismatch")
+    u,v = g[1],g[2]
+    require(v>0 and math.gcd(u,v)==1 and (not expanded or max(abs(x).bit_length() for x in g)<=128), 'invalid bounded primitive quadratic')
+    require(v%p and (u-s*v)%p==0,'selected quadratic is outside the reconstruction lattice')
     shifted = [sum(f[j]*math.comb(j, k) for j in range(k, 5)) for k in range(5)]
     require(shifted[-1] % 2 and all(x % 2 == 0 for x in shifted[:-1]) and shifted[0] % 4 != 0,
             "f(X+1) does not supply the Eisenstein irreducibility proof")
@@ -124,8 +127,10 @@ def audit(certificate):
     require(disc < 0 or math.isqrt(disc)**2 != disc, "g is reducible over Q")
     require(all(x == 0 for x in remainder(f, psi, p)) and all(x == 0 for x in remainder(g, psi, p)),
             "polynomials do not share the certified factor")
-    require(abs(u*u-2*c*v*v) == p and resultant(f, g) == p*p and certificate["resultant"] == str(p*p),
-            "resultant is not exactly p squared")
+    multiple,norm_residue = divmod(abs(u*u-2*c*v*v),p)
+    expected=(multiple*p)**2
+    require(not norm_residue and 1<=multiple<=(65536 if expanded else 1) and math.gcd(multiple,order)==1 and
+            resultant(f,g)==expected and certificate['resultant']==str(expected), 'invalid bounded p-squared resultant multiplier')
     alpha = array(certificate["root_in_pairing_field"], 2, lambda x: hex_value(x, p))
     require(alpha == [(-s*pow(2, -1, p)) % p, s*pow(2, -1, p) % p], "wrong pairing-field root")
 
@@ -150,7 +155,7 @@ def audit(certificate):
         product = remainder([xx[0]*yy[0], xx[0]*yy[1]+xx[1]*yy[0], xx[1]*yy[1]], psi, p)
         require(decode(xx) == x and encode(multiply(x, y)) == product, "field isomorphism arithmetic mismatch")
     return dict(valid=True, scope="polynomial setup only", curve=certificate["curve"], characteristic_bits=p.bit_length(),
-                degrees=[4, 2], maximum_coefficient_bits=max(abs(x).bit_length() for x in g), resultant=str(p*p))
+                degrees=[4, 2], maximum_coefficient_bits=max(abs(x).bit_length() for x in g), resultant=str(expected))
 
 
 if __name__ == "__main__":

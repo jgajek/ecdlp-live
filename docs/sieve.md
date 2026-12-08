@@ -30,7 +30,40 @@ The existing Tate reduction represents pairing values as `a+b*i`, with `i^2=-1`.
 
 Integer coefficients and lattice entries are canonical signed decimal strings (at most 256 bits); field elements are canonical reduced lowercase hexadecimal strings. The polynomial schema is `ecdlp-participant/sieve-fp2-polynomial/v1`. Certificates are bounded to 64 KiB, reject unknown fields and bind both the characteristic and published subgroup order. Output files are never overwritten. Native verification uses BigInt/BigUint arithmetic and a Bareiss determinant. The optional Python verifier independently checks divisibility by polynomial long division, the resultant using rational Gaussian elimination, irreducibility evidence, lattice conditions and field arithmetic.
 
-The quadratic polynomial is generally **nonmonic**. Relation collection must account for its leading coefficient, denominator/index primes and units; treating it as a monic integral generator would be incorrect. The collector handles the denominator and can opt into maximal-order exceptional valuations for this quadratic family. Tower-field exceptional arithmetic and scalable full-rank collection remain requirements. The client certifies an SS-128 unit-map projection through quadratic-only relations, while SS-128 field-log reconstruction and a complete solve remain unverified. This fixed-family selector does not provide BN/BLS tower-NFS polynomial selection, Murphy-E/root-property ranking, or a complete NFS attack.
+The quadratic polynomial is generally **nonmonic**. Relation collection must account for its leading coefficient, denominator/index primes and units; treating it as a monic integral generator would be incorrect. The collector handles the denominator and can opt into maximal-order exceptional valuations for this quadratic family. Tower-field exceptional arithmetic and scalable full-rank collection remain requirements. The client certifies an SS-128 unit-map projection through quadratic-only relations, while SS-128 field-log reconstruction and a complete solve remain unverified. The bounded search below adds root-property ranking within this fixed family; BN/BLS tower-NFS selection, Murphy E and a complete NFS attack remain outstanding.
+
+### Search and rank alternative conjugation pairs
+
+Development builds can compare other primitive vectors in the same reconstruction lattice. This keeps the quartic polynomial, common finite-field factor and pairing embedding, while changing the quadratic number field and its root properties. The default `select-fp2` command continues to produce its original v1 certificate.
+
+```powershell
+./ecdlp.exe sieve search-fp2 --curve ss-128 --search-radius 4 --prime-bound 2000 --sample-radius 32768 --samples 1024 --seed 17 --out selected.json --report selection.json
+./ecdlp.exe sieve verify-fp2 selected.json
+python scripts/audit_polynomial_search.py selection.json selected.json
+```
+
+The search enumerates all combinations of the reduced basis with both integer coefficients between `-search-radius` and `search-radius`. It canonicalizes the leading sign, removes duplicates and nonprimitive vectors, and retains quadratic coefficients of at most 128 bits. That bound preserves compatibility with the native relation norm arithmetic; it can leave very few alternatives for SS-256. Search radius is capped at 16. Every candidate passes exact polynomial verification before scoring. The original pair is included, so the selected score cannot be worse than its score within the same run.
+
+Alternatives use `ecdlp-participant/sieve-fp2-polynomial/v2` and method `cyclotomic8-conjugation-lattice-v2`, with the same field names as v1. The reduced basis still certifies the reconstruction lattice. The quadratic coefficients separately prove lattice membership, content one, positive leading coefficient, rational irreducibility and the same common factor modulo `p`. A generic Sylvester determinant checks the exact resultant `(k*p)^2`, where `1 <= k <= 65536` and `gcd(k,ell)=1`. Field arithmetic and embedding checks remain mandatory. A heuristic score never substitutes for these proofs. Older clients reject the new schema.
+
+The score is the mean natural logarithm of `|v*a^2-u*a*b+c*v*b^2|`, plus a bounded projective Murphy-alpha estimate; lower is better. All candidates use the same deterministic SplitMix64 coefficient samples in `-sample-radius..sample-radius` and `1..sample-radius`, rejecting noncoprime pairs. The quartic side is identical across candidates. The alpha calculation includes primes through `prime-bound` (at most 10,000), affine and infinity roots, complete geometric tails for simple roots, and singular-root lifts through prime powers no greater than 65,536. The remaining singular tails and larger primes are omitted. [Murphy's thesis](https://maths-people.anu.edu.au/~brent/pd/Murphy-thesis.pdf) and [Barbulescu and Lachand](https://arxiv.org/html/1403.0184v1#S2) describe the size/root-property model; this implementation uses a bounded heuristic rather than Murphy E or a proof of expected yield.
+
+The report records the parameters, baseline, complete candidate list, individual scores and selected polynomial digest. The independent Python auditor replays enumeration, exact certificates, sampling, projective root contributions and selection. Reports are bounded to 64 MiB; standalone polynomial certificates retain their 64 KiB limit. The runtime budget and Ctrl+C stop scoring before publication. Destinations must be distinct new files. A failure after publishing the completed report can leave that report without the separate selected file; the selected certificate remains inside the report.
+
+A new quadratic polynomial needs its own factor base, unit witness, relations and logarithm precomputation. Existing bundles remain bound to their full polynomial identity and cannot be mixed with these alternatives. Test actual collection yield and useful independent constraints before investing in a new precomputation. A better score alone establishes neither faster collection nor a complete curve solve.
+
+Three alternating-order SS-128 comparisons use the same frozen executable, physical grid through 8,192, base bound 100,000, two large factors per side through 1,000,000 and eight workers. Every supplied row passes independent auditing, and decoded payloads repeat exactly within each field:
+
+| Polynomial | Accepted rows per run | Median complete collection | Accepted rows/second |
+| --- | ---: | ---: | ---: |
+| Original reduced pair | 7,840 | 9.185 s | 853.6 |
+| Selected alternative | 11,728 | 11.698 s | 1,002.6 |
+
+The selected pair supplies 49.6% more accepted rows and 17.5% more rows per second on this workload. Its larger coefficients use the current 192-bit norm path, which is included in the timing; the baseline uses 128-bit norms. Python audit time is excluded. The quadratic fields and base sizes differ, so these counts do not measure independent constraints against a common base. No new unit/log precomputation, complete solve, external-reference speedup or GPU result follows. [Validation](validation-polynomial-search.json) includes every sample, hashes, arithmetic checks and limits. The published search can be audited without collecting relations:
+
+```powershell
+python scripts/audit_polynomial_search.py fixtures/sieve-polynomial-search-ss128.json fixtures/sieve-fp2-ss128-selected.json
+```
 
 ## Ordinary degree-one factor bases
 

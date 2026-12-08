@@ -13,6 +13,7 @@ import tempfile
 import time
 import unittest
 from audit_polynomial import audit as audit_polynomial
+from audit_polynomial_search import audit as audit_polynomial_search
 from audit_factor_base import audit as audit_factor_base
 from audit_schirokauer import audit as audit_schirokauer
 from audit_cofactor import audit as audit_cofactor
@@ -35,6 +36,63 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_polynomial_search_replays_candidates_and_accepts_their_arithmetic(self):
+        for curve in ('ss-36','ss-52','ss-128','ss-192','ss-256'):
+            out=self.root/(curve+'-search.json');report=self.root/(curve+'-scores.json')
+            options=['sieve','search-fp2','--curve',curve,'--search-radius','2','--prime-bound','31',
+                     '--sample-radius','1024','--samples','64','--out',out,'--report',report]
+            status=json.loads(self.call(*options).stdout)
+            data=json.loads(report.read_text(encoding='utf-8'));chosen=json.loads(out.read_text(encoding='utf-8'))
+            self.assertEqual(audit_polynomial_search(data,chosen)['selected_sha256'],status['selected_sha256'])
+            before=(out.read_bytes(),report.read_bytes())
+            self.call(*options,ok=False)
+            self.assertEqual(before,(out.read_bytes(),report.read_bytes()))
+            repeat_out=self.root/(curve+'-repeat.json');repeat_report=self.root/(curve+'-repeat-scores.json')
+            self.call(*options[:-4],'--out',repeat_out,'--report',repeat_report)
+            self.assertEqual(before,(repeat_out.read_bytes(),repeat_report.read_bytes()))
+            alternate=next(c['polynomial'] for c in data['candidates'] if c['polynomial']['schema'].endswith('/v2'))
+            path=self.root/(curve+'-alternate.json');path.write_text(json.dumps(alternate),encoding='utf-8')
+            self.call('sieve','verify-fp2',path)
+            base=self.root/(curve+'-alternate-base.json')
+            self.call('sieve','build-factor-base','--polynomial',path,'--bound','101','--out',base)
+            self.assertTrue(audit_factor_base(json.loads(base.read_text(encoding='utf-8')),brute_force=True)['valid'])
+            maps=self.root/(curve+'-alternate-maps.json')
+            self.call('sieve','schirokauer','--polynomial',path,'--coefficients=1,-2','--out',maps)
+            self.assertTrue(audit_schirokauer(json.loads(maps.read_text(encoding='utf-8')))['valid'])
+            if curve=='ss-36':
+                for name,command,auditor in [('sieve-field-target-ss36.json','verify-field-target',audit_field_target),
+                                             ('sieve-curve-target-ss36.json','verify-curve-target',audit_curve_target)]:
+                    proof=json.loads((ROOT/'fixtures'/name).read_text(encoding='utf-8'));proof['polynomial']=alternate
+                    proof_path=self.root/('alternate-'+name);proof_path.write_text(json.dumps(proof),encoding='utf-8')
+                    self.call('sieve',command,proof_path)
+                    self.assertTrue(auditor(proof)['valid'])
+
+    def test_polynomial_search_refuses_tampering_incomplete_coverage_and_bad_cli_inputs(self):
+        out=self.root/'search.json';report=self.root/'scores.json'
+        common=['sieve','search-fp2','--search-radius','2','--prime-bound','31','--samples','64',
+                '--out',out,'--report',report]
+        self.call(*common)
+        data=json.loads(report.read_text(encoding='utf-8'))
+        for mutation in range(6):
+            changed=json.loads(json.dumps(data))
+            if mutation==0:changed['candidates'].pop()
+            elif mutation==1:changed['candidates'][0]['score']+=1
+            elif mutation==2:changed['candidates'][0]['alpha']+=1
+            elif mutation==3:changed['selected_sha256']='0'*64
+            elif mutation==4:changed['parameters']['sample_radius']=0
+            else:changed['candidates'][0]['polynomial']['resultant']='1'
+            with self.assertRaises(ValueError):audit_polynomial_search(changed)
+        for option,value in [('--search-radius','0'),('--search-radius','17'),('--prime-bound','1'),
+                             ('--sample-radius','0'),('--samples','63'),('--seconds','0'),('--curve','bn254')]:
+            result=self.call('sieve','search-fp2','--out',self.root/'invalid.json',
+                             '--report',self.root/'invalid-report.json',option,value,ok=False)
+            self.assertNotEqual(result.returncode,0)
+            self.assertFalse((self.root/'invalid.json').exists())
+            self.assertFalse((self.root/'invalid-report.json').exists())
+        same=self.root/'same.json'
+        self.call('sieve','search-fp2','--out',same,'--report',same,ok=False)
+        self.assertFalse(same.exists())
+
     def test_prepare_descent_refuses_an_orphan_answer_cache_before_loading_or_overwriting(self):
         directory=self.root/'orphan-cache'
         (directory/'field-results').mkdir(parents=True)

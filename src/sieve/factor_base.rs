@@ -70,7 +70,7 @@ fn reduce(x: &BigInt, p: u32) -> u64 {
         n
     }
 }
-fn power(mut a: u64, mut n: u64, p: u64) -> u64 {
+pub(super) fn power(mut a: u64, mut n: u64, p: u64) -> u64 {
     // All operands are reduced; the certified bound makes each product <10^12.
     debug_assert!(p <= u64::from(MAX_BOUND));
     let mut out = 1;
@@ -83,7 +83,7 @@ fn power(mut a: u64, mut n: u64, p: u64) -> u64 {
     }
     out
 }
-fn square_root(a: u64, p: u64) -> Result<Option<u64>> {
+pub(super) fn square_root(a: u64, p: u64) -> Result<Option<u64>> {
     if a == 0 {
         return Ok(Some(0));
     }

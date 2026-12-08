@@ -12,7 +12,12 @@ use std::path::Path;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-fp2-polynomial/v1";
 const METHOD: &str = "cyclotomic8-conjugation-gauss-v1";
+const LATTICE_SCHEMA: &str = "ecdlp-participant/sieve-fp2-polynomial/v2";
+const LATTICE_METHOD: &str = "cyclotomic8-conjugation-lattice-v2";
+const MAX_INDEX: u32 = 65536;
 type Vector = [BigInt; 2];
+mod search;
+pub(super) use search::{run as search, Args as SearchArgs};
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -263,8 +268,8 @@ impl Certificate {
         Ok(self.verify()?.alpha)
     }
     fn check(&self, p: &BigUint, order: &BigUint) -> Result<Selected> {
-        if self.schema != SCHEMA
-            || self.method != METHOD
+        let expanded = self.schema == LATTICE_SCHEMA && self.method == LATTICE_METHOD;
+        if !(expanded || (self.schema == SCHEMA && self.method == METHOD))
             || self.characteristic != p.to_str_radix(16)
             || self.subgroup_order != order.to_str_radix(16)
         {
@@ -328,16 +333,41 @@ impl Certificate {
             BigInt::zero(),
             BigInt::zero(),
             BigInt::one(),
-        ] || g != vec![BigInt::from(c) * &a[1], a[0].clone(), a[1].clone()]
+        ] || g[0] != BigInt::from(c) * &g[2]
+            || (!expanded && g != vec![BigInt::from(c) * &a[1], a[0].clone(), a[1].clone()])
         {
             return Err("number-field polynomial coefficient mismatch".into());
         }
-        let v = residue(&a[1], p);
-        if v.is_zero() || residue(&a[0], p) != &s * &v % p {
+        if g[2] <= BigInt::zero()
+            || gcd(g[1].magnitude().clone(), g[2].magnitude().clone()) != BigUint::one()
+            || (expanded && g.iter().any(|x| x.bits() > 128))
+        {
+            return Err(
+                "quadratic coefficients must be primitive, positive-leading and bounded".into(),
+            );
+        }
+        let v = residue(&g[2], p);
+        if v.is_zero() || residue(&g[1], p) != &s * &v % p {
             return Err("g is not a nonzero scalar multiple of the common factor modulo p".into());
         }
-        if resultant(&f, &g)? != BigInt::from(p * p) || self.resultant != (p * p).to_str_radix(10) {
-            return Err("number-field resultant is not exactly p squared".into());
+        let d = &g[1] * &g[1] - BigInt::from(4 * c) * &g[2] * &g[2];
+        if d.sign() != Sign::Minus && d.magnitude().sqrt().pow(2) == *d.magnitude() {
+            return Err("quadratic polynomial is reducible over the rationals".into());
+        }
+        let norm = (&g[1] * &g[1] - BigInt::from(2 * c) * &g[2] * &g[2])
+            .magnitude()
+            .clone();
+        let index = &norm / p;
+        if &norm % p != BigUint::zero()
+            || index.is_zero()
+            || index > BigUint::from(if expanded { MAX_INDEX } else { 1 })
+            || gcd(index.clone(), order.clone()) != BigUint::one()
+            || resultant(&f, &g)? != BigInt::from(&norm * &norm)
+            || self.resultant != (&norm * &norm).to_str_radix(10)
+        {
+            return Err(
+                "number-field resultant has an invalid bounded p-squared multiplier".into(),
+            );
         }
         let alpha = Fp2 {
             re: super::number(&self.root_in_pairing_field[0], p)?,
@@ -400,7 +430,7 @@ pub(super) fn select(curve: &str, out: &Path) -> Result<()> {
 pub(super) fn verify_file(path: &Path) -> Result<()> {
     let certificate: Certificate = serde_json::from_str(&crate::protocol::read_bounded(path)?)?;
     certificate.verify()?;
-    println!("Valid native polynomial certificate: irreducible common quadratic, reduced lattice, exact p-squared resultant and pairing-field isomorphism.");
+    println!("Valid native polynomial certificate: irreducible common quadratic, reduced lattice, exact resultant and pairing-field isomorphism.");
     Ok(())
 }
 

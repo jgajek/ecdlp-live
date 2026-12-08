@@ -309,6 +309,8 @@ pub enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Rank bounded native conjugation candidates by sampled size and root properties
+    SearchFp2(polynomial::SearchArgs),
     /// Check polynomial irreducibility, resultant, lattice and field isomorphism
     VerifyFp2 { certificate: PathBuf },
     /// Solve a sparse modular system or find a verified nonzero kernel vector
@@ -704,6 +706,7 @@ pub fn run(command: Command) -> Result<()> {
         } => factor_base::build(&polynomial, bound, &out)?,
         Command::VerifyFactorBase { factor_base } => factor_base::verify_file(&factor_base)?,
         Command::SelectFp2 { curve, out } => polynomial::select(&curve, &out)?,
+        Command::SearchFp2(args) => polynomial::search(args)?,
         Command::VerifyFp2 { certificate } => polynomial::verify_file(&certificate)?,
         Command::Linear {
             system,
