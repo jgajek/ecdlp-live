@@ -82,8 +82,14 @@ struct Filter {
     input: Sha256,
 }
 impl Filter {
-    fn new(proof: units::Witness, parent: &Path, limits: Limits, bound: u32) -> Result<Self> {
-        let normalizer = equation::Normalizer::new(proof)?;
+    fn new(
+        proof: units::Witness,
+        parent: &Path,
+        limits: Limits,
+        bound: u32,
+        control: &Control,
+    ) -> Result<Self> {
+        let normalizer = equation::Normalizer::new_controlled(proof, control)?;
         let spool = spool::Spool::new(parent, limits.spool_bytes)?;
         let mut input = Sha256::new();
         input.update(b"ecdlp-participant/stream-filter-input/v1");
@@ -217,7 +223,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         columns: args.max_columns,
         spool_bytes: args.max_spool_bytes,
     };
-    let mut filter = Filter::new(proof.clone(), parent, limits, args.core_bound)?;
+    let mut filter = Filter::new(proof.clone(), parent, limits, args.core_bound, &control)?;
     let mut reader = relations::reader::Reader::default();
     let mut import = |path: &Path, expected: Option<(&relations::Manifest, bool)>| -> Result<()> {
         let mut source = None;
@@ -259,7 +265,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         }
     }
     let (source, stats) = filter.finish(&control)?;
-    let (system, context) = source.construct(proof)?;
+    let (system, context) = source.construct_controlled(proof, &control)?;
     if system.rows.len() != stats.retained_equations {
         return Err("published core does not preserve the selected equation count".into());
     }

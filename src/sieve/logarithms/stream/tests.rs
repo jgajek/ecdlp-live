@@ -29,6 +29,27 @@ fn limits() -> Limits {
         spool_bytes: 64 * 1024 * 1024,
     }
 }
+#[test]
+fn expired_or_cancelled_filter_setup_does_not_reset_unit_budgets_or_create_a_spool() {
+    let temp = Temp::new();
+    let proof: units::Witness = serde_json::from_str(include_str!(
+        "../../../../fixtures/sieve-unit-maps-ss-36.json"
+    ))
+    .unwrap();
+    let stopped = Control::new(
+        Instant::now() + Duration::from_secs(60),
+        Arc::new(AtomicBool::new(true)),
+    );
+    let expired = Control::new(Instant::now(), Arc::new(AtomicBool::new(false)));
+    for c in [stopped, expired] {
+        let message = match Filter::new(proof.clone(), &temp.0, limits(), 100, &c) {
+            Ok(_) => panic!("filter setup reset the caller's budget"),
+            Err(error) => error.to_string(),
+        };
+        assert!(message.contains("stopped before a verified result"));
+        assert_eq!(fs::read_dir(&temp.0).unwrap().count(), 0);
+    }
+}
 // Graph tests treat payloads as opaque; CLI tests supply actual proved rows.
 fn row() -> relations::Row {
     serde_json::from_value(serde_json::json!({"index":0,"a":1,"b":1,"forms":["1","1"],"powers":[[],[]],"quartic_two_exponent":0,"quadratic_denominator_exponent":0,"full_maps":[[],[]]})).unwrap()
