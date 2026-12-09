@@ -1,5 +1,6 @@
 //! Parallel native special-q or disjoint row-band jobs, with child journals.
 use super::*;
+use std::io::Read;
 use std::sync::{atomic::AtomicUsize, Mutex};
 pub(super) mod generate;
 mod orbits;
@@ -29,9 +30,15 @@ pub struct Args {
     /// Creation only; optional larger verified factor base supplying special-q roots
     #[arg(long)]
     q_factor_base: Option<PathBuf>,
+    /// Creation only; exact ordinary ideals, or nodes.json from a descent workspace
+    #[arg(long, conflicts_with_all = ["grid", "q_factor_base", "generate_q", "side", "q_min", "q_max", "frobenius_q"])]
+    q_ideals: Option<PathBuf>,
     /// Creation only; replay certified field logs and schedule only unknown ordinary ideals
     #[arg(long, conflicts_with = "grid")]
     missing_logs: Option<PathBuf>,
+    /// Creation only; extend known coverage with a verified log-extension proof
+    #[arg(long, requires = "missing_logs")]
+    missing_log_extension: Option<PathBuf>,
     /// Creation only; generate ordinary roots natively in an explicit prime interval
     #[arg(long, conflicts_with="q_factor_base", requires_all=["q_min","q_max"])]
     generate_q: bool,
@@ -202,6 +209,106 @@ struct Plan {
     physical_bound: Option<u32>,
     #[serde(default, skip_serializing_if = "is_false")]
     share_base: bool,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QHint {
+    side: usize,
+    prime: u64,
+    root: u64,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QHintList {
+    schema: String,
+    ideals: Vec<QHint>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ForestHint {
+    id: String,
+    column: ForestColumn,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ForestColumn {
+    kind: String,
+    side: usize,
+    prime: u64,
+    root: u64,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ForestHintList {
+    schema: String,
+    plan_sha256: String,
+    nodes: Vec<ForestHint>,
+}
+fn q_hints(path: &Path) -> Result<Vec<QHint>> {
+    let mut raw = Vec::new();
+    std::fs::File::open(path)?
+        .take(1_048_577)
+        .read_to_end(&mut raw)?;
+    if raw.len() > 1_048_576 {
+        return Err("special-q ideal list exceeds 1 MiB".into());
+    }
+    let value: serde_json::Value = serde_json::from_slice(&raw)?;
+    let schema = value
+        .get("schema")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned);
+    let hints = match schema.as_deref() {
+        Some("ecdlp-participant/sieve-q-ideals/v1") => {
+            let list: QHintList = serde_json::from_value(value)?;
+            if list.schema != "ecdlp-participant/sieve-q-ideals/v1" {
+                return Err("invalid special-q ideal list schema".into());
+            }
+            list.ideals
+        }
+        Some("ecdlp-participant/recursive-field-jobs/v1") => {
+            let list: ForestHintList = serde_json::from_value(value)?;
+            if list.schema != "ecdlp-participant/recursive-field-jobs/v1"
+                || list.plan_sha256.len() != 64
+                || !list.plan_sha256.bytes().all(|b| b.is_ascii_hexdigit())
+            {
+                return Err("invalid recursive descent ideal list".into());
+            }
+            list.nodes
+                .into_iter()
+                .map(|node| {
+                    if node.id.len() != 64 || !node.id.bytes().all(|b| b.is_ascii_hexdigit()) {
+                        return Err("invalid recursive descent ideal identifier".into());
+                    }
+                    if node.column.kind != "ideal" {
+                        return Err("recursive descent node is not an ordinary ideal".into());
+                    }
+                    Ok(QHint {
+                        side: node.column.side,
+                        prime: node.column.prime,
+                        root: node.column.root,
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?
+        }
+        _ => return Err("unsupported special-q ideal list schema".into()),
+    };
+    if hints.is_empty() || hints.len() > MAX_JOBS {
+        return Err("special-q ideal list must contain 1–4096 ideals".into());
+    }
+    let mut seen = BTreeSet::new();
+    for hint in &hints {
+        if hint.side > 1
+            || !(3..=1_000_000_000_000).contains(&hint.prime)
+            || hint.root == 0
+            || hint.root >= hint.prime
+        {
+            return Err("invalid ordinary special-q ideal in input list".into());
+        }
+        if !seen.insert((hint.side, hint.prime, hint.root)) {
+            return Err("duplicate special-q ideal in input list".into());
+        }
+    }
+    Ok(hints)
 }
 fn fit_end(
     template: &Manifest,
@@ -431,6 +538,7 @@ fn new_plan(args: &Args, deadline: Instant, stop: Arc<AtomicBool>) -> Result<(Pl
         .map(|path| {
             crate::sieve::logarithms::values::ordinary_coverage(
                 path,
+                args.missing_log_extension.as_deref(),
                 deadline,
                 stop.clone(),
                 usize::from(args.workers),
@@ -467,7 +575,19 @@ fn new_plan(args: &Args, deadline: Instant, stop: Arc<AtomicBool>) -> Result<(Pl
             None => Ok(true),
         }
     };
-    let ideals = if args.generate_q {
+    let ideals = if let Some(path) = &args.q_ideals {
+        let mut selected = Vec::new();
+        for hint in q_hints(path)? {
+            let ideal = lattice::Plan::new(hint.side, hint.prime, hint.root)?;
+            if fits(&ideal)? {
+                selected.push(ideal);
+                if selected.len() == limit {
+                    break;
+                }
+            }
+        }
+        selected
+    } else if args.generate_q {
         let lo = args.q_min.ok_or("generated q requires --q-min")?;
         let hi = args.q_max.ok_or("generated q requires --q-max")?;
         if adaptive_model.is_some() || coverage.is_some() {
@@ -570,7 +690,9 @@ fn creation_options(args: &Args) -> bool {
         || args.quadratic_exceptions
         || args.factor_base.is_some()
         || args.q_factor_base.is_some()
+        || args.q_ideals.is_some()
         || args.missing_logs.is_some()
+        || args.missing_log_extension.is_some()
         || args.side.is_some()
         || args.q_min.is_some()
         || args.q_max.is_some()

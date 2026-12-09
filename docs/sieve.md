@@ -332,6 +332,17 @@ Resume uses the saved, verified ideal list and omits `--missing-logs` and all ot
 
 To check a stopped batch independently, pass the same interval, job cap and log bundle to `python scripts/audit_q_selection.py missing-q --q-min 60000 --q-max 100000 --jobs 64 --frobenius-q --missing-logs certified-field-logs`. The auditor binds the log columns to the saved field-log record, reconstructs canonical Frobenius orbits and checks that the selected ideals are the first eligible roots. Its selection check does not replay the full field-log certificate; native batch creation does that verification, while resume checks the saved plan and journals without the bundle.
 
+For a target-driven campaign, the recursive descent workspace's `nodes.json` lists ordinary ideals encountered while splitting that target. Feed it directly to a new batch:
+
+```powershell
+./ecdlp.exe sieve collect-batch --directory target-q --factor-base base.json --q-ideals target-descent/nodes.json --missing-logs certified-field-logs --jobs 64 --share-base --radius 16 --b-max 64 --physical-bound 1000000 --workers 8 --seconds 3600
+python scripts/audit_q_selection.py target-q --q-ideals target-descent/nodes.json --missing-logs certified-field-logs --jobs 64
+```
+
+If the workspace already has `extension.json`, add `--missing-log-extension target-descent/extension.json` to both commands. Native creation replays that certificate and skips its additional resolved ideals too. The independent selection auditor checks the extension's base binding and selected-column order; it does not replay the extension's mathematical proof.
+
+The list is a scheduling hint, not a mathematical certificate: the batch independently verifies each selected prime, ordinary polynomial root, canonical lattice, cofactor allowance and physical coordinate bound. It preserves input order, skips already logged ideals and unfit grids before applying `--jobs`, and saves the selected ideals for portable resume. The input is bounded to 4,096 distinct ideals and 1 MiB. `--q-ideals` also accepts a custom JSON object with schema `ecdlp-participant/sieve-q-ideals/v1` and an `ideals` array of `{ "side": 0, "prime": 68993, "root": 13837 }` objects; this example root belongs to the SS-36 fixture polynomial, so use roots from your active polynomial. The option replaces interval, root-catalog and Frobenius-suppression selection. Target-driven q collection can expose useful equations, but a new logarithm still requires an independently checked implication or full-rank component.
+
 ### Share the factor base on disk
 
 In development builds, add `--share-base` when creating a batch to replace the repeated inline bases in its child manifests with one shared base file. This is useful for hundreds or thousands of small q jobs, where metadata can occupy much more space than the relations themselves. It works with ordinary q jobs, generated q, physical-grid bands, adaptive root strips and physical-bound fitting.

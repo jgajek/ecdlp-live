@@ -75,9 +75,37 @@ class SieveTests(unittest.TestCase):
         self.assertEqual([(ideal['prime'],ideal['root']) for ideal in selected],
                          [(plan['ideals'][0]['prime'],plan['ideals'][0]['root'])])
         self.assertTrue(audit_q_selection(generated,68000,69000,1,True,logs)['valid'])
+        roots = next(item['roots'] for item in source['factor_bases'][0]['sides'][0]['ordinary']
+                     if item['prime']==68993)
+        representatives = [r for r in roots if r<=pow(r,3,68993)]
+        logged = next(r for r in representatives if (0,68993,r) in known)
+        missing = next(r for r in representatives if (0,68993,r) not in known)
+        hints = self.root/'target-ideal-list.json'
+        hints.write_text(json.dumps({'schema':'ecdlp-participant/recursive-field-jobs/v1',
+                                     'plan_sha256':'a'*64,
+                                     'nodes':[{'id':format(i,'064x'),
+                                               'column':{'kind':'ideal','side':0,'prime':68993,'root':r}}
+                                              for i,r in enumerate((logged,missing),1)]}),encoding='utf-8')
+        listed = self.root/'listed-missing-q'
+        self.call('sieve','collect-batch','--directory',listed,'--factor-base',base,
+                  '--missing-logs',logs,'--q-ideals',hints,'--jobs','1','--radius','4',
+                  '--b-max','4','--rows','1','--workers','3','--seconds','120',timeout=180)
+        listed_plan = json.loads((listed/'batch.json').read_text(encoding='utf-8'))
+        self.assertEqual([(ideal['prime'],ideal['root']) for ideal in listed_plan['ideals']],
+                         [(68993,missing)])
+        self.assertEqual(audit_q_selection(listed,None,None,1,missing_logs=logs,q_ideals=hints)['plan_sha256'],
+                         json.loads(self.call('sieve','batch-status',listed).stdout)['plan_sha256'])
+        bad_hints = self.root/'invalid-ideal-list.json'
+        bad_hints.write_text(json.dumps({'schema':'ecdlp-participant/sieve-q-ideals/v1',
+                                         'ideals':[{'side':0,'prime':68993,'root':1}]}),encoding='utf-8')
+        self.call('sieve','collect-batch','--directory',self.root/'invalid-root',
+                  '--factor-base',base,'--q-ideals',bad_hints,'--radius','4','--b-max','4',ok=False)
         logs.rename(self.root/'moved-logs')
+        hints.rename(self.root/'moved-ideal-list.json')
         self.call('sieve','collect-batch','--directory',batch,'--rows','1','--seconds','30')
+        self.call('sieve','collect-batch','--directory',listed,'--rows','1','--seconds','30')
         self.call('sieve','collect-batch','--directory',batch,'--missing-logs',logs,ok=False)
+        self.call('sieve','collect-batch','--directory',listed,'--q-ideals',hints,ok=False)
         moved = self.root/'moved-logs'
         self.assertTrue(audit_q_selection(batch,68000,69000,2,True,moved)['valid'])
         record_path = moved/'field-logs.json'
