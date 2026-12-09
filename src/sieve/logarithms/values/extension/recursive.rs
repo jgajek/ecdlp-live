@@ -217,7 +217,8 @@ impl Search {
         loop {
             control.check()?;
             let generation = self.logs.len();
-            for row in &progress.source.rows {
+            let mut choices = Vec::new();
+            for (index, row) in progress.source.rows.iter().enumerate() {
                 control.check()?;
                 let Some(key) = self.normalizer.equation(row)? else {
                     continue;
@@ -252,6 +253,15 @@ impl Search {
                     continue;
                 }
                 missing.sort_by(|a, b| b.prime().cmp(&a.prime()).then(a.cmp(b)));
+                missing.dedup();
+                let largest = missing.iter().filter_map(Column::prime).max().unwrap_or(0);
+                // A relation with fewer unknown children is less likely to
+                // consume the immutable node budget on abandoned branches.
+                // Keep physical row order as the deterministic final tie-break.
+                choices.push((missing.len(), largest, index, key, terms, missing));
+            }
+            choices.sort_by_key(|(count, largest, index, ..)| (*count, *largest, *index));
+            for (_, _, index, key, terms, missing) in choices {
                 let mut complete = true;
                 for child in &missing {
                     if self.resolve(child, depth + 1, control)?.is_none() {
@@ -281,7 +291,7 @@ impl Search {
                 self.logs.insert(target.clone(), value.clone());
                 self.sources.push(Snapshot {
                     manifest: progress.source.manifest.clone(),
-                    rows: vec![row.clone()],
+                    rows: vec![progress.source.rows[index].clone()],
                 });
                 if self.sources.len() > self.limits.max_nodes {
                     return Err("recursive descent source budget exceeded".into());
