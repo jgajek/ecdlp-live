@@ -931,7 +931,7 @@ For a larger special-q campaign, pass its stopped batch directory and the last c
 
 This replays the earlier certificate, checks every present batch child against its saved plan, and verifies each row before grouping duplicate physical positions. It then reconstructs and checks the resulting equations and refuses any value that disagrees with the earlier extension. Original journals remain untouched; the output is a new, self-contained certificate. `--coalesce-sources` also accepts ordinary `--relations` and portable `--snapshots` inputs, including compact shared-factor-base source bundles. Each input remains subject to its own format checks. The final certificate still has the 64-source, 100,000-row, one-million-term and 64 MiB limits. Coalescing can fit many small jobs under those limits but does not waive them.
 
-For an acyclic extension that has accumulated many unused relation rows, compact its witness before the next batch:
+For an extension that has accumulated many unused relation rows, compact its witness before the next batch:
 
 ```powershell
 ./ecdlp.exe sieve compact-log-extension --logs ss128-field-logs --certificate next-extension.json --out compact-extension.json --seconds 3600 --threads 22
@@ -939,7 +939,7 @@ For an acyclic extension that has accumulated many unused relation rows, compact
 python scripts/audit_log_extension.py --logs ss128-field-logs --certificate compact-extension.json
 ```
 
-Compaction fully replays the input certificate, retains only physical rows cited by its successful implication steps, and rederives the extension from those rows. It requires the same certified ideal-log values and step count, and writes a separate self-contained certificate without changing the original or the base bundle. The final output can be passed as `--previous-extension`. Certificates with cyclic blocks are currently refused because their pivot rows need a different witness-selection method. Every retained row is checked again during verification; compaction does not certify a new ideal log or make a deficient relation system full rank.
+Compaction fully replays the input certificate, retaining physical rows cited by successful implication steps and full-rank cyclic-block pivots. The original replay checks every equation, including redundant rows, before any are removed. The retained pivot rows uniquely determine each block's values; the command rederives the extension and requires the exact same certified ideal-log map and count. It writes a separate self-contained certificate without changing the original or the base bundle. The final output can be passed as `--previous-extension`. The new certificate may organize the same logs into a different mix of implication steps and cyclic blocks. Every retained row is checked again during verification; compaction does not certify a new ideal log or make a deficient relation system full rank.
 
 Native creation and verification replay the base bundle's source equations, rank proof, residual and actual unit normalization. Every supplied journal is locked and snapshotted, every row is checked, and the original normalized equations are rebuilt. Exact cross-source equation deduplication avoids counting overlaps twice; hashes only locate comparison candidates, and equality is checked on the actual terms and right-hand side. The queue processes dependencies as they become available and checks fully known equations for contradictions.
 

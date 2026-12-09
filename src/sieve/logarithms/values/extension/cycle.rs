@@ -4,15 +4,15 @@ const MAX_COLUMNS: usize = 128;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Reference {
-    source: usize,
-    equation: usize,
+    pub(super) source: usize,
+    pub(super) equation: usize,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Block {
     pub columns: Vec<Column>,
     logarithms: Vec<String>,
-    pivots: Vec<Reference>,
+    pub(super) pivots: Vec<Reference>,
 }
 fn root(parents: &mut [usize], mut i: usize) -> usize {
     while parents[i] != i {

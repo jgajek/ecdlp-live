@@ -175,3 +175,99 @@ fn source_replay_binds_dependencies_values_and_base_and_deduplicates_exact_equat
     proof.sources[0].rows[0].full_maps[0][0].push('0');
     assert!(replay(&base, &proof, &control()).is_err());
 }
+
+#[test]
+fn compact_full_rank_block_keeps_only_mathematical_pivot_rows() {
+    // The relations are genuine saved SS-36 rows. The seed values isolate a
+    // rank-two block; public commands instead load a fully certified base.
+    let word: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../../fixtures/sieve-unit-class-ss36.json"
+    ))
+    .unwrap();
+    let mut source: Snapshot = serde_json::from_value(word["source"].clone()).unwrap();
+    source.rows = vec![source.rows[9].clone(), source.rows[150].clone()];
+    let unit: units::Certificate = serde_json::from_str(include_str!(
+        "../../../../../fixtures/sieve-unit-maps-ss-36.json"
+    ))
+    .unwrap();
+    let (system, mut context) = construct(&source, unit).unwrap();
+    assert_eq!(system.rows.len(), 2);
+    let modulus = Supersingular::new(CurveId::from_str("ss-36").unwrap())
+        .unwrap()
+        .n;
+    let mut unknown = None;
+    for (i, a) in &system.rows[0] {
+        if !matches!(context.columns[*i], Column::Ideal { .. }) {
+            continue;
+        }
+        for (j, b) in &system.rows[0] {
+            if i >= j || !matches!(context.columns[*j], Column::Ideal { .. }) {
+                continue;
+            }
+            let Some((_, c)) = system.rows[1].iter().find(|(k, _)| k == i) else {
+                continue;
+            };
+            let Some((_, d)) = system.rows[1].iter().find(|(k, _)| k == j) else {
+                continue;
+            };
+            let determinant = (a.residue(&modulus).unwrap() * d.residue(&modulus).unwrap()
+                + &modulus
+                - b.residue(&modulus).unwrap() * c.residue(&modulus).unwrap() % &modulus)
+                % &modulus;
+            if !determinant.is_zero() {
+                unknown = Some((context.columns[*i].clone(), context.columns[*j].clone()));
+                break;
+            }
+        }
+        if unknown.is_some() {
+            break;
+        }
+    }
+    let (first, second) = unknown.expect("real relations must form a rank-two ideal block");
+    context
+        .columns
+        .retain(|column| column != &first && column != &second);
+    let record = Record {
+        schema: super::super::SCHEMA.into(),
+        method: super::super::METHOD.into(),
+        curve: "ss-36".into(),
+        source_sha256: "0".repeat(64),
+        system_sha256: "0".repeat(64),
+        context_sha256: "0".repeat(64),
+        solution_sha256: "0".repeat(64),
+        rank_sha256: "0".repeat(64),
+        field_generator: context.field_generator.clone(),
+        values: vec!["0".into(); context.columns.len()],
+        quartic_unit_log: "0".into(),
+        quadratic_unit_log: "0".into(),
+        quadratic_unit_image: ["0".into(), "0".into()],
+        factor_base_logs_certified: true,
+        complete_nfs: false,
+    };
+    let base = Verified {
+        exceptional_primes: exceptional_primes(std::slice::from_ref(&source)),
+        context,
+        record,
+    };
+    let result = derive(&base, &[source.clone(), source.clone()], true, &control()).unwrap();
+    assert!(result.steps.is_empty());
+    assert_eq!(result.blocks.len(), 1);
+    assert_eq!(result.blocks[0].columns.len(), 2);
+    let proof = Proof {
+        schema: CYCLE_SCHEMA.into(),
+        base_record_sha256: digest(&base.record).unwrap(),
+        polynomial_sha256: base.context.unit_maps.polynomial().digest().unwrap(),
+        sources: vec![source.clone(), source],
+        steps: result.steps,
+        blocks: result.blocks,
+    };
+    let original = replay(&base, &proof, &control()).unwrap();
+    let (compact, original_rows, retained_rows) = compact_proof(&base, &proof, &control()).unwrap();
+    assert_eq!((original_rows, retained_rows), (4, 2));
+    assert_eq!(compact.sources.len(), 1);
+    assert_eq!(compact.blocks.len(), 1);
+    assert_eq!(
+        replay(&base, &compact, &control()).unwrap().logs,
+        original.logs
+    );
+}
