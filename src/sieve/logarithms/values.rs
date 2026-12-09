@@ -229,6 +229,7 @@ impl OrdinaryCoverage {
 }
 pub(in crate::sieve) fn ordinary_coverage(
     directory: &Path,
+    extension_path: Option<&Path>,
     deadline: Instant,
     stop: Arc<AtomicBool>,
     threads: usize,
@@ -236,13 +237,23 @@ pub(in crate::sieve) fn ordinary_coverage(
     let mut control = linear::Control::new(deadline, stop);
     control.set_threads(threads)?;
     let verified = load(directory, &mut control)?;
+    let additions = extension_path
+        .map(|path| extension::additions(&verified, path, &control))
+        .transpose()?;
     let polynomial_sha256 = verified.context.unit_maps.polynomial().digest()?;
-    let columns = verified
+    let mut columns: BTreeSet<Column> = verified
         .context
         .columns
         .into_iter()
         .filter(|column| matches!(column, Column::Ideal { .. }))
         .collect();
+    if let Some(additions) = additions {
+        columns.extend(
+            additions
+                .into_keys()
+                .filter(|column| matches!(column, Column::Ideal { .. })),
+        );
+    }
     control.check()?;
     Ok(OrdinaryCoverage {
         polynomial_sha256,
