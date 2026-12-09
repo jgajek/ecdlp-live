@@ -7,6 +7,7 @@ use num_traits::ToPrimitive;
 use std::cell::RefCell;
 pub(in crate::sieve::logarithms::values) mod cache;
 pub(in crate::sieve) mod curve;
+mod quartic;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-field-logarithm/v1";
 #[derive(Clone, Serialize, Deserialize)]
@@ -407,51 +408,7 @@ impl Runtime {
         if input.pow(&h, &self.group.p) == Fp2::one() {
             return Ok((BigUint::zero(), 0));
         }
-        let mut rng = SplitMix64::new(seed);
-        let bytes: Vec<_> = (0..2).flat_map(|_| rng.next_u64().to_le_bytes()).collect();
-        let mut shift = BigUint::from_bytes_le(&bytes) % &self.group.n;
-        let mut target = input.multiply(&self.generator.pow(&shift, &self.group.p), &self.group.p);
-        let inverse_im = self
-            .alpha
-            .im
-            .modinv(&self.group.p)
-            .ok_or("degenerate common field root")?;
-        for trial in 1..=trials {
-            control.check()?;
-            // Rational multipliers have zero ell-primary logarithm.
-            let value = if target.im.is_zero() {
-                Some(BigUint::zero())
-            } else {
-                let b = &target.im * &inverse_im % &self.group.p;
-                let a = (&target.re + &self.group.p - (&b * &self.alpha.re % &self.group.p))
-                    % &self.group.p;
-                let ratio = a * b
-                    .modinv(&self.group.p)
-                    .ok_or("zero projective denominator")?
-                    % &self.group.p;
-                let [lift, _] = polynomial::gauss(&self.group.p, &ratio)?;
-                // Recheck the congruence independently of lattice selection.
-                if residue(&(&lift[0] - BigInt::from(ratio) * &lift[1]), &self.group.p)
-                    != BigUint::zero()
-                {
-                    return Err("individual-log lift failed its projective congruence".into());
-                }
-                self.leaf(&lift, control)?
-            };
-            if let Some(value) = value {
-                let result = (value + &self.group.n - &shift) % &self.group.n;
-                if self.generator.pow(&(&h * &result), &self.group.p)
-                    != input.pow(&h, &self.group.p)
-                {
-                    return Err("smooth-lift result failed exact field verification".into());
-                }
-                self.remember(input, &result, purpose, control)?;
-                return Ok((result, trial));
-            }
-            shift = (shift + 1u32) % &self.group.n;
-            target = target.multiply(&self.generator, &self.group.p);
-        }
-        Err("field-target trials exhausted without a verified result; a wider splitting or descent strategy is required".into())
+        quartic::search(self, input, trials, seed, control, purpose)
     }
 }
 #[derive(clap::Args)]
@@ -518,7 +475,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     crate::save_new(&args.out, &proof)?;
     eprintln!(
         "Individual-log search: {}",
-        serde_json::json!({"method":"dual-side-smooth-lift/v1","trials":trials,"field_logs_sha256":record_digest})
+        serde_json::json!({"method":"frobenius-quartic-lift/v2","trials":trials,"field_logs_sha256":record_digest})
     );
     println!(
         "{}",

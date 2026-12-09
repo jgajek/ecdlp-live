@@ -1,0 +1,146 @@
+use super::*;
+use std::{
+    sync::{atomic::AtomicBool, Arc},
+    time::{Duration, Instant},
+};
+fn control() -> linear::Control {
+    linear::Control::new(
+        Instant::now() + Duration::from_secs(120),
+        Arc::new(AtomicBool::new(false)),
+    )
+}
+#[test]
+fn quartic_norms_match_independent_fraction_free_resultants() {
+    let mut rng = SplitMix64::new(444);
+    let f = [1.into(), 0.into(), 0.into(), 0.into(), 1.into()];
+    for _ in 0..512 {
+        let v: Vector = std::array::from_fn(|_| BigInt::from((rng.next_u64() % 15) as i64 - 7));
+        let mut polynomial = v.to_vec();
+        while polynomial.len() > 1 && polynomial.last().unwrap().is_zero() {
+            polynomial.pop();
+        }
+        let exact = crate::sieve::polynomial::resultant(&f, &polynomial).unwrap();
+        assert_eq!(&norm(&v), exact.magnitude());
+    }
+    assert!(norm(&std::array::from_fn(|_| BigInt::zero())).is_zero());
+}
+#[test]
+fn squarefree_product_screen_removes_powers_and_matches_trial_division() {
+    let c = control();
+    let product = Product::new(&[17, 3, 5, 17], true, &c).unwrap();
+    for value in 0..20000u32 {
+        let mut n = value;
+        if n > 0 {
+            for q in [2, 3, 5, 17] {
+                while n % q == 0 {
+                    n /= q;
+                }
+            }
+        }
+        assert_eq!(
+            product.smooth(&BigUint::from(value), &c).unwrap(),
+            value > 0 && n == 1
+        );
+    }
+    let power = BigUint::from(17u32).pow(70) * BigUint::from(3u32).pow(9);
+    assert!(product.smooth(&power, &c).unwrap());
+    assert!(!product.smooth(&(power * 19u32), &c).unwrap());
+    let empty = Product::new(&[], false, &c).unwrap();
+    assert!(empty.smooth(&1u32.into(), &c).unwrap());
+    assert!(!empty.smooth(&2u32.into(), &c).unwrap());
+    let stopped = linear::Control::new(
+        Instant::now() + Duration::from_secs(10),
+        Arc::new(AtomicBool::new(true)),
+    );
+    assert!(product.smooth(&1u32.into(), &stopped).is_err());
+    assert!(Product::new(&[], false, &stopped).is_err());
+}
+#[test]
+fn simple_ideal_hensel_valuations_reconstruct_multi_root_norms_and_powers() {
+    let c = control();
+    let roots = [2u64, 8, 9, 15];
+    let samples: Vec<Vector> = vec![
+        [-4, 0, 1, 0],
+        [-8, 12, -6, 1],
+        [-2, 1, 0, 0],
+        // 155 is the lift of the root 2 modulo 17^2 of x^4 + 1.
+        [-155, 1, 0, 0],
+    ]
+    .into_iter()
+    .map(|v| v.map(BigInt::from))
+    .collect();
+    for v in samples {
+        let mut remaining = norm(&v);
+        let mut exponent = 0;
+        while (&remaining % 17u32).is_zero() {
+            remaining /= 17u32;
+            exponent += 1;
+        }
+        assert!(exponent > 0);
+        let actual: Vec<_> = roots
+            .iter()
+            .map(|&r| valuation(&v, 17, r, exponent, &c).unwrap())
+            .collect();
+        assert_eq!(actual.iter().sum::<u32>(), exponent);
+        if v[3] == BigInt::one() {
+            assert_eq!(actual[0], 3);
+        }
+        if v[0] == BigInt::from(-155) {
+            assert!(actual[0] >= 2);
+        }
+    }
+    assert!(valuation(&[1.into(), 0.into(), 0.into(), 0.into()], 17, 3, 1, &c).is_err());
+    assert!(valuation(
+        &[1.into(), 0.into(), 0.into(), 0.into()],
+        17,
+        2,
+        u32::MAX,
+        &c
+    )
+    .is_err());
+}
+#[test]
+fn higher_degree_leaves_match_exact_field_powers_with_both_split_orbits() {
+    let runtime = super::super::tests::runtime();
+    let c = control();
+    let prepared = Prepared::new(&runtime, &c).unwrap();
+    let h = (&runtime.group.p * &runtime.group.p - 1u32) / &runtime.group.n;
+    let mut non_linear = 0;
+    for a in -2..=2 {
+        for b in -2..=2 {
+            for cc in -2..=2 {
+                for d in -2..=2 {
+                    let v = [a, b, cc, d].map(BigInt::from);
+                    if norm(&v).is_zero() {
+                        continue;
+                    }
+                    if let Some(log) = prepared.leaf(&runtime, &v, &c).unwrap() {
+                        assert_eq!(
+                            runtime.generator.pow(&(&h * log), &runtime.group.p),
+                            image(&v, &runtime.alpha, &runtime.group.p).pow(&h, &runtime.group.p)
+                        );
+                        non_linear += usize::from(cc != 0 || d != 0);
+                    }
+                }
+            }
+        }
+    }
+    assert!(non_linear >= 8);
+    for v in [[-4, 0, 1, 0], [-8, 12, -6, 1]] {
+        assert!(prepared
+            .leaf(&runtime, &v.map(BigInt::from), &c)
+            .unwrap()
+            .is_some());
+    }
+    let stopped = linear::Control::new(
+        Instant::now() + Duration::from_secs(10),
+        Arc::new(AtomicBool::new(true)),
+    );
+    assert!(prepared
+        .leaf(
+            &runtime,
+            &[1.into(), 0.into(), 0.into(), 0.into()],
+            &stopped
+        )
+        .is_err());
+}

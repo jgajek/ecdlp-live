@@ -1,0 +1,134 @@
+//! Rank-one modular kernel, reduced by exact dimension-four LLL (delta=3/4).
+use super::*;
+use num_rational::BigRational;
+
+type Rat = BigRational;
+type Matrix = [Vector; 4];
+type Gram = ([[Rat; 4]; 4], [Rat; 4]);
+
+fn nearest(value: &Rat) -> BigInt {
+    let numerator = value.numer();
+    let denominator = value.denom();
+    let mut q = numerator / denominator;
+    if BigInt::from(2u32) * (numerator.abs() % denominator) > *denominator {
+        q += if numerator.is_negative() { -1 } else { 1 };
+    }
+    q
+}
+fn gram(basis: &Matrix) -> Result<Gram> {
+    let mut orthogonal: [[Rat; 4]; 4] =
+        std::array::from_fn(|_| std::array::from_fn(|_| Rat::zero()));
+    let mut mu: [[Rat; 4]; 4] = std::array::from_fn(|_| std::array::from_fn(|_| Rat::zero()));
+    let mut norms: [Rat; 4] = std::array::from_fn(|_| Rat::zero());
+    for i in 0..4 {
+        orthogonal[i] = std::array::from_fn(|c| Rat::from_integer(basis[i][c].clone()));
+        for j in 0..i {
+            let dot = (0..4).fold(Rat::zero(), |sum, c| {
+                sum + Rat::from_integer(basis[i][c].clone()) * &orthogonal[j][c]
+            });
+            mu[i][j] = dot / &norms[j];
+            for c in 0..4 {
+                let correction = &mu[i][j] * &orthogonal[j][c];
+                orthogonal[i][c] -= correction;
+            }
+        }
+        norms[i] = orthogonal[i].iter().fold(Rat::zero(), |sum, x| sum + x * x);
+        if norms[i] <= Rat::zero() {
+            return Err("singular exact quartic lattice".into());
+        }
+    }
+    Ok((mu, norms))
+}
+fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
+    let delta = Rat::new(3.into(), 4.into());
+    let mut k = 1;
+    let mut iterations = 0;
+    while k < 4 {
+        control.check()?;
+        iterations += 1;
+        if iterations > 4096 {
+            return Err("quartic lattice reduction exceeded its work bound".into());
+        }
+        for j in (0..k).rev() {
+            control.check()?;
+            let (mu, _) = gram(&basis)?;
+            let q = nearest(&mu[k][j]);
+            if !q.is_zero() {
+                let row = basis[j].clone();
+                for (value, other) in basis[k].iter_mut().zip(row) {
+                    *value -= &q * other;
+                }
+                if basis[k].iter().any(|x| x.bits() > 1024) {
+                    return Err("quartic lattice coefficient exceeds its resource bound".into());
+                }
+            }
+        }
+        let (mu, norms) = gram(&basis)?;
+        let previous = &mu[k][k - 1];
+        if norms[k] >= (&delta - previous * previous) * &norms[k - 1] {
+            k += 1;
+        } else {
+            basis.swap(k, k - 1);
+            k = k.saturating_sub(1).max(1);
+        }
+    }
+    control.check()?;
+    Ok(basis)
+}
+
+pub(super) fn basis(
+    alpha: &Fp2,
+    target: &Fp2,
+    p: &BigUint,
+    control: &linear::Control,
+) -> Result<Matrix> {
+    control.check()?;
+    if p.bits() > 512
+        || p <= &BigUint::from(2u32)
+        || (&target.re * &target.re + &target.im * &target.im) % p != BigUint::one()
+    {
+        return Err("Frobenius lift requires a bounded norm-one field target".into());
+    }
+    let mut columns = Vec::with_capacity(4);
+    let mut power = Fp2::one();
+    for _ in 0..4 {
+        let right = target.multiply(&conjugate(&power, p), p);
+        columns.push(Fp2 {
+            re: (&power.re + p - right.re) % p,
+            im: (&power.im + p - right.im) % p,
+        });
+        power = power.multiply(alpha, p);
+    }
+    let real = columns.iter().any(|v| !v.re.is_zero());
+    let coefficients: Vec<BigUint> = columns
+        .iter()
+        .map(|v| if real { v.re.clone() } else { v.im.clone() })
+        .collect();
+    let pivot = coefficients
+        .iter()
+        .position(|v| !v.is_zero())
+        .ok_or("zero Frobenius constraint")?;
+    let inverse = coefficients[pivot]
+        .modinv(p)
+        .ok_or("noninvertible Frobenius constraint")?;
+    let mut basis: Matrix = std::array::from_fn(|_| std::array::from_fn(|_| BigInt::zero()));
+    basis[0][pivot] = BigInt::from(p.clone());
+    let mut row = 1;
+    for axis in 0..4 {
+        if axis == pivot {
+            continue;
+        }
+        basis[row][axis] = BigInt::one();
+        let value = &coefficients[axis] * &inverse % p;
+        basis[row][pivot] = if &value * 2u32 > *p {
+            BigInt::from(p - value)
+        } else {
+            -BigInt::from(value)
+        };
+        row += 1;
+    }
+    reduce(basis, control)
+}
+
+#[cfg(test)]
+mod tests;

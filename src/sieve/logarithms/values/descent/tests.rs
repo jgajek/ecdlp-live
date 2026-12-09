@@ -48,7 +48,7 @@ fn control() -> linear::Control {
         Arc::new(AtomicBool::new(false)),
     )
 }
-fn runtime() -> Runtime {
+pub(super) fn runtime() -> Runtime {
     let proof: units::Certificate = serde_json::from_str(include_str!(
         "../../../../../fixtures/sieve-unit-maps-ss-36.json"
     ))
