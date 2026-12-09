@@ -1,7 +1,7 @@
 //! Certified relation-graph descent from an already verified logarithm basis.
 //! Single-unknown implications and bounded full-rank components are certified.
 use super::*;
-use std::collections::VecDeque;
+use std::collections::{BTreeSet, VecDeque};
 mod cycle;
 pub(in crate::sieve) mod recursive;
 
@@ -250,6 +250,83 @@ fn replay(base: &Verified, proof: &Proof, control: &linear::Control) -> Result<O
     control.check()?;
     Ok(result)
 }
+fn compact_proof(
+    base: &Verified,
+    proof: &Proof,
+    control: &linear::Control,
+) -> Result<(Proof, usize, usize)> {
+    if !proof.blocks.is_empty() {
+        return Err("witness compaction currently requires an acyclic extension".into());
+    }
+    let original = replay(base, proof, control)?;
+    let original_rows = proof.sources.iter().map(|source| source.rows.len()).sum();
+    let mut sources = Vec::new();
+    for (source_index, source) in proof.sources.iter().enumerate() {
+        control.check()?;
+        let equations: BTreeSet<_> = proof
+            .steps
+            .iter()
+            .filter(|step| step.source == source_index)
+            .map(|step| step.equation)
+            .collect();
+        if equations.is_empty() {
+            continue;
+        }
+        let (_, context) = construct_many_controlled(
+            std::slice::from_ref(source),
+            base.context.unit_maps.clone(),
+            true,
+            None,
+            control,
+        )?;
+        let references = &context
+            .aggregation
+            .as_ref()
+            .ok_or("missing source equation provenance")?
+            .equation_sources;
+        let mut rows = BTreeSet::new();
+        for equation in equations {
+            control.check()?;
+            let reference = references
+                .get(equation)
+                .ok_or("descent step equation exceeds its source")?;
+            if reference.source != 0 {
+                return Err("descent step equation has incorrect source provenance".into());
+            }
+            rows.insert(reference.row);
+        }
+        sources.push(Snapshot {
+            manifest: source.manifest.clone(),
+            rows: rows
+                .into_iter()
+                .map(|row| {
+                    source
+                        .rows
+                        .get(row)
+                        .cloned()
+                        .ok_or("descent witness row exceeds its source".into())
+                })
+                .collect::<Result<_>>()?,
+        });
+    }
+    let retained_rows = sources.iter().map(|source| source.rows.len()).sum();
+    let result = derive(base, &sources, false, control)?;
+    if result.logs != original.logs || result.steps.len() != original.steps.len() {
+        return Err("compact descent witnesses did not preserve all certified logs".into());
+    }
+    Ok((
+        Proof {
+            schema: SCHEMA.into(),
+            base_record_sha256: proof.base_record_sha256.clone(),
+            polynomial_sha256: proof.polynomial_sha256.clone(),
+            sources,
+            steps: result.steps,
+            blocks: Vec::new(),
+        },
+        original_rows,
+        retained_rows,
+    ))
+}
 fn status(result: &Outcome) -> serde_json::Value {
     serde_json::json!({"verified":true,"new_ideal_logs":result.steps.len()+result.blocks.iter().map(|b|b.columns.len()).sum::<usize>(),"cyclic_blocks":result.blocks.len(),"unresolved_ideals":result.unresolved,"duplicate_equations":result.duplicates,"complete_nfs":false})
 }
@@ -278,6 +355,45 @@ pub struct Args {
     out: std::path::PathBuf,
     #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
     seconds: u64,
+}
+#[derive(clap::Args)]
+pub struct CompactArgs {
+    #[command(flatten)]
+    cpu: CpuArgs,
+    #[arg(long)]
+    logs: std::path::PathBuf,
+    #[arg(long)]
+    certificate: std::path::PathBuf,
+    #[arg(long)]
+    out: std::path::PathBuf,
+    #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
+    seconds: u64,
+}
+pub(in crate::sieve) fn compact(args: CompactArgs) -> Result<()> {
+    if args.out.try_exists()? {
+        return Err("compact descent extension already exists; refusing overwrite".into());
+    }
+    let mut control = args.cpu.control(args.seconds)?;
+    let base = load(&args.logs, &mut control)?;
+    let proof: Proof = crate::sieve::read(&args.certificate)?;
+    let (compact, original_rows, retained_rows) = compact_proof(&base, &proof, &control)?;
+    control.check()?;
+    if serde_json::to_vec_pretty(&compact)?.len() as u64 + 1 > crate::sieve::MAX_BYTES {
+        return Err("compact descent extension exceeds 64 MiB".into());
+    }
+    crate::save_new(&args.out, &compact)?;
+    println!(
+        "{}",
+        serde_json::json!({
+            "verified":true,
+            "original_rows":original_rows,
+            "retained_rows":retained_rows,
+            "new_ideal_logs":compact.steps.len(),
+            "cyclic_blocks":0,
+            "complete_nfs":false,
+        })
+    );
+    Ok(())
 }
 pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     if args.out.try_exists()? {

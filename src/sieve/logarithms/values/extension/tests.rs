@@ -154,6 +154,11 @@ fn source_replay_binds_dependencies_values_and_base_and_deduplicates_exact_equat
         blocks: Vec::new(),
     };
     assert!(replay(&base, &proof, &control()).is_ok());
+    let (compact, original_rows, retained_rows) = compact_proof(&base, &proof, &control()).unwrap();
+    assert_eq!((original_rows, retained_rows), (2, 1));
+    assert_eq!(compact.sources.len(), 1);
+    assert_eq!(compact.steps.len(), 1);
+    assert!(replay(&base, &compact, &control()).is_ok());
     proof.steps[0].logarithm.push('0');
     assert!(replay(&base, &proof, &control()).is_err());
     proof.steps = derive(&base, &proof.sources, false, &control())

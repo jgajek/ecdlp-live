@@ -57,6 +57,8 @@ pub enum Command {
     FieldLift(logarithms::values::descent::LiftArgs),
     /// Extend certified ideal logarithms by replayable relation-graph descent
     ExtendFieldLogs(logarithms::values::extension::Args),
+    /// Keep only relation witnesses needed by an acyclic field-log extension
+    CompactLogExtension(logarithms::values::extension::CompactArgs),
     /// Replay descent implications against a fully certified base precomputation
     VerifyLogExtension {
         #[arg(long)]
@@ -553,6 +555,7 @@ pub fn run(command: Command) -> Result<()> {
         }
         Command::FieldLift(args) => logarithms::values::descent::run_lift(args)?,
         Command::ExtendFieldLogs(args) => logarithms::values::extension::run(args)?,
+        Command::CompactLogExtension(args) => logarithms::values::extension::compact(args)?,
         Command::VerifyLogExtension {
             logs,
             certificate,
