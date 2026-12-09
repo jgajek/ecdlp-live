@@ -270,28 +270,9 @@ impl Prepared {
         let Some(factors) = forest.factor(&norm(lift), control)? else {
             return Ok(None);
         };
-        let mut terms = Vec::new();
-        for (q, exponent) in factors {
-            control.check()?;
-            // Two is totally ramified and has zero anti-invariant logarithm.
-            if q == 2 {
-                continue;
-            }
-            let Some(roots) = ordinary_roots(q)? else {
-                return Ok(None);
-            };
-            let mut accounted = 0u32;
-            for (root, column, sign) in roots {
-                let value = valuation(lift, q, root, exponent, control)?;
-                accounted += value;
-                if value != 0 {
-                    terms.push((column, value, sign));
-                }
-            }
-            if accounted != exponent {
-                return Err("recursive quartic valuations do not reconstruct the norm".into());
-            }
-        }
+        let Some(terms) = factored_terms(lift, &factors, control)? else {
+            return Ok(None);
+        };
         let lookup = |column: &Column| {
             runtime
                 .logs
@@ -306,7 +287,10 @@ impl Prepared {
             .collect::<Vec<_>>();
         missing.sort_by(|a, b| b.prime().cmp(&a.prime()).then(a.cmp(b)));
         missing.dedup();
-        if missing.iter().any(|column| column.prime() > forest.bound()) {
+        if missing
+            .iter()
+            .any(|column| !column.prime().is_some_and(|q| q <= forest.bound()))
+        {
             return Ok(None);
         }
         if !missing.is_empty() && !forest.resolve(&missing, control)? {
@@ -448,6 +432,36 @@ fn ordinary_roots(q: u64) -> Result<Option<Vec<(u64, Column, i32)>>> {
         .map(|root| orbit(0, q, root).map(|(column, sign)| (root, column, sign)))
         .collect::<Result<Vec<_>>>()
         .map(Some)
+}
+
+fn factored_terms(
+    lift: &Vector,
+    factors: &[(u64, u32)],
+    control: &linear::Control,
+) -> Result<Option<Vec<(Column, u32, i32)>>> {
+    let mut terms = Vec::new();
+    for &(q, exponent) in factors {
+        control.check()?;
+        // Two is totally ramified and has zero anti-invariant logarithm.
+        if q == 2 {
+            continue;
+        }
+        let Some(roots) = ordinary_roots(q)? else {
+            return Ok(None);
+        };
+        let mut accounted = 0u32;
+        for (root, column, sign) in roots {
+            let value = valuation(lift, q, root, exponent, control)?;
+            accounted += value;
+            if value != 0 {
+                terms.push((column, value, sign));
+            }
+        }
+        if accounted != exponent {
+            return Err("recursive quartic valuations do not reconstruct the norm".into());
+        }
+    }
+    Ok(Some(terms))
 }
 
 fn candidates(basis: [Vector; 4], p: &BigUint) -> Vec<Vector> {
