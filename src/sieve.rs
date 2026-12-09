@@ -26,6 +26,7 @@ const SYSTEM: &str = "ecdlp-participant/sieve-linear-system/v1";
 const MODULAR_SYSTEM: &str = "ecdlp-participant/sieve-linear-system/v2";
 const CERTIFICATE: &str = "ecdlp-participant/sieve-linear-certificate/v1";
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
+pub(crate) const MAX_FIELD_TRIALS: u64 = 10_000_000;
 
 pub(crate) struct FieldSearch<'a> {
     pub logs: &'a Path,
