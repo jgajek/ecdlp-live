@@ -100,6 +100,30 @@ fn simple_ideal_hensel_valuations_reconstruct_multi_root_norms_and_powers() {
     .is_err());
 }
 #[test]
+fn recursive_quartic_roots_match_exhaustive_small_prime_roots_and_orbits() {
+    for q in 3..1000u64 {
+        if (2..q).any(|d| d * d <= q && q % d == 0) {
+            continue;
+        }
+        let actual = ordinary_roots(q).unwrap();
+        let expected = (0..q)
+            .filter(|&r| (u128::from(r).pow(4) + 1) % u128::from(q) == 0)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            actual
+                .as_ref()
+                .map(|roots| roots.iter().map(|x| x.0).collect::<Vec<_>>()),
+            (!expected.is_empty()).then_some(expected)
+        );
+        if let Some(roots) = actual {
+            assert_eq!(roots.len(), 4);
+            for (root, column, sign) in roots {
+                assert_eq!(orbit(0, q, root).unwrap(), (column, sign));
+            }
+        }
+    }
+}
+#[test]
 fn higher_degree_leaves_match_exact_field_powers_with_both_split_orbits() {
     let runtime = super::super::tests::runtime();
     let c = control();

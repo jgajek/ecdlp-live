@@ -251,6 +251,94 @@ impl Prepared {
         control.check()?;
         Ok(Some(value))
     }
+    fn leaf_recursive(
+        &self,
+        runtime: &Runtime,
+        lift: &Vector,
+        control: &linear::Control,
+    ) -> Result<Option<BigUint>> {
+        control.check()?;
+        let Some(workspace) = &runtime.forest else {
+            return Ok(None);
+        };
+        let mut forest = workspace
+            .try_borrow_mut()
+            .map_err(|_| "recursive workspace is already in use")?;
+        forest.check()?;
+        // The cofactorizer supplies deterministic 64-bit prime proofs and
+        // checks their complete product before any descent job is published.
+        let Some(factors) = forest.factor(&norm(lift), control)? else {
+            return Ok(None);
+        };
+        let mut terms = Vec::new();
+        for (q, exponent) in factors {
+            control.check()?;
+            // Two is totally ramified and has zero anti-invariant logarithm.
+            if q == 2 {
+                continue;
+            }
+            let Some(roots) = ordinary_roots(q)? else {
+                return Ok(None);
+            };
+            let mut accounted = 0u32;
+            for (root, column, sign) in roots {
+                let value = valuation(lift, q, root, exponent, control)?;
+                accounted += value;
+                if value != 0 {
+                    terms.push((column, value, sign));
+                }
+            }
+            if accounted != exponent {
+                return Err("recursive quartic valuations do not reconstruct the norm".into());
+            }
+        }
+        let lookup = |column: &Column| {
+            runtime
+                .logs
+                .get(column)
+                .or_else(|| forest.logs().get(column))
+                .cloned()
+        };
+        let mut missing = terms
+            .iter()
+            .filter(|(column, _, _)| lookup(column).is_none())
+            .map(|(column, _, _)| column.clone())
+            .collect::<Vec<_>>();
+        missing.sort_by(|a, b| b.prime().cmp(&a.prime()).then(a.cmp(b)));
+        missing.dedup();
+        if missing.iter().any(|column| column.prime() > forest.bound()) {
+            return Ok(None);
+        }
+        if !missing.is_empty() && !forest.resolve(&missing, control)? {
+            return Ok(None);
+        }
+        let mut logarithm = BigUint::zero();
+        for (column, exponent, sign) in terms {
+            let value = runtime
+                .logs
+                .get(&column)
+                .or_else(|| forest.logs().get(&column))
+                .ok_or("missing certified recursive quartic ideal")?;
+            let term = value * exponent % &runtime.group.n;
+            logarithm = if sign < 0 {
+                (logarithm + &runtime.group.n - term) % &runtime.group.n
+            } else {
+                (logarithm + term) % &runtime.group.n
+            };
+        }
+        let full = runtime.evaluator.side_vector(0, lift)?;
+        let lambda = runtime.units.project_side(0, &full)?;
+        let value = (logarithm + &runtime.kappa[0] * lambda) % &runtime.group.n;
+        let h = (&runtime.group.p * &runtime.group.p - 1u32) / &runtime.group.n;
+        let actual = image(lift, &runtime.alpha, &runtime.group.p);
+        if runtime.generator.pow(&(&h * &value), &runtime.group.p)
+            != actual.pow(&h, &runtime.group.p)
+        {
+            return Err("recursive quartic lift failed exact field verification".into());
+        }
+        control.check()?;
+        Ok(Some(value))
+    }
     fn linear(
         &self,
         runtime: &Runtime,
@@ -326,6 +414,42 @@ fn valuation(v: &Vector, q: u64, root: u64, limit: u32, control: &linear::Contro
     unreachable!()
 }
 
+// A proved prime q splits completely in Q(zeta_8) exactly when q = 1 mod 8.
+// A quadratic nonresidue raised to (q-1)/8 yields a root of x^4 + 1.
+fn ordinary_roots(q: u64) -> Result<Option<Vec<(u64, Column, i32)>>> {
+    if q % 8 != 1 {
+        return Ok(None);
+    }
+    let mul = |a: u64, b: u64| (u128::from(a) * u128::from(b) % u128::from(q)) as u64;
+    let power = |mut base: u64, mut exponent: u64| {
+        let mut result = 1u64;
+        while exponent != 0 {
+            if exponent & 1 != 0 {
+                result = mul(result, base);
+            }
+            base = mul(base, base);
+            exponent >>= 1;
+        }
+        result
+    };
+    let nonresidue = (2..q.min(4098))
+        .find(|&candidate| power(candidate, (q - 1) / 2) == q - 1)
+        .ok_or("bounded quartic nonresidue search exhausted")?;
+    let r = power(nonresidue, (q - 1) / 8);
+    let r3 = mul(mul(r, r), r);
+    let mut roots = vec![r, q - r, r3, q - r3];
+    roots.sort_unstable();
+    roots.dedup();
+    if roots.len() != 4 || roots.iter().any(|&x| mul(mul(x, x), mul(x, x)) != q - 1) {
+        return Err("recursive quartic roots failed exact membership".into());
+    }
+    roots
+        .into_iter()
+        .map(|root| orbit(0, q, root).map(|(column, sign)| (root, column, sign)))
+        .collect::<Result<Vec<_>>>()
+        .map(Some)
+}
+
 fn candidates(basis: [Vector; 4], p: &BigUint) -> Vec<Vector> {
     let mut unique = std::collections::BTreeSet::new();
     for vector in &basis {
@@ -390,7 +514,9 @@ pub(super) fn search(
     let mut count = 0;
     while count < trials {
         control.check()?;
-        if count < trials {
+        // The two-coefficient norm is about p squared; on large fields keep
+        // its useful first attempt without repeating it at every shift.
+        if p.bits() < 128 || count == 0 {
             count += 1;
             if let Some(value) = setup.linear(runtime, &target, &inverse_im, control)? {
                 let result = (value + n - &shift) % n;
@@ -405,7 +531,7 @@ pub(super) fn search(
             break;
         }
         let basis = lattice::basis(&runtime.alpha, &projected, p, control)?;
-        for lift in candidates(basis, p) {
+        for (index, lift) in candidates(basis, p).into_iter().enumerate() {
             if count == trials {
                 break;
             }
@@ -418,7 +544,14 @@ pub(super) fn search(
             if value != projected.multiply(&conjugate(&value, p), p) {
                 return Err("quartic lift failed its complete Frobenius congruence".into());
             }
-            if let Some(log) = setup.leaf(runtime, &lift, control)? {
+            let mut log = setup.leaf(runtime, &lift, control)?;
+            // One best-norm lift per shift may enter the durable special-q
+            // descent forest. All other candidates keep the cheap known-log
+            // screen, preserving the bounded trial and workspace budgets.
+            if log.is_none() && index == 0 {
+                log = setup.leaf_recursive(runtime, &lift, control)?;
+            }
+            if let Some(log) = log {
                 let result = (log * 2u32 * &h_inverse + n - &shift) % n;
                 if runtime.generator.pow(&(&h * &result), p) != projected_input {
                     return Err("Frobenius lift failed exact field verification".into());
