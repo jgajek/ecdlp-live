@@ -78,8 +78,8 @@ fn exact_rank_four_lattices_preserve_index_kernel_and_lll_shortness_at_all_ss_wi
             }
             let (mu, norms) = gram(&b).unwrap();
             for k in 1..4 {
-                for j in 0..k {
-                    assert!(mu[k][j].abs() <= Rat::new(1.into(), 2.into()));
+                for value in mu[k].iter().take(k) {
+                    assert!(value.abs() <= Rat::new(1.into(), 2.into()));
                 }
                 let u = &mu[k][k - 1];
                 assert!(norms[k] >= (Rat::new(3.into(), 4.into()) - u * u) * &norms[k - 1]);
