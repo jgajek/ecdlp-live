@@ -24,7 +24,7 @@ struct Limits {
 }
 impl Limits {
     fn verify(&self) -> Result<()> {
-        if !(1..=64).contains(&self.max_nodes)
+        if !(1..=1024).contains(&self.max_nodes)
             || !(1..=32).contains(&self.max_depth)
             || !(1..=4096).contains(&self.rows_per_node)
         {
@@ -283,7 +283,7 @@ impl Search {
                     manifest: progress.source.manifest.clone(),
                     rows: vec![row.clone()],
                 });
-                if self.sources.len() > 64 {
+                if self.sources.len() > self.limits.max_nodes {
                     return Err("recursive descent source budget exceeded".into());
                 }
                 return Ok(Some(value));
