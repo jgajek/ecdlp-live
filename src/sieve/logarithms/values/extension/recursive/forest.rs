@@ -50,7 +50,7 @@ pub struct PrepareArgs {
     #[arg(long,default_value_t=100000,value_parser=clap::value_parser!(u64).range(1..=1000000000))]
     cofactor_work: u64,
     /// Total jobs across every field target using this workspace
-    #[arg(long,default_value_t=64,value_parser=clap::value_parser!(u32).range(1..=64))]
+    #[arg(long,default_value_t=64,value_parser=clap::value_parser!(u32).range(1..=1024))]
     max_nodes: u32,
     #[arg(long,default_value_t=12,value_parser=clap::value_parser!(u32).range(1..=32))]
     max_depth: u32,

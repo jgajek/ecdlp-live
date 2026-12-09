@@ -557,7 +557,7 @@ class SieveTests(unittest.TestCase):
 
     def test_shared_field_descent_cli_bounds_setup_flags_and_participant_requirements(self):
         directory=self.root/'shared-descent'
-        for option,value in (('--max-nodes','65'),('--max-depth','33'),('--radius','0'),
+        for option,value in (('--max-nodes','1025'),('--max-depth','33'),('--radius','0'),
                              ('--large-primes','4'),('--rows-per-node','4097')):
             self.call('sieve','prepare-descent','--logs',self.root/'missing',
                       '--factor-base',self.root/'missing-base','--directory',directory,option,value,ok=False)

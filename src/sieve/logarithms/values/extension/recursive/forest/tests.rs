@@ -92,7 +92,7 @@ fn prepare(base: &Verified, directory: &Path) {
         factor_base: Arc::new(FactorBase::construct(polynomial, 100000).unwrap()),
         collection: serde_json::from_value(v["collection"].clone()).unwrap(),
         limits: Limits {
-            max_nodes: 64,
+            max_nodes: 256,
             max_depth: 12,
             rows_per_node: 1,
         },

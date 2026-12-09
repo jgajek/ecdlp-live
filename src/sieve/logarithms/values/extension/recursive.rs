@@ -24,7 +24,7 @@ struct Limits {
 }
 impl Limits {
     fn verify(&self) -> Result<()> {
-        if !(1..=64).contains(&self.max_nodes)
+        if !(1..=1024).contains(&self.max_nodes)
             || !(1..=32).contains(&self.max_depth)
             || !(1..=4096).contains(&self.rows_per_node)
         {
