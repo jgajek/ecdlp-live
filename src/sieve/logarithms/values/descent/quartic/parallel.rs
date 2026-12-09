@@ -188,9 +188,15 @@ mod tests {
         assert!((2..=1_000_000).contains(&count));
         assert_eq!(log, BigUint::zero());
         assert_eq!(runtime.generator.pow(&(&h * &log), &runtime.group.p), input);
+        let certified_logs = runtime.logs.clone();
+        let closed = Prepared::with_logs(&runtime, &certified_logs, &control).unwrap();
+        let view = ReadOnly {
+            logs: &certified_logs,
+            ..ReadOnly::from(&runtime)
+        };
         let (resumed, count) = search_workers(
-            &ReadOnly::from(&runtime),
-            &prepared,
+            &view,
+            &closed,
             &input,
             &BigUint::zero(),
             1_000_000,
