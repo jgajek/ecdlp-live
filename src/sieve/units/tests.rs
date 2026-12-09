@@ -1,5 +1,63 @@
 use super::*;
 
+fn replay_control() -> super::super::linear::Control {
+    let mut control = super::super::linear::Control::new(
+        Instant::now() + Duration::from_secs(120),
+        Arc::new(AtomicBool::new(false)),
+    );
+    control.set_threads(3).unwrap();
+    control
+}
+#[test]
+fn unit_replay_keeps_pell_and_relation_results_with_the_callers_budget() {
+    for encoded in [
+        include_str!("../../../fixtures/sieve-unit-maps-ss-36.json"),
+        include_str!("../../../fixtures/sieve-unit-class-ss36.json"),
+    ] {
+        let proof: Witness = serde_json::from_str(encoded).unwrap();
+        let before = serde_json::to_vec(&proof).unwrap();
+        let legacy = proof.clone().into_anti(None).unwrap();
+        let control = replay_control();
+        let controlled = proof.clone().into_anti(Some(&control)).unwrap();
+        assert_eq!(legacy.alpha, controlled.alpha);
+        assert_eq!(legacy.inverse, controlled.inverse);
+        assert_eq!(legacy.order, controlled.order);
+        assert_eq!(
+            proof.quadratic_field_image(None).unwrap(),
+            proof.quadratic_field_image(Some(&control)).unwrap()
+        );
+        assert_eq!(before, serde_json::to_vec(&controlled.proof).unwrap());
+        assert_eq!(control.applications, 0);
+    }
+}
+#[test]
+fn unit_replay_refuses_expired_or_cancelled_callers_without_a_fresh_budget() {
+    for encoded in [
+        include_str!("../../../fixtures/sieve-unit-maps-ss-36.json"),
+        include_str!("../../../fixtures/sieve-unit-class-ss36.json"),
+    ] {
+        let proof: Witness = serde_json::from_str(encoded).unwrap();
+        let stopped = super::super::linear::Control::new(
+            Instant::now() + Duration::from_secs(120),
+            Arc::new(AtomicBool::new(true)),
+        );
+        let expired =
+            super::super::linear::Control::new(Instant::now(), Arc::new(AtomicBool::new(false)));
+        for control in [stopped, expired] {
+            let message = match proof.clone().into_anti(Some(&control)) {
+                Ok(_) => panic!("unit replay reset the caller's budget"),
+                Err(error) => error.to_string(),
+            };
+            assert!(message.contains("stopped before a verified result"));
+            assert!(proof
+                .quadratic_field_image(Some(&control))
+                .unwrap_err()
+                .to_string()
+                .contains("stopped before a verified result"));
+        }
+    }
+}
+
 #[test]
 fn relation_normalization_preserves_legacy_bytes_and_the_same_unit_character() {
     let pell: Certificate =
@@ -15,8 +73,8 @@ fn relation_normalization_preserves_legacy_bytes_and_the_same_unit_character() {
     let raw =
         super::super::number(&pell.quadratic.as_ref().unwrap().full_vector[1], &group.n).unwrap();
     let maps = Evaluator::new(pell.polynomial()).unwrap();
-    let old = legacy.into_anti().unwrap();
-    let new = relation.into_anti().unwrap();
+    let old = legacy.into_anti(None).unwrap();
+    let new = relation.into_anti(None).unwrap();
     for (a, b) in [(1, 0), (0, 1), (1, 1), (2, 1), (-2, 3)] {
         let input = [BigInt::from(a), BigInt::from(b)];
         let full = [
@@ -31,9 +89,12 @@ fn relation_normalization_preserves_legacy_bytes_and_the_same_unit_character() {
     assert_eq!(&old.alpha * &raw % &group.n, new.alpha);
     let h = (&group.p * &group.p - 1u32) / &group.n;
     assert_eq!(
-        new.proof.quadratic_field_image().unwrap().pow(&h, &group.p),
+        new.proof
+            .quadratic_field_image(None)
+            .unwrap()
+            .pow(&h, &group.p),
         old.proof
-            .quadratic_field_image()
+            .quadratic_field_image(None)
             .unwrap()
             .pow(&(&h * raw.modinv(&group.n).unwrap()), &group.p)
     );

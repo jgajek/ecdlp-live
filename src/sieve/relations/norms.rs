@@ -15,6 +15,7 @@ pub(super) struct Small {
     pub c: i128,
     pub discriminant: Option<u128>,
 }
+#[derive(Clone)]
 pub(super) struct Model {
     pub u: u128,
     pub negative_u: bool,

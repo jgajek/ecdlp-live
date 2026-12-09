@@ -92,7 +92,7 @@ impl Runtime {
         let additions = path
             .map(|p| super::extension::additions(&verified, p, control))
             .transpose()?;
-        let mut runtime = Self::new(&verified)?;
+        let mut runtime = Self::new(&verified, control)?;
         if let Some(additions) = additions {
             for (column, value) in additions {
                 if runtime.logs.contains_key(&column) {
@@ -118,10 +118,10 @@ impl Runtime {
         }
         Ok(runtime)
     }
-    fn new(verified: &Verified) -> Result<Self> {
+    fn new(verified: &Verified, control: &linear::Control) -> Result<Self> {
         let context = &verified.context;
         let record = &verified.record;
-        let units = context.unit_maps.clone().into_anti()?;
+        let units = context.unit_maps.clone().into_anti(Some(control))?;
         let polynomial = units.proof.polynomial();
         let group = Supersingular::new(
             CurveId::from_str(polynomial.curve()).ok_or("unknown descent field")?,

@@ -151,7 +151,30 @@ fn construct_many(
     multiple: bool,
     identity: Option<String>,
 ) -> Result<(System, Context)> {
-    let normalizer = equation::Normalizer::new(proof.into())?;
+    construct_many_inner(sources, proof.into(), multiple, identity, None)
+}
+fn construct_many_controlled(
+    sources: &[Snapshot],
+    proof: units::Witness,
+    multiple: bool,
+    identity: Option<String>,
+    control: &crate::sieve::linear::Control,
+) -> Result<(System, Context)> {
+    construct_many_inner(sources, proof, multiple, identity, Some(control))
+}
+fn construct_many_inner(
+    sources: &[Snapshot],
+    proof: units::Witness,
+    multiple: bool,
+    identity: Option<String>,
+    control: Option<&crate::sieve::linear::Control>,
+) -> Result<(System, Context)> {
+    let normalizer = if let Some(control) = control {
+        control.check()?;
+        equation::Normalizer::new_controlled(proof, control)?
+    } else {
+        equation::Normalizer::new(proof)?
+    };
     let units = &normalizer.units;
     for source in sources {
         normalizer.check(&source.manifest)?;
@@ -159,6 +182,9 @@ fn construct_many(
     let generator = normalizer.field_generator.clone();
     let mut names = BTreeSet::from([Column::QuadraticUnit {}]);
     for row in sources.iter().flat_map(|s| &s.rows) {
+        if let Some(control) = control {
+            control.check()?;
+        }
         for (side, powers) in row.powers.iter().enumerate() {
             for p in powers {
                 if let Some((column, _)) = normalizer.contribution(side, p, row)? {
@@ -183,6 +209,9 @@ fn construct_many(
     let mut equation_sources = Vec::new();
     for (source_index, source) in sources.iter().enumerate() {
         for (row_index, relation) in source.rows.iter().enumerate() {
+            if let Some(control) = control {
+                control.check()?;
+            }
             let Some(key) = normalizer.equation(relation)? else {
                 zero_rows += 1;
                 continue;
@@ -330,16 +359,42 @@ pub(super) fn verify_file(directory: &Path) -> Result<()> {
     Ok(())
 }
 fn load_verified(directory: &Path) -> Result<(sources::Data, System, Context)> {
+    load_verified_inner(directory, None)
+}
+fn load_verified_controlled(
+    directory: &Path,
+    control: &crate::sieve::linear::Control,
+) -> Result<(sources::Data, System, Context)> {
+    load_verified_inner(directory, Some(control))
+}
+fn load_verified_inner(
+    directory: &Path,
+    control: Option<&crate::sieve::linear::Control>,
+) -> Result<(sources::Data, System, Context)> {
+    if let Some(control) = control {
+        control.check()?;
+    }
     let source: sources::Data = super::read(&directory.join("source.json"))?;
-    source.verify()?;
+    if let Some(control) = control {
+        source.verify_controlled(control)?;
+    } else {
+        source.verify()?;
+    }
     let system: System = super::read(&directory.join("system.json"))?;
     system.validate()?;
     let context: Context = super::read(&directory.join("log-context.json"))?;
-    let (expected, metadata) = source.construct(context.unit_maps.clone())?;
+    let (expected, metadata) = if let Some(control) = control {
+        source.construct_controlled(context.unit_maps.clone(), control)?
+    } else {
+        source.construct(context.unit_maps.clone())?
+    };
     if system.digest()? != expected.digest()?
         || serde_json::to_value(&context)? != serde_json::to_value(&metadata)?
     {
         return Err("logarithm equation, normalization, source or column metadata mismatch".into());
+    }
+    if let Some(control) = control {
+        control.check()?;
     }
     Ok((source, system, context))
 }

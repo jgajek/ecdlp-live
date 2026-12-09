@@ -100,6 +100,36 @@ impl Data {
         }
         Ok(())
     }
+    pub(super) fn verify_controlled(&self, control: &crate::sieve::linear::Control) -> Result<()> {
+        control.check()?;
+        self.check_bounds()?;
+        if let Self::Shared(bundle) = self {
+            bundle.verify_controlled(control)?;
+        } else {
+            for source in self.sources() {
+                source.verify_controlled(control)?;
+            }
+        }
+        control.check()
+    }
+    pub(super) fn construct_controlled(
+        &self,
+        proof: units::Witness,
+        control: &crate::sieve::linear::Control,
+    ) -> Result<(System, Context)> {
+        let identity = if matches!(self, Self::Shared(_)) {
+            Some(relations::json_digest(self)?)
+        } else {
+            None
+        };
+        super::construct_many_controlled(
+            self.sources(),
+            proof,
+            !matches!(self, Self::Single(_)),
+            identity,
+            control,
+        )
+    }
     pub(super) fn construct(&self, proof: units::Witness) -> Result<(System, Context)> {
         match self {
             Self::Single(source) => super::construct(source, proof),

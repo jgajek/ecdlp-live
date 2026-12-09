@@ -12,7 +12,7 @@ fn field_unit_images_replay_the_global_witness_modulo_p_for_both_norm_signs() {
             _ => include_str!("../../../../fixtures/sieve-unit-maps-ss-52.json"),
         };
         let proof: units::Certificate = serde_json::from_str(text).unwrap();
-        let image = proof.quadratic_field_image().unwrap();
+        let image = proof.quadratic_field_image(None).unwrap();
         let group = Supersingular::new(CurveId::from_str(curve).unwrap()).unwrap();
         let norm = (&image.re * &image.re + &image.im * &image.im) % &group.p;
         assert_eq!(

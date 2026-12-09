@@ -23,7 +23,7 @@ fn normalization_generators_and_actual_pairing_embeddings_agree_for_all_ss_field
 #[test]
 fn certified_eigenprojections_negate_under_both_number_field_automorphisms() {
     for curve in ["ss-36", "ss-52"] {
-        let units = proof(curve).into_anti().unwrap();
+        let units = proof(curve).into_anti(None).unwrap();
         let polynomial = units.proof.polynomial();
         let evaluator = Evaluator::new(polynomial).unwrap();
         let fields = polynomial.polynomials().unwrap();

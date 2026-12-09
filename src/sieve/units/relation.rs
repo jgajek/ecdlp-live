@@ -41,8 +41,15 @@ impl Certificate {
         );
         verify(self, &control)
     }
-    pub(super) fn field_image(&self) -> Result<Fp2> {
-        self.verify_for_use()?;
+    pub(super) fn verify_for_use_controlled(&self, control: &linear::Control) -> Result<()> {
+        verify(self, control)
+    }
+    pub(super) fn field_image(&self, control: Option<&linear::Control>) -> Result<Fp2> {
+        if let Some(control) = control {
+            self.verify_for_use_controlled(control)?;
+        } else {
+            self.verify_for_use()?;
+        }
         let p = Supersingular::new(
             CurveId::from_str(self.polynomial().curve()).ok_or("unknown unit class field")?,
         )?
@@ -168,7 +175,7 @@ fn verify(proof: &Certificate, control: &linear::Control) -> Result<()> {
         return Err("unsupported unit-class certificate or claim".into());
     }
     control.check()?;
-    proof.source.verify()?;
+    proof.source.verify_controlled(control)?;
     let order = Group::for_curve(
         CurveId::from_str(proof.source.manifest.polynomial().curve())
             .ok_or("unknown unit-class curve")?,
@@ -370,7 +377,7 @@ mod tests {
         let h = (&group.p * &group.p - 1u32) / &group.n;
         assert_eq!(
             image.pow(&h, &group.p),
-            pell.quadratic_field_image()
+            pell.quadratic_field_image(None)
                 .unwrap()
                 .pow(&(&h * raw.modinv(&group.n).unwrap()), &group.p)
         );
@@ -418,7 +425,7 @@ mod tests {
         assert_eq!(proof.quadratic_field_image, original.quadratic_field_image);
         assert!(proof.source.manifest.require_two_sided().is_err());
         assert!(super::super::Witness::Relation(Box::new(proof))
-            .into_anti()
+            .into_anti(None)
             .is_ok());
     }
     #[test]
@@ -432,7 +439,7 @@ mod tests {
         assert_eq!(proof.quadratic_full_vector[1], "1");
         assert!(proof.source.manifest.require_two_sided().is_err());
         let units = super::super::Witness::Relation(Box::new(proof.clone()))
-            .into_anti()
+            .into_anti(None)
             .unwrap();
         assert_eq!(units.order, Group::for_curve(CurveId::Ss128).order());
         assert_eq!(

@@ -29,11 +29,35 @@ pub(super) struct Control {
     pool: Option<rayon::ThreadPool>,
 }
 impl Control {
-    #[cfg(test)]
     pub(in crate::sieve) fn thread_limit(&self) -> usize {
         self.pool
             .as_ref()
             .map_or(1, rayon::ThreadPool::current_num_threads)
+    }
+    /// Bounded independent replay tasks, sharing this command's pool and stop.
+    /// Error strings are transported from workers; boxed errors stay local.
+    pub(in crate::sieve) fn run_workers(
+        &self,
+        count: usize,
+        operation: impl Fn(usize) -> std::result::Result<(), String> + Sync,
+    ) -> Result<()> {
+        if count == 0 || count > self.thread_limit() {
+            return Err("replay task count exceeds the configured CPU budget".into());
+        }
+        self.check()?;
+        let apply = |index| -> std::result::Result<(), String> {
+            self.check().map_err(|e| e.to_string())?;
+            operation(index)?;
+            self.check().map_err(|e| e.to_string())
+        };
+        let result = if let Some(pool) = &self.pool {
+            use rayon::prelude::*;
+            pool.install(|| (0..count).into_par_iter().try_for_each(apply))
+        } else {
+            (0..count).try_for_each(apply)
+        };
+        result.map_err(|message| -> Box<dyn std::error::Error> { message.into() })?;
+        self.check()
     }
     pub(in crate::sieve) fn deadline(&self) -> Instant {
         self.deadline
