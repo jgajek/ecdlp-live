@@ -39,6 +39,57 @@ fn determinant(b: &Matrix) -> BigInt {
     }
     total
 }
+fn reduce_with_full_gram_replay(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
+    let delta = Rat::new(3.into(), 4.into());
+    let mut k = 1usize;
+    while k < 4 {
+        control.check()?;
+        for j in (0..k).rev() {
+            let (mu, _) = gram(&basis)?;
+            let q = nearest(&mu[k][j]);
+            if !q.is_zero() {
+                let row = basis[j].clone();
+                for (value, other) in basis[k].iter_mut().zip(row) {
+                    *value -= &q * other;
+                }
+            }
+        }
+        let (mu, norms) = gram(&basis)?;
+        let u = &mu[k][k - 1];
+        if norms[k] >= (&delta - u * u) * &norms[k - 1] {
+            k += 1;
+        } else {
+            basis.swap(k, k - 1);
+            k = k.saturating_sub(1).max(1);
+        }
+    }
+    Ok(basis)
+}
+#[test]
+fn cached_exact_gram_updates_match_full_replay_at_all_ss_widths() {
+    for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
+        let p = Supersingular::new(CurveId::from_str(curve).unwrap())
+            .unwrap()
+            .p;
+        let mut rng = SplitMix64::new(0x934d_65ac);
+        for _ in 0..4 {
+            let mut input: Matrix = std::array::from_fn(|_| std::array::from_fn(|_| 0.into()));
+            input[0][0] = BigInt::from(p.clone());
+            for (i, row) in input.iter_mut().enumerate().skip(1) {
+                let bytes: Vec<_> = (0..p.bits().div_ceil(64))
+                    .flat_map(|_| rng.next_u64().to_le_bytes())
+                    .collect();
+                row[0] = BigInt::from(BigUint::from_bytes_le(&bytes) % &p);
+                row[i] = BigInt::one();
+            }
+            let c = control();
+            assert_eq!(
+                reduce(input.clone(), &c).unwrap(),
+                reduce_with_full_gram_replay(input, &c).unwrap()
+            );
+        }
+    }
+}
 #[test]
 fn exact_rank_four_lattices_preserve_index_kernel_and_lll_shortness_at_all_ss_widths() {
     for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
@@ -75,6 +126,9 @@ fn exact_rank_four_lattices_preserve_index_kernel_and_lll_shortness_at_all_ss_wi
             for v in &b {
                 let value = image(v, &alpha, p);
                 assert_eq!(value, target.multiply(&conjugate(&value, p), p));
+            }
+            for (exact_norm, lift) in candidates(b.clone(), p) {
+                assert_eq!(exact_norm, norm(&lift));
             }
             let (mu, norms) = gram(&b).unwrap();
             for k in 1..4 {

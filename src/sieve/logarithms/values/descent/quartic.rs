@@ -206,22 +206,34 @@ impl Prepared {
             closed_product: OnceLock::new(),
         })
     }
+    #[cfg(test)]
     fn leaf(
         &self,
         runtime: &Runtime,
         lift: &Vector,
         control: &linear::Control,
     ) -> Result<Option<BigUint>> {
-        self.leaf_view(&ReadOnly::from(runtime), lift, control)
+        self.leaf_with_norm(runtime, lift, &norm(lift), control)
+    }
+    fn leaf_with_norm(
+        &self,
+        runtime: &Runtime,
+        lift: &Vector,
+        exact_norm: &BigUint,
+        control: &linear::Control,
+    ) -> Result<Option<BigUint>> {
+        self.leaf_view(&ReadOnly::from(runtime), lift, exact_norm, control)
     }
     fn leaf_view(
         &self,
         runtime: &ReadOnly<'_>,
         lift: &Vector,
+        exact_norm: &BigUint,
         control: &linear::Control,
     ) -> Result<Option<BigUint>> {
         control.check()?;
-        let mut remaining = norm(lift);
+        debug_assert_eq!(*exact_norm, norm(lift));
+        let mut remaining = exact_norm.clone();
         if !self.products[0].smooth(&remaining, control)? {
             return Ok(None);
         }
@@ -284,6 +296,7 @@ impl Prepared {
         &self,
         runtime: &Runtime,
         lift: &Vector,
+        exact_norm: &BigUint,
         control: &linear::Control,
     ) -> Result<Option<BigUint>> {
         control.check()?;
@@ -296,7 +309,7 @@ impl Prepared {
         forest.check()?;
         // The cofactorizer supplies deterministic 64-bit prime proofs and
         // checks their complete product before any descent job is published.
-        let norm = norm(lift);
+        debug_assert_eq!(*exact_norm, norm(lift));
         if !forest.has_capacity() {
             // Once the roster is full, no new ideal prime can be registered.
             // All registered primes remain eligible even if their logarithms
@@ -312,12 +325,12 @@ impl Prepared {
                 .closed_product
                 .get()
                 .ok_or("closed descent product was not initialized")?
-                .smooth(&norm, control)?
+                .smooth(exact_norm, control)?
             {
                 return Ok(None);
             }
         }
-        let Some(factors) = forest.factor(&norm, control)? else {
+        let Some(factors) = forest.factor(exact_norm, control)? else {
             return Ok(None);
         };
         let Some(terms) = factored_terms(lift, &factors, control)? else {
@@ -514,7 +527,7 @@ fn factored_terms(
     Ok(Some(terms))
 }
 
-fn candidates(basis: [Vector; 4], p: &BigUint) -> Vec<Vector> {
+fn candidates(basis: [Vector; 4], p: &BigUint) -> Vec<(BigUint, Vector)> {
     let mut unique = std::collections::BTreeSet::new();
     for vector in &basis {
         if let Some(v) = primitive(vector.clone(), p) {
@@ -533,7 +546,7 @@ fn candidates(basis: [Vector; 4], p: &BigUint) -> Vec<Vector> {
     }
     let mut values: Vec<_> = unique.into_iter().map(|v| (norm(&v), v)).collect();
     values.sort();
-    values.into_iter().map(|(_, v)| v).collect()
+    values
 }
 
 pub(super) fn search(
@@ -638,7 +651,7 @@ pub(super) fn search(
             }
         }
         let basis = lattice::basis(&runtime.alpha, &projected, p, control)?;
-        for (index, lift) in candidates(basis, p).into_iter().enumerate() {
+        for (index, (exact_norm, lift)) in candidates(basis, p).into_iter().enumerate() {
             if count == trials {
                 break;
             }
@@ -651,12 +664,12 @@ pub(super) fn search(
             if value != projected.multiply(&conjugate(&value, p), p) {
                 return Err("quartic lift failed its complete Frobenius congruence".into());
             }
-            let mut log = setup.leaf(runtime, &lift, control)?;
+            let mut log = setup.leaf_with_norm(runtime, &lift, &exact_norm, control)?;
             // One best-norm lift per shift may enter the durable special-q
             // descent forest. All other candidates keep the cheap known-log
             // screen, preserving the bounded trial and workspace budgets.
             if log.is_none() && index == 0 {
-                log = setup.leaf_recursive(runtime, &lift, control)?;
+                log = setup.leaf_recursive(runtime, &lift, &exact_norm, control)?;
             }
             if let Some(log) = log {
                 let result = (log * 2u32 * &h_inverse + n - &shift) % n;
