@@ -8,19 +8,19 @@ This walkthrough explains the ideas and takes you through your first submission.
 
 ## Current benchmarks
 
-**Actual daily curve solves on an Intel Core Ultra 7 155H laptop, Windows 11 x64, 22 CPU workers, v0.7.1-dev (development CPU build).** Measured December 8, 2026, using the December 6–8 project challenges. Every completed proof passed the native verifier and an independent Python signature check.
+**Actual daily curve solves on an Intel Core Ultra 7 155H laptop, Windows 11 x64, 22 CPU workers, published v0.7.1 CPU build.** Measured December 9, 2026, using the December 6–8 project challenges. Every completed proof passed the native verifier and an independent Python signature check.
 
 | Curve | Median complete solve time | Fastest method in this sample |
 | --- | ---: | --- |
-| `ecdlp-36` | 0.043 s | `auto` |
-| `ecdlp-52` | 0.232 s | `auto` |
-| `ecdlp-64` | 10.992 s | `auto` |
-| `ss-36` | 0.044 s | `auto` |
-| `ss-52` | 0.307 s | `auto` |
+| `ecdlp-36` | 0.048 s | `auto` |
+| `ecdlp-52` | 0.224 s | `auto` |
+| `ecdlp-64` | 15.958 s | `auto` |
+| `ss-36` | 0.040 s | `auto` |
+| `ss-52` | 0.341 s | `auto` |
 
 Each median covers three completed daily challenges and includes process startup, setup, search, signing and proof output. The small-curve comparison contains **75 verified solves** across five methods. The small-curve `auto` algorithm is unchanged from v0.7.0. Daily targets, search luck and laptop conditions affect the results; future solves can take longer.
 
-A separate matched **ECDLP-80** comparison used the December 8 challenge on the same laptop and build. Both methods finished and their proofs verified:
+A separate matched **ECDLP-80** comparison used the December 8 challenge on the same laptop with an earlier v0.7.1-dev CPU build. Both methods finished and their proofs verified:
 
 | Method | Complete solve wall time |
 | --- | ---: |
