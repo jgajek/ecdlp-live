@@ -29,6 +29,9 @@ pub struct Args {
     /// Creation only; optional larger verified factor base supplying special-q roots
     #[arg(long)]
     q_factor_base: Option<PathBuf>,
+    /// Creation only; replay certified field logs and schedule only unknown ordinary ideals
+    #[arg(long, conflicts_with = "grid")]
+    missing_logs: Option<PathBuf>,
     /// Creation only; generate ordinary roots natively in an explicit prime interval
     #[arg(long, conflicts_with="q_factor_base", requires_all=["q_min","q_max"])]
     generate_q: bool,
@@ -363,7 +366,10 @@ fn load(directory: &Path) -> Result<(Plan, VerifiedBase, Option<storage::Pool>)>
     }
     Ok((plan, base, pool))
 }
-fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
+fn new_plan(args: &Args, deadline: Instant, stop: Arc<AtomicBool>) -> Result<(Plan, VerifiedBase)> {
+    if args.grid && args.missing_logs.is_some() {
+        return Err("--missing-logs requires an ordinary special-q batch, not --grid".into());
+    }
     let mut template = new_manifest(&super::Args {
         directory: args.directory.clone(),
         factor_base: args.factor_base.clone(),
@@ -419,6 +425,25 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
     if args.frobenius_q {
         orbits::require_family(&template)?;
     }
+    let coverage = args
+        .missing_logs
+        .as_ref()
+        .map(|path| {
+            crate::sieve::logarithms::values::ordinary_coverage(
+                path,
+                deadline,
+                stop.clone(),
+                usize::from(args.workers),
+            )
+        })
+        .transpose()?;
+    if let Some(known) = &coverage {
+        if known.polynomial_sha256() != template.polynomial().digest()? {
+            return Err(
+                "missing-log bundle and special-q factor base use different polynomials".into(),
+            );
+        }
+    }
     let adaptive_model = if args.adaptive_q || args.physical_bound.is_some() {
         let base = VerifiedBase::new(template.base().clone())?;
         Some(template_context(&base, &template, true)?.model)
@@ -426,6 +451,11 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
         None
     };
     let fits = |ideal: &lattice::Plan| -> Result<bool> {
+        if let Some(known) = &coverage {
+            if known.contains(ideal.side, ideal.prime, ideal.root)? {
+                return Ok(false);
+            }
+        }
         match &adaptive_model {
             Some(model) => Ok(fit_end(
                 &template,
@@ -438,26 +468,13 @@ fn new_plan(args: &Args) -> Result<(Plan, VerifiedBase)> {
         }
     };
     let ideals = if args.generate_q {
-        if adaptive_model.is_some() {
-            generate::select_where(
-                &template,
-                side,
-                args.q_min.ok_or("generated q requires --q-min")?,
-                args.q_max.ok_or("generated q requires --q-max")?,
-                limit,
-                args.frobenius_q,
-                fits,
-            )?
+        let lo = args.q_min.ok_or("generated q requires --q-min")?;
+        let hi = args.q_max.ok_or("generated q requires --q-max")?;
+        if adaptive_model.is_some() || coverage.is_some() {
+            generate::select_where(&template, side, lo, hi, limit, args.frobenius_q, fits)?
         } else {
             Context::new(&template)?;
-            generate::select(
-                &template,
-                side,
-                args.q_min.ok_or("generated q requires --q-min")?,
-                args.q_max.ok_or("generated q requires --q-max")?,
-                limit,
-                args.frobenius_q,
-            )?
+            generate::select(&template, side, lo, hi, limit, args.frobenius_q)?
         }
     } else {
         let roots = match &args.q_factor_base {
@@ -553,6 +570,7 @@ fn creation_options(args: &Args) -> bool {
         || args.quadratic_exceptions
         || args.factor_base.is_some()
         || args.q_factor_base.is_some()
+        || args.missing_logs.is_some()
         || args.side.is_some()
         || args.q_min.is_some()
         || args.q_max.is_some()
@@ -567,6 +585,10 @@ fn creation_options(args: &Args) -> bool {
 pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     let _lock = runtime::JobLock::acquire(&args.directory.join("batch.lock"))?;
     let path = args.directory.join("batch.json");
+    let stop = Arc::new(AtomicBool::new(false));
+    let signal = stop.clone();
+    ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;
+    let deadline = Instant::now() + Duration::from_secs(args.seconds);
     let (plan, base, pool) = if path.try_exists()? {
         if creation_options(&args) {
             return Err("resume uses the saved batch plan; omit creation options".into());
@@ -578,7 +600,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         {
             return Err("batch children/status exist without a plan; refusing replacement".into());
         }
-        let (plan, base) = new_plan(&args)?;
+        let (plan, base) = new_plan(&args, deadline, stop.clone())?;
         let pool = if args.share_base {
             Some(storage::Pool::create(&args.directory, &base)?)
         } else {
@@ -590,10 +612,6 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         runtime::atomic_json(&path, &plan)?;
         (plan, base, pool)
     };
-    let stop = Arc::new(AtomicBool::new(false));
-    let signal = stop.clone();
-    ctrlc::set_handler(move || signal.store(true, Ordering::Relaxed))?;
-    let deadline = Instant::now() + Duration::from_secs(args.seconds);
     let next = AtomicUsize::new(0);
     let identity = plan.digest()?;
     let results = Mutex::new((vec![None; plan.len()], Vec::<String>::new()));
