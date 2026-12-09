@@ -68,6 +68,8 @@ Medians require every scheduled challenge for that method to finish and verify. 
 
 <!-- actual-solves:end -->
 
+The [December 9 UTC v0.7.2 daily snapshot](benchmarks-2026-12-09-v0.7.2.md) adds five fresh `auto` solves of ECDLP-36/52/64 and SS-36/52, each with a published signed proof and both verification paths. It uses one target and one method per curve, so the matched three-day rankings above remain the current comparison evidence.
+
 This published v0.7.1 comparison includes the two Crandall modes introduced after v0.7.0. The automatic route for these five curves is unchanged from v0.7.0; differences between snapshots include search randomness and laptop conditions. The [earlier v0.7.1-dev snapshot](benchmarks/cpu-2026-12-08-v0.7.1-dev/results.json) preserves its separate measurements. The matched ECDLP-80 comparison below used that earlier development build.
 
 The [v0.7.0 snapshot](benchmarks/cpu-2026-12-08-v0.7.0/results.json) retains 57 earlier verified daily solves, including MOV comparisons on SS-36/52. All of its signed proofs remain available alongside the current snapshot.

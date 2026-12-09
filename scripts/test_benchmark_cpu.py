@@ -86,6 +86,8 @@ class BenchmarkTests(unittest.TestCase):
         text=args.document.read_text()
         self.assertTrue(text.startswith('Keep before\n'));self.assertTrue(text.endswith('Keep after\n'))
         self.assertIn('0.075 s',text)
+        self.assertIn('Single method measured',text)
+        self.assertIn('no method ranking',text)
         self.assertEqual((args.publish_directory/'cases/proof.json').read_bytes(),FIXTURE.read_bytes())
         self.assertFalse((args.publish_directory/'checkpoint.bin').exists())
         with self.assertRaises(ValueError):bench.render(args)

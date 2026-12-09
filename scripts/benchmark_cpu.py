@@ -200,22 +200,24 @@ def render(args):
         if checked['exit_code']!=0 or checked['status']!='exited':
             raise ValueError('native publication proof verification failed')
         proofs.append((path,item['proof']))
+    single_method=len(report['methods'])==1
     leaders=[]
     for curve in report['curves']:
         candidates=[x for x in summary if x['curve']==curve and x['median_wall_seconds'] is not None]
         if candidates:
             best=min(candidates,key=lambda x:x['median_wall_seconds'])
             unfinished=any(x['curve']==curve and x['median_wall_seconds'] is None for x in summary)
-            leaders.append(f"| `{curve}` | `{best['method']}` | {best['median_wall_seconds']:.3f} s | "+('Other methods incomplete' if unfinished else 'All scheduled methods finished')+' |')
-        else:leaders.append(f'| `{curve}` | No fully completed comparison | — | No solve-time ranking |')
+            coverage='Single method measured' if single_method else ('Other methods incomplete' if unfinished else 'All scheduled methods finished')
+            leaders.append(f"| `{curve}` | `{best['method']}` | {best['median_wall_seconds']:.3f} s | {coverage} |")
+        else:leaders.append(f'| `{curve}` | No completed solve | — | No solve-time ranking |')
     link=os.path.relpath(destination/'results.json',args.document.resolve().parent).replace(os.sep,'/')
     lines=[f"Snapshot: **{report['utc'][:10]}**, `{report['binary_version']}`, **{report['machine']['cpu']}**, {report['threads']} CPU workers.",
            '',f"Actual project dates: {', '.join(x['date'] for x in report['beacons'])}; {report['repeats']} fresh {'run' if report['repeats']==1 else 'runs'} per date/method. Budget {report['seconds']} s plus {report['grace']} s process grace. No submissions.",
            '',f"Client SHA-256: `{report['binary_sha256']}`. [Raw measurements and signed proof paths]({link}).",
            '',f"Conditions: {report['conditions']}", '',
-           '| Curve | Lowest complete median in this sample | Time | Comparison coverage |',
+           '| Curve | '+('Measured method' if single_method else 'Lowest complete median in this sample')+' | Time | Comparison coverage |',
            '|---|---|---:|---|',*leaders,'',
-           'The leading method is selected only from methods that finished every listed challenge. When another method is incomplete, an overall winner is unproven. Results do not establish a winner beyond these rounds or outside the listed methods.', '',
+           ('Only one method was measured, so this snapshot establishes no method ranking.' if single_method else 'The leading method is selected only from methods that finished every listed challenge. When another method is incomplete, an overall winner is unproven. Results do not establish a winner beyond these rounds or outside the listed methods.'), '',
            '| Curve | Method | Verified actual solves | Median complete wall time |',
            '|---|---|---:|---:|']
     for x in summary:

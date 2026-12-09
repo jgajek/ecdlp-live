@@ -343,6 +343,16 @@ If the workspace already has `extension.json`, add `--missing-log-extension targ
 
 The list is a scheduling hint, not a mathematical certificate: the batch independently verifies each selected prime, ordinary polynomial root, canonical lattice, cofactor allowance and physical coordinate bound. It preserves input order, skips already logged ideals and unfit grids before applying `--jobs`, and saves the selected ideals for portable resume. The input is bounded to 4,096 distinct ideals and 1 MiB. `--q-ideals` also accepts a custom JSON object with schema `ecdlp-participant/sieve-q-ideals/v1` and an `ideals` array of `{ "side": 0, "prime": 68993, "root": 13837 }` objects; this example root belongs to the SS-36 fixture polynomial, so use roots from your active polynomial. The option replaces interval, root-catalog and Frobenius-suppression selection. Target-driven q collection can expose useful equations, but a new logarithm still requires an independently checked implication or full-rank component.
 
+To try closing an existing relation graph, `scripts/plan_frontier_q.py` ranks still-unknown ideal columns already present in a built log system. It first favors ideals appearing in more equations, then equations with fewer remaining unknowns, then smaller prime norms. It checks the saved system and field-log context hashes, binds an optional extension to the field-log record, and can exclude q jobs already collected. Use its output as another `--q-ideals` list:
+
+```powershell
+python scripts/plan_frontier_q.py --system-dir combined-system --logs-dir certified-field-logs --extension extension.json --exclude-batch earlier-batch --q-max 1000000 --jobs 256 --out frontier-q.json
+./ecdlp.exe sieve collect-batch --directory frontier-batch --factor-base base.json --q-ideals frontier-q.json --missing-logs certified-field-logs --missing-log-extension extension.json --jobs 256 --share-base --radius 16 --b-max 64 --physical-bound 1000000 --large-primes 2 --large-prime-bound 1000000000000 --workers 22 --seconds 3600
+python scripts/audit_q_selection.py frontier-batch --q-ideals frontier-q.json --missing-logs certified-field-logs --missing-log-extension extension.json --jobs 256
+```
+
+The planner does not prove its inputs or predict log yield. Use previously verified system and certificate artifacts; the native batch creation still replays the field-log proof and validates the selected ideals and every accepted relation. Compare independently checked new ideal logs and eventual original-curve solves, not the planner score, to decide whether this scheduling policy helps.
+
 ### Share the factor base on disk
 
 In development builds, add `--share-base` when creating a batch to replace the repeated inline bases in its child manifests with one shared base file. This is useful for hundreds or thousands of small q jobs, where metadata can occupy much more space than the relations themselves. It works with ordinary q jobs, generated q, physical-grid bands, adaptive root strips and physical-bound fitting.
