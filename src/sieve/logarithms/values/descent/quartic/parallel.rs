@@ -39,12 +39,14 @@ pub(super) fn search(
     if trials == 1 {
         return Err("field-target trials exhausted without a verified result; wider splitting or descent is required".into());
     }
+    let view = ReadOnly::from(runtime);
     let (result, count) = search_workers(
-        runtime,
+        &view,
         setup,
         &projected_input,
         &shift,
         trials,
+        1,
         control,
         h,
         h_inverse,
@@ -54,29 +56,30 @@ pub(super) fn search(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn search_workers(
-    runtime: &Runtime,
+pub(super) fn search_workers(
+    view: &ReadOnly<'_>,
     setup: &Prepared,
     projected_input: &Fp2,
     shift: &BigUint,
     trials: u64,
+    consumed: u64,
     control: &linear::Control,
     h: &BigUint,
     h_inverse: &BigUint,
 ) -> Result<(BigUint, u64)> {
-    let p = &runtime.group.p;
-    let n = &runtime.group.n;
-    let step = runtime.generator.pow(h, p);
+    if consumed >= trials {
+        return Err("field-target trial budget exhausted before parallel search".into());
+    }
+    let p = &view.group.p;
+    let n = &view.group.n;
+    let step = view.generator.pow(h, p);
     let projected = projected_input.multiply(&step.pow(shift, p), p);
-    let workers = control.thread_limit().min((trials - 1) as usize);
+    let workers = control.thread_limit().min((trials - consumed) as usize);
     let stride_shift = BigUint::from(workers);
     let stride = step.pow(&stride_shift, p);
-    let counter = AtomicU64::new(1);
+    let counter = AtomicU64::new(consumed);
     let found = AtomicBool::new(false);
     let winner = Mutex::new(None::<BigUint>);
-    // Excluding Runtime.forest from this view is intentional: the forest is
-    // mutable and recursive jobs remain on the serial two-sided route.
-    let view = ReadOnly::from(runtime);
     control.run_workers(workers, |worker| {
         let attempt = || -> Result<()> {
             let offset = BigUint::from(worker);
@@ -117,7 +120,7 @@ fn search_workers(
                     if value != family_target.multiply(&conjugate(&value, p), p) {
                         return Err("quartic lift failed its complete Frobenius congruence".into());
                     }
-                    if let Some(log) = setup.leaf_view(&view, &lift, control)? {
+                    if let Some(log) = setup.leaf_view(view, &lift, control)? {
                         let result = (log * 2u32 * h_inverse + n - &family_shift) % n;
                         if &view.generator.pow(&(h * &result), p) != projected_input {
                             return Err("Frobenius lift failed exact field verification".into());
@@ -171,11 +174,12 @@ mod tests {
         let inverse = (&h % &runtime.group.n).modinv(&runtime.group.n).unwrap();
         let input = Fp2::one();
         let (log, count) = search_workers(
-            &runtime,
+            &ReadOnly::from(&runtime),
             &prepared,
             &input,
             &BigUint::zero(),
             1_000_000,
+            1,
             &control,
             &h,
             &inverse,
@@ -184,5 +188,25 @@ mod tests {
         assert!((2..=1_000_000).contains(&count));
         assert_eq!(log, BigUint::zero());
         assert_eq!(runtime.generator.pow(&(&h * &log), &runtime.group.p), input);
+        let certified_logs = runtime.logs.clone();
+        let closed = Prepared::with_logs(&runtime, &certified_logs, &control).unwrap();
+        let view = ReadOnly {
+            logs: &certified_logs,
+            ..ReadOnly::from(&runtime)
+        };
+        let (resumed, count) = search_workers(
+            &view,
+            &closed,
+            &input,
+            &BigUint::zero(),
+            1_000_000,
+            999_900,
+            &control,
+            &h,
+            &inverse,
+        )
+        .unwrap();
+        assert_eq!(resumed, BigUint::zero());
+        assert!((999_901..=1_000_000).contains(&count));
     }
 }
