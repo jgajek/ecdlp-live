@@ -92,13 +92,22 @@ fn search_workers(
                     if found.load(Ordering::Acquire) {
                         break 'families;
                     }
-                    if counter
-                        .fetch_update(Ordering::AcqRel, Ordering::Relaxed, |count| {
-                            (count < trials).then_some(count + 1)
-                        })
-                        .is_err()
-                    {
-                        break 'families;
+                    loop {
+                        let count = counter.load(Ordering::Relaxed);
+                        if count >= trials {
+                            break 'families;
+                        }
+                        if counter
+                            .compare_exchange_weak(
+                                count,
+                                count + 1,
+                                Ordering::AcqRel,
+                                Ordering::Relaxed,
+                            )
+                            .is_ok()
+                        {
+                            break;
+                        }
                     }
                     control.check()?;
                     let value = image(&lift, view.alpha, p);
