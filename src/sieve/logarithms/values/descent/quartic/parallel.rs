@@ -91,7 +91,7 @@ pub(super) fn search_workers(
                     break;
                 }
                 let basis = lattice::basis(view.alpha, &family_target, p, control)?;
-                for lift in candidates(basis, p) {
+                for (exact_norm, lift) in candidates(basis, p) {
                     if found.load(Ordering::Acquire) {
                         break 'families;
                     }
@@ -120,7 +120,7 @@ pub(super) fn search_workers(
                     if value != family_target.multiply(&conjugate(&value, p), p) {
                         return Err("quartic lift failed its complete Frobenius congruence".into());
                     }
-                    if let Some(log) = setup.leaf_view(view, &lift, control)? {
+                    if let Some(log) = setup.leaf_view(view, &lift, &exact_norm, control)? {
                         let result = (log * 2u32 * h_inverse + n - &family_shift) % n;
                         if &view.generator.pow(&(h * &result), p) != projected_input {
                             return Err("Frobenius lift failed exact field verification".into());

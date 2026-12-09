@@ -27,9 +27,9 @@ fn gram(basis: &Matrix) -> Result<Gram> {
                 sum + Rat::from_integer(basis[i][c].clone()) * &orthogonal[j][c]
             });
             mu[i][j] = dot / &norms[j];
-            for c in 0..4 {
-                let correction = &mu[i][j] * &orthogonal[j][c];
-                orthogonal[i][c] -= correction;
+            let (earlier, current) = orthogonal.split_at_mut(i);
+            for (component, projected) in current[0].iter_mut().zip(&earlier[j]) {
+                *component -= &mu[i][j] * projected;
             }
         }
         norms[i] = orthogonal[i].iter().fold(Rat::zero(), |sum, x| sum + x * x);
@@ -49,9 +49,9 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
         if iterations > 4096 {
             return Err("quartic lattice reduction exceeded its work bound".into());
         }
+        let (mut mu, norms) = gram(&basis)?;
         for j in (0..k).rev() {
             control.check()?;
-            let (mu, _) = gram(&basis)?;
             let q = nearest(&mu[k][j]);
             if !q.is_zero() {
                 let row = basis[j].clone();
@@ -61,9 +61,17 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
                 if basis[k].iter().any(|x| x.bits() > 1024) {
                     return Err("quartic lattice coefficient exceeds its resource bound".into());
                 }
+                // Subtracting q*b_j leaves the orthogonal component of b_k
+                // unchanged. Update only its Gram-Schmidt coefficients;
+                // b_0..b_{k-1} and every squared orthogonal norm stay fixed.
+                let q_rat = Rat::from_integer(q);
+                let (earlier, current) = mu.split_at_mut(k);
+                for (component, source) in current[0].iter_mut().zip(&earlier[j]).take(j) {
+                    *component -= &q_rat * source;
+                }
+                current[0][j] -= q_rat;
             }
         }
-        let (mu, norms) = gram(&basis)?;
         let previous = &mu[k][k - 1];
         if norms[k] >= (&delta - previous * previous) * &norms[k - 1] {
             k += 1;
