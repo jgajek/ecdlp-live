@@ -87,9 +87,9 @@ Validation so far covers the shared C++ kernel on CPU against arbitrary-precisio
 ./scripts/test-cuda.ps1 -Binary ./target/release/ecdlp.exe -Seconds 30
 ```
 
-Development versions after v0.7.0 run the hardware self-tests, then attempt actual December 8, 2026 daily challenges for ECDLP-36/52/64 and SS-36/52 using the included signed beacon and the explicit test handle `CUDA_CHECK`. Each case starts a fresh process and directory. A solve earns a wall time only after its exact curve, handle, beacon, GPU settings and native proof verification pass. Setup, search, signing and proof output are timed together; later verification is separate. An unfinished search has no solve-time field. No submissions occur.
+The v0.7.1 script runs the hardware self-tests, then attempts actual December 8, 2026 daily challenges for ECDLP-36/52/64 and SS-36/52 using the included signed beacon and the explicit test handle `CUDA_CHECK`. Each case starts a fresh process and directory. A solve earns a wall time only after its exact curve, handle, beacon, GPU settings and native proof verification pass. Setup, search, signing and proof output are timed together; later verification is separate. An unfinished search has no solve-time field. No submissions occur.
 
-The script saves `results.json`, signed proofs, device information, executable/source identities, logs and any checkpoints under `benchmarks/cuda-workstation`. Its results await independent proof auditing before entering the benchmark record. Keep the workstation awake and stop other compute jobs. The diagnostics include known-answer arithmetic and state checks; these supply correctness evidence rather than performance timings. Released scripts through v0.7.0 retain their older synthetic diagnostic loop.
+The script saves `results.json`, signed proofs, device information, executable/source identities, logs and any checkpoints under `benchmarks/cuda-workstation`. Its results await independent proof auditing before entering the benchmark record. Keep the workstation awake and stop other compute jobs. The diagnostics include known-answer arithmetic and state checks; these supply correctness evidence rather than performance timings. Releases through v0.7.0 retained the older synthetic diagnostic loop.
 
 For a Windows RTX 4090 workstation, download the release's `x86_64-pc-windows-msvc-cuda.zip` archive, extract it, and open PowerShell in the extracted folder containing `ecdlp.exe`. Install CUDA Toolkit **12.x** and a compatible NVIDIA driver as described above; the ready-made executable needs no Rust or C++ compiler. Run:
 
@@ -212,7 +212,7 @@ Current laptop solve times, the exact build, signed proofs and historical comple
 
 ## Upstream and provenance
 
-This is a separate participation tool built on [grittygrease/ecdlp.live](https://github.com/grittygrease/ecdlp.live). The development build pins its 34-curve core to commit [`3e1f6a9502b158ffc70f473015a696bc81f25c2f`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f); v0.7.0 used `d87a6bfe46c4e41c23e859f67e1228a6ed9235f4`. Cargo.lock pins transitive dependencies. See [current curve support](solvers.md#current-curve-catalog) for the CPU routes and unfinished pairing methods.
+This is a separate participation tool built on [grittygrease/ecdlp.live](https://github.com/grittygrease/ecdlp.live). v0.7.1 pins its 34-curve core to commit [`3e1f6a9502b158ffc70f473015a696bc81f25c2f`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f); v0.7.0 used `d87a6bfe46c4e41c23e859f67e1228a6ed9235f4`. Cargo.lock pins transitive dependencies. See [current curve support](solvers.md#current-curve-catalog) for the CPU routes and unfinished pairing methods.
 
 - Upstream `ecdlp-core` supplies small-curve solving, challenge derivation, deterministic signing, and signature verification.
 - `src/protocol.rs` adapts beacon verification from the earlier pinned native solver CLI; beacon and proof compatibility are checked against saved project proofs.

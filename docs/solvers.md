@@ -1,12 +1,12 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes the development build; release-specific limits are noted below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes the v0.7.1 build; release-specific limits are noted below.
 
 ## Current curve catalog
 
-The development build pins upstream v4.9.0 core revision [`3e1f6a95`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f), containing 34 curves. Use `ecdlp curves` for the exact supported IDs and backend capabilities. The released v0.7.0 client retains its 22-curve catalog.
+v0.7.1 pins upstream v4.9.0 core revision [`3e1f6a95`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f), containing 34 curves. Use `ecdlp curves` for the exact supported IDs and backend capabilities. The earlier v0.7.0 client had a 22-curve catalog.
 
-| Additions after v0.7.0 | Automatic CPU route | Additional support and limits |
+| Additions in v0.7.1 | Automatic CPU route | Additional support and limits |
 | --- | --- | --- |
 | Curve125, ECCp-131, BrainpoolP256r1 | Fixed-width batched rho | Strict subgroup and encoding checks; Curve125 uses the project's short Weierstrass model and cleared subgroup |
 | secp144k1 | Fixed-width batched rho | Verified six-way cubic/negation symmetry |
@@ -52,7 +52,7 @@ Ed25519 is converted exactly through its Montgomery model to a short Weierstrass
 
 ## Automorphisms and cycles
 
-Development builds after v0.7.0 offer `solve --backend crandall` for ECDLP-36/52/64/80/96 and SS-36/52 in 64-bit builds. This combines compile-time small-prime coordinate arithmetic with the native engine's batched inversion, negation quotient, cycle handling, bounded point store and checkpoints. Scalar arithmetic remains Montgomery. Choose `--orbit none` for a comparison without the quotient. Automatic routing remains unchanged until complete actual daily solves establish a benefit; use the [running solve record](benchmarks.md) for measured results.
+v0.7.1 offers `solve --backend crandall` for ECDLP-36/52/64/80/96 and SS-36/52 in 64-bit builds. This combines compile-time small-prime coordinate arithmetic with the native engine's batched inversion, negation quotient, cycle handling, bounded point store and checkpoints. Scalar arithmetic remains Montgomery. Choose `--orbit none` for a comparison without the quotient. Automatic routing remains unchanged because completed daily solves have not shown a benefit; use the [running solve record](benchmarks.md) for measured results.
 
 This method has its own checkpoint representation and default filename. Montgomery-native checkpoints and legacy automatic 80/96-bit binary checkpoints remain separate; a mismatched file is refused. The explicit method is also available in `daily init --backend crandall` for supported curves.
 
