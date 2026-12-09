@@ -1,0 +1,393 @@
+//! Exact rank-four Frobenius lifts in Q(zeta_8), with ordinary ideal replay.
+//! A candidate is accepted only after the existing exact field-power check.
+mod lattice;
+use super::*;
+use num_traits::Signed;
+
+type Vector = [BigInt; 4];
+
+fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
+    while !b.is_zero() {
+        (a, b) = (b.clone(), a % b);
+    }
+    a
+}
+fn norm(v: &Vector) -> BigUint {
+    // Norm_{Q(i)/Q}((a+c*i)^2-i*(b+d*i)^2).
+    let [a, b, c, d] = v;
+    let re = a * a - c * c + BigInt::from(2u32) * b * d;
+    let im = BigInt::from(2u32) * a * c - b * b + d * d;
+    (re.pow(2) + im.pow(2)).to_biguint().unwrap()
+}
+fn image(v: &Vector, alpha: &Fp2, p: &BigUint) -> Fp2 {
+    v.iter().rev().fold(
+        Fp2 {
+            re: 0u32.into(),
+            im: 0u32.into(),
+        },
+        |value, coefficient| {
+            let mut value = value.multiply(alpha, p);
+            value.re = (value.re + residue(coefficient, p)) % p;
+            value
+        },
+    )
+}
+fn conjugate(v: &Fp2, p: &BigUint) -> Fp2 {
+    Fp2 {
+        re: v.re.clone(),
+        im: (p - &v.im) % p,
+    }
+}
+fn primitive(v: Vector, p: &BigUint) -> Option<Vector> {
+    let divisor = v
+        .iter()
+        .fold(BigUint::zero(), |a, b| gcd(a, b.magnitude().clone()));
+    if divisor.is_zero() || (&divisor % p).is_zero() {
+        return None;
+    }
+    let divisor = BigInt::from(divisor);
+    let mut v = v.map(|x| x / &divisor);
+    if v.iter().find(|x| !x.is_zero())?.is_negative() {
+        v = v.map(|x| -x);
+    }
+    Some(v)
+}
+
+struct Product(BigUint);
+impl Product {
+    fn new(primes: &[u64], include_two: bool, control: &linear::Control) -> Result<Self> {
+        control.check()?;
+        let mut primes = primes.to_vec();
+        if include_two {
+            primes.push(2);
+        }
+        primes.sort_unstable();
+        primes.dedup();
+        let mut layer: Vec<BigUint> = primes.into_iter().map(BigUint::from).collect();
+        while layer.len() > 1 {
+            control.check()?;
+            let mut next = Vec::with_capacity(layer.len().div_ceil(2));
+            for pair in layer.chunks(2) {
+                control.check()?;
+                next.push(if pair.len() == 2 {
+                    &pair[0] * &pair[1]
+                } else {
+                    pair[0].clone()
+                });
+            }
+            layer = next;
+        }
+        control.check()?;
+        Ok(Self(layer.pop().unwrap_or_else(BigUint::one)))
+    }
+    fn smooth(&self, norm: &BigUint, control: &linear::Control) -> Result<bool> {
+        control.check()?;
+        if norm.is_zero() {
+            return Ok(false);
+        }
+        let mut remaining = norm.clone();
+        while !remaining.is_one() {
+            control.check()?;
+            // The product is squarefree; repeat to remove every prime power.
+            let factor = gcd(remaining.clone(), &self.0 % &remaining);
+            if factor.is_one() {
+                return Ok(false);
+            }
+            remaining /= factor;
+        }
+        control.check()?;
+        Ok(true)
+    }
+}
+struct Prime {
+    prime: u64,
+    roots: Vec<(u64, Column, i32)>,
+}
+struct Prepared {
+    products: [Product; 2],
+    quartic: Vec<Prime>,
+}
+impl Prepared {
+    fn new(runtime: &Runtime, control: &linear::Control) -> Result<Self> {
+        let products = [
+            Product::new(&runtime.primes[0], true, control)?,
+            Product::new(&runtime.primes[1], false, control)?,
+        ];
+        let mut roots = BTreeMap::new();
+        for column in runtime.logs.keys() {
+            control.check()?;
+            if let Column::Ideal {
+                side: 0,
+                prime,
+                root,
+            } = column
+            {
+                roots.entry(*prime).or_insert(*root);
+            }
+        }
+        let mut quartic = Vec::with_capacity(roots.len());
+        for (q, r) in roots {
+            control.check()?;
+            if q < 3 || q % 8 != 1 || r == 0 || r >= q {
+                return Err("invalid quartic ideal root".into());
+            }
+            let mul = |a: u64, b: u64| (u128::from(a) * u128::from(b) % u128::from(q)) as u64;
+            let r2 = mul(r, r);
+            if mul(r2, r2) != q - 1 {
+                return Err("quartic ideal root does not satisfy Phi8".into());
+            }
+            let r3 = mul(r2, r);
+            let mut all = vec![r, r3, q - r, q - r3];
+            all.sort_unstable();
+            all.dedup();
+            if all.len() != 4 {
+                return Err("quartic splitting is not simple".into());
+            }
+            let roots = all
+                .into_iter()
+                .map(|root| {
+                    let (column, sign) = orbit(0, q, root)?;
+                    Ok((root, column, sign))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            quartic.push(Prime { prime: q, roots });
+        }
+        Ok(Self { products, quartic })
+    }
+    fn leaf(
+        &self,
+        runtime: &Runtime,
+        lift: &Vector,
+        control: &linear::Control,
+    ) -> Result<Option<BigUint>> {
+        control.check()?;
+        let mut remaining = norm(lift);
+        if !self.products[0].smooth(&remaining, control)? {
+            return Ok(None);
+        }
+        while !remaining.bit(0) {
+            remaining >>= 1usize;
+        }
+        let mut logarithm = BigUint::zero();
+        for entry in &self.quartic {
+            control.check()?;
+            if remaining.is_one() {
+                break;
+            }
+            let q = entry.prime;
+            let mut exponent = 0u32;
+            while (&remaining % q).is_zero() {
+                remaining /= q;
+                exponent += 1;
+            }
+            if exponent == 0 {
+                continue;
+            }
+            let mut accounted = 0;
+            for (root, column, sign) in &entry.roots {
+                let valuation = valuation(lift, q, *root, exponent, control)?;
+                accounted += valuation;
+                if valuation == 0 {
+                    continue;
+                }
+                let Some(value) = runtime.logs.get(column) else {
+                    return Ok(None);
+                };
+                let term = value * valuation % &runtime.group.n;
+                logarithm = if *sign < 0 {
+                    (logarithm + &runtime.group.n - term) % &runtime.group.n
+                } else {
+                    (logarithm + term) % &runtime.group.n
+                };
+            }
+            if accounted != exponent {
+                return Err("quartic ideal valuations do not reconstruct the norm".into());
+            }
+        }
+        if !remaining.is_one() {
+            return Ok(None);
+        }
+        let full = runtime.evaluator.side_vector(0, lift)?;
+        let lambda = runtime.units.project_side(0, &full)?;
+        let value = (logarithm + &runtime.kappa[0] * lambda) % &runtime.group.n;
+        let h = (&runtime.group.p * &runtime.group.p - 1u32) / &runtime.group.n;
+        let actual = image(lift, &runtime.alpha, &runtime.group.p);
+        if runtime.generator.pow(&(&h * &value), &runtime.group.p)
+            != actual.pow(&h, &runtime.group.p)
+        {
+            return Err("quartic lift logarithm failed exact field verification".into());
+        }
+        control.check()?;
+        Ok(Some(value))
+    }
+    fn linear(
+        &self,
+        runtime: &Runtime,
+        target: &Fp2,
+        inverse_im: &BigUint,
+        control: &linear::Control,
+    ) -> Result<Option<BigUint>> {
+        if target.im.is_zero() {
+            return Ok(Some(BigUint::zero()));
+        }
+        let p = &runtime.group.p;
+        let b = &target.im * inverse_im % p;
+        let a = (&target.re + p - (&b * &runtime.alpha.re % p)) % p;
+        let ratio = a * b.modinv(p).ok_or("zero projective denominator")? % p;
+        let [lift, _] = polynomial::gauss(p, &ratio)?;
+        if !residue(&(&lift[0] - BigInt::from(ratio) * &lift[1]), p).is_zero() {
+            return Err("individual-log lift failed its projective congruence".into());
+        }
+        if runtime.forest.is_none() {
+            let Some(v) = primitive([lift[0].clone(), lift[1].clone(), 0.into(), 0.into()], p)
+            else {
+                return Ok(None);
+            };
+            let pair = [v[0].clone(), v[1].clone()];
+            let norms = runtime.norms(&pair);
+            if !self.products[0].smooth(&norms[0], control)?
+                && !self.products[1].smooth(&norms[1], control)?
+            {
+                return Ok(None);
+            }
+        }
+        runtime.leaf(&lift, control)
+    }
+}
+
+fn valuation(v: &Vector, q: u64, root: u64, limit: u32, control: &linear::Control) -> Result<u32> {
+    control.check()?;
+    if !(1..=4096).contains(&limit) || q < 3 || root >= q {
+        return Err("invalid bounded quartic valuation input".into());
+    }
+    let prime = BigUint::from(q);
+    let root_mod = BigUint::from(root);
+    if (root_mod.pow(4) + 1u32) % &prime != BigUint::zero() {
+        return Err("invalid initial quartic Hensel root".into());
+    }
+    let derivative = (BigUint::from(4u32) * root_mod.pow(3)) % &prime;
+    let inverse = derivative.modinv(&prime).ok_or("ramified quartic root")?;
+    let mut root = root_mod;
+    let mut modulus = prime.clone();
+    for level in 1..=limit + 1 {
+        control.check()?;
+        let m = BigInt::from(modulus.clone());
+        let r = BigInt::from(root.clone());
+        let value = v
+            .iter()
+            .rev()
+            .fold(BigInt::zero(), |a, b| (a * &r + b) % &m);
+        if !value.is_zero() {
+            return Ok(level - 1);
+        }
+        if level > limit {
+            return Err("quartic valuation exceeds its exact norm exponent".into());
+        }
+        let f = root.pow(4) + 1u32;
+        if (&f % &modulus) != BigUint::zero() {
+            return Err("invalid Hensel root prefix".into());
+        }
+        let quotient = f / &modulus % &prime;
+        let digit = (&prime - quotient * &inverse % &prime) % &prime;
+        root += &digit * &modulus;
+        modulus *= &prime;
+    }
+    unreachable!()
+}
+
+fn candidates(basis: [Vector; 4], p: &BigUint) -> Vec<Vector> {
+    let mut unique = std::collections::BTreeSet::new();
+    for vector in &basis {
+        if let Some(v) = primitive(vector.clone(), p) {
+            unique.insert(v);
+        }
+    }
+    for i in 0..4 {
+        for j in i + 1..4 {
+            for sign in [-1i32, 1] {
+                let v = std::array::from_fn(|k| &basis[i][k] + BigInt::from(sign) * &basis[j][k]);
+                if let Some(v) = primitive(v, p) {
+                    unique.insert(v);
+                }
+            }
+        }
+    }
+    let mut values: Vec<_> = unique.into_iter().map(|v| (norm(&v), v)).collect();
+    values.sort();
+    values.into_iter().map(|(_, v)| v).collect()
+}
+
+pub(super) fn search(
+    runtime: &Runtime,
+    input: &Fp2,
+    trials: u64,
+    seed: u64,
+    control: &linear::Control,
+    purpose: cache::Purpose,
+) -> Result<(BigUint, u64)> {
+    let setup = Prepared::new(runtime, control)?;
+    let p = &runtime.group.p;
+    let n = &runtime.group.n;
+    let h = (p * p - 1u32) / n;
+    let h_inverse = (&h % n).modinv(n).ok_or("singular field-log projection")?;
+    let inverse_im = runtime
+        .alpha
+        .im
+        .modinv(p)
+        .ok_or("degenerate common field root")?;
+    let mut rng = SplitMix64::new(seed);
+    let bytes: Vec<_> = (0..2).flat_map(|_| rng.next_u64().to_le_bytes()).collect();
+    let mut shift = BigUint::from_bytes_le(&bytes) % n;
+    let mut target = input.multiply(&runtime.generator.pow(&shift, p), p);
+    let projected_input = input.pow(&h, p);
+    let step = runtime.generator.pow(&h, p);
+    let mut projected = projected_input.multiply(&step.pow(&shift, p), p);
+    let mut count = 0;
+    while count < trials {
+        control.check()?;
+        if count < trials {
+            count += 1;
+            if let Some(value) = setup.linear(runtime, &target, &inverse_im, control)? {
+                let result = (value + n - &shift) % n;
+                if runtime.generator.pow(&(&h * &result), p) != projected_input {
+                    return Err("linear lift failed exact field verification".into());
+                }
+                runtime.remember(input, &result, purpose, control)?;
+                return Ok((result, count));
+            }
+        }
+        if count == trials {
+            break;
+        }
+        let basis = lattice::basis(&runtime.alpha, &projected, p, control)?;
+        for lift in candidates(basis, p) {
+            if count == trials {
+                break;
+            }
+            count += 1;
+            control.check()?;
+            let value = image(&lift, &runtime.alpha, p);
+            if value.re.is_zero() && value.im.is_zero() {
+                continue;
+            }
+            if value != projected.multiply(&conjugate(&value, p), p) {
+                return Err("quartic lift failed its complete Frobenius congruence".into());
+            }
+            if let Some(log) = setup.leaf(runtime, &lift, control)? {
+                let result = (log * 2u32 * &h_inverse + n - &shift) % n;
+                if runtime.generator.pow(&(&h * &result), p) != projected_input {
+                    return Err("Frobenius lift failed exact field verification".into());
+                }
+                runtime.remember(input, &result, purpose, control)?;
+                return Ok((result, count));
+            }
+        }
+        shift = (shift + 1u32) % n;
+        target = target.multiply(&runtime.generator, p);
+        projected = projected.multiply(&step, p);
+    }
+    Err("field-target trials exhausted without a verified result; wider splitting or descent is required".into())
+}
+
+#[cfg(test)]
+mod tests;
