@@ -191,7 +191,7 @@ struct SolveArgs {
     #[arg(long, requires = "field_logs")]
     sieve_descent: Option<PathBuf>,
     /// Per-pairing smooth-lift trials; requires --field-logs
-    #[arg(long, requires = "field_logs", value_parser = clap::value_parser!(u64).range(1..=1000000))]
+    #[arg(long, requires = "field_logs", value_parser = clap::value_parser!(u64).range(1..=10000000))]
     sieve_trials: Option<u64>,
     /// Native engine orbit reduction; endomorphism includes negation when applicable
     #[arg(long, value_enum, default_value = "endomorphism")]
