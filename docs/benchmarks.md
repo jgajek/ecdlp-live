@@ -96,7 +96,7 @@ Two saved ECDLP-80 daily proofs have been rechecked with the current client and 
 
 These are historical completed solves. The original process wall times, exact executable hashes and controlled machine conditions were not retained, and the rounds differ. Their compute-time fields are preserved as historical metadata; they do not establish a current fastest-method ranking. The [historical record and original signed proofs](benchmarks/historical-80/results.json) preserve the evidence and its limitations.
 
-No completed ECDLP-96 laptop solve is recorded here. SS-128/192/256 still need complete native finite-field precomputation and original-curve recovery; their component checks do not count as completed benchmarks. MNT4/BN/BLS pairing and tower work likewise has no complete laptop solve in this record. The [development plan](development-plan.md) tracks these outstanding algorithm requirements.
+No completed ECDLP-96 laptop solve is recorded here. SS-128 has a certified, full-rank 52,107-column field-log database for one fixed polynomial, but it still lacks a completed original-curve solve; two bounded target searches ended without a proof. Those incomplete searches and all component checks remain outside this benchmark record. SS-192/256 still need complete finite-field precomputation and original-curve recovery. MNT4/BN/BLS pairing and tower work likewise has no complete laptop solve in this record. The [development plan](development-plan.md) tracks these outstanding algorithm requirements.
 
 ## Reproduce and update
 
