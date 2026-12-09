@@ -1,4 +1,5 @@
 use super::*;
+use num_traits::ToPrimitive;
 use std::{
     sync::{atomic::AtomicBool, Arc},
     time::{Duration, Instant},
@@ -98,6 +99,79 @@ fn simple_ideal_hensel_valuations_reconstruct_multi_root_norms_and_powers() {
         &c
     )
     .is_err());
+}
+#[test]
+fn recursive_quartic_roots_match_exhaustive_small_prime_roots_and_orbits() {
+    for q in 3..1000u64 {
+        if (2..q).any(|d| d * d <= q && q.is_multiple_of(d)) {
+            continue;
+        }
+        let actual = ordinary_roots(q).unwrap();
+        let expected = (0..q)
+            .filter(|&r| (u128::from(r).pow(4) + 1) % u128::from(q) == 0)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            actual
+                .as_ref()
+                .map(|roots| roots.iter().map(|x| x.0).collect::<Vec<_>>()),
+            (!expected.is_empty()).then_some(expected)
+        );
+        if let Some(roots) = actual {
+            assert_eq!(roots.len(), 4);
+            for (root, column, sign) in roots {
+                assert_eq!(orbit(0, q, root).unwrap(), (column, sign));
+            }
+        }
+    }
+}
+#[test]
+fn independently_factored_quartic_terms_reproduce_certified_field_logs() {
+    let runtime = super::super::tests::runtime();
+    let prepared = Prepared::new(&runtime, &control()).unwrap();
+    let c = control();
+    let h = (&runtime.group.p * &runtime.group.p - 1u32) / &runtime.group.n;
+    for vector in [[-4, 0, 1, 0], [-8, 12, -6, 1], [-2, 1, 0, 0]] {
+        let lift = vector.map(BigInt::from);
+        let mut remaining = norm(&lift).to_u64().unwrap();
+        let mut factors = Vec::new();
+        let mut q = 2u64;
+        while q <= remaining / q {
+            let mut exponent = 0;
+            while remaining.is_multiple_of(q) {
+                remaining /= q;
+                exponent += 1;
+            }
+            if exponent != 0 {
+                factors.push((q, exponent));
+            }
+            q += 1;
+        }
+        if remaining != 1 {
+            factors.push((remaining, 1));
+        }
+        let terms = factored_terms(&lift, &factors, &c).unwrap().unwrap();
+        let mut sum = BigUint::zero();
+        for (column, exponent, sign) in terms {
+            let value = runtime.logs.get(&column).unwrap();
+            let term = value * exponent % &runtime.group.n;
+            sum = if sign < 0 {
+                (sum + &runtime.group.n - term) % &runtime.group.n
+            } else {
+                (sum + term) % &runtime.group.n
+            };
+        }
+        let map = runtime.evaluator.side_vector(0, &lift).unwrap();
+        let lambda = runtime.units.project_side(0, &map).unwrap();
+        let logarithm = (sum + &runtime.kappa[0] * lambda) % &runtime.group.n;
+        assert_eq!(
+            prepared.leaf(&runtime, &lift, &c).unwrap(),
+            Some(logarithm.clone())
+        );
+        assert_eq!(
+            runtime.generator.pow(&(&h * logarithm), &runtime.group.p),
+            image(&lift, &runtime.alpha, &runtime.group.p).pow(&h, &runtime.group.p)
+        );
+    }
 }
 #[test]
 fn higher_degree_leaves_match_exact_field_powers_with_both_split_orbits() {
