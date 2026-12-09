@@ -20,6 +20,8 @@ This walkthrough explains the ideas and takes you through your first submission.
 
 Each median covers three completed daily challenges and includes process startup, setup, search, signing and proof output. The small-curve comparison contains **75 verified solves** across five methods. The small-curve `auto` algorithm is unchanged from v0.7.0. Daily targets, search luck and laptop conditions affect the results; future solves can take longer.
 
+On the **December 9 UTC** challenges, the current v0.7.2 CPU build also completed fresh `auto` solves: `ecdlp-36` 0.041 s, `ecdlp-52` 0.256 s, `ecdlp-64` 12.435 s, `ss-36` 0.041 s and `ss-52` 0.353 s. All five signed proofs passed native and independent checks. This is one daily target per curve and one method, so it adds current solve evidence without a new method ranking. The [December 9 record](docs/benchmarks-2026-12-09-v0.7.2.md) retains the exact executable identity, conditions and proofs.
+
 A separate matched **ECDLP-80** comparison used the December 8 challenge on the same laptop with an earlier v0.7.1-dev CPU build. Both methods finished and their proofs verified:
 
 | Method | Complete solve wall time |
