@@ -4,6 +4,7 @@ mod lattice;
 mod parallel;
 use super::*;
 use num_traits::Signed;
+use std::sync::OnceLock;
 
 type Vector = [BigInt; 4];
 
@@ -107,6 +108,7 @@ struct Prime {
 struct Prepared {
     products: [Product; 2],
     quartic: Vec<Prime>,
+    closed_product: OnceLock<Product>,
 }
 struct ReadOnly<'a> {
     group: &'a Supersingular,
@@ -175,7 +177,11 @@ impl Prepared {
                 .collect::<Result<Vec<_>>>()?;
             quartic.push(Prime { prime: q, roots });
         }
-        Ok(Self { products, quartic })
+        Ok(Self {
+            products,
+            quartic,
+            closed_product: OnceLock::new(),
+        })
     }
     fn leaf(
         &self,
@@ -267,7 +273,28 @@ impl Prepared {
         forest.check()?;
         // The cofactorizer supplies deterministic 64-bit prime proofs and
         // checks their complete product before any descent job is published.
-        let Some(factors) = forest.factor(&norm(lift), control)? else {
+        let norm = norm(lift);
+        if !forest.has_capacity() {
+            // Once the roster is full, no new ideal prime can be registered.
+            // All registered primes remain eligible even if their logarithms
+            // are resolved later, so this product stays valid for the rest of
+            // the search and rejects impossible norms before cofactorization.
+            if self.closed_product.get().is_none() {
+                let mut primes = runtime.primes[0].clone();
+                primes.extend(forest.registered_primes(0));
+                let product = Product::new(&primes, true, control)?;
+                let _ = self.closed_product.set(product);
+            }
+            if !self
+                .closed_product
+                .get()
+                .ok_or("closed descent product was not initialized")?
+                .smooth(&norm, control)?
+            {
+                return Ok(None);
+            }
+        }
+        let Some(factors) = forest.factor(&norm, control)? else {
             return Ok(None);
         };
         let Some(terms) = factored_terms(lift, &factors, control)? else {
