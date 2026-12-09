@@ -11,7 +11,7 @@ from pathlib import Path
 from audit_ecdsa import CURVES, audit, require
 
 NAMES = ('eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'curve125', 'eccp-131',
-         'secp144k1', 'brainpoolp256r1', 'p521', 'ss-320', 'ss-384', 'cp3-240', 'mnt6-159', 'ss-128')
+         'secp144k1', 'brainpoolp256r1', 'p521', 'ss-320', 'ss-384', 'cp3-240', 'mnt6-159', 'ss-128', 'bn-96')
 
 
 def vectors():
@@ -23,6 +23,14 @@ def vectors():
         if name.startswith('ss-'):
             require(p % 4 == 3 and p+1 == 4*n and pow(p, 2, n) == 1 and p % n != 1,
                     'invalid supersingular order or embedding degree')
+        elif name == 'bn-96':
+            u = 0x57e4b3
+            require(p == 36*u**4+36*u**3+24*u**2+6*u+1 and
+                    n == 36*u**4+36*u**3+18*u**2+6*u+1 and
+                    a == 0 and b == 3 and (gx, gy) == (1, 2), 'invalid BN parameters')
+            require(pow(p, 12, n) == 1 and all(pow(p, d, n) != 1 for d in (1, 2, 3, 4, 6)),
+                    'invalid BN12 embedding degree')
+            require((p+1-n)**2 <= 4*p, 'invalid BN Hasse bound')
         elif name == 'mnt4-126':
             require(pow(p, 4, n) == 1 and pow(p, 2, n) != 1 and (p+1-n)**2 <= 4*p,
                     'invalid MNT4 embedding degree or Hasse bound')

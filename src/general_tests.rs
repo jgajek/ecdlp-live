@@ -9,7 +9,7 @@ fn fixture_randomness() -> [u8; 32] {
 
 #[test]
 fn all_catalog_groups_validate_generators_live_targets_and_projective_arithmetic() {
-    assert_eq!(ALL_CURVES.len(), 33);
+    assert_eq!(ALL_CURVES.len(), 34);
     for spec in ALL_CURVES {
         let group = Group::for_curve(spec.id);
         let g = group.generator();

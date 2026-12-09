@@ -4,20 +4,21 @@ Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS 
 
 ## Current curve catalog
 
-The development build pins upstream core revision [`f134690b`](https://github.com/grittygrease/ecdlp.live/tree/f134690b80da10a3e97715ffa25f137ef9ac3865), containing 33 curves. The website's page counts and text are currently inconsistent; `ecdlp curves` lists the exact supported IDs and backend capabilities. The released v0.7.0 client retains its 22-curve catalog.
+The development build pins upstream v4.9.0 core revision [`3e1f6a95`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f), containing 34 curves. Use `ecdlp curves` for the exact supported IDs and backend capabilities. The released v0.7.0 client retains its 22-curve catalog.
 
 | Additions after v0.7.0 | Automatic CPU route | Additional support and limits |
 | --- | --- | --- |
 | Curve125, ECCp-131, BrainpoolP256r1 | Fixed-width batched rho | Strict subgroup and encoding checks; Curve125 uses the project's short Weierstrass model and cleared subgroup |
 | secp144k1 | Fixed-width batched rho | Verified six-way cubic/negation symmetry |
+| BN-96 | Fixed-width batched rho | Verified six-way cubic/negation symmetry; G1 search, without a pairing/NFS route |
 | P-521 | Nine-limb batched rho | Project SHA-512 message hashing and 66-byte coordinates/scalars |
 | SS-320, SS-384 | Five/six-limb batched rho | Native Tate/Fp2 rho via `--backend mov`; full NFS recovery remains missing |
 | CP3-240, MNT6-159 | Fixed-width batched rho | Coordinate and scalar widths differ on CP3; k=3/k=6 pairing and TNFS methods remain missing |
 | Ed448, FourQ | Generic native CPU rho | Ed448 uses complete projective scalar multiplication; FourQ uses the pinned core's GF(p²) arithmetic. `--backend native` and its symmetry modes do not apply; use `auto` or `generic` |
 
-All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for these eleven additions. CUDA and network cluster compute remain limited to their existing seven small curves. The actual-solve benchmark history is unchanged by this catalog update.
+All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for these twelve additions. CUDA and network cluster compute remain limited to their existing seven small curves. The actual-solve benchmark history is unchanged by this catalog update.
 
-Independent Python integer arithmetic checks the nine new Weierstrass generators, subgroup orders, compressed keys and deterministic signatures, including CP3's separate scalar width and P-521's SHA-512 message hash. The two new Edwards groups additionally have point arithmetic, encoding, subgroup, collision and signature tests. These known-scalar checks are correctness tests, not curve-solve benchmarks.
+Independent Python integer arithmetic checks the ten new Weierstrass generators, subgroup orders, compressed keys and deterministic signatures, including BN-96's defining polynomials and exact embedding degree, CP3's separate scalar width and P-521's SHA-512 message hash. The two new Edwards groups additionally have point arithmetic, encoding, subgroup, collision and signature tests. These known-scalar checks are correctness tests, not curve-solve benchmarks.
 
 ## Choosing a method
 
@@ -34,7 +35,7 @@ Pollard rho needs roughly the square root of the subgroup size in group operatio
 | secp256k1 | Fixed-width batched rho | Verified six-point automorphism quotient | GPU/SIMD tuning |
 | SS-128/192/256 | Fixed-width batched rho | Native reduced Tate pairing and Fp2 rho | Native extension-field NFS |
 | MNT4-126 | Fixed-width batched rho | Certified native signed-ate/Tate Fp4 reductions | Native exTNFS and further pairing tuning |
-| BN-128 | Fixed-width batched rho | Verified six-point automorphism quotient | Pairing/NFS route requires a demonstrated practical advantage |
+| BN-96/128 | Fixed-width batched rho | Verified six-point automorphism quotient | Pairing/NFS route requires a demonstrated practical advantage |
 | BN254, BLS12-381 | Fixed-width batched rho | Verified six-point automorphism quotient | Native pairing plus exTNFS/SexTNFS |
 
 This is not a complete implementation of the fastest known attacks on every pairing curve. In particular, neither MOV alone nor a faster finite-field rho kernel supplies the NFS/TNFS algorithms needed to claim that coverage. No full-size cryptographic challenge has been recovered by these new engines.

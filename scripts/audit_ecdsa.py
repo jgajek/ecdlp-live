@@ -12,6 +12,7 @@ from pathlib import Path
 
 # p, a, b, n, Gx, Gy, coordinate bytes, from the published curve parameters.
 CURVES = {
+    'bn-96': (0x800edc33324abaad30caa07b, 0, 3, 0x800edc33324a059dbcf2a185, 1, 2, 12),
     'curve125': (0x1ffffffffffffffffffffffffffffff7, 0x15555555555555555555555341571e0f, 0xf684bda12f684bda1308f79f3c0fd9b, 0x7fffffffffffffff86372349fbba0eb, 0x15555555555555555555555555562a79, 0xb976324a6df18ef4c6bca2f90249a7e, 16),
     'eccp-131': (0x48e1d43f293469e33194c43186b3abc0b, 0x41cb121ce2b31f608a76fc8f23d73cb66, 0x2f74f717e8dec90991e5ea9b2ff03da58, 0x48e1d43f293469e317f7ed728f6b8e6f1, 0x3df84a96b5688ef574fa91a32e197198a, 0x14721161917a44fb7b4626f36f0942e71, 17),
     'secp144k1': (0xfffffffffffffffffffffffffffffffff8b3, 0x0, 0x7, 0xfffffffffffffffffe75f6f0f0c72fe841d1, 0xb33f4f69a88768a79d3f029c3928d61ff18d, 0x29c5fdf724157d6b1bcca8a783ff6d7676c3, 18),
