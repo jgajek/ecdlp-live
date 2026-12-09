@@ -129,7 +129,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The current development client understands all 33 challenges in the upstream source catalog. Version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time.
+The current development client understands all 34 challenges in the upstream source catalog. Version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -145,7 +145,7 @@ Search time also depends on hardware, cooling, and chance. The [running CPU benc
 
 Version 0.6.0 adds `eccp-109`, `ss-192`, `ss-256`, and `mnt4-126`. All four have native CPU search; the two new supersingular curves also support the explicit MOV method. These larger puzzles are experimental targets. Use v0.6.0 or later for these additions.
 
-The development build also adds `curve125`, `eccp-131`, `secp144k1`, `brainpoolp256r1`, `p521`, `ed448`, `fourq`, `ss-320`, `ss-384`, `cp3-240`, and `mnt6-159`. The CPU chooses the appropriate point arithmetic automatically; Ed448 and FourQ currently use the slower generic engine. SS-320/384 have pairing reductions, but finishing their field logarithms still needs substantial algorithm work. None of these additions has a demonstrated practical full solve on this laptop. See the [current curve support](docs/solvers.md#current-curve-catalog).
+The development build also adds `curve125`, `eccp-131`, `secp144k1`, `brainpoolp256r1`, `p521`, `ed448`, `fourq`, `ss-320`, `ss-384`, `cp3-240`, `mnt6-159`, and `bn-96`. BN-96 uses the native CPU collision search with checked curve symmetries. The CPU chooses the appropriate point arithmetic automatically; Ed448 and FourQ currently use the slower generic engine. SS-320/384 have pairing reductions, but finishing their field logarithms still needs substantial algorithm work. None of these additions has a demonstrated practical full solve on this laptop. See the [current curve support](docs/solvers.md#current-curve-catalog).
 
 List the supported challenges with:
 

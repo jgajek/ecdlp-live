@@ -94,6 +94,7 @@ fn all_catalog_native_models_batches_and_orbits_match_reference() {
                 spec.id,
                 CurveId::Secp144k1
                     | CurveId::Secp256k1
+                    | CurveId::Bn96
                     | CurveId::Bn128
                     | CurveId::Bn254
                     | CurveId::Bls12381

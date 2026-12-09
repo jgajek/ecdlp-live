@@ -252,7 +252,7 @@ struct Proof {
     threads: usize,
     engine_revision: String,
 }
-const ENGINE_REVISION: &str = "f134690b80da10a3e97715ffa25f137ef9ac3865";
+const ENGINE_REVISION: &str = "3e1f6a9502b158ffc70f473015a696bc81f25c2f";
 
 fn verify(proof: &Proof) -> Result<()> {
     if proof.schema != SCHEMA {
@@ -1036,7 +1036,7 @@ fn run() -> Result<()> {
                 ));
                 row["endomorphism_orbit_size"] = serde_json::json!(if matches!(
                     row["curve"].as_str(),
-                    Some("secp144k1" | "secp256k1" | "bn-128" | "bn254" | "bls12-381")
+                    Some("secp144k1" | "secp256k1" | "bn-96" | "bn-128" | "bn254" | "bls12-381")
                 ) {
                     6
                 } else if native_supported {

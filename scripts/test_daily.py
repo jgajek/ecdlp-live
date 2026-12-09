@@ -21,7 +21,7 @@ BEACON = ROOT / "fixtures/beacon-2026-12-06.json"
 
 class DailyProcessTests(unittest.TestCase):
     def test_added_curve_searches_resume_native_and_supersingular_mov_checkpoints(self):
-        routes = [(c, 'native') for c in ('eccp-109', 'ss-192', 'ss-256', 'mnt4-126')]
+        routes = [(c, 'native') for c in ('eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'bn-96')]
         routes += [(c, 'mov') for c in ('ss-192', 'ss-256')]
         for curve, backend in routes:
             checkpoint = self.root / (curve+'-'+backend+'.json')
@@ -42,13 +42,20 @@ class DailyProcessTests(unittest.TestCase):
 
     def test_all_current_curves_can_be_configured_and_new_mov_routes_are_validated(self):
         catalog = json.loads(self.call('curves').stdout)
-        self.assertEqual(len(catalog), 33)
+        self.assertEqual(len(catalog), 34)
+        bn96 = next(row for row in catalog if row['curve'] == 'bn-96')
+        self.assertTrue(bn96['native_supported'])
+        self.assertEqual(bn96['endomorphism_orbit_size'], 6)
+        self.assertEqual(bn96['backend'], 'native-montgomery-rho-v1')
+        self.assertFalse(bn96['crandall_supported'])
+        self.assertFalse(bn96['cuda_supported'])
+        self.assertFalse(bn96['mov_supported'])
         added = {'eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'curve125', 'eccp-131',
                  'secp144k1', 'brainpoolp256r1', 'p521', 'ed448', 'fourq',
-                 'ss-320', 'ss-384', 'cp3-240', 'mnt6-159'}
+                 'ss-320', 'ss-384', 'cp3-240', 'mnt6-159', 'bn-96'}
         self.assertTrue(added <= {row['curve'] for row in catalog})
         self.init(','.join(row['curve'] for row in catalog))
-        self.assertEqual(len(self.status()['jobs']), 33)
+        self.assertEqual(len(self.status()['jobs']), 34)
         for curve in ('ss-192', 'ss-256', 'ss-320', 'ss-384', 'mnt4-126'):
             output = self.root / (curve+'.json')
             self.call('daily', 'init', '--handle', 'daily_test', '--curves', curve,
@@ -58,7 +65,7 @@ class DailyProcessTests(unittest.TestCase):
                 self.assertEqual(row['native_supported'], row['curve'] not in ('ed448', 'fourq'))
                 self.assertFalse(row['cuda_supported'])
                 self.assertEqual(row['mov_supported'], row['curve'] in ('ss-192', 'ss-256', 'ss-320', 'ss-384'))
-                self.assertEqual(row['endomorphism_orbit_size'], 6 if row['curve'] == 'secp144k1'
+                self.assertEqual(row['endomorphism_orbit_size'], 6 if row['curve'] in ('secp144k1', 'bn-96')
                                  else 1 if row['curve'] in ('ed448', 'fourq') else 2)
                 if row['curve'] in ('ed448', 'fourq'):
                     self.assertEqual(row['backend'], 'generic-rho')

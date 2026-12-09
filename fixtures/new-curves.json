@@ -96,5 +96,12 @@
     "public_key_compressed": "02333c98dbdea31ebb26a27285aaadddde",
     "message": "ecdlp.live|v1|ss-128|34570612|curve_test",
     "signature_hex": "1aa35d8842715566b586765cd16ea1ec039dc86425499e37a76d94e82ec127e4"
+  },
+  {
+    "curve": "bn-96",
+    "scalar": "11",
+    "public_key_compressed": "030b933ec37f37adc2f9528fc2",
+    "message": "ecdlp.live|v1|bn-96|34570612|curve_test",
+    "signature_hex": "525b33e06e60c2ca77f0af2a3609b9c3e0dcdacc0079ac79"
   }
 ]
