@@ -255,20 +255,26 @@ fn compact_proof(
     proof: &Proof,
     control: &linear::Control,
 ) -> Result<(Proof, usize, usize)> {
-    if !proof.blocks.is_empty() {
-        return Err("witness compaction currently requires an acyclic extension".into());
-    }
     let original = replay(base, proof, control)?;
     let original_rows = proof.sources.iter().map(|source| source.rows.len()).sum();
+    let mut needed = vec![BTreeSet::new(); proof.sources.len()];
+    for step in &proof.steps {
+        needed
+            .get_mut(step.source)
+            .ok_or("descent step source exceeds certificate")?
+            .insert(step.equation);
+    }
+    for block in &proof.blocks {
+        for pivot in &block.pivots {
+            needed
+                .get_mut(pivot.source)
+                .ok_or("descent pivot source exceeds certificate")?
+                .insert(pivot.equation);
+        }
+    }
     let mut sources = Vec::new();
-    for (source_index, source) in proof.sources.iter().enumerate() {
+    for (source, equations) in proof.sources.iter().zip(needed) {
         control.check()?;
-        let equations: BTreeSet<_> = proof
-            .steps
-            .iter()
-            .filter(|step| step.source == source_index)
-            .map(|step| step.equation)
-            .collect();
         if equations.is_empty() {
             continue;
         }
@@ -310,18 +316,35 @@ fn compact_proof(
         });
     }
     let retained_rows = sources.iter().map(|source| source.rows.len()).sum();
-    let result = derive(base, &sources, false, control)?;
-    if result.logs != original.logs || result.steps.len() != original.steps.len() {
+    let result = derive(base, &sources, !proof.blocks.is_empty(), control)?;
+    let certified = result.steps.len()
+        + result
+            .blocks
+            .iter()
+            .map(|block| block.columns.len())
+            .sum::<usize>();
+    let original_certified = original.steps.len()
+        + original
+            .blocks
+            .iter()
+            .map(|block| block.columns.len())
+            .sum::<usize>();
+    if result.logs != original.logs || certified != original_certified {
         return Err("compact descent witnesses did not preserve all certified logs".into());
     }
     Ok((
         Proof {
-            schema: SCHEMA.into(),
+            schema: if result.blocks.is_empty() {
+                SCHEMA
+            } else {
+                CYCLE_SCHEMA
+            }
+            .into(),
             base_record_sha256: proof.base_record_sha256.clone(),
             polynomial_sha256: proof.polynomial_sha256.clone(),
             sources,
             steps: result.steps,
-            blocks: Vec::new(),
+            blocks: result.blocks,
         },
         original_rows,
         retained_rows,
@@ -388,8 +411,8 @@ pub(in crate::sieve) fn compact(args: CompactArgs) -> Result<()> {
             "verified":true,
             "original_rows":original_rows,
             "retained_rows":retained_rows,
-            "new_ideal_logs":compact.steps.len(),
-            "cyclic_blocks":0,
+            "new_ideal_logs":compact.steps.len()+compact.blocks.iter().map(|block|block.columns.len()).sum::<usize>(),
+            "cyclic_blocks":compact.blocks.len(),
             "complete_nfs":false,
         })
     );
