@@ -39,6 +39,54 @@ ORDER = int("247a1c7db39dc08c77cff318b5bbe2a7", 16)
 
 
 class SieveTests(unittest.TestCase):
+    def test_special_q_batch_skips_ideals_with_certified_logs_and_resumes_without_the_bundle(self):
+        archive = ROOT/'fixtures/field-logs-ss36.zip'
+        logs = self.root/'certified-logs'
+        logs.mkdir()
+        with zipfile.ZipFile(archive) as saved:
+            for name in saved.namelist():
+                (logs/name).write_bytes(saved.read(name))
+        source = json.loads((logs/'source.json').read_text(encoding='utf-8'))
+        base = self.root/'factor-base.json'
+        base.write_text(json.dumps(source['factor_bases'][0]), encoding='utf-8')
+        self.call('sieve','collect-batch','--directory',self.root/'invalid-grid',
+                  '--grid','--factor-base',base,'--missing-logs',logs,ok=False)
+        columns = json.loads((logs/'log-context.json').read_text(encoding='utf-8'))['columns']
+        known = {(c['side'], c['prime'], c['root']) for c in columns if c['kind']=='ideal'}
+        batch = self.root/'missing-q'
+        self.call('sieve','collect-batch','--directory',batch,'--factor-base',base,
+                  '--missing-logs',logs,'--side','quartic','--q-min','68000','--q-max','69000',
+                  '--frobenius-q','--jobs','2','--radius','4','--b-max','4','--rows','1',
+                  '--workers','3','--seconds','120',timeout=180)
+        plan = json.loads((batch/'batch.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(plan['ideals']),1)
+        self.assertEqual([ideal['prime'] for ideal in plan['ideals']],[68993])
+        for ideal in plan['ideals']:
+            q,r = ideal['prime'],ideal['root']
+            self.assertNotIn((ideal['side'],q,min(r,pow(r,3,q))),known)
+        self.assertTrue(json.loads(self.call('sieve','batch-status',batch).stdout)['journals_verified'])
+        self.assertTrue(audit_q_selection(batch,68000,69000,2,True,logs)['valid'])
+        generated = self.root/'generated-missing-q'
+        self.call('sieve','collect-batch','--directory',generated,'--factor-base',base,
+                  '--missing-logs',logs,'--generate-q','--side','quartic','--q-min','68000',
+                  '--q-max','69000','--frobenius-q','--jobs','1','--radius','4','--b-max','4',
+                  '--rows','1','--workers','3','--seconds','120',timeout=180)
+        selected = json.loads((generated/'batch.json').read_text(encoding='utf-8'))['ideals']
+        self.assertEqual([(ideal['prime'],ideal['root']) for ideal in selected],
+                         [(plan['ideals'][0]['prime'],plan['ideals'][0]['root'])])
+        self.assertTrue(audit_q_selection(generated,68000,69000,1,True,logs)['valid'])
+        logs.rename(self.root/'moved-logs')
+        self.call('sieve','collect-batch','--directory',batch,'--rows','1','--seconds','30')
+        self.call('sieve','collect-batch','--directory',batch,'--missing-logs',logs,ok=False)
+        moved = self.root/'moved-logs'
+        self.assertTrue(audit_q_selection(batch,68000,69000,2,True,moved)['valid'])
+        record_path = moved/'field-logs.json'
+        record = json.loads(record_path.read_text(encoding='utf-8'))
+        record['context_sha256'] = '0'*64
+        record_path.write_text(json.dumps(record),encoding='utf-8')
+        with self.assertRaises(ValueError):
+            audit_q_selection(batch,68000,69000,2,True,moved)
+
     def test_participant_recovers_a_daily_target_from_a_complete_certified_database(self):
         # This is a correctness regression on CI hardware, not a laptop benchmark.
         archive = ROOT/'fixtures/field-logs-ss36.zip'

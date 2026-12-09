@@ -318,6 +318,20 @@ The native implementation uses deterministic 64-bit primality witnesses, 128-bit
 
 Selected ideals retain the original v1 batch format and all existing journal checks unless `--adaptive-q` or `--physical-bound` is enabled. Requested interval/options are creation inputs; the saved ideal list determines resume. The selection auditor therefore takes the original interval and ideal cap explicitly. Larger q remains subject to the collector's one-million transformed-coordinate limit. Generation enables experiments outside the catalog; it does not establish that larger q or the example above produces more useful equations. See [generated-q validation](validation-generated-q.json) for accepted rows and connected-equation analysis.
 
+### Target ordinary ideals without certified logs
+
+When a certified field-log bundle covers only part of the active factor base, `collect-batch --missing-logs DIRECTORY` skips special-q ideals whose Frobenius-orbit logarithms are already in that bundle. It applies the filter before the job cap, for both catalog roots and `--generate-q`. The client fully replays the log bundle and requires the exact same polynomial as the batch factor base before publishing a plan. That replay counts against the invocation's `--seconds` budget; choose a budget that covers replay plus collection.
+
+```powershell
+./ecdlp.exe sieve collect-batch --directory missing-q --factor-base base.json --missing-logs certified-field-logs --side quartic --q-min 60000 --q-max 100000 --frobenius-q --jobs 64 --share-base --radius 64 --b-max 512 --workers 4 --seconds 3600
+./ecdlp.exe sieve batch-status missing-q
+./ecdlp.exe sieve collect-batch --directory missing-q --workers 4 --seconds 3600
+```
+
+Resume uses the saved, verified ideal list and omits `--missing-logs` and all other creation options; the original log directory is no longer needed for the batch. A missing or altered log bundle, polynomial mismatch or interval with no eligible ideals is rejected. Selecting an unknown ideal makes its logarithm appear in collected equations, but does not by itself resolve that logarithm or establish a complete field-log database. Judge progress by independently checked new constraints and recovered ideal logs, followed by an original-curve proof.
+
+To check a stopped batch independently, pass the same interval, job cap and log bundle to `python scripts/audit_q_selection.py missing-q --q-min 60000 --q-max 100000 --jobs 64 --frobenius-q --missing-logs certified-field-logs`. The auditor binds the log columns to the saved field-log record, reconstructs canonical Frobenius orbits and checks that the selected ideals are the first eligible roots. Its selection check does not replay the full field-log certificate; native batch creation does that verification, while resume checks the saved plan and journals without the bundle.
+
 ### Share the factor base on disk
 
 In development builds, add `--share-base` when creating a batch to replace the repeated inline bases in its child manifests with one shared base file. This is useful for hundreds or thousands of small q jobs, where metadata can occupy much more space than the relations themselves. It works with ordinary q jobs, generated q, physical-grid bands, adaptive root strips and physical-bound fitting.

@@ -14,6 +14,8 @@ from audit_cofactor import prime64
 from audit_ecdsa import modular_sqrt
 from audit_relations import prepare, ordered, uint, canonical_manifest, audit_storage
 from audit_polynomial import require
+from audit_field_logs import canonical_context
+from audit_log_system import digest
 
 
 def roots(poly, side, q):
@@ -93,7 +95,7 @@ def rectangular_end(fields, basis, radius, first, last, physical_limit=1000000):
     return last if last>=first else None
 
 
-def audit(directory, minimum, maximum, limit, frobenius=False):
+def audit(directory, minimum, maximum, limit, frobenius=False, missing_logs=None):
     require(type(minimum) is int and type(maximum) is int and 3 <= minimum <= maximum <= 10**12 and
             maximum-minimum < 1000000 and type(limit) is int and 1 <= limit <= 4096, 'invalid bounded selection request')
     with (Path(directory)/'batch.json').open('rb') as stream:
@@ -118,6 +120,32 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
         template['quadratic_root'] = False
     context = prepare(template)
     audit_storage(directory,template['factor_base'],shared)
+    known = set()
+    if missing_logs is not None:
+        logs = Path(missing_logs)
+        with (logs/'log-context.json').open('rb') as stream:
+            raw = stream.read(64*1024*1024+1)
+        require(len(raw)<=64*1024*1024, 'log context exceeds 64 MiB')
+        log_context = json.loads(raw)
+        with (logs/'field-logs.json').open('rb') as stream:
+            raw = stream.read(64*1024*1024+1)
+        require(len(raw)<=64*1024*1024, 'field-log record exceeds 64 MiB')
+        record = json.loads(raw)
+        require(record['context_sha256']==digest(canonical_context(log_context)),
+                'field-log record does not bind the log context')
+        unit_maps = log_context['unit_maps']
+        log_polynomial = (unit_maps['polynomial_sha256'] if unit_maps['schema']=='ecdlp-participant/sieve-unit-maps/v1'
+                          else unit_maps['source']['manifest']['factor_base']['polynomial_sha256'])
+        require(log_polynomial==template['factor_base']['polynomial_sha256'],
+                'missing-log bundle and batch use different polynomials')
+        require(len(log_context['columns'])==len(record['values']),
+                'field-log values do not cover the context columns')
+        for column in log_context['columns']:
+            if column['kind']=='ideal':
+                q, r, ideal_side = column['prime'], column['root'], column['side']
+                conjugate = pow(r,3,q) if ideal_side==0 else -pow(r,-1,q)%q
+                require(r==min(r,conjugate), 'noncanonical logged ideal orbit')
+                known.add((ideal_side,q,r))
     _, radius, b_max, fields, _, small_ideals, _, large, bound, quadratic_only, special, _ = context[:12]
     shaped=plan['template'].get('quadratic_root',False)
     if frobenius:
@@ -174,6 +202,8 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
             require(all(-pow(r,-1,q) % q in candidates for r in candidates), 'root set is not Frobenius closed')
         for r in candidates:
             if frobenius and not keep_frobenius(q,r): continue
+            conjugate = pow(r,3,q) if side==0 else -pow(r,-1,q)%q
+            if (side,q,min(r,conjugate)) in known: continue
             if fitted and fit(fields,reduced_basis(q,r),radius,context[13],b_max,physical_limit) is None: continue
             expected.append((q,r))
             if len(expected)==limit:
@@ -190,6 +220,7 @@ def audit(directory, minimum, maximum, limit, frobenius=False):
         plan_sha256=hashlib.sha256(json.dumps(canonical,separators=(',',':')).encode()).hexdigest(),
         complete_nfs=False, scope='Selection and ordinary ideal/lattice validation only; no relation coverage or rank claim.')
     if frobenius: result['frobenius_q'] = True
+    if missing_logs is not None: result['missing_logs'] = True
     if fitted:
         result.update(trimmed_jobs=sum(end<b_max for end in ends),
                       planned_grid_points=(2*radius+1)*sum(end-context[13]+1 for end in ends))
@@ -206,8 +237,9 @@ if __name__=='__main__':
     parser.add_argument('--q-max',type=int,required=True)
     parser.add_argument('--jobs',type=int,default=32)
     parser.add_argument('--frobenius-q',action='store_true')
+    parser.add_argument('--missing-logs',type=Path)
     args=parser.parse_args()
     try:
-        print(json.dumps(audit(args.directory,args.q_min,args.q_max,args.jobs,args.frobenius_q),indent=2))
+        print(json.dumps(audit(args.directory,args.q_min,args.q_max,args.jobs,args.frobenius_q,args.missing_logs),indent=2))
     except (ValueError,TypeError,KeyError,OSError,IndexError) as error:
         parser.exit(1,f'Invalid q selection: {error}\n')

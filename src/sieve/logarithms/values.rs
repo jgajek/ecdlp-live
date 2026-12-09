@@ -214,5 +214,41 @@ fn load(directory: &Path, control: &mut linear::Control) -> Result<Verified> {
     })
 }
 
+pub(in crate::sieve) struct OrdinaryCoverage {
+    polynomial_sha256: String,
+    columns: BTreeSet<Column>,
+}
+impl OrdinaryCoverage {
+    pub(in crate::sieve) fn polynomial_sha256(&self) -> &str {
+        &self.polynomial_sha256
+    }
+    pub(in crate::sieve) fn contains(&self, side: usize, prime: u64, root: u64) -> Result<bool> {
+        let (column, _) = orbit(side, prime, root)?;
+        Ok(self.columns.contains(&column))
+    }
+}
+pub(in crate::sieve) fn ordinary_coverage(
+    directory: &Path,
+    deadline: Instant,
+    stop: Arc<AtomicBool>,
+    threads: usize,
+) -> Result<OrdinaryCoverage> {
+    let mut control = linear::Control::new(deadline, stop);
+    control.set_threads(threads)?;
+    let verified = load(directory, &mut control)?;
+    let polynomial_sha256 = verified.context.unit_maps.polynomial().digest()?;
+    let columns = verified
+        .context
+        .columns
+        .into_iter()
+        .filter(|column| matches!(column, Column::Ideal { .. }))
+        .collect();
+    control.check()?;
+    Ok(OrdinaryCoverage {
+        polynomial_sha256,
+        columns,
+    })
+}
+
 #[cfg(test)]
 mod tests;
