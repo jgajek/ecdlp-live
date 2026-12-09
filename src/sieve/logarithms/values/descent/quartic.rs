@@ -1,6 +1,7 @@
 //! Exact rank-four Frobenius lifts in Q(zeta_8), with ordinary ideal replay.
 //! A candidate is accepted only after the existing exact field-power check.
 mod lattice;
+mod parallel;
 use super::*;
 use num_traits::Signed;
 
@@ -107,6 +108,28 @@ struct Prepared {
     products: [Product; 2],
     quartic: Vec<Prime>,
 }
+struct ReadOnly<'a> {
+    group: &'a Supersingular,
+    alpha: &'a Fp2,
+    generator: &'a Fp2,
+    units: &'a units::AntiUnits,
+    evaluator: &'a Evaluator,
+    logs: &'a BTreeMap<Column, BigUint>,
+    kappa: &'a [BigUint; 2],
+}
+impl<'a> From<&'a Runtime> for ReadOnly<'a> {
+    fn from(runtime: &'a Runtime) -> Self {
+        Self {
+            group: &runtime.group,
+            alpha: &runtime.alpha,
+            generator: &runtime.generator,
+            units: &runtime.units,
+            evaluator: &runtime.evaluator,
+            logs: &runtime.logs,
+            kappa: &runtime.kappa,
+        }
+    }
+}
 impl Prepared {
     fn new(runtime: &Runtime, control: &linear::Control) -> Result<Self> {
         let products = [
@@ -157,6 +180,14 @@ impl Prepared {
     fn leaf(
         &self,
         runtime: &Runtime,
+        lift: &Vector,
+        control: &linear::Control,
+    ) -> Result<Option<BigUint>> {
+        self.leaf_view(&ReadOnly::from(runtime), lift, control)
+    }
+    fn leaf_view(
+        &self,
+        runtime: &ReadOnly<'_>,
         lift: &Vector,
         control: &linear::Control,
     ) -> Result<Option<BigUint>> {
@@ -335,6 +366,20 @@ pub(super) fn search(
         .im
         .modinv(p)
         .ok_or("degenerate common field root")?;
+    if runtime.forest.is_none() && p.bits() >= 128 && control.thread_limit() > 1 {
+        return parallel::search(
+            runtime,
+            &setup,
+            input,
+            trials,
+            seed,
+            control,
+            purpose,
+            &h,
+            &h_inverse,
+            &inverse_im,
+        );
+    }
     let mut rng = SplitMix64::new(seed);
     let bytes: Vec<_> = (0..2).flat_map(|_| rng.next_u64().to_le_bytes()).collect();
     let mut shift = BigUint::from_bytes_le(&bytes) % n;
