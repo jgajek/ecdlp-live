@@ -260,11 +260,20 @@ pub struct Args {
     #[arg(long)]
     logs: std::path::PathBuf,
     /// One or more stopped relation journals, including special-q jobs
-    #[arg(long, required_unless_present="snapshots", num_args=1..)]
+    #[arg(long, required_unless_present_any=["snapshots", "batch"], num_args=1..)]
     relations: Vec<std::path::PathBuf>,
     /// Portable source.json snapshots; every supplied row is mathematically replayed
-    #[arg(long, required_unless_present="relations", num_args=1..)]
+    #[arg(long, required_unless_present_any=["relations", "batch"], num_args=1..)]
     snapshots: Vec<std::path::PathBuf>,
+    /// Stopped batches; requires --coalesce-sources and checks every child against its plan
+    #[arg(long, num_args=1..)]
+    batch: Vec<std::path::PathBuf>,
+    /// Include and replay a prior certified extension before deriving new values
+    #[arg(long)]
+    previous_extension: Option<std::path::PathBuf>,
+    /// Verify and coalesce physical rows before deriving a bounded certificate
+    #[arg(long)]
+    coalesce_sources: bool,
     #[arg(long)]
     out: std::path::PathBuf,
     #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
@@ -274,34 +283,99 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
     if args.out.try_exists()? {
         return Err("descent extension already exists; refusing overwrite".into());
     }
-    if args.relations.len() + args.snapshots.len() == 0
-        || args.relations.len() + args.snapshots.len() > MAX_SOURCES
-    {
+    if args.relations.len() + args.snapshots.len() + args.batch.len() == 0 {
+        return Err("descent requires relation journals, snapshots or batches".into());
+    }
+    if (!args.batch.is_empty() || args.previous_extension.is_some()) && !args.coalesce_sources {
+        return Err("--batch and --previous-extension require --coalesce-sources".into());
+    }
+    if !args.coalesce_sources && args.relations.len() + args.snapshots.len() > MAX_SOURCES {
         return Err("descent requires 1–64 relation journals".into());
     }
     let mut control = args.cpu.control(args.seconds)?;
     let base = load(&args.logs, &mut control)?;
-    let mut sources = Vec::new();
-    let mut bytes = 0;
-    for directory in args.relations {
-        control.check()?;
-        let source = relations::snapshot(&directory)?;
-        bytes += serde_json::to_vec(&source)?.len();
-        if bytes as u64 > crate::sieve::MAX_BYTES {
-            return Err("descent source payload exceeds 64 MiB".into());
+    let (sources, previous) = if args.coalesce_sources {
+        let mut combined = relations::coalesce::Coalescer::new();
+        let previous = if let Some(path) = &args.previous_extension {
+            control.check()?;
+            let proof: Proof = crate::sieve::read(path)?;
+            let result = replay(&base, &proof, &control)?;
+            for source in proof.sources {
+                control.check()?;
+                combined.push(source)?;
+            }
+            Some(result.logs)
+        } else {
+            None
+        };
+        for directory in &args.relations {
+            control.check()?;
+            combined.push(relations::snapshot(directory)?)?;
         }
-        sources.push(source);
-    }
-    for path in args.snapshots {
-        control.check()?;
-        let source: Snapshot = crate::sieve::read(&path)?;
-        bytes += serde_json::to_vec(&source)?.len();
-        if bytes as u64 > crate::sieve::MAX_BYTES {
-            return Err("descent source payload exceeds 64 MiB".into());
+        let mut reader = relations::reader::Reader::default();
+        for directory in &args.batch {
+            relations::batch::visit_sources(directory, &mut |path, expected, shared| {
+                let mut source: Option<Snapshot> = None;
+                reader.journal(
+                    path,
+                    Some((expected, shared)),
+                    &control,
+                    &mut |manifest, row| {
+                        let snapshot = source.get_or_insert_with(|| Snapshot {
+                            manifest: manifest.clone(),
+                            rows: Vec::new(),
+                        });
+                        snapshot.rows.push(row.clone());
+                        Ok(())
+                    },
+                )?;
+                if let Some(source) = source {
+                    combined.push(source)?;
+                }
+                Ok(())
+            })?;
         }
-        sources.push(source);
-    }
+        for path in &args.snapshots {
+            control.check()?;
+            let input: super::super::sources::Data = crate::sieve::read(path)?;
+            input.check_bounds()?;
+            for source in input.into_sources() {
+                control.check()?;
+                combined.push(source)?;
+            }
+        }
+        (combined.finish().0, previous)
+    } else {
+        let mut sources = Vec::new();
+        let mut bytes = 0;
+        for directory in &args.relations {
+            control.check()?;
+            let source = relations::snapshot(directory)?;
+            bytes += serde_json::to_vec(&source)?.len();
+            if bytes as u64 > crate::sieve::MAX_BYTES {
+                return Err("descent source payload exceeds 64 MiB".into());
+            }
+            sources.push(source);
+        }
+        for path in &args.snapshots {
+            control.check()?;
+            let source: Snapshot = crate::sieve::read(path)?;
+            bytes += serde_json::to_vec(&source)?.len();
+            if bytes as u64 > crate::sieve::MAX_BYTES {
+                return Err("descent source payload exceeds 64 MiB".into());
+            }
+            sources.push(source);
+        }
+        (sources, None)
+    };
     let result = derive(&base, &sources, true, &control)?;
+    if previous.as_ref().is_some_and(|known| {
+        known
+            .iter()
+            .any(|(column, value)| result.logs.get(column) != Some(value))
+    }) {
+        return Err("new descent sources disagree with the previous extension".into());
+    }
     if result.steps.is_empty() && result.blocks.is_empty() {
         return Err(
             "no certified descent implications; unresolved components supply no logarithms".into(),
