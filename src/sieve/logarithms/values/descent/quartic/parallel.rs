@@ -93,7 +93,7 @@ fn search_workers(
                         break 'families;
                     }
                     if counter
-                        .fetch_update(Ordering::AcqRel, Ordering::Relaxed, |count| {
+                        .try_update(Ordering::AcqRel, Ordering::Relaxed, |count| {
                             (count < trials).then_some(count + 1)
                         })
                         .is_err()
@@ -110,7 +110,7 @@ fn search_workers(
                     }
                     if let Some(log) = setup.leaf_view(&view, &lift, control)? {
                         let result = (log * 2u32 * h_inverse + n - &family_shift) % n;
-                        if view.generator.pow(&(h * &result), p) != projected_input {
+                        if &view.generator.pow(&(h * &result), p) != projected_input {
                             return Err("Frobenius lift failed exact field verification".into());
                         }
                         let mut slot = winner
