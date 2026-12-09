@@ -134,12 +134,35 @@ impl<'a> From<&'a Runtime> for ReadOnly<'a> {
 }
 impl Prepared {
     fn new(runtime: &Runtime, control: &linear::Control) -> Result<Self> {
+        Self::for_logs(&runtime.logs, &runtime.primes, control)
+    }
+    fn with_logs(
+        runtime: &Runtime,
+        logs: &BTreeMap<Column, BigUint>,
+        control: &linear::Control,
+    ) -> Result<Self> {
+        let mut primes = runtime.primes.clone();
+        for column in logs.keys() {
+            control.check()?;
+            Runtime::register(&mut primes, column);
+        }
+        for side in &mut primes {
+            side.sort_unstable();
+            side.dedup();
+        }
+        Self::for_logs(logs, &primes, control)
+    }
+    fn for_logs(
+        logs: &BTreeMap<Column, BigUint>,
+        primes: &[Vec<u64>; 2],
+        control: &linear::Control,
+    ) -> Result<Self> {
         let products = [
-            Product::new(&runtime.primes[0], true, control)?,
-            Product::new(&runtime.primes[1], false, control)?,
+            Product::new(&primes[0], true, control)?,
+            Product::new(&primes[1], false, control)?,
         ];
         let mut roots = BTreeMap::new();
-        for column in runtime.logs.keys() {
+        for column in logs.keys() {
             control.check()?;
             if let Column::Ideal {
                 side: 0,
@@ -570,6 +593,49 @@ pub(super) fn search(
         }
         if count == trials {
             break;
+        }
+        if p.bits() >= 128 && control.thread_limit() > 1 {
+            if let Some(workspace) = &runtime.forest {
+                let forest = workspace
+                    .try_borrow()
+                    .map_err(|_| "recursive workspace is already in use")?;
+                if !forest.has_capacity() {
+                    // The roster cannot admit another ideal. Screen remaining
+                    // Frobenius shifts on several cores using only certified
+                    // logs, including those exported during this forest run.
+                    let mut logs = runtime.logs.clone();
+                    for (column, value) in forest.logs() {
+                        if let Some(previous) = logs.get(column) {
+                            if previous != value {
+                                return Err(
+                                    "recursive workspace and base logarithms disagree".into()
+                                );
+                            }
+                        } else {
+                            logs.insert(column.clone(), value.clone());
+                        }
+                    }
+                    drop(forest);
+                    let closed = Prepared::with_logs(runtime, &logs, control)?;
+                    let view = ReadOnly {
+                        logs: &logs,
+                        ..ReadOnly::from(runtime)
+                    };
+                    let (result, used) = parallel::search_workers(
+                        &view,
+                        &closed,
+                        &projected_input,
+                        &shift,
+                        trials,
+                        count,
+                        control,
+                        &h,
+                        &h_inverse,
+                    )?;
+                    runtime.remember(input, &result, purpose, control)?;
+                    return Ok((result, used));
+                }
+            }
         }
         let basis = lattice::basis(&runtime.alpha, &projected, p, control)?;
         for (index, lift) in candidates(basis, p).into_iter().enumerate() {
