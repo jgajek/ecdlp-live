@@ -198,6 +198,12 @@ impl Forest {
     pub fn logs(&self) -> &BTreeMap<Column, BigUint> {
         &self.search.logs
     }
+    pub fn shift_progress(&self) -> (PathBuf, &str) {
+        (
+            self.search.directory.join("shift-progress.json"),
+            &self.plan.base_record_sha256,
+        )
+    }
     pub fn cached_field(
         &self,
         input: &Fp2,

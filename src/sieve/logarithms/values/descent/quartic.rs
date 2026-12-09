@@ -628,6 +628,8 @@ pub(super) fn search(
                             logs.insert(column.clone(), value.clone());
                         }
                     }
+                    let (progress_path, base_record_sha256) = forest.shift_progress();
+                    let base_record_sha256 = base_record_sha256.to_owned();
                     drop(forest);
                     let closed = Prepared::with_logs(runtime, &logs, control)?;
                     let view = ReadOnly {
@@ -644,6 +646,7 @@ pub(super) fn search(
                         control,
                         &h,
                         &h_inverse,
+                        Some((&progress_path, &base_record_sha256)),
                     )?;
                     runtime.remember(input, &result, purpose, control)?;
                     return Ok((result, used));

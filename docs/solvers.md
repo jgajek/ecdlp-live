@@ -1,10 +1,10 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes the v0.7.1 build; release-specific limits are noted below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes the v0.7.2 build; release-specific limits are noted below.
 
 ## Current curve catalog
 
-v0.7.1 pins upstream v4.9.0 core revision [`3e1f6a95`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f), containing 34 curves. Use `ecdlp curves` for the exact supported IDs and backend capabilities. The earlier v0.7.0 client had a 22-curve catalog.
+v0.7.2 pins upstream v4.9.0 core revision [`3e1f6a95`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f), containing 34 curves. Use `ecdlp curves` for the exact supported IDs and backend capabilities. The earlier v0.7.0 client had a 22-curve catalog.
 
 | Additions in v0.7.1 | Automatic CPU route | Additional support and limits |
 | --- | --- | --- |
