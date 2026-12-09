@@ -239,6 +239,7 @@ impl Search {
                 if coefficient.is_zero() {
                     continue;
                 }
+                let coefficient = (*coefficient).clone();
                 let mut missing = terms
                     .iter()
                     .filter(|(c, _)| c != target && !self.logs.contains_key(c))
@@ -258,10 +259,18 @@ impl Search {
                 // A relation with fewer unknown children is less likely to
                 // consume the immutable node budget on abandoned branches.
                 // Keep physical row order as the deterministic final tie-break.
-                choices.push((missing.len(), largest, index, key, terms, missing));
+                choices.push((
+                    missing.len(),
+                    largest,
+                    index,
+                    key,
+                    terms,
+                    missing,
+                    coefficient,
+                ));
             }
             choices.sort_by_key(|(count, largest, index, ..)| (*count, *largest, *index));
-            for (_, _, index, key, terms, missing) in choices {
+            for (_, _, index, key, terms, missing, coefficient) in choices {
                 let mut complete = true;
                 for child in &missing {
                     if self.resolve(child, depth + 1, control)?.is_none() {
