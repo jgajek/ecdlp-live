@@ -103,7 +103,7 @@ fn simple_ideal_hensel_valuations_reconstruct_multi_root_norms_and_powers() {
 #[test]
 fn recursive_quartic_roots_match_exhaustive_small_prime_roots_and_orbits() {
     for q in 3..1000u64 {
-        if (2..q).any(|d| d * d <= q && q % d == 0) {
+        if (2..q).any(|d| d * d <= q && q.is_multiple_of(d)) {
             continue;
         }
         let actual = ordinary_roots(q).unwrap();
@@ -137,7 +137,7 @@ fn independently_factored_quartic_terms_reproduce_certified_field_logs() {
         let mut q = 2u64;
         while q <= remaining / q {
             let mut exponent = 0;
-            while remaining % q == 0 {
+            while remaining.is_multiple_of(q) {
                 remaining /= q;
                 exponent += 1;
             }
