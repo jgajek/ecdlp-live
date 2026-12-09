@@ -65,7 +65,7 @@ class DailyProcessTests(unittest.TestCase):
                 self.assertEqual(row['native_supported'], row['curve'] not in ('ed448', 'fourq'))
                 self.assertFalse(row['cuda_supported'])
                 self.assertEqual(row['mov_supported'], row['curve'] in ('ss-192', 'ss-256', 'ss-320', 'ss-384'))
-                self.assertEqual(row['endomorphism_orbit_size'], 6 if row['curve'] == 'secp144k1'
+                self.assertEqual(row['endomorphism_orbit_size'], 6 if row['curve'] in ('secp144k1', 'bn-96')
                                  else 1 if row['curve'] in ('ed448', 'fourq') else 2)
                 if row['curve'] in ('ed448', 'fourq'):
                     self.assertEqual(row['backend'], 'generic-rho')
