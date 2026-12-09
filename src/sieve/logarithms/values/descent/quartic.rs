@@ -242,7 +242,7 @@ impl Prepared {
         let lambda = runtime.units.project_side(0, &full)?;
         let value = (logarithm + &runtime.kappa[0] * lambda) % &runtime.group.n;
         let h = (&runtime.group.p * &runtime.group.p - 1u32) / &runtime.group.n;
-        let actual = image(lift, &runtime.alpha, &runtime.group.p);
+        let actual = image(lift, runtime.alpha, &runtime.group.p);
         if runtime.generator.pow(&(&h * &value), &runtime.group.p)
             != actual.pow(&h, &runtime.group.p)
         {

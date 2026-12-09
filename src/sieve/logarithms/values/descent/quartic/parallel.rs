@@ -93,7 +93,7 @@ fn search_workers(
                         break 'families;
                     }
                     if counter
-                        .try_update(Ordering::AcqRel, Ordering::Relaxed, |count| {
+                        .fetch_update(Ordering::AcqRel, Ordering::Relaxed, |count| {
                             (count < trials).then_some(count + 1)
                         })
                         .is_err()
@@ -172,7 +172,7 @@ mod tests {
             &inverse,
         )
         .unwrap();
-        assert!(count >= 2 && count <= 1_000_000);
+        assert!((2..=1_000_000).contains(&count));
         assert_eq!(log, BigUint::zero());
         assert_eq!(runtime.generator.pow(&(&h * &log), &runtime.group.p), input);
     }
