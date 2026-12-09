@@ -1,0 +1,17 @@
+{
+  "schema": "ecdlp-participant/proof/v1",
+  "curve_id": "ss-52",
+  "handle": "CPU_BENCH",
+  "beacon": {
+    "round": 34570612,
+    "randomness": "d4d4d8ddd26e605073576945d3d7601fe0fd1030a640502b3d7f777345f6bfe1",
+    "signature": "908edda06c0ee0a639fd786e5d21e633c3aa2d3455e3b88dd3b502441f26084da742574032a7c468cd4f2cc4ab3b58c1"
+  },
+  "public_key_compressed": "020c0f7e20ed8b56",
+  "message": "ecdlp.live|v1|ss-52|34570612|CPU_BENCH",
+  "signature_hex": "0e97df8431584803a42ff45ee5e8",
+  "compute_ms": 2137,
+  "total_ops": 113449686,
+  "threads": 22,
+  "engine_revision": "3e1f6a9502b158ffc70f473015a696bc81f25c2f+native-crandall-rho-v1+Endomorphism"
+}

@@ -18,57 +18,57 @@ The sample covers a small number of actual daily challenges. Random-walk luck, t
 
 <!-- actual-solves:start -->
 
-Snapshot: **2026-12-08**, `ecdlp 0.7.1-dev`, **Intel(R) Core(TM) Ultra 7 155H**, 22 CPU workers.
+Snapshot: **2026-12-09**, `ecdlp 0.7.1`, **Intel(R) Core(TM) Ultra 7 155H**, 22 CPU workers.
 
 Actual project dates: 2026-12-06, 2026-12-07, 2026-12-08; 1 fresh run per date/method. Budget 180 s plus 10 s process grace. No submissions.
 
-Client SHA-256: `42ef1d61743dfb0802b53e57080e2e2121a3737da8921e64b99ee2582609dea4`. [Raw measurements and signed proof paths](benchmarks/cpu-2026-12-08-v0.7.1-dev/results.json).
+Client SHA-256: `2ba2e83f0e25adcf235b8dbb15c10fa481b0c288ba29f5b9142ef7a04e4b3c5e`. [Raw measurements and signed proof paths](benchmarks/cpu-2026-12-09-v0.7.1-release/results.json).
 
-Conditions: Windows 11 x64 laptop, Intel Core Ultra 7 155H, 22 workers. Production thin-LTO CPU build. No other solver or compiler jobs running. Fresh process and empty scratch directory for every actual daily challenge. CPU power, thermals, background OS activity and caches uncontrolled. Actual solves only; no submissions.
+Conditions: Windows 11 x64 laptop, Intel Core Ultra 7 155H, 22 workers. Published v0.7.1 CPU archive with SHA256SUMS verified. No other solver/compiler jobs. Fresh process and empty scratch directory per daily challenge. CPU power, thermals, background OS activity and caches uncontrolled. Actual solves only; no submissions.
 
 | Curve | Lowest complete median in this sample | Time | Comparison coverage |
 |---|---|---:|---|
-| `ecdlp-36` | `auto` | 0.043 s | All scheduled methods finished |
-| `ecdlp-52` | `auto` | 0.232 s | All scheduled methods finished |
-| `ecdlp-64` | `auto` | 10.992 s | All scheduled methods finished |
-| `ss-36` | `auto` | 0.044 s | All scheduled methods finished |
-| `ss-52` | `auto` | 0.307 s | All scheduled methods finished |
+| `ecdlp-36` | `auto` | 0.048 s | All scheduled methods finished |
+| `ecdlp-52` | `auto` | 0.224 s | All scheduled methods finished |
+| `ecdlp-64` | `auto` | 15.958 s | All scheduled methods finished |
+| `ss-36` | `auto` | 0.040 s | All scheduled methods finished |
+| `ss-52` | `auto` | 0.341 s | All scheduled methods finished |
 
 The leading method is selected only from methods that finished every listed challenge. When another method is incomplete, an overall winner is unproven. Results do not establish a winner beyond these rounds or outside the listed methods.
 
 | Curve | Method | Verified actual solves | Median complete wall time |
 |---|---|---:|---:|
-| `ecdlp-36` | `auto` | 3/3 | 0.043 s |
-| `ecdlp-36` | `native` | 3/3 | 0.419 s |
-| `ecdlp-36` | `native-none` | 3/3 | 0.523 s |
-| `ecdlp-36` | `crandall` | 3/3 | 0.249 s |
-| `ecdlp-36` | `crandall-none` | 3/3 | 0.589 s |
-| `ecdlp-52` | `auto` | 3/3 | 0.232 s |
-| `ecdlp-52` | `native` | 3/3 | 1.471 s |
-| `ecdlp-52` | `native-none` | 3/3 | 2.124 s |
-| `ecdlp-52` | `crandall` | 3/3 | 2.841 s |
-| `ecdlp-52` | `crandall-none` | 3/3 | 1.908 s |
-| `ecdlp-64` | `auto` | 3/3 | 10.992 s |
-| `ecdlp-64` | `native` | 3/3 | 16.505 s |
-| `ecdlp-64` | `native-none` | 3/3 | 22.657 s |
-| `ecdlp-64` | `crandall` | 3/3 | 52.268 s |
-| `ecdlp-64` | `crandall-none` | 3/3 | 31.410 s |
-| `ss-36` | `auto` | 3/3 | 0.044 s |
-| `ss-36` | `native` | 3/3 | 0.377 s |
-| `ss-36` | `native-none` | 3/3 | 0.778 s |
-| `ss-36` | `crandall` | 3/3 | 0.379 s |
-| `ss-36` | `crandall-none` | 3/3 | 0.445 s |
-| `ss-52` | `auto` | 3/3 | 0.307 s |
-| `ss-52` | `native` | 3/3 | 1.244 s |
-| `ss-52` | `native-none` | 3/3 | 1.612 s |
-| `ss-52` | `crandall` | 3/3 | 1.266 s |
-| `ss-52` | `crandall-none` | 3/3 | 1.396 s |
+| `ecdlp-36` | `auto` | 3/3 | 0.048 s |
+| `ecdlp-36` | `native` | 3/3 | 0.519 s |
+| `ecdlp-36` | `native-none` | 3/3 | 0.544 s |
+| `ecdlp-36` | `crandall` | 3/3 | 0.424 s |
+| `ecdlp-36` | `crandall-none` | 3/3 | 0.576 s |
+| `ecdlp-52` | `auto` | 3/3 | 0.224 s |
+| `ecdlp-52` | `native` | 3/3 | 1.206 s |
+| `ecdlp-52` | `native-none` | 3/3 | 1.208 s |
+| `ecdlp-52` | `crandall` | 3/3 | 1.603 s |
+| `ecdlp-52` | `crandall-none` | 3/3 | 2.657 s |
+| `ecdlp-64` | `auto` | 3/3 | 15.958 s |
+| `ecdlp-64` | `native` | 3/3 | 36.434 s |
+| `ecdlp-64` | `native-none` | 3/3 | 34.437 s |
+| `ecdlp-64` | `crandall` | 3/3 | 46.274 s |
+| `ecdlp-64` | `crandall-none` | 3/3 | 39.311 s |
+| `ss-36` | `auto` | 3/3 | 0.040 s |
+| `ss-36` | `native` | 3/3 | 0.574 s |
+| `ss-36` | `native-none` | 3/3 | 0.409 s |
+| `ss-36` | `crandall` | 3/3 | 0.442 s |
+| `ss-36` | `crandall-none` | 3/3 | 0.436 s |
+| `ss-52` | `auto` | 3/3 | 0.341 s |
+| `ss-52` | `native` | 3/3 | 2.282 s |
+| `ss-52` | `native-none` | 3/3 | 0.670 s |
+| `ss-52` | `crandall` | 3/3 | 2.030 s |
+| `ss-52` | `crandall-none` | 3/3 | 2.230 s |
 
 Medians require every scheduled challenge for that method to finish and verify. An unfinished run contributes no solve time. These are observed results on the listed rounds, not a guaranteed winner on another daily target.
 
 <!-- actual-solves:end -->
 
-This development comparison adds the two Crandall modes. The automatic route for these five curves is unchanged from v0.7.0; differences between snapshots include search randomness and laptop conditions. The new modes remain explicit options, and the larger ECDLP-80 comparison is still pending.
+This published v0.7.1 comparison includes the two Crandall modes introduced after v0.7.0. The automatic route for these five curves is unchanged from v0.7.0; differences between snapshots include search randomness and laptop conditions. The [earlier v0.7.1-dev snapshot](benchmarks/cpu-2026-12-08-v0.7.1-dev/results.json) preserves its separate measurements. The matched ECDLP-80 comparison below used that earlier development build.
 
 The [v0.7.0 snapshot](benchmarks/cpu-2026-12-08-v0.7.0/results.json) retains 57 earlier verified daily solves, including MOV comparisons on SS-36/52. All of its signed proofs remain available alongside the current snapshot.
 
@@ -77,7 +77,7 @@ Method names have these meanings:
 - `auto`: the normal CPU route selected by the client. For the five curves in the first comparison, this is the optimized small-curve solver.
 - `native`: fixed-width Montgomery rho with the production negation reduction.
 - `native-none`: the same native engine with orbit reduction disabled.
-- `crandall` and `crandall-none`: development builds after v0.7.0 combine specialized small-prime coordinate arithmetic with the native engine, with and without its negation quotient. Select these methods explicitly when using a compatible binary; they are not available in v0.7.0.
+- `crandall` and `crandall-none`: introduced after v0.7.0 and included in v0.7.1, these combine specialized small-prime coordinate arithmetic with the native engine, with and without its negation quotient. Select these methods explicitly when using a compatible binary; they are not available in v0.7.0.
 - `mov`: native Tate pairing followed by rho in the supersingular finite-field image, with its production reduction.
 - `mov-none`: the MOV route with orbit reduction disabled.
 - `generic`: the general arithmetic reference route, available for explicit comparisons.
@@ -86,7 +86,7 @@ For these curves the native endomorphism setting uses the two-element negation o
 
 ## Matched ECDLP-80 comparison
 
-Both methods completed the December 8, 2026 ECDLP-80 challenge on this laptop with the same frozen executable and 22 workers: `auto` took **2,588.166 seconds (43 m 8 s)** and `crandall` took **17,961.761 seconds (4 h 59 m 22 s)** of complete process wall time. Each proof passed native beacon/target/signature verification and the independent Python ECDSA audit. No submissions were made.
+Both methods completed the December 8, 2026 ECDLP-80 challenge on this laptop with the same frozen v0.7.1-dev executable and 22 workers: `auto` took **2,588.166 seconds (43 m 8 s)** and `crandall` took **17,961.761 seconds (4 h 59 m 22 s)** of complete process wall time. Each proof passed native beacon/target/signature verification and the independent Python ECDSA audit. No submissions were made.
 
 The [complete comparison](benchmarks-80-2026-12-08.md) retains both raw cases, signed proofs, exact executable/source identity and conditions. This is one target and one run per method, with `auto` first, so it establishes the shorter observed solve for this sample without proving a universal algorithm ranking. These two solves are separate from the 75-solve small-curve series and the historical records below.
 
@@ -100,7 +100,7 @@ No completed ECDLP-96 laptop solve is recorded here. SS-128 has a certified, ful
 
 ## Reproduce and update
 
-The script works with the v0.7.0 CPU executable. Use the current repository's script and fixtures. From the repository root, run one comparison at a time, with other solver/compiler jobs stopped:
+The script works with the v0.7.0 and v0.7.1 CPU executables. Use the current repository's script and fixtures. From the repository root, run one comparison at a time, with other solver/compiler jobs stopped:
 
 ```powershell
 python scripts/benchmark_cpu.py run --binary ./ecdlp.exe --threads 22 --seconds 180 --out benchmarks/my-actual-solves
@@ -108,7 +108,7 @@ python scripts/benchmark_cpu.py run --binary ./ecdlp.exe --threads 22 --seconds 
 
 The default comparison uses actual December 6, 7 and 8, 2026 challenges for ECDLP-36/52/64 and SS-36/52. Each method/date starts fresh. `--seconds` sets the native search budget; `--grace` allows process setup and cleanup before the harness stops a remaining child. Some older small-curve routes have no internal deadline, so the harness also enforces the overall process budget. Diagnostics and any checkpoints remain under the run directory, and existing output directories are refused.
 
-Use `--curves`, `--methods`, `--dates`, `--threads` and `--repeats` to select another comparison. The current development comparison used `--methods auto native native-none crandall crandall-none`; the default methods also work with v0.7.0 and include MOV on SS. ECDLP-80 and ECDLP-96 are explicit options for longer actual solves. New dates require a `beacon-DATE.json` in `--beacon-directory`; the client authenticates it. No beacon fetch or network request occurs inside the timed runs.
+Use `--curves`, `--methods`, `--dates`, `--threads` and `--repeats` to select another comparison. The current v0.7.1 comparison used `--methods auto native native-none crandall crandall-none`; the default methods also work with v0.7.0 and include MOV on SS. ECDLP-80 and ECDLP-96 are explicit options for longer actual solves. New dates require a `beacon-DATE.json` in `--beacon-directory`; the client authenticates it. No beacon fetch or network request occurs inside the timed runs.
 
 After a series finishes, publish its verified proofs and update only the generated section of this page:
 
