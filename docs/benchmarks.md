@@ -84,6 +84,12 @@ Method names have these meanings:
 
 For these curves the native endomorphism setting uses the two-element negation orbit. Precomputation-dependent NFS methods will enter the table after they produce complete actual-curve proofs. Their records must include the cold precomputation cost and clearly distinguish it from reuse on subsequent project days.
 
+## Matched ECDLP-80 comparison
+
+Both methods completed the December 8, 2026 ECDLP-80 challenge on this laptop with the same frozen executable and 22 workers: `auto` took **2,588.166 seconds (43 m 8 s)** and `crandall` took **17,961.761 seconds (4 h 59 m 22 s)** of complete process wall time. Each proof passed native beacon/target/signature verification and the independent Python ECDSA audit. No submissions were made.
+
+The [complete comparison](benchmarks-80-2026-12-08.md) retains both raw cases, signed proofs, exact executable/source identity and conditions. This is one target and one run per method, with `auto` first, so it establishes the shorter observed solve for this sample without proving a universal algorithm ranking. These two solves are separate from the 75-solve small-curve series and the historical records below.
+
 ## Larger curves and historical completed solves
 
 Two saved ECDLP-80 daily proofs have been rechecked with the current client and the independent Python auditor. Their original solver-reported compute times are **1 h 44 m 55 s** for round 34570612 and **2 h 11 m 19 s** for round 34599412, each with 22 workers. The recorded engine identifiers are `participant-wide-v1` and `crandall-word-v2`, respectively.
