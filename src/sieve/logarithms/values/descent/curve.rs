@@ -85,7 +85,7 @@ pub struct Args {
     #[arg(long)]
     out: std::path::PathBuf,
     /// Maximum trials for each of the generator and target field-log searches
-    #[arg(long,default_value_t=100000,value_parser=clap::value_parser!(u64).range(1..=1000000))]
+    #[arg(long,default_value_t=100000,value_parser=clap::value_parser!(u64).range(1..=crate::sieve::MAX_FIELD_TRIALS))]
     trials: u64,
     #[arg(long, default_value_t = 42)]
     seed: u64,
@@ -191,7 +191,7 @@ pub(in crate::sieve) fn solve(
         threads,
     } = search;
     Supersingular::new(id)?;
-    if !(1..=1000000).contains(&trials) || !(1..=86400).contains(&seconds) {
+    if !(1..=crate::sieve::MAX_FIELD_TRIALS).contains(&trials) || !(1..=86400).contains(&seconds) {
         return Err("invalid sieve search budget".into());
     }
     let mut control = control_with_threads(seconds, threads)?;
