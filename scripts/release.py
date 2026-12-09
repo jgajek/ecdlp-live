@@ -80,6 +80,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "README.md": (root / "README.md").read_bytes(),
         "docs/technical.md": (root / "docs/technical.md").read_bytes(),
         "docs/benchmarks.md": (root / "docs/benchmarks.md").read_bytes(),
+        "docs/benchmarks-80-2026-12-08.md": (root / "docs/benchmarks-80-2026-12-08.md").read_bytes(),
         "scripts/benchmark_cpu.py": (root / "scripts/benchmark_cpu.py").read_bytes(),
         "scripts/test_benchmark_cpu.py": (root / "scripts/test_benchmark_cpu.py").read_bytes(),
         "fixtures/benchmark-proof-2026-12-08-ecdlp36.json": (root / "fixtures/benchmark-proof-2026-12-08-ecdlp36.json").read_bytes(),

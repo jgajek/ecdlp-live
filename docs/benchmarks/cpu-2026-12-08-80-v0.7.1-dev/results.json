@@ -1,0 +1,141 @@
+{
+  "schema": "ecdlp-participant/actual-curve-benchmarks/v1",
+  "utc": "2026-12-08T18:33:37.015394+00:00",
+  "machine": {
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H",
+    "logical_cpus": 22,
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64"
+  },
+  "binary_version": "ecdlp 0.7.1-dev",
+  "binary_sha256": "42ef1d61743dfb0802b53e57080e2e2121a3737da8921e64b99ee2582609dea4",
+  "threads": 22,
+  "repeats": 1,
+  "seconds": 28800,
+  "grace": 10,
+  "conditions": "Windows 11 x64 laptop, Intel Core Ultra 7 155H, 22 workers. Production thin-LTO CPU build. Serialized actual daily solves, fresh state per method, no other solver or compiler jobs. System sleep inhibited by the harness; display may idle. CPU power, thermals, OS activity and caches uncontrolled. No submissions. Eight-hour search limit per method; unfinished searches have no benchmark timing.",
+  "curves": [
+    "ecdlp-80"
+  ],
+  "methods": [
+    "auto",
+    "crandall"
+  ],
+  "beacons": [
+    {
+      "date": "2026-12-08",
+      "beacon": {
+        "round": 34628212,
+        "randomness": "f2da8b4256bf64b3d58a9d40044ec3ad177a1c66223fd9da2367da841cadfde2",
+        "signature": "ab45800eb72f0362bc695a1fc643e5adc840d9491eac82379afc0fd0495164a57176d128b180270f969d68d31be04fae"
+      },
+      "sha256": "e5298f318fdd57a8120bb0c70c30695eabb6fac0e7d17dfad723c18a8f5af5e1"
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "date": "2026-12-08",
+      "round": 34628212,
+      "curve": "ecdlp-80",
+      "method": "auto",
+      "threads": 22,
+      "affinity": "0x3fffff",
+      "status": "verified",
+      "command": [
+        "ecdlp",
+        "solve",
+        "--curve",
+        "ecdlp-80",
+        "--handle",
+        "CPU_BENCH",
+        "--date",
+        "2026-12-08",
+        "--beacon",
+        "fixtures/beacon-2026-12-08.json",
+        "--threads",
+        "22",
+        "--max-seconds",
+        "28800",
+        "--out",
+        "proof.json",
+        "--checkpoint",
+        "checkpoint.bin"
+      ],
+      "observed_wall_seconds": 2588.166285800049,
+      "solve_wall_seconds": 2588.166285800049,
+      "compute_ms": 2588114,
+      "verify_wall_seconds": 0.04633300006389618,
+      "proof_sha256": "f1d810925a2d4f9a80dc7cc0abad87314cd9075941a741dd1fa3b7bd136036ae",
+      "proof": "cases/0-2026-12-08-ecdlp-80-auto/proof.json",
+      "engine_revision": "d87a6bfe46c4e41c23e859f67e1228a6ed9235f4+crandall-word-v2",
+      "native_beacon_target_signature_verified": true,
+      "independent_ecdsa_verified": true
+    },
+    {
+      "repeat": 0,
+      "date": "2026-12-08",
+      "round": 34628212,
+      "curve": "ecdlp-80",
+      "method": "crandall",
+      "threads": 22,
+      "affinity": "0x3fffff",
+      "status": "verified",
+      "command": [
+        "ecdlp",
+        "solve",
+        "--curve",
+        "ecdlp-80",
+        "--handle",
+        "CPU_BENCH",
+        "--date",
+        "2026-12-08",
+        "--beacon",
+        "fixtures/beacon-2026-12-08.json",
+        "--threads",
+        "22",
+        "--max-seconds",
+        "28800",
+        "--out",
+        "proof.json",
+        "--backend",
+        "crandall",
+        "--checkpoint",
+        "checkpoint.bin"
+      ],
+      "observed_wall_seconds": 17961.761435500113,
+      "solve_wall_seconds": 17961.761435500113,
+      "compute_ms": 17961703,
+      "verify_wall_seconds": 0.030610499903559685,
+      "proof_sha256": "d959747a238ec5c748b95d2ea30d7fe7c0c1beb02364fd3e6b3f490583135927",
+      "proof": "cases/0-2026-12-08-ecdlp-80-crandall/proof.json",
+      "engine_revision": "d87a6bfe46c4e41c23e859f67e1228a6ed9235f4+native-crandall-rho-v1+Endomorphism",
+      "native_beacon_target_signature_verified": true,
+      "independent_ecdsa_verified": true
+    }
+  ],
+  "complete": true,
+  "source_record": "Version: 0.7.1-dev\nCommit: 7dc2aa13cc0675dbdd085f58821084e4fe343f5d\nTarget: x86_64-pc-windows-msvc\nVariant: cpu\nBuild: cargo build --release --locked; default thin LTO, one codegen unit\nSource: https://github.com/jgajek/ecdlp-live/tree/7dc2aa13cc0675dbdd085f58821084e4fe343f5d\n",
+  "summary": [
+    {
+      "curve": "ecdlp-80",
+      "threads": 22,
+      "method": "auto",
+      "verified": 1,
+      "expected": 1,
+      "median_wall_seconds": 2588.166285800049,
+      "median_compute_ms": 2588114
+    },
+    {
+      "curve": "ecdlp-80",
+      "threads": 22,
+      "method": "crandall",
+      "verified": 1,
+      "expected": 1,
+      "median_wall_seconds": 17961.761435500113,
+      "median_compute_ms": 17961703
+    }
+  ],
+  "publication_verifier_sha256": "42ef1d61743dfb0802b53e57080e2e2121a3737da8921e64b99ee2582609dea4",
+  "raw_report_sha256": "096cea3eeef769e9b703610d406c22c6318256a2370b76b94bcfbbb00a388c8f"
+}

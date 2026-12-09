@@ -18,7 +18,16 @@ This walkthrough explains the ideas and takes you through your first submission.
 | `ss-36` | 0.044 s | `auto` |
 | `ss-52` | 0.307 s | `auto` |
 
-Each median covers three completed daily challenges and includes process startup, setup, search, signing and proof output. The latest comparison contains **75 verified solves** across five methods. The small-curve `auto` algorithm is unchanged from v0.7.0. Daily targets, search luck and laptop conditions affect the results; future solves can take longer.
+Each median covers three completed daily challenges and includes process startup, setup, search, signing and proof output. The small-curve comparison contains **75 verified solves** across five methods. The small-curve `auto` algorithm is unchanged from v0.7.0. Daily targets, search luck and laptop conditions affect the results; future solves can take longer.
+
+A separate matched **ECDLP-80** comparison used the December 8 challenge on the same laptop and build. Both methods finished and their proofs verified:
+
+| Method | Complete solve wall time |
+| --- | ---: |
+| `auto` | 43 m 8 s |
+| `crandall` | 4 h 59 m 22 s |
+
+These are one run per method on one target, with `auto` first. They favor `auto` for this sample; search luck, scheduling and laptop conditions prevent a universal ranking. The [full ECDLP-80 record](docs/benchmarks-80-2026-12-08.md) retains exact timings, build identity and signed proofs. It is separate from the small-curve medians above.
 
 Two historical **ECDLP-80** proofs record **1 h 44 m 55 s** and **2 h 11 m 19 s** of solver compute time. Their original wall times and exact build hashes were not retained, so they remain separate historical evidence.
 
