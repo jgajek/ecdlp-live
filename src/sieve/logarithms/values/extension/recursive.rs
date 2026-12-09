@@ -283,7 +283,7 @@ impl Search {
                     manifest: progress.source.manifest.clone(),
                     rows: vec![row.clone()],
                 });
-                if self.sources.len() > 64 {
+                if self.sources.len() > self.limits.max_nodes {
                     return Err("recursive descent source budget exceeded".into());
                 }
                 return Ok(Some(value));
