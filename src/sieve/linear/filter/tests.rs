@@ -76,7 +76,7 @@ fn dense(input: &System, p: &BigUint) -> Vec<Vec<BigUint>> {
 fn inspect(input: &System, p: &BigUint, trace_limit: usize, row_limit: usize) {
     let matrix = Matrix::<1>::new(input, p, &control()).unwrap();
     let f = matrix.f;
-    let reduced = reduce_with_limits(&matrix, None, &control(), trace_limit, row_limit).unwrap();
+    let reduced = reduce_with_limits(&matrix, None, &control(), trace_limit, row_limit, 3).unwrap();
     let (_, original_pivots) = rref(dense(input, p), input.columns, p);
     let mut core = vec![vec![BigUint::zero(); reduced.matrix.columns]; reduced.matrix.rows()];
     for (r, row) in core.iter_mut().enumerate() {
@@ -90,7 +90,8 @@ fn inspect(input: &System, p: &BigUint, trace_limit: usize, row_limit: usize) {
         input.columns - original_pivots.len(),
         reduced.free.len() + reduced.matrix.columns - pivots.len()
     );
-    assert!(reduced.matrix.values.len() <= matrix.values.len());
+    assert!(reduced.matrix.values.len() <= matrix.values.len().saturating_mul(2));
+    assert!(reduced.stats.peak_nonzeros <= matrix.values.len().saturating_mul(2));
     assert!(reduced.stats.trace_coefficients <= trace_limit);
     for &free in &reduced.free {
         let vector = reduced
@@ -155,6 +156,53 @@ fn filtered_rank_and_every_reconstructed_kernel_basis_match_independent_eliminat
 }
 
 #[test]
+fn degree_three_merges_reconstruct_an_exact_affine_solution() {
+    let p = BigUint::from(101u32);
+    // Every column initially occurs in three equations, so degree-one/two
+    // filtering alone leaves the whole system untouched.
+    let rows = vec![
+        vec![(1, 1), (2, 1), (3, 1)],
+        vec![(0, 1), (2, 1), (3, 1)],
+        vec![(0, 1), (1, 1), (3, 1)],
+        vec![(0, 1), (1, 1), (2, 1)],
+    ];
+    let expected: Vec<_> = [2u32, 3, 5, 7].map(BigUint::from).into();
+    let mut input = system(4, rows, None);
+    let rhs: Vec<_> = dense(&input, &p)
+        .iter()
+        .map(|row| {
+            row.iter()
+                .zip(&expected)
+                .fold(BigUint::zero(), |sum, (a, b)| (sum + a * b) % &p)
+        })
+        .collect();
+    input.rhs = Some(rhs.iter().map(|x| x.to_str_radix(16)).collect());
+    let matrix = Matrix::<1>::new(&input, &p, &control()).unwrap();
+    let encoded: Vec<_> = rhs.iter().map(|x| matrix.f.encode(x)).collect();
+    let reduced = reduce(&matrix, Some(&encoded), &control()).unwrap();
+    assert!(reduced.stats.degree_three > 0);
+    assert!(reduced.stats.peak_nonzeros <= 2 * matrix.indices.len());
+    let core: Vec<_> = reduced
+        .columns
+        .iter()
+        .map(|&c| matrix.f.encode(&expected[c]))
+        .collect();
+    let lifted = reduced.lift(&core, None, &control()).unwrap();
+    assert_eq!(
+        lifted
+            .iter()
+            .map(|&x| matrix.f.decode(x))
+            .collect::<Vec<_>>(),
+        expected
+    );
+    input.verify(&p, Mode::Solve, &expected).unwrap();
+    inspect(&input, &p, MAX_TRACE, MAX_MERGED_ROW);
+    let limited = reduce_with_limits(&matrix, Some(&encoded), &control(), MAX_TRACE, 2, 3).unwrap();
+    assert_eq!(limited.stats.degree_three, 0);
+    assert_eq!(limited.matrix.columns, 4);
+}
+
+#[test]
 fn affine_back_substitution_reconstructs_a_dense_core_and_all_eliminated_columns() {
     let p = BigUint::from(101u32);
     let rows = vec![
@@ -179,8 +227,8 @@ fn affine_back_substitution_reconstructs_a_dense_core_and_all_eliminated_columns
     let matrix = Matrix::<1>::new(&input, &p, &control()).unwrap();
     let encoded: Vec<_> = rhs.iter().map(|x| matrix.f.encode(x)).collect();
     let reduced = reduce(&matrix, Some(&encoded), &control()).unwrap();
-    assert_eq!(reduced.matrix.columns, 3);
-    assert_eq!(reduced.matrix.rows(), 3);
+    assert!(reduced.matrix.columns <= 3);
+    assert!(reduced.matrix.rows() <= 3);
     let core: Vec<_> = reduced
         .columns
         .iter()
@@ -212,7 +260,7 @@ fn limits_inconsistency_and_cancellation_do_not_drop_constraints() {
         None,
     );
     let matrix = Matrix::<1>::new(&input, &p, &control()).unwrap();
-    let reduced = reduce_with_limits(&matrix, None, &control(), 0, 0).unwrap();
+    let reduced = reduce_with_limits(&matrix, None, &control(), 0, 0, 3).unwrap();
     assert_eq!(reduced.matrix.columns, 3);
     assert!(reduced.stats.trace_limit_reached);
     let inconsistent = system(
