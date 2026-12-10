@@ -98,6 +98,8 @@ Both methods completed the December 8, 2026 ECDLP-80 challenge on this laptop wi
 
 The [complete comparison](benchmarks-80-2026-12-08.md) retains both raw cases, signed proofs, exact executable/source identity and conditions. This is one target and one run per method, with `auto` first, so it establishes the shorter observed solve for this sample without proving a universal algorithm ranking. These two solves are separate from the 75-solve small-curve series and the historical records below.
 
+The exact v0.7.5 tagged-source CPU build completed a fresh `auto` solve of the December 10 ECDLP-80 target in **1,873.906 seconds (31 m 14 s)**, within a one-hour budget. Native and independent proof verification both passed. The [December 10 record](benchmarks-80-2026-12-10-v0.7.5.md) includes the executable hash, raw process measurement and signed proof. This is the shortest observed complete ECDLP-80 wall time on this laptop in this record, but one fresh target cannot establish a method or version speedup over the December 8 comparison.
+
 ## Larger curves and historical completed solves
 
 Two saved ECDLP-80 daily proofs have been rechecked with the current client and the independent Python auditor. Their original solver-reported compute times are **1 h 44 m 55 s** for round 34570612 and **2 h 11 m 19 s** for round 34599412, each with 22 workers. The recorded engine identifiers are `participant-wide-v1` and `crandall-word-v2`, respectively.
