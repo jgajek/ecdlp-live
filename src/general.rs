@@ -32,6 +32,7 @@ const BATCH: usize = 64;
 const BRANCHES: usize = 64;
 const SHARDS: usize = 64;
 const CHECKPOINT_VERSION: &str = "ecdlp-participant/generic-rho/v1";
+const FOURQ_NEGATION_VERSION: &str = "ecdlp-participant/generic-fourq-negation/v1";
 type Entry = (BigUint, BigUint);
 type Shard = Mutex<HashMap<Vec<u8>, Entry>>;
 
@@ -445,6 +446,66 @@ struct Walk {
     steps: u64,
     selector: u64,
 }
+
+// In Edwards coordinates -(x,y)=(-x,y). FourQ's canonical encoding uses
+// bit 126 of the first nonzero x component to choose between these points.
+fn canonicalize_fourq(w: &mut Walk, p: &BigUint, n: &BigUint) {
+    let Point::FourQ(((x0, x1), _)) = &mut w.q else {
+        unreachable!("FourQ negation requested for another group")
+    };
+    let sign = if x0.is_zero() {
+        x1.bit(126)
+    } else {
+        x0.bit(126)
+    };
+    if sign {
+        if !x0.is_zero() {
+            *x0 = p - &*x0;
+        }
+        if !x1.is_zero() {
+            *x1 = p - &*x1;
+        }
+        if !w.a.is_zero() {
+            w.a = n - &w.a;
+        }
+        if !w.b.is_zero() {
+            w.b = n - &w.b;
+        }
+    }
+}
+
+fn seed_fourq(group: &Group, q: &Point, n: &BigUint, p: &BigUint, rng: &mut SplitMix64) -> Walk {
+    let mut w = seed(group, q, n, rng);
+    canonicalize_fourq(&mut w, p, n);
+    w
+}
+
+struct CycleTracker {
+    anchor: Walk,
+    power: u64,
+    length: u64,
+}
+impl CycleTracker {
+    fn new(anchor: Walk) -> Self {
+        Self {
+            anchor,
+            power: 1,
+            length: 0,
+        }
+    }
+    fn observe(&mut self, current: &Walk) -> bool {
+        self.length += 1;
+        if self.anchor.q == current.q {
+            return true;
+        }
+        if self.length == self.power {
+            self.anchor = current.clone();
+            self.power = self.power.saturating_mul(2);
+            self.length = 0;
+        }
+        false
+    }
+}
 fn random_below(n: &BigUint, rng: &mut SplitMix64) -> BigUint {
     loop {
         let mut bytes = vec![0u8; n.bits().div_ceil(8) as usize];
@@ -489,7 +550,8 @@ fn batch(
     table: &[Walk],
     walks: &mut [Walk],
     rng: &mut SplitMix64,
-) {
+    fourq_p: Option<&BigUint>,
+) -> u64 {
     let indices: Vec<_> = walks.iter().map(|w| branch(w.selector)).collect();
     let next: Vec<Point> = match group {
         Group::Ed | Group::Ed448 => walks
@@ -542,17 +604,64 @@ fn batch(
             points
         }
     };
-    for ((w, point), &i) in walks.iter_mut().zip(next).zip(&indices) {
+    let mut operations = walks.len() as u64;
+    let mut correction_indices = Vec::new();
+    let mut correction_walks = Vec::new();
+    for (index, ((w, point), &i)) in walks.iter_mut().zip(next).zip(&indices).enumerate() {
         if point == group.identity() {
-            *w = seed(group, q, n, rng);
+            *w = if let Some(p) = fourq_p {
+                seed_fourq(group, q, n, p, rng)
+            } else {
+                seed(group, q, n, rng)
+            };
         } else {
-            w.q = point;
-            w.a = add(&w.a, &table[i].a, n);
-            w.b = add(&w.b, &table[i].b, n);
-            w.selector = group.selector(&w.q);
-            w.steps += 1;
+            let mut candidate = Walk {
+                q: point,
+                a: add(&w.a, &table[i].a, n),
+                b: add(&w.b, &table[i].b, n),
+                steps: w.steps + 1,
+                selector: 0,
+            };
+            if let Some(p) = fourq_p {
+                canonicalize_fourq(&mut candidate, p, n);
+            }
+            candidate.selector = group.selector(&candidate.q);
+            if fourq_p.is_some() {
+                // Collect same-branch corrections so their doubles share a
+                // single GF(p²) inversion, as the main batch does.
+                if branch(candidate.selector) == branch(w.selector) {
+                    correction_indices.push(index);
+                    correction_walks.push(w.clone());
+                }
+            }
+            *w = candidate;
         }
     }
+    if let Some(p) = fourq_p {
+        if !correction_walks.is_empty() {
+            let indices: Vec<_> = (0..correction_walks.len()).collect();
+            let doubled = fourq_batch::add(&correction_walks, &correction_walks, &indices);
+            operations += doubled.len() as u64;
+            for ((index, old), point) in correction_indices
+                .into_iter()
+                .zip(correction_walks)
+                .zip(doubled)
+            {
+                let w = &mut walks[index];
+                if point == group.identity() {
+                    *w = seed_fourq(group, q, n, p, rng);
+                } else {
+                    w.q = point;
+                    w.a = add(&old.a, &old.a, n);
+                    w.b = add(&old.b, &old.b, n);
+                    w.steps = old.steps + 1;
+                    canonicalize_fourq(w, p, n);
+                    w.selector = group.selector(&w.q);
+                }
+            }
+        }
+    }
+    operations
 }
 fn collision(
     group: &Group,
@@ -636,6 +745,7 @@ fn load(
     target: &Point,
     options: &Options<'_>,
     shards: &[Shard],
+    schema: &str,
 ) -> crate::Result<(u64, u64, usize)> {
     if fs::metadata(path)?.len() > 512 * 1024 * 1024 {
         return Err("checkpoint exceeds 512 MiB".into());
@@ -645,7 +755,7 @@ fn load(
     if hex::encode(Sha256::digest(serde_json::to_vec(&s)?)) != envelope.sha256 {
         return Err("checkpoint checksum mismatch".into());
     }
-    if s.schema != CHECKPOINT_VERSION
+    if s.schema != schema
         || s.curve != id.as_str()
         || s.target != hex::encode(group.key(target))
         || s.seed != options.seed
@@ -661,6 +771,9 @@ fn load(
     for e in &s.entries {
         let key = hex::decode(&e.point)?;
         let q = group.decode(&key)?;
+        if schema == FOURQ_NEGATION_VERSION && key[31] & 0x80 != 0 {
+            return Err("noncanonical FourQ negation checkpoint point".into());
+        }
         let selector = group.selector(&q);
         let a = BigUint::parse_bytes(e.a.as_bytes(), 16).ok_or("invalid checkpoint coefficient")?;
         let b = BigUint::parse_bytes(e.b.as_bytes(), 16).ok_or("invalid checkpoint coefficient")?;
@@ -680,6 +793,26 @@ fn load(
 }
 
 pub fn solve(id: CurveId, target: &Point, options: Options<'_>) -> crate::Result<Stats> {
+    solve_inner(id, target, options, false)
+}
+
+pub fn solve_fourq_negating(
+    id: CurveId,
+    target: &Point,
+    options: Options<'_>,
+) -> crate::Result<Stats> {
+    if id != CurveId::FourQ {
+        return Err("FourQ negation solver requires fourq".into());
+    }
+    solve_inner(id, target, options, true)
+}
+
+fn solve_inner(
+    id: CurveId,
+    target: &Point,
+    options: Options<'_>,
+    fourq_negation: bool,
+) -> crate::Result<Stats> {
     let _checkpoint_lock = crate::runtime::lock_checkpoint(options.checkpoint)?;
     let group = Group::for_curve(id);
     group.validate(target)?;
@@ -697,10 +830,16 @@ pub fn solve(id: CurveId, target: &Point, options: Options<'_>) -> crate::Result
     }
     let started = Instant::now();
     let n = group.order();
+    let fourq_p = fourq_negation.then(ecdlp_core::fourq::field_p);
+    let schema = if fourq_negation {
+        FOURQ_NEGATION_VERSION
+    } else {
+        CHECKPOINT_VERSION
+    };
     let shards: Vec<Shard> = (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
     let (previous_ops, previous_ms, previous_points) =
         if let Some(path) = options.checkpoint.filter(|p| p.exists()) {
-            load(path, id, &group, target, &options, &shards)?
+            load(path, id, &group, target, &options, &shards, schema)?
         } else {
             (0, 0, 0)
         };
@@ -717,7 +856,19 @@ pub fn solve(id: CurveId, target: &Point, options: Options<'_>) -> crate::Result
     let walk_seed = chrono::Utc::now().timestamp_nanos_opt().unwrap_or(1) as u64;
     std::thread::scope(|scope| {
         for tid in 0..options.threads {
-            let (group, n, shards, table, ops, count, done, memory_limit, solution, options) = (
+            let (
+                group,
+                n,
+                shards,
+                table,
+                ops,
+                count,
+                done,
+                memory_limit,
+                solution,
+                options,
+                fourq_p,
+            ) = (
                 &group,
                 &n,
                 &shards,
@@ -728,38 +879,58 @@ pub fn solve(id: CurveId, target: &Point, options: Options<'_>) -> crate::Result
                 &memory_limit,
                 &solution,
                 &options,
+                fourq_p.as_ref(),
             );
             scope.spawn(move || {
                 let mut rng =
                     SplitMix64::new(walk_seed ^ (tid as u64).wrapping_mul(0x9e3779b97f4a7c15));
                 // One full scalar combination per worker; random table additions
                 // diversify the other starts without hundreds of scalar multiplies.
-                let mut current = seed(group, target, n, &mut rng);
+                let mut current = if let Some(p) = fourq_p {
+                    seed_fourq(group, target, n, p, &mut rng)
+                } else {
+                    seed(group, target, n, &mut rng)
+                };
                 let mut walks = Vec::with_capacity(BATCH);
                 for _ in 0..BATCH {
                     walks.push(current.clone());
                     let t = &table[(rng.next_u64() as usize) & (BRANCHES - 1)];
                     let point = group.plus(&current.q, &t.q);
                     if point == group.identity() {
-                        current = seed(group, target, n, &mut rng);
+                        current = if let Some(p) = fourq_p {
+                            seed_fourq(group, target, n, p, &mut rng)
+                        } else {
+                            seed(group, target, n, &mut rng)
+                        };
                     } else {
                         current = Walk {
-                            selector: group.selector(&point),
+                            selector: 0,
                             q: point,
                             a: add(&current.a, &t.a, n),
                             b: add(&current.b, &t.b, n),
                             steps: 0,
                         };
+                        if let Some(p) = fourq_p {
+                            canonicalize_fourq(&mut current, p, n);
+                        }
+                        current.selector = group.selector(&current.q);
                     }
                 }
+                let mut trackers = fourq_p.map(|_| {
+                    walks
+                        .iter()
+                        .cloned()
+                        .map(CycleTracker::new)
+                        .collect::<Vec<_>>()
+                });
                 while !done.load(Ordering::Relaxed) {
                     if started.elapsed() >= Duration::from_secs(options.seconds) {
                         done.store(true, Ordering::Release);
                         break;
                     }
-                    batch(group, target, n, table, &mut walks, &mut rng);
-                    ops.fetch_add(BATCH as u64, Ordering::Relaxed);
-                    for w in &mut walks {
+                    let batch_ops = batch(group, target, n, table, &mut walks, &mut rng, fourq_p);
+                    ops.fetch_add(batch_ops, Ordering::Relaxed);
+                    for (index, w) in walks.iter_mut().enumerate() {
                         if w.selector & mask == 0 {
                             w.steps = 0;
                             let key = group.key(&w.q);
@@ -772,7 +943,11 @@ pub fn solve(id: CurveId, target: &Point, options: Options<'_>) -> crate::Result
                                     done.store(true, Ordering::Release);
                                     break;
                                 }
-                                *w = seed(group, target, n, &mut rng);
+                                *w = if let Some(p) = fourq_p {
+                                    seed_fourq(group, target, n, p, &mut rng)
+                                } else {
+                                    seed(group, target, n, &mut rng)
+                                };
                             } else if reserve_point(count, options.max_points) {
                                 map.insert(key, (w.a.clone(), w.b.clone()));
                             } else {
@@ -781,7 +956,38 @@ pub fn solve(id: CurveId, target: &Point, options: Options<'_>) -> crate::Result
                                 break;
                             }
                         } else if w.steps > 32 * (1u64 << options.dp_bits) {
-                            *w = seed(group, target, n, &mut rng);
+                            *w = if let Some(p) = fourq_p {
+                                seed_fourq(group, target, n, p, &mut rng)
+                            } else {
+                                seed(group, target, n, &mut rng)
+                            };
+                        }
+                        if let Some(trackers) = trackers.as_mut() {
+                            let tracker = &mut trackers[index];
+                            if w.steps == 0 {
+                                *tracker = CycleTracker::new(w.clone());
+                            } else if tracker.observe(w) {
+                                let old = (tracker.anchor.a.clone(), tracker.anchor.b.clone());
+                                if let Some(d) = collision(group, target, n, &w.a, &w.b, &old) {
+                                    *solution.lock().unwrap() = Some(d);
+                                    done.store(true, Ordering::Release);
+                                    break;
+                                }
+                                // Brent detected a fruitless cycle. Double once
+                                // outside the r-adding map, then restart tracking.
+                                w.q = group.plus(&w.q, &w.q);
+                                w.a = add(&w.a, &w.a, n);
+                                w.b = add(&w.b, &w.b, n);
+                                ops.fetch_add(1, Ordering::Relaxed);
+                                if w.q == group.identity() {
+                                    *w = seed_fourq(group, target, n, fourq_p.unwrap(), &mut rng);
+                                } else {
+                                    canonicalize_fourq(w, fourq_p.unwrap(), n);
+                                    w.selector = group.selector(&w.q);
+                                    w.steps += 1;
+                                }
+                                *tracker = CycleTracker::new(w.clone());
+                            }
                         }
                     }
                 }
@@ -807,7 +1013,7 @@ pub fn solve(id: CurveId, target: &Point, options: Options<'_>) -> crate::Result
                     if let Err(e) = save(
                         path,
                         Snapshot {
-                            schema: CHECKPOINT_VERSION.into(),
+                            schema: schema.into(),
                             curve: id.as_str().into(),
                             target: hex::encode(group.key(target)),
                             seed: options.seed,
@@ -831,7 +1037,7 @@ pub fn solve(id: CurveId, target: &Point, options: Options<'_>) -> crate::Result
         if let Err(e) = save(
             path,
             Snapshot {
-                schema: CHECKPOINT_VERSION.into(),
+                schema: schema.into(),
                 curve: id.as_str().into(),
                 target: hex::encode(group.key(target)),
                 seed: options.seed,
