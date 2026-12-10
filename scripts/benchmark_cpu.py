@@ -5,6 +5,7 @@ targets, walk rates, extrapolations or component timings enter the ledger.
 """
 import argparse
 import ctypes
+from contextlib import contextmanager
 import datetime as dt
 import hashlib
 import json
@@ -26,6 +27,25 @@ METHODS={'auto':[], 'native':['--backend','native'],
          'word-negation':['--backend','word-negation'],
          'mov':['--backend','mov'], 'mov-none':['--backend','mov','--orbit','none'],
          'generic':['--backend','generic']}
+
+
+@contextmanager
+def prevent_system_sleep():
+    """Keep a Windows benchmark awake without forcing the display to stay on."""
+    if os.name != 'nt':
+        yield
+        return
+    set_state=ctypes.windll.kernel32.SetThreadExecutionState
+    set_state.argtypes=[ctypes.c_uint32]
+    set_state.restype=ctypes.c_uint32
+    continuous=0x80000000
+    system_required=0x00000001
+    if not set_state(continuous|system_required):
+        raise OSError('cannot inhibit system sleep during benchmark')
+    try:
+        yield
+    finally:
+        set_state(continuous)
 
 
 def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -265,7 +285,8 @@ def main():
     if args.mode=='run':
         args.curves=list(dict.fromkeys(args.curves));args.methods=list(dict.fromkeys(args.methods));args.dates=list(dict.fromkeys(args.dates))
         if args.threads>1024:parser.error('threads must be <=1024')
-        run(args)
+        with prevent_system_sleep():
+            run(args)
     else:render(args)
 
 
