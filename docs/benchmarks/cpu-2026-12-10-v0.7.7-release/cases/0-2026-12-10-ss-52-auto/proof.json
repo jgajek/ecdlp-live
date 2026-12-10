@@ -1,0 +1,17 @@
+{
+  "schema": "ecdlp-participant/proof/v1",
+  "curve_id": "ss-52",
+  "handle": "CPU_BENCH",
+  "beacon": {
+    "round": 34685812,
+    "randomness": "0a0448b3ad0708354ed15701299f3840950b1b7579711c65acf72499d170ce69",
+    "signature": "9578fad75fbdda4a24278a995939f237fb3bdd0698554f55685b930c7623fff17ef7c2831351d0dc13a5e592f7f5ff8b"
+  },
+  "public_key_compressed": "032038c6dc636d62",
+  "message": "ecdlp.live|v1|ss-52|34685812|CPU_BENCH",
+  "signature_hex": "05d9d4e6ed3264034a290abf83ef",
+  "compute_ms": 262,
+  "total_ops": 50208768,
+  "threads": 22,
+  "engine_revision": "6d691ecc98348acac60a550ab3cf5074d915ec5c"
+}

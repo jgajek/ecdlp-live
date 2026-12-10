@@ -76,6 +76,8 @@ The [December 10 UTC v0.7.4 daily snapshot](benchmarks-2026-12-10-v0.7.4.md) sol
 
 The [December 10 UTC v0.7.5 daily snapshot](benchmarks-2026-12-10-v0.7.5.md) adds five more completed original-target `auto` solves from the exact tagged source. Every proof passed both verification paths. Its single target and method per curve do not change the three-day method ranking or support a version speedup claim.
 
+The [December 10 UTC v0.7.7 packaged CPU snapshot](benchmarks-2026-12-10-v0.7.7.md) adds five verified `auto` solves using the published Windows archive after its SHA256SUMS check. Its exact binary SHA-256 and signed proofs are retained. The same day's targets and one run per version cannot establish a v0.7.7 performance change; the three-day method ranking above remains the comparison evidence.
+
 This published v0.7.1 comparison includes the two Crandall modes introduced after v0.7.0. The automatic route for these five curves is unchanged from v0.7.0; differences between snapshots include search randomness and laptop conditions. The [earlier v0.7.1-dev snapshot](benchmarks/cpu-2026-12-08-v0.7.1-dev/results.json) preserves its separate measurements. The matched ECDLP-80 comparison below used that earlier development build.
 
 The [v0.7.0 snapshot](benchmarks/cpu-2026-12-08-v0.7.0/results.json) retains 57 earlier verified daily solves, including MOV comparisons on SS-36/52. All of its signed proofs remain available alongside the current snapshot.
