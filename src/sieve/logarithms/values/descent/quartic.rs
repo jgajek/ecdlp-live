@@ -87,11 +87,15 @@ impl Product {
         if norm.is_zero() {
             return Ok(false);
         }
-        let mut remaining = norm.clone();
+        // The prime product is squarefree. Its first GCD with the norm contains
+        // every allowed prime divisor exactly once, so later power stripping
+        // only needs this small divisor instead of reducing the whole product
+        // modulo a different remaining cofactor on each pass.
+        let allowed = gcd(norm.clone(), &self.0 % norm);
+        let mut remaining = norm / &allowed;
         while !remaining.is_one() {
             control.check()?;
-            // The product is squarefree; repeat to remove every prime power.
-            let factor = gcd(remaining.clone(), &self.0 % &remaining);
+            let factor = gcd(remaining.clone(), allowed.clone());
             if factor.is_one() {
                 return Ok(false);
             }
