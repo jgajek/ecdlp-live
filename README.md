@@ -24,6 +24,8 @@ On the **December 9 UTC** challenges, the current v0.7.2 CPU build also complete
 
 The **December 10 UTC** v0.7.3 CPU build completed all five fresh `auto` daily solves: `ecdlp-36` 0.043 s, `ecdlp-52` 0.417 s, `ecdlp-64` 22.958 s, `ss-36` 0.067 s and `ss-52` 0.235 s. Their signed proofs passed both checks. This single-day snapshot does not replace the three-day method comparison above. The [December 10 record](docs/benchmarks-2026-12-10-v0.7.3.md) retains the binary hash, conditions and proofs.
 
+The **December 10 UTC** v0.7.4 CPU build also solved those five original daily targets with `auto`: `ecdlp-36` 0.047 s, `ecdlp-52` 0.525 s, `ecdlp-64` 16.970 s, `ss-36` 0.053 s and `ss-52` 0.296 s. All five proofs passed native and independent checks. These are single runs, so their differences from v0.7.3 do not establish a speedup. The [v0.7.4 record](docs/benchmarks-2026-12-10-v0.7.4.md) contains the exact binary hash, conditions and proofs.
+
 A separate matched **ECDLP-80** comparison used the December 8 challenge on the same laptop with an earlier v0.7.1-dev CPU build. Both methods finished and their proofs verified:
 
 | Method | Complete solve wall time |
@@ -133,7 +135,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The current development build understands all 40 challenges listed by the live project on December 10, 2026. The v0.7.3 release understands 34; version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The v0.7.4 build understands all 40 challenges listed by the live project on December 10, 2026. The v0.7.3 release understands 34; version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -259,4 +261,4 @@ For sieve development, the client can divide a search into non-overlapping parts
 
 Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
 
-See the [v0.7.3 release notes](docs/releases/v0.7.3.md) and [v0.7.4 development notes](docs/releases/v0.7.4.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+See the [v0.7.3 release notes](docs/releases/v0.7.3.md) and [v0.7.4 release notes](docs/releases/v0.7.4.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
