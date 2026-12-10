@@ -7,7 +7,8 @@ use sha2::{Digest, Sha256};
 use std::{path::Path, time::Duration};
 
 const SCHEMA: &str = "ecdlp-participant/sieve-rank-certificate/v1";
-const METHOD: &str = "filtered-normal-cg-replay/v1";
+const METHOD_V1: &str = "filtered-normal-cg-replay/v1";
+const METHOD_V2: &str = "filtered-normal-cg-replay/v2";
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 enum Witness {
@@ -123,6 +124,7 @@ fn context<const L: usize>(
     system: &System,
     modulus: &BigUint,
     filtered: bool,
+    legacy_filter: bool,
     control: &Control,
 ) -> Result<(Matrix<L>, usize)> {
     let matrix = Matrix::<L>::new(system, modulus, control)?;
@@ -130,7 +132,11 @@ fn context<const L: usize>(
         return Ok((matrix, 0));
     }
     // Coefficient rank is independent of the affine RHS, including consistency.
-    let reduced = filter::reduce(&matrix, None, control)?;
+    let reduced = if legacy_filter {
+        filter::reduce_legacy(&matrix, None, control)?
+    } else {
+        filter::reduce(&matrix, None, control)?
+    };
     let pivots = reduced.rank_pivots();
     if reduced.free_column().is_some() || reduced.matrix.columns + pivots != system.columns {
         return Err("free columns prevent a full-column-rank certificate".into());
@@ -145,7 +151,7 @@ pub(in crate::sieve) fn build<const L: usize>(
     seed: u64,
     control: &mut Control,
 ) -> Result<Certificate> {
-    let (matrix, pivots) = context::<L>(system, modulus, filtered, control)?;
+    let (matrix, pivots) = context::<L>(system, modulus, filtered, false, control)?;
     if matrix.rows() < matrix.columns {
         return Err("fewer core rows than columns; full column rank is impossible".into());
     }
@@ -181,7 +187,7 @@ pub(in crate::sieve) fn build<const L: usize>(
     )?;
     Ok(Certificate {
         schema: SCHEMA.into(),
-        method: METHOD.into(),
+        method: if filtered { METHOD_V2 } else { METHOD_V1 }.into(),
         system_sha256: system.digest()?,
         curve: system.curve.clone(),
         columns: system.columns,
@@ -200,14 +206,21 @@ pub(in crate::sieve) fn verify<const L: usize>(
     control: &mut Control,
 ) -> Result<()> {
     if certificate.schema != SCHEMA
-        || certificate.method != METHOD
+        || (certificate.method != METHOD_V1 && certificate.method != METHOD_V2)
+        || (certificate.method == METHOD_V2 && !certificate.filter)
         || certificate.system_sha256 != system.digest()?
         || certificate.curve != system.curve
         || certificate.columns != system.columns
     {
         return Err("rank certificate identity, schema or method mismatch".into());
     }
-    let (matrix, pivots) = context::<L>(system, modulus, certificate.filter, control)?;
+    let (matrix, pivots) = context::<L>(
+        system,
+        modulus,
+        certificate.filter,
+        certificate.method == METHOD_V1,
+        control,
+    )?;
     if certificate.pivots != pivots
         || certificate.core_rows != matrix.rows()
         || certificate.core_columns != matrix.columns

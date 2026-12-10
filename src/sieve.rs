@@ -115,6 +115,7 @@ pub enum Command {
         system: PathBuf,
         #[arg(long)]
         out: PathBuf,
+        /// Replay bounded degree-one/two/three filtering before the rank witness
         #[arg(long)]
         filter: bool,
         #[arg(long,default_value_t=8,value_parser=clap::value_parser!(u32).range(1..=64))]
@@ -342,7 +343,7 @@ pub enum Command {
         attempts: u32,
         #[arg(long, default_value_t = 42)]
         seed: u64,
-        /// Remove degree-one/two columns and reconstruct the original vector
+        /// Remove bounded degree-one/two/three columns and reconstruct the original vector
         #[arg(long)]
         filter: bool,
         /// Affine solve: share sparse passes across 2–16 Krylov vectors; one keeps the scalar route

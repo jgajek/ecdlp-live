@@ -1,0 +1,33 @@
+{
+  "schema": "ecdlp-participant/sieve-rank-certificate/v1",
+  "method": "filtered-normal-cg-replay/v1",
+  "system_sha256": "650dafe59c84281d205f096504a59a6fa1336e1b574822352760f7f88858751c",
+  "curve": "ss-128",
+  "columns": 4,
+  "filter": true,
+  "pivots": 0,
+  "core_rows": 4,
+  "core_columns": 4,
+  "core_sha256": "667baff25a0a5e58c82cd15b83d48a53530bdea191779df38a760ae5cdc7ff7e",
+  "witness": {
+    "kind": "conjugate",
+    "diagonal": [
+      "20e9b6c40d08a280fdc0862c06735cdf",
+      "17f602e1e548665b65937b76786fc8d3",
+      "67d9589879753e49b9e5d80ea854aa7",
+      "1b503bb8af62c9c8cd892ef88027aa35"
+    ],
+    "start": [
+      "168fab506627d151543f8924383de1a8",
+      "5309146d1e73f6571201297228f11d0",
+      "15689d2f8dd9bca1ac5af7e214efce26",
+      "1ac1b15f52a8bbab1fec0dbdbf29135"
+    ],
+    "gram": [
+      "168f3c669dcd947e0ee09dc174f1be35",
+      "1ed76f2063b1ddadd1f082d47e3ff84d",
+      "1ed10c5fb37f90ec74fa0b271ec2fafe",
+      "230c7117e307b35dbf7feac614b35e58"
+    ]
+  }
+}

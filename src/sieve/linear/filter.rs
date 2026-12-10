@@ -1,11 +1,11 @@
-//! Exact degree-one/two column elimination with bounded fill and reverse lifting.
+//! Exact degree-one/two/three column elimination with bounded fill and reverse lifting.
 use super::*;
 use serde::Serialize;
 use std::collections::{HashSet, VecDeque};
 
-// Degree-two merges never increase total live nonzeros, but reconstruction
-// history can grow. Stop filtering, retaining the exact remaining core, at this
-// cap. Singleton elimination does not introduce fill into another row.
+// Degree-three merges may increase live nonzeros. Limit that growth to twice
+// the input and retain the exact remaining core when a merge would exceed it.
+// Reconstruction history has its own bound.
 const MAX_TRACE: usize = 4_000_000;
 const MAX_MERGED_ROW: usize = 4096;
 type Row<const L: usize> = Vec<(usize, Uint<L>)>;
@@ -27,10 +27,13 @@ pub(super) struct Stats {
     core_nonzeros: usize,
     singletons: usize,
     degree_two: usize,
+    degree_three: usize,
     zero_rows: usize,
     free_columns: usize,
     trace_coefficients: usize,
     trace_limit_reached: bool,
+    peak_nonzeros: usize,
+    fill_limit_reached: bool,
 }
 pub(super) struct Reduced<const L: usize> {
     pub matrix: Matrix<L>,
@@ -89,7 +92,14 @@ pub(super) fn reduce<const L: usize>(
     rhs: Option<&[Uint<L>]>,
     control: &Control,
 ) -> Result<Reduced<L>> {
-    reduce_with_limits(matrix, rhs, control, MAX_TRACE, MAX_MERGED_ROW)
+    reduce_with_limits(matrix, rhs, control, MAX_TRACE, MAX_MERGED_ROW, 3)
+}
+pub(super) fn reduce_legacy<const L: usize>(
+    matrix: &Matrix<L>,
+    rhs: Option<&[Uint<L>]>,
+    control: &Control,
+) -> Result<Reduced<L>> {
+    reduce_with_limits(matrix, rhs, control, MAX_TRACE, MAX_MERGED_ROW, 2)
 }
 fn reduce_with_limits<const L: usize>(
     matrix: &Matrix<L>,
@@ -97,6 +107,7 @@ fn reduce_with_limits<const L: usize>(
     control: &Control,
     trace_limit: usize,
     row_limit: usize,
+    max_degree: usize,
 ) -> Result<Reduced<L>> {
     control.check()?;
     let f = matrix.f;
@@ -121,10 +132,13 @@ fn reduce_with_limits<const L: usize>(
         core_nonzeros: 0,
         singletons: 0,
         degree_two: 0,
+        degree_three: 0,
         zero_rows: 0,
         free_columns: 0,
         trace_coefficients: 0,
         trace_limit_reached: false,
+        peak_nonzeros: matrix.indices.len(),
+        fill_limit_reached: false,
     };
     for (r, row) in rows.iter_mut().enumerate() {
         control.check()?;
@@ -144,10 +158,15 @@ fn reduce_with_limits<const L: usize>(
     let mut queued = vec![true; matrix.columns];
     let mut eliminated = vec![false; matrix.columns];
     let mut pivots = Vec::new();
+    let mut live_nonzeros = matrix.indices.len();
+    let fill_limit = live_nonzeros.saturating_mul(2);
     while let Some(column) = queue.pop_front() {
         control.check()?;
         queued[column] = false;
-        if eliminated[column] || incidence[column].is_empty() || incidence[column].len() > 2 {
+        if eliminated[column]
+            || incidence[column].is_empty()
+            || incidence[column].len() > max_degree
+        {
             continue;
         }
         let mut affected: Vec<_> = incidence[column].iter().copied().collect();
@@ -159,18 +178,26 @@ fn reduce_with_limits<const L: usize>(
             continue;
         }
         let a = pivot[pivot.binary_search_by_key(&column, |x| x.0).unwrap()].1;
-        let replacement = if affected.len() == 2 {
-            let other_id = affected[1];
+        // Compute every replacement before touching the journal. A degree-three
+        // elimination must either replace both other rows or leave all three
+        // original equations intact.
+        let mut replacements = Vec::with_capacity(affected.len() - 1);
+        let mut next_nonzeros = live_nonzeros - pivot.len();
+        if affected.len() > 1 && pivot.len() > row_limit {
+            continue;
+        }
+        let mut too_wide = false;
+        for &other_id in &affected[1..] {
             let other = rows[other_id].as_ref().unwrap();
-            // Bound speculative work and fill. A changed row reschedules its
-            // low-degree columns, so a previously skipped merge can be retried.
-            if pivot.len() > row_limit || other.len() > row_limit {
-                continue;
+            if other.len() > row_limit {
+                too_wide = true;
+                break;
             }
             let b = other[other.binary_search_by_key(&column, |x| x.0).unwrap()].1;
             let merged = merge(&f, pivot, other, a, b);
             if merged.len() > row_limit {
-                continue;
+                too_wide = true;
+                break;
             }
             let constant = f.sub(
                 scale(&f, a, constants[other_id]),
@@ -181,16 +208,22 @@ fn reduce_with_limits<const L: usize>(
                     "sparse filter found an inconsistent zero row after elimination".into(),
                 );
             }
-            Some((other_id, merged, constant))
-        } else {
-            None
-        };
+            next_nonzeros = next_nonzeros - other.len() + merged.len();
+            replacements.push((other_id, merged, constant));
+        }
+        if too_wide {
+            continue;
+        }
+        if next_nonzeros > fill_limit {
+            stats.fill_limit_reached = true;
+            continue;
+        }
         let mut pivot = rows[pivot_id].take().unwrap();
         let mut touched: Vec<_> = pivot.iter().map(|&(c, _)| c).collect();
         for &(c, _) in &pivot {
             incidence[c].remove(&pivot_id);
         }
-        if let Some((other_id, merged, constant)) = replacement {
+        for (other_id, merged, constant) in replacements {
             for &(c, _) in rows[other_id].as_ref().unwrap() {
                 incidence[c].remove(&other_id);
                 touched.push(c);
@@ -206,10 +239,16 @@ fn reduce_with_limits<const L: usize>(
             } else {
                 rows[other_id] = Some(merged);
             }
+        }
+        if affected.len() == 1 {
+            stats.singletons += 1;
+        } else if affected.len() == 2 {
             stats.degree_two += 1;
         } else {
-            stats.singletons += 1;
+            stats.degree_three += 1;
         }
+        live_nonzeros = next_nonzeros;
+        stats.peak_nonzeros = stats.peak_nonzeros.max(live_nonzeros);
         pivot.remove(pivot.binary_search_by_key(&column, |x| x.0).unwrap());
         stats.trace_coefficients += pivot.len();
         pivots.push(Pivot {
@@ -220,7 +259,7 @@ fn reduce_with_limits<const L: usize>(
         });
         eliminated[column] = true;
         for c in touched {
-            if !eliminated[c] && !queued[c] && incidence[c].len() <= 2 {
+            if !eliminated[c] && !queued[c] && incidence[c].len() <= max_degree {
                 queued[c] = true;
                 queue.push_back(c);
             }

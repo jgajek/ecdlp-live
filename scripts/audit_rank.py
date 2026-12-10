@@ -80,8 +80,10 @@ def prepare(system):
     return ell, n, rows, digest
 
 
-def reduce(rows, n, ell):
+def reduce(rows, n, ell, max_degree):
     rows = [dict(row) if row else None for row in rows]
+    live_nonzeros = sum(len(row) for row in rows if row)
+    fill_limit = 2 * live_nonzeros
     incidence = [set() for _ in range(n)]
     for r, row in enumerate(rows):
         for c in row or {}:
@@ -91,31 +93,38 @@ def reduce(rows, n, ell):
     while queue:
         c = queue.popleft()
         queued.remove(c)
-        if c in eliminated or not 0 < len(incidence[c]) <= 2:
+        if c in eliminated or not 0 < len(incidence[c]) <= max_degree:
             continue
         affected = sorted(incidence[c], key=lambda r: (len(rows[r]), r))
         pivot_id = affected[0]
         pivot = rows[pivot_id]
         if trace+len(pivot)-1 > 4000000:
             continue
-        replacement = None
-        if len(affected) == 2:
-            other_id = affected[1]
+        replacements = []
+        next_nonzeros = live_nonzeros - len(pivot)
+        if len(affected) > 1 and len(pivot) > 4096:
+            continue
+        too_wide = False
+        for other_id in affected[1:]:
             other = rows[other_id]
-            if max(len(pivot), len(other)) > 4096:
-                continue
+            if len(other) > 4096:
+                too_wide = True
+                break
             a, b = pivot[c], other[c]
             merged = {j: (a*other.get(j, 0)-b*pivot.get(j, 0)) % ell for j in sorted(pivot.keys() | other.keys())}
             merged = {j: v for j, v in merged.items() if v}
             if len(merged) > 4096:
-                continue
-            replacement = (other_id, merged)
+                too_wide = True
+                break
+            next_nonzeros += len(merged) - len(other)
+            replacements.append((other_id, merged))
+        if too_wide or next_nonzeros > fill_limit:
+            continue
         touched = list(pivot)
         for j in pivot:
             incidence[j].remove(pivot_id)
         rows[pivot_id] = None
-        if replacement is not None:
-            other_id, merged = replacement
+        for other_id, merged in replacements:
             for j in rows[other_id]:
                 incidence[j].remove(other_id)
                 touched.append(j)
@@ -123,11 +132,12 @@ def reduce(rows, n, ell):
                 incidence[j].add(other_id)
                 touched.append(j)
             rows[other_id] = merged or None
+        live_nonzeros = next_nonzeros
         pivots += 1
         trace += len(pivot)-1
         eliminated.add(c)
         for j in touched:
-            if j not in eliminated and j not in queued and len(incidence[j]) <= 2:
+            if j not in eliminated and j not in queued and len(incidence[j]) <= max_degree:
                 queued.add(j)
                 queue.append(j)
     free = [c for c in range(n) if c not in eliminated and not incidence[c]]
@@ -152,14 +162,18 @@ def audit(system, proof):
     fields(proof, ('schema', 'method', 'system_sha256', 'curve', 'columns', 'filter',
                    'pivots', 'core_rows', 'core_columns', 'core_sha256', 'witness'))
     require(proof['schema'] == 'ecdlp-participant/sieve-rank-certificate/v1' and
-            proof['method'] == 'filtered-normal-cg-replay/v1', 'unsupported rank method')
+            proof['method'] in ('filtered-normal-cg-replay/v1', 'filtered-normal-cg-replay/v2'),
+            'unsupported rank method')
     require(proof['system_sha256'] == system_digest and proof['curve'] == system['curve'], 'wrong system identity')
     require(type(proof['filter']) is bool, 'invalid filter flag')
+    require(proof['method'] != 'filtered-normal-cg-replay/v2' or proof['filter'],
+            'v2 rank method requires filtering')
     for key in ('columns', 'pivots', 'core_rows', 'core_columns'):
         require(type(proof[key]) is int, 'invalid dimension type')
     n, pivots = original_n, 0
     if proof['filter']:
-        rows, n, pivots = reduce(rows, n, ell)
+        degree = 2 if proof['method'].endswith('/v1') else 3
+        rows, n, pivots = reduce(rows, n, ell, degree)
     require((proof['columns'], proof['pivots'], proof['core_rows'], proof['core_columns']) ==
             (original_n, pivots, len(rows), n) and n+pivots == original_n, 'wrong reduction metadata')
     require(proof['core_sha256'] == core_digest(rows, n), 'wrong core hash')

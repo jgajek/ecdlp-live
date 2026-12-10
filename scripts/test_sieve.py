@@ -1896,6 +1896,7 @@ class SieveTests(unittest.TestCase):
         self.rank("--filter")
         original = self.certificate.read_bytes()
         proof = json.loads(original)
+        self.assertEqual(proof["method"], "filtered-normal-cg-replay/v2")
         self.assertEqual(proof["pivots"], 2)
         self.assertEqual(proof["core_columns"], 3)
         self.assertTrue(audit_rank(system, proof)["full_column_rank"])
@@ -1919,6 +1920,27 @@ class SieveTests(unittest.TestCase):
         self.certificate.write_bytes(original)
         self.system.write_text(json.dumps(dict(system,rows=[[[0,1]]])),encoding="utf-8")
         self.call("sieve", "verify-rank", "--system", self.system, "--certificate", self.certificate, ok=False)
+
+    def test_legacy_degree_two_rank_certificate_still_verifies(self):
+        system_path = ROOT / "fixtures/sieve-rank-degree-two-legacy-system.json"
+        certificate_path = ROOT / "fixtures/sieve-rank-degree-two-legacy-certificate.json"
+        system = json.loads(system_path.read_text(encoding="utf-8"))
+        certificate = json.loads(certificate_path.read_text(encoding="utf-8"))
+        self.assertEqual(certificate["method"], "filtered-normal-cg-replay/v1")
+        self.assertTrue(certificate["filter"])
+        self.assertEqual(certificate["pivots"], 0)
+        self.assertTrue(audit_rank(system, certificate)["full_column_rank"])
+        self.call("sieve", "verify-rank", "--system", system_path,
+                  "--certificate", certificate_path)
+        self.system.write_bytes(system_path.read_bytes())
+        self.rank("--filter")
+        current = json.loads(self.certificate.read_text(encoding="utf-8"))
+        self.assertEqual(current["method"], "filtered-normal-cg-replay/v2")
+        self.assertEqual(current["pivots"], 4)
+        self.assertEqual(current["witness"], {"kind": "elimination"})
+        self.assertTrue(audit_rank(system, current)["full_column_rank"])
+        self.call("sieve", "verify-rank", "--system", self.system,
+                  "--certificate", self.certificate)
 
     def test_rank_failure_or_early_convergence_never_writes_a_false_certificate(self):
         for rows in ([[[0,1],[1,2]],[[0,2],[1,4]]], [[[0,1]]]):
@@ -2997,13 +3019,14 @@ class SieveTests(unittest.TestCase):
         self.linear("solve", "--filter")
         self.independent(system)
         self.certificate = self.root / "fallback.json"
-        system = self.save(4, [[(0, 1), (1, 1)], [(0, 1), (1, 2)], [(0, 2), (1, 3)], []],
-                           ["3", "5", "8", "0"])
+        system = self.save(4, [[(0, 1), (1, 1)], [(0, 1), (1, 2)],
+                               [(0, 2), (1, 3)], [(0, 3), (1, 4)], []],
+                           ["3", "5", "8", "b", "0"])
         result = self.linear("solve", "--filter")
         self.independent(system)
         stats = self.filter_stats(result)
         self.assertTrue(stats["used"])
-        self.assertEqual((stats["core_rows"], stats["core_columns"]), (3, 2))
+        self.assertEqual((stats["core_rows"], stats["core_columns"]), (4, 2))
         self.certificate = self.root / "contradiction.json"
         self.save(2, [[(0, 1), (1, 2)], [(0, 2), (1, 4)]], ["5", "b"])
         result = self.linear("solve", "--filter", ok=False)
@@ -3014,9 +3037,24 @@ class SieveTests(unittest.TestCase):
         self.assertIn("trivial kernel", result.stderr)
         self.assertFalse(self.certificate.exists())
 
+    def test_filtered_degree_three_affine_merge_reconstructs_every_original_equation(self):
+        rows = [[(j, 1) for j in range(4) if j != i] for i in range(4)]
+        expected = [2, 3, 5, 7]
+        rhs = [format(sum(value for j, value in enumerate(expected) if j != i), 'x')
+               for i in range(4)]
+        system = self.save(4, rows, rhs)
+        result = self.linear('solve', '--filter')
+        stats = self.filter_stats(result)
+        self.assertGreater(stats['degree_three'], 0)
+        self.assertLessEqual(stats['peak_nonzeros'], 2 * stats['original_nonzeros'])
+        self.assertEqual(self.independent(system), expected)
+        self.call('sieve', 'verify-linear', '--system', self.system,
+                  '--certificate', self.certificate)
+
     def test_filtered_unfinished_core_honors_the_same_deadline(self):
         n = 10000
-        self.save(n, [[(i, 3), ((i+1) % n, -1), ((i+2) % n, -1)] for i in range(n)], ["1"]*n)
+        self.save(n, [[(i, 4), ((i+1) % n, -1), ((i+2) % n, -1),
+                       ((i+3) % n, -1)] for i in range(n)], ["1"]*n)
         start = time.monotonic()
         result = self.linear("solve", "--filter", "--seconds", "1", ok=False)
         self.assertIn("stopped before a verified result", result.stderr)
