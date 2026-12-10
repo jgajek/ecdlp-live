@@ -11,9 +11,100 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const PROGRESS_SCHEMA: &str = "ecdlp-participant/field-shift-progress/v1";
-const PROGRESS_BYTES: u64 = 16384;
+const OLD_PROGRESS_SCHEMA: &str = "ecdlp-participant/field-shift-progress/v1";
+const PROGRESS_SCHEMA: &str = "ecdlp-participant/field-shift-progress/v2";
+const PROGRESS_BYTES: u64 = 32 * 1024 * 1024;
 const SAVE_EVERY: u64 = 256;
+// There are fewer than 40,000 quartic ideal orbits below the one-prime
+// cofactor bound, so this cap accommodates the whole bounded search table.
+const MAX_PARTIAL_COLUMNS: usize = 65_536;
+const MAX_EQUATIONS_PER_COLUMN: usize = 4;
+
+mod hex_biguint {
+    use super::*;
+    use serde::{Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(
+        value: &BigUint,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        serializer.serialize_str(&value.to_str_radix(16))
+    }
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<BigUint, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        if value.is_empty()
+            || value.len() > 128
+            || (value.len() > 1 && value.starts_with('0'))
+            || !value
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        {
+            return Err(serde::de::Error::custom(
+                "invalid canonical partial-equation hexadecimal",
+            ));
+        }
+        BigUint::parse_bytes(value.as_bytes(), 16)
+            .ok_or_else(|| serde::de::Error::custom("invalid partial-equation hexadecimal"))
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PartialEquation {
+    #[serde(with = "hex_biguint")]
+    base: BigUint,
+    #[serde(with = "hex_biguint")]
+    coefficient: BigUint,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SavedPartial {
+    column: Column,
+    equations: Vec<PartialEquation>,
+}
+// A quartic lift gives log(gamma) = known + signed_coefficient * L,
+// where L is one uncertified ideal logarithm. Frobenius conjugation gives
+// target = 2 * h^{-1} * log(gamma) - shift in the subgroup of order n.
+fn partial_equation(
+    known: &BigUint,
+    signed_coefficient: i64,
+    shift: &BigUint,
+    h_inverse: &BigUint,
+    order: &BigUint,
+) -> PartialEquation {
+    let base = (known * 2u32 * h_inverse + order - shift) % order;
+    let magnitude = BigUint::from(signed_coefficient.unsigned_abs()) * 2u32 * h_inverse % order;
+    let coefficient = if signed_coefficient < 0 && !magnitude.is_zero() {
+        order - magnitude
+    } else {
+        magnitude
+    };
+    PartialEquation { base, coefficient }
+}
+// Two independent coefficients for the same ideal eliminate L. The caller
+// still checks the resulting target against the exact field power.
+fn pair_equations(
+    left: &PartialEquation,
+    right: &PartialEquation,
+    order: &BigUint,
+) -> Result<Option<BigUint>> {
+    let denominator = (&left.coefficient + order - &right.coefficient) % order;
+    if denominator.is_zero() {
+        if left.base != right.base {
+            return Err("inconsistent one-missing-ideal lift equations".into());
+        }
+        return Ok(None);
+    }
+    let numerator = (&right.base + order - &left.base) % order;
+    let unknown = numerator
+        * denominator
+            .modinv(order)
+            .ok_or("noninvertible one-missing-ideal coefficient")?
+        % order;
+    Ok(Some((&left.base + &left.coefficient * unknown) % order))
+}
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,15 +113,23 @@ struct ProgressRecord {
     key: String,
     workers: usize,
     completed: Vec<u64>,
+    #[serde(default)]
+    partials: Vec<SavedPartial>,
     checksum: String,
 }
 impl ProgressRecord {
-    fn new(key: String, workers: usize, completed: Vec<u64>) -> Result<Self> {
+    fn new(
+        key: String,
+        workers: usize,
+        completed: Vec<u64>,
+        partials: Vec<SavedPartial>,
+    ) -> Result<Self> {
         let mut record = Self {
             schema: PROGRESS_SCHEMA.into(),
             key,
             workers,
             completed,
+            partials,
             checksum: String::new(),
         };
         record.checksum = record.digest()?;
@@ -38,14 +137,29 @@ impl ProgressRecord {
         Ok(record)
     }
     fn digest(&self) -> Result<String> {
-        digest(&(&self.schema, &self.key, self.workers, &self.completed))
+        if self.schema == OLD_PROGRESS_SCHEMA {
+            digest(&(&self.schema, &self.key, self.workers, &self.completed))
+        } else {
+            digest(&(
+                &self.schema,
+                &self.key,
+                self.workers,
+                &self.completed,
+                &self.partials,
+            ))
+        }
     }
     fn verify(&self) -> Result<()> {
-        if self.schema != PROGRESS_SCHEMA
+        if ![OLD_PROGRESS_SCHEMA, PROGRESS_SCHEMA].contains(&self.schema.as_str())
+            || (self.schema == OLD_PROGRESS_SCHEMA && !self.partials.is_empty())
             || self.key.len() != 64
             || !self.key.bytes().all(|b| b.is_ascii_hexdigit())
             || !(1..=256).contains(&self.workers)
             || self.completed.len() != self.workers
+            || self.partials.len() > MAX_PARTIAL_COLUMNS
+            || self.partials.iter().any(|item| {
+                item.equations.is_empty() || item.equations.len() > MAX_EQUATIONS_PER_COLUMN
+            })
             || self.checksum != self.digest()?
         {
             return Err("invalid field-shift progress record".into());
@@ -65,7 +179,7 @@ impl ProgressStore {
         key: String,
         requested: usize,
         available: usize,
-    ) -> Result<(Self, Vec<u64>)> {
+    ) -> Result<(Self, Vec<u64>, Vec<SavedPartial>)> {
         let previous = match fs::symlink_metadata(path) {
             Ok(meta) => {
                 if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > PROGRESS_BYTES {
@@ -79,7 +193,11 @@ impl ProgressStore {
             Err(e) => return Err(e.into()),
         };
         let record = match previous {
-            Some(record) if record.key == key && record.completed.iter().any(|&n| n != 0) => {
+            Some(record)
+                if record.key == key
+                    && (record.completed.iter().any(|&n| n != 0)
+                        || !record.partials.is_empty()) =>
+            {
                 if record.workers > available {
                     return Err(
                         "field-shift resume requires at least the saved worker count".into(),
@@ -88,12 +206,24 @@ impl ProgressStore {
                 record
             }
             _ => {
-                let record = ProgressRecord::new(key.clone(), requested, vec![0; requested])?;
+                let record =
+                    ProgressRecord::new(key.clone(), requested, vec![0; requested], Vec::new())?;
                 runtime::atomic_json(path, &record)?;
                 record
             }
         };
+        let record = if record.schema == OLD_PROGRESS_SCHEMA {
+            // Keep the verified old cursors. Earlier runs did not collect
+            // partial equations, so the new table starts empty.
+            let upgraded =
+                ProgressRecord::new(record.key, record.workers, record.completed, Vec::new())?;
+            runtime::atomic_json(path, &upgraded)?;
+            upgraded
+        } else {
+            record
+        };
         let completed = record.completed;
+        let partials = record.partials;
         Ok((
             Self {
                 path: path.into(),
@@ -102,9 +232,14 @@ impl ProgressStore {
                 writer: Mutex::new(()),
             },
             completed,
+            partials,
         ))
     }
-    fn save(&self, cursors: &[AtomicU64]) -> Result<()> {
+    fn save(
+        &self,
+        cursors: &[AtomicU64],
+        partials: &Mutex<BTreeMap<Column, Vec<PartialEquation>>>,
+    ) -> Result<()> {
         let _guard = self
             .writer
             .lock()
@@ -113,7 +248,21 @@ impl ProgressStore {
             .iter()
             .map(|cursor| cursor.load(Ordering::Acquire))
             .collect();
-        let record = ProgressRecord::new(self.key.clone(), self.workers, completed)?;
+        // Read cursors first. New partials captured after this point can be
+        // duplicated on replay, but none can be skipped by the saved cursors.
+        let partials = partials
+            .lock()
+            .map_err(|_| "quartic partial-lift lock poisoned")?
+            .iter()
+            .map(|(column, equations)| SavedPartial {
+                column: column.clone(),
+                equations: equations.clone(),
+            })
+            .collect();
+        let record = ProgressRecord::new(self.key.clone(), self.workers, completed, partials)?;
+        if serde_json::to_vec(&record)?.len() as u64 > PROGRESS_BYTES {
+            return Err("field-shift progress exceeds the durable size limit".into());
+        }
         runtime::atomic_json(&self.path, &record)
     }
 }
@@ -229,17 +378,17 @@ pub(super) fn search_workers(
     let projected = projected_input.multiply(&step.pow(shift, p), p);
     let available = control.thread_limit();
     let requested = available.min((trials - consumed) as usize);
-    let (checkpoint, initial) = match progress {
+    let (checkpoint, initial, saved_partials) = match progress {
         Some((path, binding)) => {
-            let (store, completed) = ProgressStore::open(
+            let (store, completed, partials) = ProgressStore::open(
                 path,
                 progress_key(view, projected_input, shift, binding)?,
                 requested,
                 available,
             )?;
-            (Some(store), completed)
+            (Some(store), completed, partials)
         }
-        None => (None, vec![0; requested]),
+        None => (None, vec![0; requested], Vec::new()),
     };
     let workers = initial.len();
     let stride_shift = BigUint::from(workers);
@@ -248,6 +397,16 @@ pub(super) fn search_workers(
     let cursors: Vec<_> = initial.into_iter().map(AtomicU64::new).collect();
     let found = AtomicBool::new(false);
     let winner = Mutex::new(None::<BigUint>);
+    let mut restored = BTreeMap::<Column, Vec<PartialEquation>>::new();
+    for item in saved_partials {
+        if item.equations.iter().any(|equation| {
+            &equation.base >= n || equation.coefficient.is_zero() || &equation.coefficient >= n
+        }) || restored.insert(item.column, item.equations).is_some()
+        {
+            return Err("invalid saved one-missing-ideal equation".into());
+        }
+    }
+    let partials = Mutex::new(restored);
     let outcome = control.run_workers(workers, |worker| {
         let attempt = || -> Result<()> {
             let mut completed = cursors[worker].load(Ordering::Acquire);
@@ -289,19 +448,84 @@ pub(super) fn search_workers(
                     if value != family_target.multiply(&conjugate(&value, p), p) {
                         return Err("quartic lift failed its complete Frobenius congruence".into());
                     }
-                    if let Some(log) = setup.leaf_view(view, &lift, &exact_norm, control)? {
-                        let result = (log * 2u32 * h_inverse + n - &family_shift) % n;
-                        if &view.generator.pow(&(h * &result), p) != projected_input {
-                            return Err("Frobenius lift failed exact field verification".into());
+                    // Partial equations are useful only with a durable
+                    // checkpoint. Keep the ordinary target-search hot path
+                    // on the original fully-known-ideal test.
+                    let candidate = if checkpoint.is_some() {
+                        setup.leaf_candidate(view, &lift, &exact_norm, control)?
+                    } else {
+                        setup
+                            .leaf_view(view, &lift, &exact_norm, control)?
+                            .map(LiftLog::Complete)
+                    };
+                    match candidate {
+                        Some(LiftLog::Complete(log)) => {
+                            let result = (log * 2u32 * h_inverse + n - &family_shift) % n;
+                            if &view.generator.pow(&(h * &result), p) != projected_input {
+                                return Err("Frobenius lift failed exact field verification".into());
+                            }
+                            let mut slot = winner
+                                .lock()
+                                .map_err(|_| "quartic split winner lock poisoned")?;
+                            if slot.is_none() {
+                                *slot = Some(result);
+                                found.store(true, Ordering::Release);
+                            }
+                            break 'families;
                         }
-                        let mut slot = winner
-                            .lock()
-                            .map_err(|_| "quartic split winner lock poisoned")?;
-                        if slot.is_none() {
-                            *slot = Some(result);
-                            found.store(true, Ordering::Release);
+                        Some(LiftLog::OneMissing {
+                            known,
+                            column,
+                            coefficient,
+                        }) => {
+                            let equation =
+                                partial_equation(&known, coefficient, &family_shift, h_inverse, n);
+                            let candidate = {
+                                let mut partials = partials
+                                    .lock()
+                                    .map_err(|_| "quartic partial-lift lock poisoned")?;
+                                if !partials.contains_key(&column)
+                                    && partials.len() >= MAX_PARTIAL_COLUMNS
+                                {
+                                    None
+                                } else {
+                                    let entries = partials.entry(column).or_default();
+                                    let mut candidate = None;
+                                    for previous in entries.iter() {
+                                        candidate = pair_equations(previous, &equation, n)?;
+                                        if candidate.is_some() {
+                                            break;
+                                        }
+                                    }
+                                    if candidate.is_none()
+                                        && entries.len() < MAX_EQUATIONS_PER_COLUMN
+                                        && entries
+                                            .iter()
+                                            .all(|e| e.coefficient != equation.coefficient)
+                                    {
+                                        entries.push(equation);
+                                    }
+                                    candidate
+                                }
+                            };
+                            if let Some(result) = candidate {
+                                if &view.generator.pow(&(h * &result), p) != projected_input {
+                                    return Err(
+                                        "paired Frobenius lifts failed exact field verification"
+                                            .into(),
+                                    );
+                                }
+                                let mut slot = winner
+                                    .lock()
+                                    .map_err(|_| "quartic split winner lock poisoned")?;
+                                if slot.is_none() {
+                                    *slot = Some(result);
+                                    found.store(true, Ordering::Release);
+                                }
+                                break 'families;
+                            }
                         }
-                        break 'families;
+                        None => (),
                     }
                 }
                 completed = completed
@@ -310,7 +534,7 @@ pub(super) fn search_workers(
                 cursors[worker].store(completed, Ordering::Release);
                 if completed % SAVE_EVERY == 0 {
                     if let Some(store) = &checkpoint {
-                        store.save(&cursors)?;
+                        store.save(&cursors, &partials)?;
                     }
                 }
                 family_shift = (family_shift + &stride_shift) % n;
@@ -321,17 +545,22 @@ pub(super) fn search_workers(
         attempt().map_err(|error| error.to_string())
     });
     if let Some(store) = &checkpoint {
-        store.save(&cursors)?;
+        store.save(&cursors, &partials)?;
     }
-    outcome?;
     let count = counter.load(Ordering::Acquire);
     let result = winner
         .lock()
         .map_err(|_| "quartic split winner lock poisoned")?
         .take();
     if let Some(result) = result {
+        // A worker may verify the answer just as the deadline fires. The
+        // pool's final cancellation check must not discard that proof.
+        if &view.generator.pow(&(h * &result), p) != projected_input {
+            return Err("parallel Frobenius winner failed exact field verification".into());
+        }
         return Ok((result, count));
     }
+    outcome?;
     Err("field-target trials exhausted without a verified result; wider splitting or descent is required".into())
 }
 
@@ -375,17 +604,165 @@ mod tests {
     }
 
     #[test]
+    fn opposite_missing_ideal_coefficients_recover_a_unique_target_log() {
+        let order = super::super::super::tests::runtime().group.n;
+        let target = BigUint::from(12_345u32);
+        let unknown = BigUint::from(19u32);
+        let left = PartialEquation {
+            base: (&target + &order - &unknown) % &order,
+            coefficient: BigUint::one(),
+        };
+        let right = PartialEquation {
+            base: (&target + &unknown) % &order,
+            coefficient: &order - 1u32,
+        };
+        assert_eq!(pair_equations(&left, &right, &order).unwrap(), Some(target));
+        assert_eq!(pair_equations(&left, &left, &order).unwrap(), None);
+        let inconsistent = PartialEquation {
+            base: (&left.base + 1u32) % &order,
+            coefficient: BigUint::one(),
+        };
+        assert!(pair_equations(&left, &inconsistent, &order).is_err());
+    }
+
+    #[test]
+    fn saved_partial_numbers_use_bounded_canonical_hexadecimal() {
+        let equation = PartialEquation {
+            base: 255u32.into(),
+            coefficient: 1u32.into(),
+        };
+        let encoded = serde_json::to_value(&equation).unwrap();
+        assert_eq!(encoded["base"], "ff");
+        assert_eq!(encoded["coefficient"], "1");
+        let too_long = "f".repeat(129);
+        for invalid in ["00", "FF", "-1", "g", "", too_long.as_str()] {
+            let mut changed = encoded.clone();
+            changed["base"] = invalid.into();
+            assert!(serde_json::from_value::<PartialEquation>(changed).is_err());
+        }
+    }
+
+    #[test]
+    fn two_real_quartic_lifts_pair_to_an_exact_field_logarithm() {
+        let mut runtime = super::super::super::tests::runtime();
+        let control = linear::Control::new(
+            Instant::now() + Duration::from_secs(120),
+            Arc::new(AtomicBool::new(false)),
+        );
+        let left = [-2, 1, 0, 0].map(BigInt::from);
+        let right = [-2, 0, 0, 1].map(BigInt::from);
+        assert_eq!(norm(&left), 17u32.into());
+        assert_eq!(norm(&right), 17u32.into());
+        let prepared = Prepared::new(&runtime, &control).unwrap();
+        let full = [left.clone(), right.clone()]
+            .map(|lift| prepared.leaf(&runtime, &lift, &control).unwrap().unwrap());
+        let terms = factored_terms(&left, &[(17, 1)], &control)
+            .unwrap()
+            .unwrap();
+        let column = terms[0].0.clone();
+        let missing_value = runtime.logs.remove(&column).unwrap();
+        let partial = Prepared::new(&runtime, &control).unwrap();
+        let n = &runtime.group.n;
+        let h = (&runtime.group.p * &runtime.group.p - 1u32) / n;
+        let h_inverse = (&h % n).modinv(n).unwrap();
+        let target = BigUint::from(12_345u32);
+        let projected_target = runtime.generator.pow(&(&h * &target), &runtime.group.p);
+        let step = runtime.generator.pow(&h, &runtime.group.p);
+        let mut equations = Vec::new();
+        for (lift, complete) in [left, right].iter().zip(full.iter()) {
+            let shift = (complete * 2u32 * &h_inverse + n - &target) % n;
+            let value = image(lift, &runtime.alpha, &runtime.group.p);
+            let shifted =
+                projected_target.multiply(&step.pow(&shift, &runtime.group.p), &runtime.group.p);
+            // The chosen shift is constructed from the certified projected
+            // logarithm. It need only match the ratio after projection;
+            // production lattice candidates additionally enforce equality
+            // before projection.
+            let projected_value = value.pow(&h, &runtime.group.p);
+            assert_eq!(
+                projected_value,
+                shifted.pow(&h, &runtime.group.p).multiply(
+                    &conjugate(&projected_value, &runtime.group.p),
+                    &runtime.group.p
+                )
+            );
+            let Some(LiftLog::OneMissing {
+                known,
+                column: actual_column,
+                coefficient,
+            }) = partial
+                .leaf_candidate(&ReadOnly::from(&runtime), lift, &norm(lift), &control)
+                .unwrap()
+            else {
+                panic!("a quartic lift should retain its missing ideal equation")
+            };
+            assert_eq!(actual_column, column);
+            let reconstructed = if coefficient < 0 {
+                (&known + n - &missing_value) % n
+            } else {
+                (&known + &missing_value) % n
+            };
+            assert_eq!(&reconstructed, complete);
+            equations.push(partial_equation(&known, coefficient, &shift, &h_inverse, n));
+        }
+        assert_ne!(equations[0].coefficient, equations[1].coefficient);
+        let recovered = pair_equations(&equations[0], &equations[1], n)
+            .unwrap()
+            .unwrap();
+        assert_eq!(recovered, target);
+        assert_eq!(
+            runtime.generator.pow(&(&h * &recovered), &runtime.group.p),
+            projected_target,
+        );
+    }
+
+    #[test]
     fn completed_family_cursors_resume_without_gaps_and_reject_changed_identity() {
         let temp = Temp::new();
         let path = temp.0.join("progress.json");
         let key = "a".repeat(64);
-        let (store, initial) = ProgressStore::open(&path, key.clone(), 4, 4).unwrap();
+        let (store, initial, initial_partials) =
+            ProgressStore::open(&path, key.clone(), 4, 4).unwrap();
         assert_eq!(initial, vec![0; 4]);
+        assert!(initial_partials.is_empty());
         let cursors: Vec<_> = [3, 1, 0, 4].into_iter().map(AtomicU64::new).collect();
-        store.save(&cursors).unwrap();
-        let (_, resumed) = ProgressStore::open(&path, key.clone(), 4, 4).unwrap();
+        let column = Column::Ideal {
+            side: 0,
+            prime: 17,
+            root: 2,
+        };
+        let partials = Mutex::new(BTreeMap::from([(
+            column.clone(),
+            vec![PartialEquation {
+                base: 3u32.into(),
+                coefficient: 5u32.into(),
+            }],
+        )]));
+        store.save(&cursors, &partials).unwrap();
+        let (_, resumed, restored_partials) =
+            ProgressStore::open(&path, key.clone(), 4, 4).unwrap();
         assert_eq!(resumed, vec![3, 1, 0, 4]);
-        let (wider_pool, unchanged) = ProgressStore::open(&path, key.clone(), 8, 8).unwrap();
+        assert_eq!(restored_partials.len(), 1);
+        assert_eq!(restored_partials[0].column, column);
+        assert_eq!(restored_partials[0].equations[0].base, 3u32.into());
+        assert_eq!(restored_partials[0].equations[0].coefficient, 5u32.into());
+        let later = PartialEquation {
+            base: 1u32.into(),
+            coefficient: 7u32.into(),
+        };
+        let order = super::super::super::tests::runtime().group.n;
+        assert_eq!(
+            pair_equations(&restored_partials[0].equations[0], &later, &order).unwrap(),
+            Some(8u32.into())
+        );
+        let zero_cursors: Vec<_> = [0, 0, 0, 0].into_iter().map(AtomicU64::new).collect();
+        store.save(&zero_cursors, &partials).unwrap();
+        let (_, zero_resumed, zero_partials) =
+            ProgressStore::open(&path, key.clone(), 4, 4).unwrap();
+        assert_eq!(zero_resumed, vec![0; 4]);
+        assert_eq!(zero_partials.len(), 1);
+        store.save(&cursors, &partials).unwrap();
+        let (wider_pool, unchanged, _) = ProgressStore::open(&path, key.clone(), 8, 8).unwrap();
         assert_eq!(wider_pool.workers, 4);
         assert_eq!(unchanged, resumed);
         assert!(ProgressStore::open(&path, key.clone(), 2, 2).is_err());
@@ -411,8 +788,33 @@ mod tests {
         assert!(ProgressStore::open(&path, key.clone(), 4, 4).is_err());
         record.completed[0] -= 1;
         runtime::atomic_json(&path, &record).unwrap();
-        let (_, reset) = ProgressStore::open(&path, "b".repeat(64), 2, 4).unwrap();
+        let (_, reset, _) = ProgressStore::open(&path, "b".repeat(64), 2, 4).unwrap();
         assert_eq!(reset, vec![0; 2]);
+    }
+
+    #[test]
+    fn old_shift_cursors_migrate_without_discarding_completed_families() {
+        let temp = Temp::new();
+        let path = temp.0.join("progress.json");
+        let key = "c".repeat(64);
+        let mut old = ProgressRecord {
+            schema: OLD_PROGRESS_SCHEMA.into(),
+            key: key.clone(),
+            workers: 2,
+            completed: vec![19, 23],
+            partials: Vec::new(),
+            checksum: String::new(),
+        };
+        old.checksum = old.digest().unwrap();
+        let mut legacy = serde_json::to_value(&old).unwrap();
+        legacy.as_object_mut().unwrap().remove("partials");
+        runtime::atomic_json(&path, &legacy).unwrap();
+        let (_, completed, partials) = ProgressStore::open(&path, key, 4, 4).unwrap();
+        assert_eq!(completed, vec![19, 23]);
+        assert!(partials.is_empty());
+        let migrated: ProgressRecord = crate::sieve::read(&path).unwrap();
+        assert_eq!(migrated.schema, PROGRESS_SCHEMA);
+        migrated.verify().unwrap();
     }
 
     #[test]

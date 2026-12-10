@@ -7,6 +7,7 @@ use num_traits::Signed;
 use std::sync::OnceLock;
 
 type Vector = [BigInt; 4];
+const MAX_SINGLE_MISSING_PRIME: u64 = 1_000_000;
 
 fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
     while !b.is_zero() {
@@ -82,10 +83,10 @@ impl Product {
         control.check()?;
         Ok(Self(layer.pop().unwrap_or_else(BigUint::one)))
     }
-    fn smooth(&self, norm: &BigUint, control: &linear::Control) -> Result<bool> {
+    fn cofactor(&self, norm: &BigUint, control: &linear::Control) -> Result<BigUint> {
         control.check()?;
         if norm.is_zero() {
-            return Ok(false);
+            return Ok(BigUint::zero());
         }
         // The prime product is squarefree. Its first GCD with the norm contains
         // every allowed prime divisor exactly once, so later power stripping
@@ -97,13 +98,25 @@ impl Product {
             control.check()?;
             let factor = gcd(remaining.clone(), allowed.clone());
             if factor.is_one() {
-                return Ok(false);
+                break;
             }
             remaining /= factor;
         }
         control.check()?;
-        Ok(true)
+        Ok(remaining)
     }
+    fn smooth(&self, norm: &BigUint, control: &linear::Control) -> Result<bool> {
+        control.check()?;
+        Ok(!norm.is_zero() && self.cofactor(norm, control)?.is_one())
+    }
+}
+enum LiftLog {
+    Complete(BigUint),
+    OneMissing {
+        known: BigUint,
+        column: Column,
+        coefficient: i64,
+    },
 }
 struct Prime {
     prime: u64,
@@ -135,6 +148,30 @@ impl<'a> From<&'a Runtime> for ReadOnly<'a> {
             kappa: &runtime.kappa,
         }
     }
+}
+fn accumulate_term(
+    runtime: &ReadOnly<'_>,
+    logarithm: &mut BigUint,
+    missing: &mut BTreeMap<Column, i64>,
+    column: &Column,
+    valuation: u32,
+    sign: i32,
+) -> Result<()> {
+    if let Some(value) = runtime.logs.get(column) {
+        let term = value * valuation % &runtime.group.n;
+        *logarithm = if sign < 0 {
+            (&*logarithm + &runtime.group.n - term) % &runtime.group.n
+        } else {
+            (&*logarithm + term) % &runtime.group.n
+        };
+    } else {
+        let signed = i64::from(valuation) * i64::from(sign);
+        let entry = missing.entry(column.clone()).or_default();
+        *entry = entry
+            .checked_add(signed)
+            .ok_or("missing ideal exponent overflow")?;
+    }
+    Ok(())
 }
 impl Prepared {
     fn new(runtime: &Runtime, control: &linear::Control) -> Result<Self> {
@@ -295,6 +332,121 @@ impl Prepared {
         }
         control.check()?;
         Ok(Some(value))
+    }
+    fn leaf_candidate(
+        &self,
+        runtime: &ReadOnly<'_>,
+        lift: &Vector,
+        exact_norm: &BigUint,
+        control: &linear::Control,
+    ) -> Result<Option<LiftLog>> {
+        control.check()?;
+        debug_assert_eq!(*exact_norm, norm(lift));
+        let cofactor = self.products[0].cofactor(exact_norm, control)?;
+        if cofactor.is_zero() {
+            return Ok(None);
+        }
+        if !cofactor.is_one() {
+            let Some(q) = cofactor.to_u64() else {
+                return Ok(None);
+            };
+            if q > MAX_SINGLE_MISSING_PRIME
+                || q % 8 != 1
+                || !crate::sieve::cofactor::prime64_reference(&cofactor)
+            {
+                return Ok(None);
+            }
+        }
+        let mut remaining = exact_norm.clone();
+        while !remaining.bit(0) {
+            remaining >>= 1usize;
+        }
+        let mut logarithm = BigUint::zero();
+        let mut missing = BTreeMap::new();
+        for entry in &self.quartic {
+            control.check()?;
+            if remaining.is_one() {
+                break;
+            }
+            let q = entry.prime;
+            let mut exponent = 0u32;
+            while (&remaining % q).is_zero() {
+                remaining /= q;
+                exponent += 1;
+            }
+            if exponent == 0 {
+                continue;
+            }
+            let mut accounted = 0;
+            for (root, column, sign) in &entry.roots {
+                let valuation = valuation(lift, q, *root, exponent, control)?;
+                accounted += valuation;
+                if valuation == 0 {
+                    continue;
+                }
+                accumulate_term(
+                    runtime,
+                    &mut logarithm,
+                    &mut missing,
+                    column,
+                    valuation,
+                    *sign,
+                )?;
+            }
+            if accounted != exponent {
+                return Err("quartic ideal valuations do not reconstruct the norm".into());
+            }
+        }
+        if !remaining.is_one() {
+            let Some(q) = remaining.to_u64() else {
+                return Ok(None);
+            };
+            // The product may also contain certified forest primes that are
+            // not present in this runtime's direct logarithm table. Check
+            // the actual leftover after stripping known quartic ideals.
+            if q > MAX_SINGLE_MISSING_PRIME
+                || q % 8 != 1
+                || !crate::sieve::cofactor::prime64_reference(&remaining)
+            {
+                return Ok(None);
+            }
+            let Some(terms) = factored_terms(lift, &[(q, 1)], control)? else {
+                return Ok(None);
+            };
+            for (column, exponent, sign) in terms {
+                accumulate_term(
+                    runtime,
+                    &mut logarithm,
+                    &mut missing,
+                    &column,
+                    exponent,
+                    sign,
+                )?;
+            }
+        }
+        missing.retain(|_, exponent| *exponent != 0);
+        if missing.len() > 1 {
+            return Ok(None);
+        }
+        let full = runtime.evaluator.side_vector(0, lift)?;
+        let lambda = runtime.units.project_side(0, &full)?;
+        let value = (logarithm + &runtime.kappa[0] * lambda) % &runtime.group.n;
+        if let Some((column, coefficient)) = missing.into_iter().next() {
+            return Ok(Some(LiftLog::OneMissing {
+                known: value,
+                column,
+                coefficient,
+            }));
+        }
+        let h = (&runtime.group.p * &runtime.group.p - 1u32) / &runtime.group.n;
+        let actual = image(lift, runtime.alpha, &runtime.group.p);
+        if runtime.generator.pow(&(&h * &value), &runtime.group.p)
+            != actual.pow(&h, &runtime.group.p)
+        {
+            return Err("quartic lift logarithm failed exact field verification".into());
+        }
+        control.check()?;
+        Ok(Some(LiftLog::Complete(value)))
     }
     fn leaf_recursive(
         &self,
