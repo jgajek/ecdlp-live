@@ -13,6 +13,11 @@ pub(super) struct Block {
     pub columns: Vec<Column>,
     logarithms: Vec<String>,
     pub(super) pivots: Vec<Reference>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub(super) partial: bool,
+}
+fn is_false(value: &bool) -> bool {
+    !value
 }
 fn root(parents: &mut [usize], mut i: usize) -> usize {
     while parents[i] != i {
@@ -28,6 +33,7 @@ fn solve(
     known: &BTreeMap<Column, BigUint>,
     modulus: &BigUint,
     control: &linear::Control,
+    allow_partial: bool,
 ) -> Result<Option<Block>> {
     let n = columns.len();
     let indices: BTreeMap<_, _> = columns.iter().enumerate().map(|(i, c)| (c, i)).collect();
@@ -85,7 +91,74 @@ fn solve(
         }
     }
     if rank != n {
-        return Ok(None);
+        if !allow_partial {
+            return Ok(None);
+        }
+        // Reduce pivot rows upwards. A pivot coordinate is determined by the
+        // equations exactly when its reduced row has no free-column term.
+        let pivot_columns: Vec<_> = (0..n).filter(|&i| pivots[i].is_some()).collect();
+        for &i in pivot_columns.iter().rev() {
+            control.check()?;
+            let mut row = pivots[i].as_ref().unwrap().0.clone();
+            for &j in pivot_columns.iter().filter(|&&j| j > i) {
+                if row[j].is_zero() {
+                    continue;
+                }
+                let multiple = row[j].clone();
+                let later = &pivots[j].as_ref().unwrap().0;
+                for k in j..=n {
+                    row[k] = (&row[k] + modulus - &multiple * &later[k] % modulus) % modulus;
+                }
+            }
+            pivots[i].as_mut().unwrap().0 = row;
+        }
+        let free: Vec<_> = (0..n).filter(|&i| pivots[i].is_none()).collect();
+        let values: Vec<_> = (0..n)
+            .map(|i| {
+                pivots[i]
+                    .as_ref()
+                    .map_or_else(BigUint::zero, |(row, _)| row[n].clone())
+            })
+            .collect();
+        let candidate: BTreeMap<_, _> = columns.iter().zip(&values).collect();
+        for &index in rows {
+            control.check()?;
+            let equation = &equations[index];
+            let mut sum = BigUint::zero();
+            for (column, coefficient) in &equation.terms {
+                let value = known
+                    .get(column)
+                    .or_else(|| candidate.get(column).copied())
+                    .ok_or("incomplete partial-rank residual")?;
+                sum = (sum + coefficient * value) % modulus;
+            }
+            if sum != equation.rhs {
+                return Err("partial-rank solution fails an original equation".into());
+            }
+        }
+        let determined: Vec<_> = pivot_columns
+            .iter()
+            .copied()
+            .filter(|&i| {
+                free.iter()
+                    .all(|&j| pivots[i].as_ref().unwrap().0[j].is_zero())
+            })
+            .collect();
+        if determined.is_empty() {
+            return Ok(None);
+        }
+        return Ok(Some(Block {
+            columns: determined.iter().map(|&i| columns[i].clone()).collect(),
+            logarithms: determined
+                .iter()
+                .map(|&i| values[i].to_str_radix(16))
+                .collect(),
+            pivots: pivot_columns
+                .iter()
+                .map(|&i| pivots[i].as_ref().unwrap().1.clone())
+                .collect(),
+            partial: true,
+        }));
     }
     let mut values = vec![BigUint::zero(); n];
     for i in (0..n).rev() {
@@ -118,6 +191,7 @@ fn solve(
         columns: columns.to_vec(),
         logarithms: values.iter().map(|v| v.to_str_radix(16)).collect(),
         pivots: pivots.into_iter().map(|p| p.unwrap().1).collect(),
+        partial: false,
     }))
 }
 pub(super) fn finish(
@@ -125,6 +199,23 @@ pub(super) fn finish(
     outcome: &mut Outcome,
     modulus: &BigUint,
     control: &linear::Control,
+) -> Result<()> {
+    finish_inner(equations, outcome, modulus, control, false)
+}
+pub(super) fn finish_partial(
+    equations: &[Equation],
+    outcome: &mut Outcome,
+    modulus: &BigUint,
+    control: &linear::Control,
+) -> Result<()> {
+    finish_inner(equations, outcome, modulus, control, true)
+}
+fn finish_inner(
+    equations: &[Equation],
+    outcome: &mut Outcome,
+    modulus: &BigUint,
+    control: &linear::Control,
+    allow_partial: bool,
 ) -> Result<()> {
     control.check()?;
     let columns: Vec<_> = equations
@@ -174,10 +265,18 @@ pub(super) fn finish(
     for (component, columns) in components {
         control.check()?;
         let rows = rows.get(&component).ok_or("missing cycle equations")?;
-        if columns.len() > MAX_COLUMNS || rows.len() < columns.len() {
+        if columns.len() > MAX_COLUMNS || (!allow_partial && rows.len() < columns.len()) {
             continue;
         }
-        if let Some(block) = solve(equations, rows, &columns, &outcome.logs, modulus, control)? {
+        if let Some(block) = solve(
+            equations,
+            rows,
+            &columns,
+            &outcome.logs,
+            modulus,
+            control,
+            allow_partial,
+        )? {
             for (column, value) in block.columns.iter().zip(&block.logarithms) {
                 if outcome
                     .logs
@@ -187,7 +286,7 @@ pub(super) fn finish(
                     return Err("cycle overwrote a known logarithm".into());
                 }
             }
-            outcome.unresolved -= columns.len();
+            outcome.unresolved -= block.columns.len();
             outcome.blocks.push(block);
         }
     }

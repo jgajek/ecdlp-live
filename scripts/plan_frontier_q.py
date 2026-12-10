@@ -53,10 +53,14 @@ def plan(args):
     known = {column_key(column) for column in log_context['columns']}
     if args.extension:
         extension = read(args.extension)
-        if (extension.get('schema') != 'ecdlp-participant/sieve-log-extension/v1'
+        if (extension.get('schema') not in ('ecdlp-participant/sieve-log-extension/v1',
+                                            'ecdlp-participant/sieve-log-extension/v2',
+                                            'ecdlp-participant/sieve-log-extension/v3')
                 or extension['base_record_sha256'] != digest(logs)):
             raise ValueError('extension does not bind to the supplied field logs')
         known.update(column_key(step['column']) for step in extension['steps'])
+        known.update(column_key(column) for block in extension.get('blocks',[])
+                     for column in block['columns'])
     excluded = set()
     for directory in args.exclude_batch:
         batch = read(directory / 'batch.json')
