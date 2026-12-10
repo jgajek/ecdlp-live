@@ -272,10 +272,66 @@ impl Prepared {
         exact_norm: &BigUint,
         control: &linear::Control,
     ) -> Result<Option<BigUint>> {
-        match self.leaf_candidate(runtime, lift, exact_norm, control)? {
-            Some(LiftLog::Complete(value)) => Ok(Some(value)),
-            Some(LiftLog::OneMissing { .. }) | None => Ok(None),
+        control.check()?;
+        debug_assert_eq!(*exact_norm, norm(lift));
+        let mut remaining = exact_norm.clone();
+        if !self.products[0].smooth(&remaining, control)? {
+            return Ok(None);
         }
+        while !remaining.bit(0) {
+            remaining >>= 1usize;
+        }
+        let mut logarithm = BigUint::zero();
+        for entry in &self.quartic {
+            control.check()?;
+            if remaining.is_one() {
+                break;
+            }
+            let q = entry.prime;
+            let mut exponent = 0u32;
+            while (&remaining % q).is_zero() {
+                remaining /= q;
+                exponent += 1;
+            }
+            if exponent == 0 {
+                continue;
+            }
+            let mut accounted = 0;
+            for (root, column, sign) in &entry.roots {
+                let valuation = valuation(lift, q, *root, exponent, control)?;
+                accounted += valuation;
+                if valuation == 0 {
+                    continue;
+                }
+                let Some(value) = runtime.logs.get(column) else {
+                    return Ok(None);
+                };
+                let term = value * valuation % &runtime.group.n;
+                logarithm = if *sign < 0 {
+                    (logarithm + &runtime.group.n - term) % &runtime.group.n
+                } else {
+                    (logarithm + term) % &runtime.group.n
+                };
+            }
+            if accounted != exponent {
+                return Err("quartic ideal valuations do not reconstruct the norm".into());
+            }
+        }
+        if !remaining.is_one() {
+            return Ok(None);
+        }
+        let full = runtime.evaluator.side_vector(0, lift)?;
+        let lambda = runtime.units.project_side(0, &full)?;
+        let value = (logarithm + &runtime.kappa[0] * lambda) % &runtime.group.n;
+        let h = (&runtime.group.p * &runtime.group.p - 1u32) / &runtime.group.n;
+        let actual = image(lift, runtime.alpha, &runtime.group.p);
+        if runtime.generator.pow(&(&h * &value), &runtime.group.p)
+            != actual.pow(&h, &runtime.group.p)
+        {
+            return Err("quartic lift logarithm failed exact field verification".into());
+        }
+        control.check()?;
+        Ok(Some(value))
     }
     fn leaf_candidate(
         &self,

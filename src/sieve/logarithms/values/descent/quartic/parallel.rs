@@ -448,7 +448,17 @@ pub(super) fn search_workers(
                     if value != family_target.multiply(&conjugate(&value, p), p) {
                         return Err("quartic lift failed its complete Frobenius congruence".into());
                     }
-                    match setup.leaf_candidate(view, &lift, &exact_norm, control)? {
+                    // Partial equations are useful only with a durable
+                    // checkpoint. Keep the ordinary target-search hot path
+                    // on the original fully-known-ideal test.
+                    let candidate = if checkpoint.is_some() {
+                        setup.leaf_candidate(view, &lift, &exact_norm, control)?
+                    } else {
+                        setup
+                            .leaf_view(view, &lift, &exact_norm, control)?
+                            .map(LiftLog::Complete)
+                    };
+                    match candidate {
                         Some(LiftLog::Complete(log)) => {
                             let result = (log * 2u32 * h_inverse + n - &family_shift) % n;
                             if &view.generator.pow(&(h * &result), p) != projected_input {
