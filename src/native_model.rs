@@ -17,18 +17,40 @@ pub struct Model {
     pub b: BigUint,
     pub generator: (BigUint, BigUint),
     pub q: (BigUint, BigUint),
+    ed_montgomery_a: Option<BigUint>,
     ed_scale: Option<BigUint>,
     pub tate: Option<crate::pairing::Supersingular>,
 }
 fn sub(a: &BigUint, b: &BigUint, p: &BigUint) -> BigUint {
     (a + p - b) % p
 }
+fn weierstrass_parameters(
+    p: &BigUint,
+    montgomery_a: &BigUint,
+    inverse_b: &BigUint,
+) -> Result<(BigUint, BigUint)> {
+    // Remove the quadratic term from B*v²=u³+A*u²+u with
+    // x=(u+A/3)/B and y=v/B.
+    let i3 = BigUint::from(3u32).modinv(p).ok_or("inverse of three")?;
+    let a =
+        sub(&BigUint::one(), &(montgomery_a * montgomery_a * &i3 % p), p) * inverse_b * inverse_b
+            % p;
+    let b = sub(
+        &(BigUint::from(2u32) * montgomery_a * montgomery_a * montgomery_a * &i3 * &i3 * &i3 % p),
+        &(montgomery_a * &i3 % p),
+        p,
+    ) * inverse_b
+        * inverse_b
+        * inverse_b
+        % p;
+    Ok((a, b))
+}
 impl Model {
     pub fn new(id: CurveId, target: &Point) -> Result<Self> {
         let group = Group::for_curve(id);
         group.validate(target)?;
         match &group {
-            Group::Ed448 | Group::FourQ => Err(
+            Group::FourQ => Err(
                 "this curve uses the generic native CPU backend; select --backend generic or auto"
                     .into(),
             ),
@@ -43,6 +65,7 @@ impl Model {
                     b: c.b.clone(),
                     generator: (c.gx.clone(), c.gy.clone()),
                     q: (x.clone(), y.clone()),
+                    ed_montgomery_a: None,
                     ed_scale: None,
                     tate: None,
                     group,
@@ -55,17 +78,8 @@ impl Model {
                 let p = (BigUint::one() << 255usize) - 19u32;
                 let a_m = BigUint::from(486662u32);
                 let b_m = &p - 486664u32;
-                let i3 = BigUint::from(3u32).modinv(&p).ok_or("inverse of three")?;
                 let ib = b_m.modinv(&p).ok_or("Montgomery model scale")?;
-                let a = sub(&BigUint::one(), &(&a_m * &a_m * &i3 % &p), &p) * &ib * &ib % &p;
-                let b = sub(
-                    &(BigUint::from(2u32) * &a_m * &a_m * &a_m * &i3 * &i3 * &i3 % &p),
-                    &(&a_m * &i3 % &p),
-                    &p,
-                ) * &ib
-                    * &ib
-                    * &ib
-                    % &p;
+                let (a, b) = weierstrass_parameters(&p, &a_m, &ib)?;
                 let generator = ed_to_weierstrass(&group.generator(), &p, &a_m, &ib)?;
                 let q = ed_to_weierstrass(target, &p, &a_m, &ib)?;
                 Ok(Self {
@@ -77,6 +91,35 @@ impl Model {
                     b,
                     generator,
                     q,
+                    ed_montgomery_a: Some(a_m),
+                    ed_scale: Some(ib),
+                    tate: None,
+                })
+            }
+            Group::Ed448 => {
+                // For a*x²+y²=1+d*x²*y², u=(1+y)/(1-y), v=u/x gives
+                // B*v²=u³+A*u²+u with A=2(a+d)/(a-d), B=4/(a-d).
+                let p = ecdlp_core::ed448::field_p();
+                let denominator = BigUint::from(39082u32);
+                let inverse = denominator
+                    .modinv(&p)
+                    .ok_or("Ed448 Montgomery denominator")?;
+                let a_m = (&p - 78160u32) * &inverse % &p;
+                let b_m = BigUint::from(4u32) * inverse % &p;
+                let ib = b_m.modinv(&p).ok_or("Ed448 Montgomery scale")?;
+                let (a, b) = weierstrass_parameters(&p, &a_m, &ib)?;
+                let generator = ed448_to_weierstrass(&group.generator(), &p, &a_m, &ib)?;
+                let q = ed448_to_weierstrass(target, &p, &a_m, &ib)?;
+                Ok(Self {
+                    n: group.order(),
+                    group,
+                    target: target.clone(),
+                    p,
+                    a,
+                    b,
+                    generator,
+                    q,
+                    ed_montgomery_a: Some(a_m),
                     ed_scale: Some(ib),
                     tate: None,
                 })
@@ -94,12 +137,21 @@ impl Model {
             Point::Ed(_) => Ok(Some(ed_to_weierstrass(
                 q,
                 &self.p,
-                &486662u32.into(),
+                self.ed_montgomery_a
+                    .as_ref()
+                    .ok_or("missing Edwards Montgomery A")?,
                 self.ed_scale.as_ref().ok_or("missing Edwards scale")?,
             )?)),
-            Point::Ed448(_) | Point::FourQ(_) => {
-                Err("point has no prime-field Weierstrass model".into())
-            }
+            Point::Ed448(p) if p.0.is_zero() && p.1 == BigUint::one() => Ok(None),
+            Point::Ed448(_) => Ok(Some(ed448_to_weierstrass(
+                q,
+                &self.p,
+                self.ed_montgomery_a
+                    .as_ref()
+                    .ok_or("missing Edwards Montgomery A")?,
+                self.ed_scale.as_ref().ok_or("missing Edwards scale")?,
+            )?)),
+            Point::FourQ(_) => Err("point has no prime-field Weierstrass model".into()),
         }
     }
     pub fn mov(id: CurveId, target: &Point) -> Result<Self> {
@@ -187,6 +239,27 @@ fn ed_to_weierstrass(
             .ok_or("Edwards identity cannot be mapped")?
         % p;
     let v = &u * x.modinv(p).ok_or("Edwards torsion cannot be mapped")? % p;
+    Ok((
+        (&u + a * BigUint::from(3u32).modinv(p).ok_or("inverse of three")?) * ib % p,
+        v * ib % p,
+    ))
+}
+
+fn ed448_to_weierstrass(
+    q: &Point,
+    p: &BigUint,
+    a: &BigUint,
+    ib: &BigUint,
+) -> Result<(BigUint, BigUint)> {
+    let Point::Ed448((x, y)) = q else {
+        return Err("Ed448 point required".into());
+    };
+    let u = (y + 1u32)
+        * sub(&BigUint::one(), y, p)
+            .modinv(p)
+            .ok_or("Ed448 identity cannot be mapped")?
+        % p;
+    let v = &u * x.modinv(p).ok_or("Ed448 torsion cannot be mapped")? % p;
     Ok((
         (&u + a * BigUint::from(3u32).modinv(p).ok_or("inverse of three")?) * ib % p,
         v * ib % p,

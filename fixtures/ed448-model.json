@@ -1,0 +1,15 @@
+{
+  "schema": "ecdlp-participant/ed448-weierstrass-model/v1",
+  "source": "RFC 7748 section 4.2",
+  "p": "fffffffffffffffffffffffffffffffffffffffffffffffffffffffeffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "a": "eaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa9bffffffffffffffffffffffffffffffffffffffffffffffffe1aa688",
+  "b": "97b425ed097b425ed097b425ed097b425ed097b425ed097b425ed0971c71c71c71c71c71c71c71c71c71c71c71c71c71c71c72c8b0970fc",
+  "generator": [
+    "a705a92a12cf8458a96a736ee21c86d98b704610aed1312a0ad9e7171cb08ec152a5c6765fc199293516664911ee05c1bd0ec78f02593021",
+    "6406e6ba3e39a2ddd113da99dabc1aa5e5c6e4629eba8aeee8c7fbd3b8a7d7cbf11d14d26de9e415f984d8fbdf4ce3fd6232e4ef35b1355"
+  ],
+  "double": [
+    "f98699ceddbf40c82acde42723051133eb0e8f6763d8ad0554072f622be9dd602bc305a4edb38de2a5d047243c0555c563f18821d9abd279",
+    "35969a1079a338c1fc4699a5573639e8915743084c28f4d42ec6fba9eeeacc41768f8272c1a7dcf29fdd493dd6be8760c426820dea91bb16"
+  ]
+}
