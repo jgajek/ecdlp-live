@@ -38,7 +38,9 @@ jobs:
       - name: Native TLS cluster, worker/coordinator crashes and independent proof checks
         run: python scripts/test_cluster.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: Native sieve linear algebra and independent certificate checks
-        run: python scripts/test_sieve.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
+        run: |
+          python scripts/test_sieve.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
+          python scripts/test_log_extension_partial.py -v
       - run: python -m unittest discover -s scripts -p 'test_release.py'
       - name: Actual daily-solve benchmark evidence and independent proof checks
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
