@@ -85,12 +85,16 @@ class DailyProcessTests(unittest.TestCase):
                       '--backend', 'mov', '--out', output, ok=curve != 'mnt4-126')
         for row in catalog:
             if row['curve'] in added:
-                self.assertEqual(row['native_supported'], row['curve'] not in ('ed448', 'fourq'))
+                self.assertEqual(row['native_supported'], row['curve'] != 'fourq')
                 self.assertFalse(row['cuda_supported'])
                 self.assertEqual(row['mov_supported'], row['curve'] in ('ss-192', 'ss-256', 'ss-320', 'ss-384', 'ss-512'))
                 self.assertEqual(row['endomorphism_orbit_size'], 6 if row['curve'] in ('secp144k1', 'bn-96', 'bls12-184', 'bls12-256', 'bls24-509')
-                                 else 1 if row['curve'] in ('ed448', 'fourq') else 2)
-                if row['curve'] in ('ed448', 'fourq'):
+                                 else 1 if row['curve'] == 'fourq' else 2)
+                if row['curve'] == 'ed448':
+                    self.assertEqual(row['backend'], 'native-montgomery-rho-v1')
+                    self.call('daily', 'init', '--handle', 'daily_test', '--curves', row['curve'],
+                              '--backend', 'native', '--out', self.root/(row['curve']+'-native.json'))
+                if row['curve'] == 'fourq':
                     self.assertEqual(row['backend'], 'generic-rho')
                     self.call('daily', 'init', '--handle', 'daily_test', '--curves', row['curve'],
                               '--backend', 'native', '--out', self.root/(row['curve']+'-native.json'), ok=False)

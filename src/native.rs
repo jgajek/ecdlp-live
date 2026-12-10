@@ -605,7 +605,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     solve_model(id, Model::new(id, target)?, o)
 }
 pub fn supported(id: CurveId) -> bool {
-    !matches!(id, CurveId::Ed448 | CurveId::FourQ)
+    id != CurveId::FourQ
 }
 pub fn solve_mov(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     solve_model(id, Model::mov(id, target)?, o)
@@ -665,6 +665,7 @@ fn solve_model(id: CurveId, model: Model, o: Options<'_>) -> Result<Stats> {
         4 => solve_inner::<4, 0>(id, model, o),
         5 => solve_inner::<5, 0>(id, model, o),
         6 => solve_inner::<6, 0>(id, model, o),
+        7 => solve_inner::<7, 0>(id, model, o),
         8 => solve_inner::<8, 0>(id, model, o),
         9 => solve_inner::<9, 0>(id, model, o),
         _ => Err("unsupported native limb count".into()),

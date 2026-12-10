@@ -20,7 +20,8 @@ The development build pins upstream [v4.16.0](https://github.com/grittygrease/ec
 | P-521 | Nine-limb batched rho | Project SHA-512 message hashing and 66-byte coordinates/scalars |
 | SS-320, SS-384 | Five/six-limb batched rho | Native Tate/Fp2 rho via `--backend mov`; full NFS recovery remains missing |
 | CP3-240, MNT6-159 | Fixed-width batched rho | Coordinate and scalar widths differ on CP3; k=3/k=6 pairing and TNFS methods remain missing |
-| Ed448, FourQ | Generic native CPU rho | Ed448 uses complete projective scalar multiplication; FourQ uses the pinned core's GF(p²) arithmetic. `--backend native` and its symmetry modes do not apply; use `auto` or `generic` |
+| Ed448 | Seven-limb batched rho through a verified Edwards-to-Weierstrass map | Native negation orbit; final scalar is checked on the original Edwards curve. The older generic route remains available with `--backend generic` |
+| FourQ | Generic native CPU rho | Uses the pinned core's GF(p²) arithmetic; `--backend native` and its symmetry modes do not apply |
 
 All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for the six latest additions. CUDA and network cluster compute remain limited to their existing seven small curves. The actual-solve benchmark history is unchanged by this catalog update.
 

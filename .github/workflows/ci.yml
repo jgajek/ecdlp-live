@@ -49,6 +49,7 @@ jobs:
         run: |
           python scripts/audit_curve_vectors.py fixtures/new-curves.json
           python scripts/audit_curve_vectors.py --v416 fixtures/v416-curves.json
+          python scripts/audit_ed448_model.py
       - name: Independent quadratic exceptional-ideal local arithmetic oracle
         run: |
           python scripts/audit_quadratic_local.py

@@ -1,6 +1,38 @@
 use super::*;
 use ecdlp_core::curves::ALL_CURVES;
 
+#[test]
+fn ed448_model_matches_published_base_point_and_independent_doubling() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../fixtures/ed448-model.json")).unwrap();
+    assert_eq!(
+        fixture["schema"],
+        "ecdlp-participant/ed448-weierstrass-model/v1"
+    );
+    let value = |text: &serde_json::Value| {
+        BigUint::parse_bytes(text.as_str().unwrap().as_bytes(), 16).unwrap()
+    };
+    let point = |name: &str| (value(&fixture[name][0]), value(&fixture[name][1]));
+    let group = general::Group::Ed448;
+    let model = Model::new(CurveId::Ed448, &group.generator()).unwrap();
+    assert_eq!(model.p, value(&fixture["p"]));
+    assert_eq!(model.a, value(&fixture["a"]));
+    assert_eq!(model.b, value(&fixture["b"]));
+    assert_eq!(model.generator, point("generator"));
+    assert_eq!(
+        model
+            .encode_reference(&group.scale(&group.generator(), &2u32.into()))
+            .unwrap(),
+        Some(point("double"))
+    );
+    assert_eq!(
+        model
+            .encode_reference(&group.scale(&group.generator(), &group.order()))
+            .unwrap(),
+        None
+    );
+}
+
 fn invariant<const L: usize, const C: u32>(engine: &Engine<L, C>, w: Walk<L>) {
     let a = engine.s.decode(w.a);
     let b = engine.s.decode(w.b);
@@ -115,6 +147,7 @@ fn all_catalog_native_models_batches_and_orbits_match_reference() {
             4 => check_engine::<4, 0>(model),
             5 => check_engine::<5, 0>(model),
             6 => check_engine::<6, 0>(model),
+            7 => check_engine::<7, 0>(model),
             8 => check_engine::<8, 0>(model),
             9 => check_engine::<9, 0>(model),
             _ => panic!("unsupported width"),
