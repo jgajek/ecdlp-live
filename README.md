@@ -131,7 +131,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The current development client understands all 34 challenges in the upstream source catalog. Version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time.
+The current client understands all 34 challenges in the upstream source catalog. Version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -147,7 +147,7 @@ Search time also depends on hardware, cooling, and chance. The [running CPU benc
 
 Version 0.6.0 adds `eccp-109`, `ss-192`, `ss-256`, and `mnt4-126`. All four have native CPU search; the two new supersingular curves also support the explicit MOV method. These larger puzzles are experimental targets. Use v0.6.0 or later for these additions.
 
-The development build also adds `curve125`, `eccp-131`, `secp144k1`, `brainpoolp256r1`, `p521`, `ed448`, `fourq`, `ss-320`, `ss-384`, `cp3-240`, `mnt6-159`, and `bn-96`. BN-96 uses the native CPU collision search with checked curve symmetries. The CPU chooses the appropriate point arithmetic automatically; Ed448 and FourQ currently use the slower generic engine. SS-320/384 have pairing reductions, but finishing their field logarithms still needs substantial algorithm work. None of these additions has a demonstrated practical full solve on this laptop. See the [current curve support](docs/solvers.md#current-curve-catalog).
+Current releases also include `curve125`, `eccp-131`, `secp144k1`, `brainpoolp256r1`, `p521`, `ed448`, `fourq`, `ss-320`, `ss-384`, `cp3-240`, `mnt6-159`, and `bn-96`. BN-96 uses the native CPU collision search with checked curve symmetries. The CPU chooses the appropriate point arithmetic automatically; Ed448 and FourQ currently use the slower generic engine. SS-320/384 have pairing reductions, but finishing their field logarithms still needs substantial algorithm work. None of these additions has a demonstrated practical full solve on this laptop. See the [current curve support](docs/solvers.md#current-curve-catalog).
 
 List the supported challenges with:
 
@@ -166,6 +166,8 @@ For example, this attempts the 80-bit challenge with four CPU threads and a one-
 ```powershell
 ./ecdlp.exe solve --curve ecdlp-80 --handle YOUR_HANDLE --threads 4 --max-seconds 3600
 ```
+
+For ECDLP-80 and ECDLP-96, `--backend word-negation` selects an experimental CPU search that treats a point and its negative as one search location. It keeps a separate checkpoint from the normal search. The [technical guide](docs/technical.md#ecdlp-80) explains the method; completed daily solves are required before making a speed claim.
 
 Keep the computer awake while it searches. Heavy computation can keep its fans running and reduce its responsiveness.
 
@@ -255,4 +257,4 @@ For sieve development, the client can divide a search into non-overlapping parts
 
 Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
 
-See the [v0.7.2 release notes](docs/releases/v0.7.2.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+See the [v0.7.3 release notes](docs/releases/v0.7.3.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
