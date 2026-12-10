@@ -81,6 +81,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/technical.md": (root / "docs/technical.md").read_bytes(),
         "docs/benchmarks.md": (root / "docs/benchmarks.md").read_bytes(),
         "docs/benchmarks-2026-12-09-v0.7.2.md": (root / "docs/benchmarks-2026-12-09-v0.7.2.md").read_bytes(),
+        "docs/benchmarks-2026-12-10-v0.7.3.md": (root / "docs/benchmarks-2026-12-10-v0.7.3.md").read_bytes(),
         "docs/benchmarks-80-2026-12-08.md": (root / "docs/benchmarks-80-2026-12-08.md").read_bytes(),
         "scripts/benchmark_cpu.py": (root / "scripts/benchmark_cpu.py").read_bytes(),
         "scripts/plan_frontier_q.py": (root / "scripts/plan_frontier_q.py").read_bytes(),
@@ -204,6 +205,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/beacon-2026-12-07.json": (root / "fixtures/beacon-2026-12-07.json").read_bytes(),
         "fixtures/beacon-2026-12-08.json": (root / "fixtures/beacon-2026-12-08.json").read_bytes(),
         "fixtures/beacon-2026-12-09.json": (root / "fixtures/beacon-2026-12-09.json").read_bytes(),
+        "fixtures/beacon-2026-12-10.json": (root / "fixtures/beacon-2026-12-10.json").read_bytes(),
         "scripts/test-cuda.ps1": (root / "scripts/test-cuda.ps1").read_bytes(),
         "SOURCE.txt": f"Tag: {tag}\nCommit: {commit}\nTarget: {target}\nVariant: {variant}\nSource: https://github.com/jgajek/ecdlp-live/tree/{commit}\n".encode(),
     }

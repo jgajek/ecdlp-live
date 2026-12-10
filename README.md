@@ -22,6 +22,8 @@ Each median covers three completed daily challenges and includes process startup
 
 On the **December 9 UTC** challenges, the current v0.7.2 CPU build also completed fresh `auto` solves: `ecdlp-36` 0.041 s, `ecdlp-52` 0.256 s, `ecdlp-64` 12.435 s, `ss-36` 0.041 s and `ss-52` 0.353 s. All five signed proofs passed native and independent checks. This is one daily target per curve and one method, so it adds current solve evidence without a new method ranking. The [December 9 record](docs/benchmarks-2026-12-09-v0.7.2.md) retains the exact executable identity, conditions and proofs.
 
+The **December 10 UTC** v0.7.3 CPU build completed all five fresh `auto` daily solves: `ecdlp-36` 0.043 s, `ecdlp-52` 0.417 s, `ecdlp-64` 22.958 s, `ss-36` 0.067 s and `ss-52` 0.235 s. Their signed proofs passed both checks. This single-day snapshot does not replace the three-day method comparison above. The [December 10 record](docs/benchmarks-2026-12-10-v0.7.3.md) retains the binary hash, conditions and proofs.
+
 A separate matched **ECDLP-80** comparison used the December 8 challenge on the same laptop with an earlier v0.7.1-dev CPU build. Both methods finished and their proofs verified:
 
 | Method | Complete solve wall time |
