@@ -8,7 +8,8 @@ const STAGE1_BATCH: usize = 32;
 const STAGE2_BATCH: usize = 128;
 
 pub(super) struct Plan {
-    powers: Vec<(u32, u64)>,
+    pub(super) powers: Vec<(u32, u64)>,
+    pub(super) stage2: Vec<u32>,
     direct: Vec<u32>,
     pairs: Vec<(u32, u16)>,
     pub curves: u32,
@@ -23,6 +24,7 @@ impl Plan {
         }
         let primes = super::super::factor_base::primes(b2)?;
         let mut powers = Vec::new();
+        let mut stage2 = Vec::new();
         let mut direct = Vec::new();
         let mut pairs = Vec::new();
         for prime in primes {
@@ -34,8 +36,10 @@ impl Plan {
                 }
                 powers.push((prime, power));
             } else if prime <= HALF as u32 {
+                stage2.push(prime);
                 direct.push(prime);
             } else {
+                stage2.push(prime);
                 let k = (prime + D / 2) / D;
                 let j = prime.abs_diff(k * D) as u16;
                 pairs.push((k, j));
@@ -45,6 +49,7 @@ impl Plan {
         pairs.dedup();
         Ok(Self {
             powers,
+            stage2,
             direct,
             pairs,
             curves,

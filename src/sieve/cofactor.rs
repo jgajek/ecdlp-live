@@ -21,12 +21,15 @@ use std::{
     time::{Duration, Instant},
 };
 mod ecm;
+mod pminus1;
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum)]
 pub enum Method {
     Auto,
     Rho,
     Ecm,
+    #[value(name = "p-1")]
+    PMinusOne,
 }
 
 const SCHEMA: &str = "ecdlp-participant/sieve-cofactor/v1";
@@ -317,6 +320,7 @@ impl<const L: usize> Arithmetic<L> {
         match method {
             Method::Rho => self.rho(rng, work),
             Method::Ecm => self.ecm(plan, rng, work),
+            Method::PMinusOne => self.pminus1(plan, work, 3),
             Method::Auto => {
                 if self.n.bits() <= 64 {
                     return self.rho(rng, work);
