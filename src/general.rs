@@ -304,10 +304,16 @@ impl Group {
                 u64::from_le_bytes(key[..8].try_into().unwrap())
                     ^ u64::from_le_bytes(key[16..24].try_into().unwrap()).rotate_left(31)
             }
-            Point::Ed448(_) | Point::FourQ(_) => {
+            Point::Ed448(_) => {
                 let key = self.key(q);
                 u64::from_le_bytes(key[..8].try_into().unwrap())
                     ^ u64::from_le_bytes(key[16..24].try_into().unwrap()).rotate_left(31)
+            }
+            Point::FourQ((_, (y0, y1))) => {
+                // FourQ's first two compressed-coordinate words are the low
+                // 64 bits of y0 and y1; the x-sign bit is in the final byte.
+                y0.iter_u64_digits().next().unwrap_or(0)
+                    ^ y1.iter_u64_digits().next().unwrap_or(0).rotate_left(31)
             }
         }
     }

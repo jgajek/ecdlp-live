@@ -8,6 +8,20 @@ fn fixture_randomness() -> [u8; 32] {
 }
 
 #[test]
+fn fourq_branch_selector_matches_canonical_point_encoding() {
+    let group = Group::FourQ;
+    let generator = group.generator();
+    let mut point = group.identity();
+    for _ in 0..64 {
+        let key = group.key(&point);
+        let expected = u64::from_le_bytes(key[..8].try_into().unwrap())
+            ^ u64::from_le_bytes(key[16..24].try_into().unwrap()).rotate_left(31);
+        assert_eq!(group.selector(&point), expected);
+        point = group.plus(&point, &generator);
+    }
+}
+
+#[test]
 fn all_catalog_groups_validate_generators_live_targets_and_projective_arithmetic() {
     assert_eq!(ALL_CURVES.len(), 40);
     for spec in ALL_CURVES {
