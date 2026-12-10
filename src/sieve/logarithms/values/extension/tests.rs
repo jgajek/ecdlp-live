@@ -141,7 +141,14 @@ fn source_replay_binds_dependencies_values_and_base_and_deduplicates_exact_equat
         context,
         record,
     };
-    let result = derive(&base, &[source.clone(), source.clone()], false, &control()).unwrap();
+    let result = derive(
+        &base,
+        &[source.clone(), source.clone()],
+        false,
+        false,
+        &control(),
+    )
+    .unwrap();
     assert_eq!(result.steps.len(), 1);
     assert_eq!(result.steps[0].column, unknown);
     assert_eq!(result.duplicates, 1);
@@ -161,12 +168,12 @@ fn source_replay_binds_dependencies_values_and_base_and_deduplicates_exact_equat
     assert!(replay(&base, &compact, &control()).is_ok());
     proof.steps[0].logarithm.push('0');
     assert!(replay(&base, &proof, &control()).is_err());
-    proof.steps = derive(&base, &proof.sources, false, &control())
+    proof.steps = derive(&base, &proof.sources, false, false, &control())
         .unwrap()
         .steps;
     proof.steps[0].equation = 1;
     assert!(replay(&base, &proof, &control()).is_err());
-    proof.steps = derive(&base, &proof.sources, false, &control())
+    proof.steps = derive(&base, &proof.sources, false, false, &control())
         .unwrap()
         .steps;
     proof.base_record_sha256 = "0".repeat(64);
@@ -249,7 +256,14 @@ fn compact_full_rank_block_keeps_only_mathematical_pivot_rows() {
         context,
         record,
     };
-    let result = derive(&base, &[source.clone(), source.clone()], true, &control()).unwrap();
+    let result = derive(
+        &base,
+        &[source.clone(), source.clone()],
+        true,
+        false,
+        &control(),
+    )
+    .unwrap();
     assert!(result.steps.is_empty());
     assert_eq!(result.blocks.len(), 1);
     assert_eq!(result.blocks[0].columns.len(), 2);

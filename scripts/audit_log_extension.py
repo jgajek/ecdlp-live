@@ -1,4 +1,4 @@
-"""Independently replay single-unknown ideal-log descent implications.
+"""Independently replay ideal-log implications and full/partial-rank blocks.
 
 By default this repeats the base's full rank audit. --trusted-base-record pins
 an already independently audited canonical base record instead; that mode checks
@@ -81,6 +81,30 @@ def rebuild(source, unit_data):
     return equations
 
 
+def partial_rank_values(rows, columns, modulus):
+    """Independently row-reduce selected augmented rows with all free logs set to zero."""
+    matrix=[row[:] for row in rows]
+    rank=0;pivot_columns=[]
+    for col in range(len(columns)):
+        pivot=next((i for i in range(rank,len(matrix)) if matrix[i][col]),None)
+        if pivot is None:continue
+        matrix[rank],matrix[pivot]=matrix[pivot],matrix[rank]
+        inverse=pow(matrix[rank][col],-1,modulus)
+        matrix[rank]=[v*inverse%modulus for v in matrix[rank]]
+        for i in range(len(matrix)):
+            if i==rank:continue
+            multiple=matrix[i][col]
+            if multiple:
+                matrix[i]=[(x-multiple*y)%modulus for x,y in zip(matrix[i],matrix[rank])]
+        pivot_columns.append(col);rank+=1
+    require(rank==len(rows),'partial-rank witnesses are dependent')
+    free=set(range(len(columns)))-set(pivot_columns)
+    determined={columns[col]:matrix[i][-1] for i,col in enumerate(pivot_columns)
+                if all(matrix[i][j]==0 for j in free)}
+    candidate={columns[col]:matrix[i][-1] for i,col in enumerate(pivot_columns)}
+    return determined,candidate
+
+
 def audit(base, certificate, trusted_record=None):
     base=Path(base)
     record=ordered(read(base/'field-logs.json'),RECORD_FIELDS)
@@ -106,7 +130,10 @@ def audit(base, certificate, trusted_record=None):
     blocks=proof.get('blocks',[])
     require(isinstance(blocks,list),'invalid cycle blocks')
     require(((proof['schema']=='ecdlp-participant/sieve-log-extension/v1' and not blocks) or
-             (proof['schema']=='ecdlp-participant/sieve-log-extension/v2' and blocks)) and
+             (proof['schema']=='ecdlp-participant/sieve-log-extension/v2' and blocks and
+              not any(b.get('partial',False) for b in blocks)) or
+             (proof['schema']=='ecdlp-participant/sieve-log-extension/v3' and blocks and
+              any(b.get('partial',False) for b in blocks))) and
             proof['base_record_sha256']==record_hash and
             proof['polynomial_sha256']==digest(ordered(witness_polynomial(unit),FIELDS)),
             'descent schema or base binding mismatch')
@@ -165,6 +192,45 @@ def audit(base, certificate, trusted_record=None):
         remaining-=component
     cycle_logs=0
     for block in blocks:
+        if block.get('partial',False):
+            ordered(block,('columns','logarithms','pivots','partial'))
+            require(block['partial'] is True,'invalid partial-rank marker')
+            columns=[key(c) for c in block['columns']]
+            require(columns==sorted(set(columns)) and columns and all(c not in logs and c!=UNIT for c in columns),
+                    'invalid partial-rank columns')
+            component=sorted(components.get(columns[0],set()))
+            require(len(component)<=128 and set(columns)<=set(component),
+                    'partial-rank columns span multiple or oversized components')
+            refs=block['pivots']
+            require(isinstance(block['logarithms'],list) and len(block['logarithms'])==len(columns) and
+                    isinstance(refs,list) and 1<=len(refs)<=len(component),'invalid partial-rank dimensions')
+            matrix=[];seen_refs=set();depth=0
+            for reference in refs:
+                ordered(reference,('source','equation'))
+                require(type(reference['source']) is int and type(reference['equation']) is int,
+                        'invalid partial-rank pivot reference')
+                pair=reference['source'],reference['equation']
+                require(pair in equations and pair not in seen_refs,'missing or repeated partial-rank pivot')
+                seen_refs.add(pair)
+                terms,rhs=equations[pair]
+                require(all(c in logs or c in component for c in terms),
+                        'partial-rank pivot depends on an outside unknown')
+                adjusted=(rhs-sum(a*logs[c] for c,a in terms.items() if c in logs))%ell
+                matrix.append([terms.get(c,0) for c in component]+[adjusted])
+                depth=max(depth,max((depths[c] for c in terms if c in logs),default=0))
+            determined,candidate=partial_rank_values(matrix,component,ell)
+            require(sorted(determined)==columns and
+                    all(hex_value(value,ell)==determined[c] for c,value in zip(columns,block['logarithms'])),
+                    'partial-rank log is not uniquely determined')
+            for terms,rhs in equations.values():
+                if not any(c in component for c in terms):continue
+                if all(c in logs or c in component for c in terms):
+                    require(sum(a*(logs[c] if c in logs else candidate.get(c,0)) for c,a in terms.items())%ell==rhs,
+                            'partial-rank candidate fails an original equation')
+            for c in columns:
+                logs[c]=determined[c];depths[c]=depth+1
+            cycle_logs+=len(columns)
+            continue
         ordered(block,('columns','logarithms','pivots'))
         require(isinstance(block['columns'],list) and 1<=len(block['columns'])<=128,'invalid local cycle dimension')
         columns=[key(c) for c in block['columns']]

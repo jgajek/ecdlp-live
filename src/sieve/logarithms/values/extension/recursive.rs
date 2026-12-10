@@ -530,7 +530,7 @@ fn certify(
         coalescer.push(source)?;
     }
     let (sources, _) = coalescer.finish();
-    let result = derive(base, &sources, false, control)?;
+    let result = derive(base, &sources, false, false, control)?;
     if result.unresolved != 0 || expected.iter().any(|(c, v)| result.logs.get(c) != Some(v)) {
         return Err("recursive search and independent extension replay disagree".into());
     }

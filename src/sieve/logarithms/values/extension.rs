@@ -7,6 +7,7 @@ pub(in crate::sieve) mod recursive;
 
 const SCHEMA: &str = "ecdlp-participant/sieve-log-extension/v1";
 const CYCLE_SCHEMA: &str = "ecdlp-participant/sieve-log-extension/v2";
+const PARTIAL_SCHEMA: &str = "ecdlp-participant/sieve-log-extension/v3";
 const MAX_SOURCES: usize = 64;
 const MAX_ROWS: usize = 100000;
 const MAX_TERMS: usize = 1000000;
@@ -41,6 +42,15 @@ struct Outcome {
     unresolved: usize,
     duplicates: usize,
     blocks: Vec<cycle::Block>,
+}
+fn schema_for_blocks(blocks: &[cycle::Block]) -> &'static str {
+    if blocks.iter().any(|block| block.partial) {
+        PARTIAL_SCHEMA
+    } else if blocks.is_empty() {
+        SCHEMA
+    } else {
+        CYCLE_SCHEMA
+    }
 }
 fn peel(
     equations: &[Equation],
@@ -137,6 +147,7 @@ fn derive(
     base: &Verified,
     sources: &[Snapshot],
     cycles: bool,
+    partial: bool,
     control: &linear::Control,
 ) -> Result<Outcome> {
     if sources.is_empty() || sources.len() > MAX_SOURCES {
@@ -226,7 +237,9 @@ fn derive(
         }
     }
     let mut outcome = peel(&equations, known, &modulus, control)?;
-    if cycles {
+    if partial {
+        cycle::finish_partial(&equations, &mut outcome, &modulus, control)?;
+    } else if cycles {
         cycle::finish(&equations, &mut outcome, &modulus, control)?;
     }
     outcome.duplicates = duplicates;
@@ -234,7 +247,10 @@ fn derive(
 }
 fn replay(base: &Verified, proof: &Proof, control: &linear::Control) -> Result<Outcome> {
     if !((proof.schema == SCHEMA && proof.blocks.is_empty())
-        || (proof.schema == CYCLE_SCHEMA && !proof.blocks.is_empty()))
+        || (proof.schema == CYCLE_SCHEMA
+            && !proof.blocks.is_empty()
+            && proof.blocks.iter().all(|b| !b.partial))
+        || (proof.schema == PARTIAL_SCHEMA && proof.blocks.iter().any(|b| b.partial)))
         || proof.base_record_sha256 != digest(&base.record)?
         || proof.polynomial_sha256 != base.context.unit_maps.polynomial().digest()?
         || proof.steps.len() + proof.blocks.iter().map(|b| b.columns.len()).sum::<usize>() == 0
@@ -243,7 +259,13 @@ fn replay(base: &Verified, proof: &Proof, control: &linear::Control) -> Result<O
     {
         return Err("invalid descent extension schema, base binding or step count".into());
     }
-    let result = derive(base, &proof.sources, proof.schema == CYCLE_SCHEMA, control)?;
+    let result = derive(
+        base,
+        &proof.sources,
+        proof.schema != SCHEMA,
+        proof.schema == PARTIAL_SCHEMA,
+        control,
+    )?;
     if proof.steps != result.steps || proof.blocks != result.blocks {
         return Err("descent dependency, ideal or logarithm replay mismatch".into());
     }
@@ -316,7 +338,13 @@ fn compact_proof(
         });
     }
     let retained_rows = sources.iter().map(|source| source.rows.len()).sum();
-    let result = derive(base, &sources, !proof.blocks.is_empty(), control)?;
+    let result = derive(
+        base,
+        &sources,
+        !proof.blocks.is_empty(),
+        proof.schema == PARTIAL_SCHEMA,
+        control,
+    )?;
     let certified = result.steps.len()
         + result
             .blocks
@@ -334,12 +362,7 @@ fn compact_proof(
     }
     Ok((
         Proof {
-            schema: if result.blocks.is_empty() {
-                SCHEMA
-            } else {
-                CYCLE_SCHEMA
-            }
-            .into(),
+            schema: schema_for_blocks(&result.blocks).into(),
             base_record_sha256: proof.base_record_sha256.clone(),
             polynomial_sha256: proof.polynomial_sha256.clone(),
             sources,
@@ -507,7 +530,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         }
         (sources, None)
     };
-    let result = derive(&base, &sources, true, &control)?;
+    let result = derive(&base, &sources, true, true, &control)?;
     if previous.as_ref().is_some_and(|known| {
         known
             .iter()
@@ -521,12 +544,7 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         );
     }
     let proof = Proof {
-        schema: if result.blocks.is_empty() {
-            SCHEMA
-        } else {
-            CYCLE_SCHEMA
-        }
-        .into(),
+        schema: schema_for_blocks(&result.blocks).into(),
         base_record_sha256: digest(&base.record)?,
         polynomial_sha256: base.context.unit_maps.polynomial().digest()?,
         sources,
