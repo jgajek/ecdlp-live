@@ -20,10 +20,42 @@ const SAVE_EVERY: u64 = 256;
 const MAX_PARTIAL_COLUMNS: usize = 65_536;
 const MAX_EQUATIONS_PER_COLUMN: usize = 4;
 
+mod hex_biguint {
+    use super::*;
+    use serde::{Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(
+        value: &BigUint,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        serializer.serialize_str(&value.to_str_radix(16))
+    }
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<BigUint, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        if value.is_empty()
+            || value.len() > 128
+            || (value.len() > 1 && value.starts_with('0'))
+            || !value
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        {
+            return Err(serde::de::Error::custom(
+                "invalid canonical partial-equation hexadecimal",
+            ));
+        }
+        BigUint::parse_bytes(value.as_bytes(), 16)
+            .ok_or_else(|| serde::de::Error::custom("invalid partial-equation hexadecimal"))
+    }
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PartialEquation {
+    #[serde(with = "hex_biguint")]
     base: BigUint,
+    #[serde(with = "hex_biguint")]
     coefficient: BigUint,
 }
 #[derive(Clone, Serialize, Deserialize)]
@@ -581,6 +613,23 @@ mod tests {
             coefficient: BigUint::one(),
         };
         assert!(pair_equations(&left, &inconsistent, &order).is_err());
+    }
+
+    #[test]
+    fn saved_partial_numbers_use_bounded_canonical_hexadecimal() {
+        let equation = PartialEquation {
+            base: 255u32.into(),
+            coefficient: 1u32.into(),
+        };
+        let encoded = serde_json::to_value(&equation).unwrap();
+        assert_eq!(encoded["base"], "ff");
+        assert_eq!(encoded["coefficient"], "1");
+        let too_long = "f".repeat(129);
+        for invalid in ["00", "FF", "-1", "g", "", too_long.as_str()] {
+            let mut changed = encoded.clone();
+            changed["base"] = invalid.into();
+            assert!(serde_json::from_value::<PartialEquation>(changed).is_err());
+        }
     }
 
     #[test]
