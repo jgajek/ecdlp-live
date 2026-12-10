@@ -138,36 +138,35 @@ fn fourq_same_branch_correction_keeps_the_original_group_relation() {
     let generator = group.generator();
     let target = group.scale(&generator, &987654321u64.into());
     let mut rng = SplitMix64::new(234);
-    let t = seed(&group, &target, &n, &mut rng);
-    let mut w = seed_fourq(&group, &target, &n, &p, &mut rng);
-    let mut selected = None;
-    for _ in 0..1024 {
-        let mut candidate = Walk {
-            q: group.plus(&w.q, &t.q),
-            a: add(&w.a, &t.a, &n),
-            b: add(&w.b, &t.b, &n),
-            steps: w.steps + 1,
-            selector: 0,
-        };
-        canonicalize_fourq(&mut candidate, &p, &n);
-        candidate.selector = group.selector(&candidate.q);
-        if candidate.q != group.identity() && branch(candidate.selector) == branch(w.selector) {
-            selected = Some(w);
-            break;
-        }
-        w.q = group.plus(&w.q, &generator);
-        w.a = add(&w.a, &BigUint::one(), &n);
-        canonicalize_fourq(&mut w, &p, &n);
-        w.selector = group.selector(&w.q);
-    }
-    let mut walks = vec![selected.expect("a same-branch FourQ transition")];
+    let start = seed_fourq(&group, &target, &n, &p, &mut rng);
+    // Adding the identity forces a same-branch candidate, so this test
+    // exercises the correction without depending on a random collision.
+    let t = Walk {
+        q: group.identity(),
+        a: BigUint::zero(),
+        b: BigUint::zero(),
+        steps: 0,
+        selector: 0,
+    };
     let table = vec![t; BRANCHES];
+    let mut walks = vec![start.clone()];
     assert_eq!(
         batch(&group, &target, &n, &table, &mut walks, &mut rng, Some(&p)),
         2
     );
     let w = &walks[0];
     assert_eq!(group.key(&w.q)[31] & 0x80, 0);
+    let mut expected = Walk {
+        q: group.plus(&start.q, &start.q),
+        a: add(&start.a, &start.a, &n),
+        b: add(&start.b, &start.b, &n),
+        steps: start.steps + 1,
+        selector: 0,
+    };
+    canonicalize_fourq(&mut expected, &p, &n);
+    assert_eq!(w.q, expected.q);
+    assert_eq!(w.a, expected.a);
+    assert_eq!(w.b, expected.b);
     assert_eq!(
         w.q,
         group.plus(&group.scale(&generator, &w.a), &group.scale(&target, &w.b))
