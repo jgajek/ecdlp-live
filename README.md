@@ -26,6 +26,8 @@ The **December 10 UTC** v0.7.3 CPU build completed all five fresh `auto` daily s
 
 The **December 10 UTC** v0.7.4 CPU build also solved those five original daily targets with `auto`: `ecdlp-36` 0.047 s, `ecdlp-52` 0.525 s, `ecdlp-64` 16.970 s, `ss-36` 0.053 s and `ss-52` 0.296 s. All five proofs passed native and independent checks. These are single runs, so their differences from v0.7.3 do not establish a speedup. The [v0.7.4 record](docs/benchmarks-2026-12-10-v0.7.4.md) contains the exact binary hash, conditions and proofs.
 
+The **December 10 UTC** v0.7.5 tagged-source CPU build completed five more original daily `auto` solves: `ecdlp-36` 0.045 s, `ecdlp-52` 0.544 s, `ecdlp-64` 26.572 s, `ss-36` 0.052 s and `ss-52` 0.255 s. Each proof passed native and independent checks. These are single runs on the same targets, so the differences do not establish a version speedup. The [v0.7.5 record](docs/benchmarks-2026-12-10-v0.7.5.md) preserves the binary hash, conditions and signed proofs.
+
 A separate matched **ECDLP-80** comparison used the December 8 challenge on the same laptop with an earlier v0.7.1-dev CPU build. Both methods finished and their proofs verified:
 
 | Method | Complete solve wall time |
