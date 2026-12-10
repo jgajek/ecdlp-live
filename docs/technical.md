@@ -218,7 +218,7 @@ Current laptop solve times, the exact build, signed proofs and historical comple
 
 ## Upstream and provenance
 
-This is a separate participation tool built on [grittygrease/ecdlp.live](https://github.com/grittygrease/ecdlp.live). v0.7.2 pins its 34-curve core to commit [`3e1f6a9502b158ffc70f473015a696bc81f25c2f`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f); v0.7.0 used `d87a6bfe46c4e41c23e859f67e1228a6ed9235f4`. Cargo.lock pins transitive dependencies. See [current curve support](solvers.md#current-curve-catalog) for the CPU routes and unfinished pairing methods.
+This is a separate participation tool built on [grittygrease/ecdlp.live](https://github.com/grittygrease/ecdlp.live). v0.7.3 pins its 34-curve core to commit [`3e1f6a9502b158ffc70f473015a696bc81f25c2f`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f); v0.7.0 used `d87a6bfe46c4e41c23e859f67e1228a6ed9235f4`. Cargo.lock pins transitive dependencies. The live project now lists 40 daily curves; see [current curve support](solvers.md#current-curve-catalog) for the six not yet implemented here, CPU routes and unfinished pairing methods.
 
 - Upstream `ecdlp-core` supplies small-curve solving, challenge derivation, deterministic signing, and signature verification.
 - `src/protocol.rs` adapts beacon verification from the earlier pinned native solver CLI; beacon and proof compatibility are checked against saved project proofs.

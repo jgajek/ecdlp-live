@@ -133,7 +133,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The current client understands all 34 challenges in the upstream source catalog. Version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time.
+This release understands 34 daily challenges. The live project listed 40 on December 10, 2026; six newer curves still need client support. Version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the current gap.
 
 | Challenge | A useful starting expectation |
 | --- | --- |

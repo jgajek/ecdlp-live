@@ -4,7 +4,7 @@ Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS 
 
 ## Current curve catalog
 
-v0.7.3 pins upstream v4.9.0 core revision [`3e1f6a95`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f), containing 34 curves. Use `ecdlp curves` for the exact supported IDs and backend capabilities. The earlier v0.7.0 client had a 22-curve catalog.
+v0.7.3 pins upstream v4.9.0 core revision [`3e1f6a95`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f), containing 34 curves. The [live project's December 10 v4.16.0 catalog](https://ecdlp.live/llms-full.txt) lists 40 daily curves. This release does not yet support `mnt6-124`, `bls12-184`, `ss-512`, `mnt4-298`, `bls12-256`, or `bls24-509`. Use `ecdlp curves` for the exact supported IDs and backend capabilities. The earlier v0.7.0 client had a 22-curve catalog.
 
 | Additions in v0.7.1 | Automatic CPU route | Additional support and limits |
 | --- | --- | --- |
