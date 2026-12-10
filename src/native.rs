@@ -665,6 +665,7 @@ fn solve_model(id: CurveId, model: Model, o: Options<'_>) -> Result<Stats> {
         4 => solve_inner::<4, 0>(id, model, o),
         5 => solve_inner::<5, 0>(id, model, o),
         6 => solve_inner::<6, 0>(id, model, o),
+        8 => solve_inner::<8, 0>(id, model, o),
         9 => solve_inner::<9, 0>(id, model, o),
         _ => Err("unsupported native limb count".into()),
     }

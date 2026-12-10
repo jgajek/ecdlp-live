@@ -88,6 +88,7 @@ fn controlled_vector_passes_match_independent_integers_at_every_scalar_width() {
     check::<5>(Group::for_curve(CurveId::Ss320).order());
     check::<6>(Group::for_curve(CurveId::Ss384).order());
     check::<7>(Group::for_curve(CurveId::Ed448).order());
+    check::<8>(Group::for_curve(CurveId::Ss512).order());
     check::<9>(Group::for_curve(CurveId::P521).order());
 }
 

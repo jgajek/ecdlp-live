@@ -46,7 +46,9 @@ jobs:
         if: runner.os == 'Windows'
         run: python scripts/test_cuda_workstation.py --binary target/release/ecdlp.exe -v
       - name: Independent added-curve subgroup, key and deterministic signature vectors
-        run: python scripts/audit_curve_vectors.py fixtures/new-curves.json
+        run: |
+          python scripts/audit_curve_vectors.py fixtures/new-curves.json
+          python scripts/audit_curve_vectors.py --v416 fixtures/v416-curves.json
       - name: Independent quadratic exceptional-ideal local arithmetic oracle
         run: |
           python scripts/audit_quadratic_local.py

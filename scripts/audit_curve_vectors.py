@@ -11,14 +11,17 @@ from pathlib import Path
 from audit_ecdsa import CURVES, audit, require
 
 NAMES = ('eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'curve125', 'eccp-131',
-         'secp144k1', 'brainpoolp256r1', 'p521', 'ss-320', 'ss-384', 'cp3-240', 'mnt6-159', 'ss-128', 'bn-96')
+         'secp144k1', 'brainpoolp256r1', 'p521', 'ss-320', 'ss-384', 'cp3-240',
+         'mnt6-159', 'ss-128', 'bn-96')
+V416_NAMES = ('mnt6-124', 'bls12-184', 'ss-512', 'mnt4-298', 'bls12-256', 'bls24-509')
 
 
-def vectors():
+def vectors(names=NAMES):
     result = []
-    for name in NAMES:
+    for name in names:
         p, a, b, n, gx, gy, width = CURVES[name]
-        scalar_width = 15 if name == 'cp3-240' else width
+        scalar_width = {'cp3-240': 15, 'bls12-184': 16, 'bls12-256': 22,
+                        'bls24-509': 52}.get(name, width)
         require((4*a*a*a+27*b*b) % p != 0, 'singular published curve')
         if name.startswith('ss-'):
             require(p % 4 == 3 and p+1 == 4*n and pow(p, 2, n) == 1 and p % n != 1,
@@ -31,16 +34,25 @@ def vectors():
             require(pow(p, 12, n) == 1 and all(pow(p, d, n) != 1 for d in (1, 2, 3, 4, 6)),
                     'invalid BN12 embedding degree')
             require((p+1-n)**2 <= 4*p, 'invalid BN Hasse bound')
-        elif name == 'mnt4-126':
+        elif name in ('mnt4-126', 'mnt4-298'):
             require(pow(p, 4, n) == 1 and pow(p, 2, n) != 1 and (p+1-n)**2 <= 4*p,
                     'invalid MNT4 embedding degree or Hasse bound')
-        elif name in ('curve125', 'cp3-240', 'mnt6-159'):
+        elif name in ('bls12-184', 'bls12-256', 'bls24-509'):
+            cofactor = {'bls12-184': 0x1147088d2b281f93,
+                        'bls12-256': 0x12a2659915788374ef9a0c,
+                        'bls24-509': 0x15b5152c000000000000000000}[name]
+            degree = 24 if name == 'bls24-509' else 12
+            divisors = (1, 2, 3, 4, 6, 8, 12) if degree == 24 else (1, 2, 3, 4, 6)
+            require((p+1-cofactor*n)**2 <= 4*p and pow(p, degree, n) == 1 and
+                    all(pow(p, d, n) != 1 for d in divisors),
+                    'invalid BLS cofactor, embedding degree or Hasse bound')
+        elif name in ('curve125', 'cp3-240', 'mnt6-159', 'mnt6-124'):
             cofactor = {'curve125': 4, 'cp3-240': 0x03ef543e4f5d9f4197dd10d3e3d2c218,
-                        'mnt6-159': 3}[name]
+                        'mnt6-159': 3, 'mnt6-124': 1}[name]
             require((p+1-cofactor*n)**2 <= 4*p, 'invalid cofactored Hasse bound')
             if name == 'cp3-240':
                 require(pow(p, 3, n) == 1 and p % n != 1, 'invalid CP3 embedding degree')
-            if name == 'mnt6-159':
+            if name in ('mnt6-159', 'mnt6-124'):
                 require(pow(p, 6, n) == 1 and pow(p, 3, n) != 1 and pow(p, 2, n) != 1,
                         'invalid MNT6 embedding degree')
         else:
@@ -81,7 +93,8 @@ def vectors():
         bits = n.bit_length()
         size = (bits+7)//8
         nonce_hash = int.from_bytes(digest, 'big') >> max(0, 256-bits)
-        message_digest = hashlib.sha512(message.encode()).digest() if name == 'p521' else digest
+        message_digest = (hashlib.sha512(message.encode()).digest()
+                          if name in ('p521', 'ss-512', 'bls24-509') else digest)
         z = int.from_bytes(message_digest, 'big') >> max(0, len(message_digest)*8-bits)
         seed = d.to_bytes(size, 'big') + (nonce_hash % n).to_bytes(size, 'big')
         key, value = bytes(32), bytes([1])*32
@@ -123,8 +136,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('fixture', type=Path)
     parser.add_argument('--write', action='store_true', help='create a new fixture; refuses overwrite')
+    parser.add_argument('--v416', action='store_true', help='check only the six v4.16.0 additions')
     args = parser.parse_args()
-    expected = vectors()
+    expected = vectors(V416_NAMES if args.v416 else NAMES)
     if args.write:
         with args.fixture.open('x', encoding='utf-8', newline='\n') as stream:
             json.dump(expected, stream, indent=2)

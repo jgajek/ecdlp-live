@@ -2,7 +2,7 @@
 
 A cluster lets several GPUs work on the same puzzle. **Workers** do the calculations. A **coordinator** remembers selected points from every worker, checks when paths meet, and saves the final verified proof. Workers make outbound connections, so they need to reach only the coordinator.
 
-v0.5.1 introduced native TLS authentication, multiple device streams per worker process, durable batch replay and persistent per-job GPU contexts. The network workflow is tested with the production GPU arithmetic running on CPUs; real NVIDIA execution, multi-machine measurements and large-cluster capacity remain to be verified. It currently supports seven of this release's 34 curves. v0.7.1 prepares CUDA sessions before assignment polling and reuses them between assignments. Automatic daily assignment scheduling, journal compaction and distributed sieve computation remain development work.
+v0.5.1 introduced native TLS authentication, multiple device streams per worker process, durable batch replay and persistent per-job GPU contexts. The network workflow is tested with the production GPU arithmetic running on CPUs; real NVIDIA execution, multi-machine measurements and large-cluster capacity remain to be verified. It currently supports seven of the development catalog's 40 curves. v0.7.1 prepares CUDA sessions before assignment polling and reuses them between assignments. Automatic daily assignment scheduling, journal compaction and distributed sieve computation remain development work.
 
 ## Quick setup: download, join, and keep checking in
 

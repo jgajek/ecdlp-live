@@ -12,6 +12,12 @@ from pathlib import Path
 
 # p, a, b, n, Gx, Gy, coordinate bytes, from the published curve parameters.
 CURVES = {
+    'mnt6-124': (0x0e9a93c834234c2431400a30c6eb34c5, 0x073d4d36b842b49dd347b163ba234c45, 0x04d388cf2581cdbe8cda76427c17882e, 0x0e9a93c834234c246e64e13b4e5969b7, 5, 0x0648a382f6f3d6663018f19f0a027c24, 16),
+    'bls12-184': (0xb551a9c27acd335b8b8e94ab0bb5d9923dd44d82589c4f, 0, 4, 0x0a7e999cce302f6ff19cd85de7627b71, 0x94a6a017efa689d2f46948f928a1cfa6492077c843f6ea, 0x0fe45b7f3727ef4a4529787e7520947fcd77cc6a37c0b2, 23),
+    'ss-512': (0xb37b0f66791cecccab01f7a0339b81ef06870b10af4ad39bfc72ec66ba83e158cc1dee19f691a4a703ae0c117ff472aed89b2d738cf40399c26210aee9dcb5db, 1, 0, 0x2cdec3d99e473b332ac07de80ce6e07bc1a1c2c42bd2b4e6ff1cbb19aea0f85633077b867da46929c0eb83045ffd1cabb626cb5ce33d00e67098842bba772d77, 9, 0x0024213b934383fa702f5693c9bf645702d72c4e1e2f67ae112c36e72cdb42cdd644ea31e57a9f3624eccd5f936e25b6ab426976a0b32571bfd59ba6c1c95498, 64),
+    'mnt4-298': (0x03bcf7bcd473a266249da7b0548ecaeec9635d1330ea41a9e35e51200e12c90cd65a71660001, 2, 0x03545a27639415585ea4d523234fc3edd2a2070a085c7b980f4e9cd21a515d4b0ef528ec0fd5, 0x03bcf7bcd473a266249da7b0548ecaeec9635cf44194fb494c07925d6ad3bb4334a400000001, 0x007a2caf82a1ba85213fe6ca3875aee86aba8f73d69060c4079492b948dea216b5b9c8d2af46, 0x02db619461cc82672f7f159fec2e89d0148dcc9862d36778c1afd96a71e29cba48e710a48ab2, 38),
+    'bls12-256': (0xe37b46f4f7d348d1dd4c71fc5b0f54ed7e62ce5f08bf6aa9341bb2dbc44ee2d3, 0, 4, 0x0c3527c06dcef95cfe3619d6fd4794b9933905316431, 0x64d3dc3ead5f79cc6e02e79c06fe658eb4b85e0c0f5c2f1f30fbd76d542e14ce, 0x09fd73484e8bbd18651dd896f06524e38b2a47de4d204f59a6788592cc394eb0c, 32),
+    'bls24-509': (0x17452a017cbdd682a502a1e13a9d671d27958eecd2c33c3a36c2ade221d9b956bea4f49b2b5ee7d7d72ad20065dcb2b8e9ca0015b5152c00000811e000000001, 0, 1, 0x1126e414a831633d70af7cd00e285569ef5e4e2c86f03f25ae6c7e77eb5cf329b0f3a2b9dc60598af7558000020478000000001, 0x95b9e9feb9f982b4ca0ca585bfa9520f5221bb84b5d8912c723a10ea287128232a41ed47f17bb8c479a7b41cdd082b7b18e522f4c4bb4bbf80ecd0121e42f19, 0x137272dfe54a45bdc9e39fba20a1a786e0b072d7fa05da45cf93d0e03e81043f7cd047ba14871aafdab4b910f33e917f0085f5679d11e2e3b5acfa2e350305db, 64),
     'bn-96': (0x800edc33324abaad30caa07b, 0, 3, 0x800edc33324a059dbcf2a185, 1, 2, 12),
     'curve125': (0x1ffffffffffffffffffffffffffffff7, 0x15555555555555555555555341571e0f, 0xf684bda12f684bda1308f79f3c0fd9b, 0x7fffffffffffffff86372349fbba0eb, 0x15555555555555555555555555562a79, 0xb976324a6df18ef4c6bca2f90249a7e, 16),
     'eccp-131': (0x48e1d43f293469e33194c43186b3abc0b, 0x41cb121ce2b31f608a76fc8f23d73cb66, 0x2f74f717e8dec90991e5ea9b2ff03da58, 0x48e1d43f293469e317f7ed728f6b8e6f1, 0x3df84a96b5688ef574fa91a32e197198a, 0x14721161917a44fb7b4626f36f0942e71, 17),
@@ -115,11 +121,13 @@ def audit(proof):
     message = f"ecdlp.live|v1|{proof['curve_id']}|{proof['beacon']['round']}|{proof['handle']}"
     require(message == proof["message"], "message mismatch")
     sig = bytes.fromhex(proof["signature_hex"])
-    scalar_width = 15 if proof["curve_id"] == "cp3-240" else width
+    scalar_width = {'cp3-240': 15, 'bls12-184': 16, 'bls12-256': 22,
+                    'bls24-509': 52}.get(proof['curve_id'], width)
     require(len(sig) == 2*scalar_width, "invalid P1363 width")
     r, s = int.from_bytes(sig[:scalar_width]), int.from_bytes(sig[scalar_width:])
     require(1 <= r < n and 1 <= s <= n//2, "invalid r or noncanonical s")
-    digest = (hashlib.sha512 if proof["curve_id"] == "p521" else hashlib.sha256)(message.encode()).digest()
+    digest = (hashlib.sha512 if proof["curve_id"] in ('p521', 'ss-512', 'bls24-509')
+              else hashlib.sha256)(message.encode()).digest()
     z = int.from_bytes(digest, "big") >> max(0, len(digest)*8-n.bit_length())
     inv_s = pow(s, -1, n)
     point = add(mul(z*inv_s % n, g), mul(r*inv_s % n, q))

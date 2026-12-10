@@ -235,6 +235,7 @@ mod tests {
                     5 => check::<5, 0>(&modulus),
                     6 => check::<6, 0>(&modulus),
                     7 => check::<7, 0>(&modulus),
+                    8 => check::<8, 0>(&modulus),
                     9 => check::<9, 0>(&modulus),
                     _ => panic!("unexpected field width"),
                 }

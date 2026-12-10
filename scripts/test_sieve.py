@@ -1874,7 +1874,7 @@ class SieveTests(unittest.TestCase):
         self.call("sieve", "verify-rank", "--system", fixture_system, "--certificate", fixture_proof)
         self.assertTrue(audit_rank(json.loads(fixture_system.read_text(encoding="utf-8")),
                                    json.loads(fixture_proof.read_text(encoding="utf-8")))["full_column_rank"])
-        self.assertEqual(len(RANK_ORDERS), 34)
+        self.assertEqual(len(RANK_ORDERS), 40)
         self.assertEqual(set(RANK_ORDERS), {row['curve'] for row in json.loads(self.call('curves').stdout)})
         for curve, ell in RANK_ORDERS.items():
             values = [[ell-1, 2, 3], [0, ell-2, 4], [0, 0, ell-3], [2, 1, 3]]

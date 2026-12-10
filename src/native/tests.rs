@@ -98,6 +98,9 @@ fn all_catalog_native_models_batches_and_orbits_match_reference() {
                     | CurveId::Bn128
                     | CurveId::Bn254
                     | CurveId::Bls12381
+                    | CurveId::Bls12184
+                    | CurveId::Bls12256
+                    | CurveId::Bls24509
             )
         );
         match model
@@ -112,6 +115,7 @@ fn all_catalog_native_models_batches_and_orbits_match_reference() {
             4 => check_engine::<4, 0>(model),
             5 => check_engine::<5, 0>(model),
             6 => check_engine::<6, 0>(model),
+            8 => check_engine::<8, 0>(model),
             9 => check_engine::<9, 0>(model),
             _ => panic!("unsupported width"),
         }
@@ -209,6 +213,7 @@ fn native_mov_fields_batches_and_coefficients_match_pairing_reference() {
         CurveId::Ss256,
         CurveId::Ss320,
         CurveId::Ss384,
+        CurveId::Ss512,
     ] {
         let group = general::Group::for_curve(id);
         let target = group.scale(&group.generator(), &1234567u32.into());
@@ -225,6 +230,7 @@ fn native_mov_fields_batches_and_coefficients_match_pairing_reference() {
             4 => check_engine::<4, 0>(model),
             5 => check_engine::<5, 0>(model),
             6 => check_engine::<6, 0>(model),
+            8 => check_engine::<8, 0>(model),
             _ => panic!("unexpected supersingular field width"),
         }
     }
