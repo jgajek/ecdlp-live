@@ -180,6 +180,12 @@ For configurable participation at every UTC midnight, see the [daily runner and 
 
 The engine uses exact 40-bit limb products reduced modulo `p = 2^80 - 65`, 128 affine walks per thread, batch inversion, 64 deterministic r-adding branches, and 64 distinguished-point shards. It retains full points without a negation map.
 
+An experimental `--backend word-negation` mode is available for ECDLP-80 and ECDLP-96. It searches sign-equivalence classes, canonicalizes each walk point, and periodically escapes detected even cycles of lengths 2 through 12 by doubling a shared representative. Escape doublings share one batch inversion. The old automatic walk and its checkpoint format remain unchanged; the new mode uses a distinct magic and defaults to `checkpoints/CURVE-ROUND-neg.bin`, so the two walks cannot mix distinguished points. The cycle treatment follows the method in [Bernstein, Lange and Schwabe's negation-map analysis](https://cr.yp.to/elliptic/negation-20110102.pdf). This mode is not the automatic choice until complete daily-curve solves establish its wall-time benefit on this machine.
+
+```powershell
+./target/release/ecdlp.exe solve --backend word-negation --curve ecdlp-80 --handle YOUR_HANDLE --threads 22 --max-seconds 3600
+```
+
 The default budget is **24 hours per invocation**. Distinguished points are saved every five minutes and at budget expiration to `checkpoints/ecdlp-80-ROUND.bin`. Repeat the command with the same date, checkpoint and `--dp-bits` to resume. Use an explicit date for a historical run or a resume across UTC midnight. The checkpoint binds the public-key target, branch seed and distinguished-point setting. Cumulative operation counts and compute time survive resume; active walks restart. Abrupt interruption can lose up to five minutes of newly collected points.
 
 Use `--checkpoint PATH` for a custom checkpoint. Do not run multiple solvers against the same checkpoint file. Budget expiration saves the checkpoint and exits with a nonzero status. The optimized small-curve runs do not implement checkpointing or a time limit; select `--backend generic` for a bounded, checkpointed small-curve attempt. There is no hard memory limit. The computer must remain awake for work to progress.

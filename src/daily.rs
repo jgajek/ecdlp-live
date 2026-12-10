@@ -269,6 +269,7 @@ fn backend_name(backend: Backend) -> &'static str {
         Backend::Auto => "auto",
         Backend::Native => "native",
         Backend::Crandall => "crandall",
+        Backend::WordNegation => "word-negation",
         Backend::Generic => "generic",
         Backend::Mov => "mov",
         Backend::Cuda => "cuda",
