@@ -1,10 +1,16 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes the v0.7.3 build; release-specific limits are noted below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes the current development build; release-specific limits are noted below.
 
 ## Current curve catalog
 
-v0.7.3 pins upstream v4.9.0 core revision [`3e1f6a95`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f), containing 34 curves. The [live project's December 10 v4.16.0 catalog](https://ecdlp.live/llms-full.txt) lists 40 daily curves. This release does not yet support `mnt6-124`, `bls12-184`, `ss-512`, `mnt4-298`, `bls12-256`, or `bls24-509`. Use `ecdlp curves` for the exact supported IDs and backend capabilities. The earlier v0.7.0 client had a 22-curve catalog.
+The development build pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live/releases/tag/v4.16.0) core revision [`6d691ecc`](https://github.com/grittygrease/ecdlp.live/tree/6d691ecc98348acac60a550ab3cf5074d915ec5c) and covers all 40 daily curves in that catalog. The tagged v0.7.3 release pins the earlier v4.9.0 core and covers 34; v0.7.0 covered 22. Use `ecdlp curves` for the exact supported IDs and backend capabilities.
+
+| Development additions after v0.7.3 | Automatic CPU route | Additional support and limits |
+| --- | --- | --- |
+| MNT6-124, MNT4-298 | Fixed-width batched rho | k=6/k=4 pairing and exTNFS remain missing |
+| BLS12-184/256, BLS24-509 | Fixed-width batched rho with verified six-point symmetry | Pairing and tower NFS remain missing |
+| SS-512 | Eight-limb batched rho | Native Tate/Fp2 route via `--backend mov`; complete NFS remains missing |
 
 | Additions in v0.7.1 | Automatic CPU route | Additional support and limits |
 | --- | --- | --- |
@@ -16,9 +22,9 @@ v0.7.3 pins upstream v4.9.0 core revision [`3e1f6a95`](https://github.com/gritty
 | CP3-240, MNT6-159 | Fixed-width batched rho | Coordinate and scalar widths differ on CP3; k=3/k=6 pairing and TNFS methods remain missing |
 | Ed448, FourQ | Generic native CPU rho | Ed448 uses complete projective scalar multiplication; FourQ uses the pinned core's GF(p²) arithmetic. `--backend native` and its symmetry modes do not apply; use `auto` or `generic` |
 
-All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for these twelve additions. CUDA and network cluster compute remain limited to their existing seven small curves. The actual-solve benchmark history is unchanged by this catalog update.
+All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for the six latest additions. CUDA and network cluster compute remain limited to their existing seven small curves. The actual-solve benchmark history is unchanged by this catalog update.
 
-Independent Python integer arithmetic checks the ten new Weierstrass generators, subgroup orders, compressed keys and deterministic signatures, including BN-96's defining polynomials and exact embedding degree, CP3's separate scalar width and P-521's SHA-512 message hash. The two new Edwards groups additionally have point arithmetic, encoding, subgroup, collision and signature tests. These known-scalar checks are correctness tests, not curve-solve benchmarks.
+Independent Python integer arithmetic checks 21 selected Weierstrass generators, subgroup orders, compressed keys and deterministic signatures. The six latest curves include exact cofactor and embedding-degree checks; SS-512 and BLS24-509 use SHA-512 for ECDSA message hashing while retaining SHA-256 nonce derivation. The two Edwards groups additionally have point arithmetic, encoding, subgroup, collision and signature tests. These known-scalar checks are correctness tests, not curve-solve benchmarks. See the [v4.16.0 integration validation](validation-v416-curves.md) for the exact scope.
 
 ## Choosing a method
 
@@ -37,6 +43,9 @@ Pollard rho needs roughly the square root of the subgroup size in group operatio
 | MNT4-126 | Fixed-width batched rho | Certified native signed-ate/Tate Fp4 reductions | Native exTNFS and further pairing tuning |
 | BN-96/128 | Fixed-width batched rho | Verified six-point automorphism quotient | Pairing/NFS route requires a demonstrated practical advantage |
 | BN254, BLS12-381 | Fixed-width batched rho | Verified six-point automorphism quotient | Native pairing plus exTNFS/SexTNFS |
+| MNT6-124, MNT4-298 | Fixed-width batched rho | Optional negation quotient | Native pairing plus exTNFS |
+| BLS12-184/256, BLS24-509 | Fixed-width batched rho | Verified six-point automorphism quotient | Native pairing plus tower NFS |
+| SS-512 | Eight-limb batched rho | Native reduced Tate pairing and Fp2 rho | Native extension-field NFS |
 
 This is not a complete implementation of the fastest known attacks on every pairing curve. In particular, neither MOV alone nor a faster finite-field rho kernel supplies the NFS/TNFS algorithms needed to claim that coverage. No full-size cryptographic challenge has been recovered by these new engines.
 

@@ -105,6 +105,7 @@ fn parallel_products_match_uncombined_integer_equations_at_all_scalar_widths() {
     check::<5>(Group::for_curve(CurveId::Ss320).order());
     check::<6>(Group::for_curve(CurveId::Ss384).order());
     check::<7>(Group::for_curve(CurveId::Ed448).order());
+    check::<8>(Group::for_curve(CurveId::Ss512).order());
     check::<9>(Group::for_curve(CurveId::P521).order());
 }
 

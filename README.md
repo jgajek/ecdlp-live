@@ -133,7 +133,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-This release understands 34 daily challenges. The live project listed 40 on December 10, 2026; six newer curves still need client support. Version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the current gap.
+The current development build understands all 40 challenges listed by the live project on December 10, 2026. The v0.7.3 release understands 34; version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -149,7 +149,7 @@ Search time also depends on hardware, cooling, and chance. The [running CPU benc
 
 Version 0.6.0 adds `eccp-109`, `ss-192`, `ss-256`, and `mnt4-126`. All four have native CPU search; the two new supersingular curves also support the explicit MOV method. These larger puzzles are experimental targets. Use v0.6.0 or later for these additions.
 
-Current releases also include `curve125`, `eccp-131`, `secp144k1`, `brainpoolp256r1`, `p521`, `ed448`, `fourq`, `ss-320`, `ss-384`, `cp3-240`, `mnt6-159`, and `bn-96`. BN-96 uses the native CPU collision search with checked curve symmetries. The CPU chooses the appropriate point arithmetic automatically; Ed448 and FourQ currently use the slower generic engine. SS-320/384 have pairing reductions, but finishing their field logarithms still needs substantial algorithm work. None of these additions has a demonstrated practical full solve on this laptop. See the [current curve support](docs/solvers.md#current-curve-catalog).
+Current releases also include `curve125`, `eccp-131`, `secp144k1`, `brainpoolp256r1`, `p521`, `ed448`, `fourq`, `ss-320`, `ss-384`, `cp3-240`, `mnt6-159`, and `bn-96`. The development build adds `mnt6-124`, `bls12-184`, `ss-512`, `mnt4-298`, `bls12-256`, and `bls24-509`. These have native CPU search, and SS-512 has a native Tate/Fp2 route. Their large field logarithms still need substantial algorithm work. None of these six has a demonstrated practical full solve on this laptop. See the [current curve support](docs/solvers.md#current-curve-catalog).
 
 List the supported challenges with:
 
@@ -259,4 +259,4 @@ For sieve development, the client can divide a search into non-overlapping parts
 
 Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
 
-See the [v0.7.3 release notes](docs/releases/v0.7.3.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+See the [v0.7.3 release notes](docs/releases/v0.7.3.md) and [v0.7.4 development notes](docs/releases/v0.7.4.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.

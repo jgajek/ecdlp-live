@@ -797,6 +797,7 @@ pub fn run(command: Command) -> Result<()> {
                 5 => solve_width!(5)?,
                 6 => solve_width!(6)?,
                 7 => solve_width!(7)?,
+                8 => solve_width!(8)?,
                 9 => solve_width!(9)?,
                 _ => {
                     return Err(

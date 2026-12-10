@@ -254,7 +254,7 @@ struct Proof {
     threads: usize,
     engine_revision: String,
 }
-const ENGINE_REVISION: &str = "3e1f6a9502b158ffc70f473015a696bc81f25c2f";
+const ENGINE_REVISION: &str = "6d691ecc98348acac60a550ab3cf5074d915ec5c";
 
 fn verify(proof: &Proof) -> Result<()> {
     if proof.schema != SCHEMA {
@@ -1059,11 +1059,30 @@ fn run() -> Result<()> {
                     .is_some_and(native::crandall_supported));
                 row["mov_supported"] = serde_json::json!(matches!(
                     row["curve"].as_str(),
-                    Some("ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256" | "ss-320" | "ss-384")
+                    Some(
+                        "ss-36"
+                            | "ss-52"
+                            | "ss-128"
+                            | "ss-192"
+                            | "ss-256"
+                            | "ss-320"
+                            | "ss-384"
+                            | "ss-512"
+                    )
                 ));
                 row["endomorphism_orbit_size"] = serde_json::json!(if matches!(
                     row["curve"].as_str(),
-                    Some("secp144k1" | "secp256k1" | "bn-96" | "bn-128" | "bn254" | "bls12-381")
+                    Some(
+                        "secp144k1"
+                            | "secp256k1"
+                            | "bn-96"
+                            | "bn-128"
+                            | "bn254"
+                            | "bls12-381"
+                            | "bls12-184"
+                            | "bls12-256"
+                            | "bls24-509"
+                    )
                 ) {
                     6
                 } else if native_supported {

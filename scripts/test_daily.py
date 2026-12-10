@@ -20,6 +20,28 @@ BEACON = ROOT / "fixtures/beacon-2026-12-06.json"
 
 
 class DailyProcessTests(unittest.TestCase):
+    def test_v416_native_routes_checkpoint_real_work_and_ss512_mov_resumes(self):
+        routes = [(curve, 'native') for curve in
+                  ('mnt6-124', 'bls12-184', 'ss-512', 'mnt4-298', 'bls12-256', 'bls24-509')]
+        routes.append(('ss-512', 'mov'))
+        for curve, backend in routes:
+            checkpoint = self.root / (curve+'-'+backend+'.json')
+            output = self.root / (curve+'-'+backend+'-proof.json')
+            args = ['solve', '--curve', curve, '--backend', backend, '--handle', 'daily_test',
+                    '--date', DATE, '--beacon', BEACON, '--checkpoint', checkpoint,
+                    '--out', output, '--max-seconds', '3', '--threads', '1',
+                    '--dp-bits', '10', '--max-points', '10000']
+            previous = 0
+            for _ in range(2 if curve == 'ss-512' else 1):
+                self.call(*args, ok=False)
+                self.assertFalse(output.exists())
+                state = json.loads(checkpoint.read_text(encoding='utf-8'))['snapshot']
+                self.assertEqual(state['curve'], curve)
+                self.assertEqual(state['representation'],
+                                 'tate-fp2' if backend == 'mov' else 'weierstrass')
+                self.assertGreater(state['ops'], previous, f'{curve} {backend} did not advance')
+                previous = state['ops']
+
     def test_added_curve_searches_resume_native_and_supersingular_mov_checkpoints(self):
         routes = [(c, 'native') for c in ('eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'bn-96')]
         routes += [(c, 'mov') for c in ('ss-192', 'ss-256')]
@@ -42,7 +64,7 @@ class DailyProcessTests(unittest.TestCase):
 
     def test_all_current_curves_can_be_configured_and_new_mov_routes_are_validated(self):
         catalog = json.loads(self.call('curves').stdout)
-        self.assertEqual(len(catalog), 34)
+        self.assertEqual(len(catalog), 40)
         bn96 = next(row for row in catalog if row['curve'] == 'bn-96')
         self.assertTrue(bn96['native_supported'])
         self.assertEqual(bn96['endomorphism_orbit_size'], 6)
@@ -52,11 +74,12 @@ class DailyProcessTests(unittest.TestCase):
         self.assertFalse(bn96['mov_supported'])
         added = {'eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'curve125', 'eccp-131',
                  'secp144k1', 'brainpoolp256r1', 'p521', 'ed448', 'fourq',
-                 'ss-320', 'ss-384', 'cp3-240', 'mnt6-159', 'bn-96'}
+                 'ss-320', 'ss-384', 'cp3-240', 'mnt6-159', 'bn-96',
+                 'mnt6-124', 'bls12-184', 'ss-512', 'mnt4-298', 'bls12-256', 'bls24-509'}
         self.assertTrue(added <= {row['curve'] for row in catalog})
         self.init(','.join(row['curve'] for row in catalog))
-        self.assertEqual(len(self.status()['jobs']), 34)
-        for curve in ('ss-192', 'ss-256', 'ss-320', 'ss-384', 'mnt4-126'):
+        self.assertEqual(len(self.status()['jobs']), 40)
+        for curve in ('ss-192', 'ss-256', 'ss-320', 'ss-384', 'ss-512', 'mnt4-126'):
             output = self.root / (curve+'.json')
             self.call('daily', 'init', '--handle', 'daily_test', '--curves', curve,
                       '--backend', 'mov', '--out', output, ok=curve != 'mnt4-126')
@@ -64,8 +87,8 @@ class DailyProcessTests(unittest.TestCase):
             if row['curve'] in added:
                 self.assertEqual(row['native_supported'], row['curve'] not in ('ed448', 'fourq'))
                 self.assertFalse(row['cuda_supported'])
-                self.assertEqual(row['mov_supported'], row['curve'] in ('ss-192', 'ss-256', 'ss-320', 'ss-384'))
-                self.assertEqual(row['endomorphism_orbit_size'], 6 if row['curve'] in ('secp144k1', 'bn-96')
+                self.assertEqual(row['mov_supported'], row['curve'] in ('ss-192', 'ss-256', 'ss-320', 'ss-384', 'ss-512'))
+                self.assertEqual(row['endomorphism_orbit_size'], 6 if row['curve'] in ('secp144k1', 'bn-96', 'bls12-184', 'bls12-256', 'bls24-509')
                                  else 1 if row['curve'] in ('ed448', 'fourq') else 2)
                 if row['curve'] in ('ed448', 'fourq'):
                     self.assertEqual(row['backend'], 'generic-rho')

@@ -1,0 +1,44 @@
+[
+  {
+    "curve": "mnt6-124",
+    "scalar": "11",
+    "public_key_compressed": "03052bf483e588fcb2c7fb3fcbf1d3e616",
+    "message": "ecdlp.live|v1|mnt6-124|34570612|curve_test",
+    "signature_hex": "056fe5754b64b5c4df378fb7b40156b30059cabd572e85327f7b0a8db75a1681"
+  },
+  {
+    "curve": "bls12-184",
+    "scalar": "11",
+    "public_key_compressed": "030c3fa9c6357c5d112aae2c7303c9b87f3858268c849b78",
+    "message": "ecdlp.live|v1|bls12-184|34570612|curve_test",
+    "signature_hex": "09562a0a707dd8f7b89c14a44c3b38810478062bfe736a36f4f233b4200c55cf"
+  },
+  {
+    "curve": "ss-512",
+    "scalar": "11",
+    "public_key_compressed": "0399d1c1274da159354b6a3281fda95805e9210452cbf7c9b8b6083d8afd965aaee39ad44a3df2e2876cf56b729ddf79dcfbd8a454a62aec593b37a00959ef74b7",
+    "message": "ecdlp.live|v1|ss-512|34570612|curve_test",
+    "signature_hex": "1733c39ba48d3143faee7a20ffa4f87d18f2ab91bf1fecabc1377a22a48a3003a48efd22da671e12f803b8d7bb9d5e17e5ff2de9885323a895f6b1509780e1601148ee7230a84c917741d6ded4e54e2d1e50d037ce1b7995472a86a5a12651568aee2d75d4cbc9efa31cb81bfea1aad586842f5e15e552f98b67b1e6ab32f2ef"
+  },
+  {
+    "curve": "mnt4-298",
+    "scalar": "11",
+    "public_key_compressed": "02012377df72fbfe0e06ed01326c70a2ef9cbcc33d6f8943f21aa82a6add13b433dd1b2ed12371",
+    "message": "ecdlp.live|v1|mnt4-298|34570612|curve_test",
+    "signature_hex": "005fde8e38ac22f7953e6f50b5100b147b954e608a1452a0252fcb5db04594084604fbae1dd101482cf37a7957485c3c18ae183de3f438fc4e65f9a91eb347993b5c3084cac435884b190919"
+  },
+  {
+    "curve": "bls12-256",
+    "scalar": "11",
+    "public_key_compressed": "03d07f25511bca1a545ad0cfcbe279ebcd8a95205b78613da274f2c7412c47cb14",
+    "message": "ecdlp.live|v1|bls12-256|34570612|curve_test",
+    "signature_hex": "0a1effc909f7ae5b12dbe59907bc7c706c544a1ba05a03aeac1d59ee9abe65fbc4ba795461dd4957b5b67ae8"
+  },
+  {
+    "curve": "bls24-509",
+    "scalar": "11",
+    "public_key_compressed": "0300c669bd34711bbd321d0b94cfa05ba2158ca1d81dd3d1f64b2cd134fd339973f0c56a9e95c0121ae169cec52f4c2c3786e24749ac14128344c122a98ceea465",
+    "message": "ecdlp.live|v1|bls24-509|34570612|curve_test",
+    "signature_hex": "0110722ecc46fb0953484ad4970458e78720e9c937760cf38697669373f88044f5fe9d4d22bdce99aed3ac17b2f4d482a9bc826400402bc0f91e8a28bcb391d41e5fa46e6152147a6791505887615fdb460653e3c89374c29903399a86a6c2d7a70d03503392e54e"
+  }
+]

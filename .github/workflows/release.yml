@@ -58,6 +58,10 @@ jobs:
         run: python scripts/test_cluster.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: Check native sieve components and independent linear certificates
         run: python scripts/test_sieve.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
+      - name: Check independent curve parameters and signatures
+        run: |
+          python scripts/audit_curve_vectors.py fixtures/new-curves.json
+          python scripts/audit_curve_vectors.py --v416 fixtures/v416-curves.json
       - name: Check actual daily-solve benchmark evidence and independent proofs
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: Check Windows CUDA collection script contract without GPU hardware

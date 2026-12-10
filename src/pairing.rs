@@ -69,6 +69,7 @@ impl Supersingular {
                 | CurveId::Ss256
                 | CurveId::Ss320
                 | CurveId::Ss384
+                | CurveId::Ss512
         ) {
             return Err("native Tate reduction requires a supported SS curve".into());
         }
@@ -201,6 +202,7 @@ mod tests {
             CurveId::Ss256,
             CurveId::Ss320,
             CurveId::Ss384,
+            CurveId::Ss512,
         ] {
             let r = Supersingular::new(id).unwrap();
             let group = Group::for_curve(id);

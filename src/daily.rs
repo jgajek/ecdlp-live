@@ -124,7 +124,14 @@ impl Config {
             if matches!(self.backend, Backend::Mov)
                 && !matches!(
                     curve.as_str(),
-                    "ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256" | "ss-320" | "ss-384"
+                    "ss-36"
+                        | "ss-52"
+                        | "ss-128"
+                        | "ss-192"
+                        | "ss-256"
+                        | "ss-320"
+                        | "ss-384"
+                        | "ss-512"
                 )
             {
                 return Err("MOV requires supersingular curves".into());
