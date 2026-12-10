@@ -195,7 +195,7 @@ struct SolveArgs {
     /// Per-pairing smooth-lift trials; requires --field-logs
     #[arg(long, requires = "field_logs", value_parser = clap::value_parser!(u64).range(1..=crate::sieve::MAX_FIELD_TRIALS))]
     sieve_trials: Option<u64>,
-    /// Native engine orbit reduction; endomorphism includes negation when applicable
+    /// Orbit reduction for native curves and FourQ; endomorphism includes negation when applicable
     #[arg(long, value_enum, default_value = "endomorphism")]
     orbit: native::Orbit,
     /// NVIDIA device index, used with --backend cuda
@@ -514,9 +514,21 @@ fn solve(args: SolveArgs) -> Result<()> {
     } else if use_generic {
         let group = general::Group::for_curve(cid);
         let target = group.target(&pk)?;
-        let checkpoint = checkpoint
-            .unwrap_or_else(|| PathBuf::from(format!("checkpoints/{curve}-{round}-generic.json")));
-        let stats = general::solve(
+        let fourq_negation = cid == CurveId::FourQ && orbit != native::Orbit::None;
+        let checkpoint = checkpoint.unwrap_or_else(|| {
+            let engine = if fourq_negation {
+                "fourq-negation"
+            } else {
+                "generic"
+            };
+            PathBuf::from(format!("checkpoints/{curve}-{round}-{engine}.json"))
+        });
+        let solver = if fourq_negation {
+            general::solve_fourq_negating
+        } else {
+            general::solve
+        };
+        let stats = solver(
             cid,
             &target,
             general::Options {
@@ -687,7 +699,11 @@ fn solve(args: SolveArgs) -> Result<()> {
             };
             format!("{ENGINE_REVISION}+{engine}+{orbit:?}")
         } else if use_generic {
-            format!("{ENGINE_REVISION}+generic-rho-v1")
+            if cid == CurveId::FourQ && orbit != native::Orbit::None {
+                format!("{ENGINE_REVISION}+generic-fourq-negation-v1")
+            } else {
+                format!("{ENGINE_REVISION}+generic-rho-v1")
+            }
         } else if use_word_negation {
             format!("{ENGINE_REVISION}+crandall-word-negation-v1")
         } else if matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96) {

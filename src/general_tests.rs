@@ -58,9 +58,9 @@ fn all_catalog_groups_validate_generators_live_targets_and_projective_arithmetic
             .collect();
         let constant = vec![table[0].clone(); BRANCHES];
         walks[0] = table[0].clone();
-        batch(&group, &target, &n, &constant, &mut walks, &mut rng);
+        batch(&group, &target, &n, &constant, &mut walks, &mut rng, None);
         for _ in 0..3 {
-            batch(&group, &target, &n, &table, &mut walks, &mut rng);
+            batch(&group, &target, &n, &table, &mut walks, &mut rng, None);
         }
         for w in walks {
             assert_eq!(
@@ -71,6 +71,109 @@ fn all_catalog_groups_validate_generators_live_targets_and_projective_arithmetic
             );
         }
     }
+}
+
+#[test]
+fn fourq_negation_preserves_full_group_relation_and_reduces_sign() {
+    let group = Group::FourQ;
+    let p = ecdlp_core::fourq::field_p();
+    let n = group.order();
+    let target = group.scale(&group.generator(), &987654321u64.into());
+    let mut rng = SplitMix64::new(123);
+    let table: Vec<_> = (0..BRANCHES)
+        .map(|_| seed(&group, &target, &n, &mut rng))
+        .collect();
+    let mut walks: Vec<_> = (0..8)
+        .map(|_| seed_fourq(&group, &target, &n, &p, &mut rng))
+        .collect();
+    for _ in 0..8 {
+        batch(&group, &target, &n, &table, &mut walks, &mut rng, Some(&p));
+        for w in &walks {
+            assert_eq!(group.key(&w.q)[31] & 0x80, 0);
+            assert_eq!(w.selector, group.selector(&w.q));
+            assert_eq!(
+                w.q,
+                group.plus(
+                    &group.scale(&group.generator(), &w.a),
+                    &group.scale(&target, &w.b)
+                )
+            );
+        }
+    }
+}
+
+#[test]
+fn fourq_cycle_tracker_detects_short_fruitless_cycle() {
+    let group = Group::FourQ;
+    let p = ecdlp_core::fourq::field_p();
+    let n = group.order();
+    let target = group.scale(&group.generator(), &12345u32.into());
+    let mut rng = SplitMix64::new(77);
+    let a = seed_fourq(&group, &target, &n, &p, &mut rng);
+    let b = seed_fourq(&group, &target, &n, &p, &mut rng);
+    let mut tracker = CycleTracker::new(a.clone());
+    assert!(!tracker.observe(&b));
+    assert!(!tracker.observe(&a));
+    assert!(tracker.observe(&b));
+}
+
+#[test]
+fn fourq_negation_checkpoint_is_not_reused_by_plain_generic_rho() {
+    let id = CurveId::FourQ;
+    let group = Group::FourQ;
+    let target = group.scale(&group.generator(), &17u32.into());
+    let path = std::env::temp_dir().join(format!(
+        "fourq-negation-schema-test-{}.json",
+        std::process::id()
+    ));
+    let shards: Vec<Shard> = (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
+    save(
+        &path,
+        Snapshot {
+            schema: FOURQ_NEGATION_VERSION.into(),
+            curve: id.as_str().into(),
+            target: hex::encode(group.key(&target)),
+            seed: 42,
+            dp_bits: 6,
+            ops: 0,
+            compute_ms: 0,
+            entries: Vec::new(),
+        },
+        &shards,
+    )
+    .unwrap();
+    let options = Options {
+        threads: 1,
+        dp_bits: 6,
+        seed: 42,
+        seconds: 1,
+        max_points: 10,
+        checkpoint: Some(&path),
+    };
+    assert!(load(
+        &path,
+        id,
+        &group,
+        &target,
+        &options,
+        &shards,
+        CHECKPOINT_VERSION
+    )
+    .is_err());
+    assert_eq!(
+        load(
+            &path,
+            id,
+            &group,
+            &target,
+            &options,
+            &shards,
+            FOURQ_NEGATION_VERSION
+        )
+        .unwrap(),
+        (0, 0, 0)
+    );
+    fs::remove_file(path).unwrap();
 }
 
 #[test]
