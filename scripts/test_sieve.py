@@ -3341,6 +3341,27 @@ class SieveTests(unittest.TestCase):
         self.assertTrue(audit_cofactor(json.loads(path.read_text(encoding="utf-8")))["complete"])
         self.assertEqual(previous.read_bytes(), before)
 
+    def test_pminus1_stage_two_recovers_an_exact_proved_factor_on_resume(self):
+        # For p=211, p-1=2*3*5*7. Stage one through B1=5 misses
+        # the factor; stage two's extra prime 7 finds it.
+        number = 211 * 1009
+        partial = self.root / "pminus1-partial.json"
+        self.call("sieve", "cofactor", "--number", number, "--method", "p-1",
+                  "--trial-bound", "2", "--ecm-b1", "5", "--ecm-b2", "5",
+                  "--work", "100000", "--out", partial)
+        before = partial.read_bytes()
+        self.assertFalse(audit_cofactor(json.loads(before))["complete"])
+        complete = self.root / "pminus1-complete.json"
+        self.call("sieve", "cofactor", "--resume", partial, "--method", "p-1",
+                  "--trial-bound", "2", "--ecm-b1", "5", "--ecm-b2", "11",
+                  "--work", "100000", "--out", complete)
+        certificate = json.loads(complete.read_text(encoding="utf-8"))
+        self.assertTrue(audit_cofactor(certificate)["complete"])
+        self.assertEqual([(int(f["prime"]), f["exponent"]) for f in certificate["factors"]],
+                         [(211, 1), (1009, 1)])
+        self.call("sieve", "verify-cofactor", complete)
+        self.assertEqual(partial.read_bytes(), before)
+
     def test_ecm_limits_reject_invalid_plans_and_keep_budgeted_progress(self):
         for extra in [("--ecm-b1", "1"), ("--ecm-b1", "100", "--ecm-b2", "99"),
                       ("--ecm-b2", "1000001"), ("--ecm-curves", "0"), ("--ecm-curves", "4097"), ("--method", "unknown")]:
