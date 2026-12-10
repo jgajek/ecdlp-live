@@ -28,6 +28,8 @@ The **December 10 UTC** v0.7.4 CPU build also solved those five original daily t
 
 The **December 10 UTC** v0.7.5 tagged-source CPU build completed five more original daily `auto` solves: `ecdlp-36` 0.045 s, `ecdlp-52` 0.544 s, `ecdlp-64` 26.572 s, `ss-36` 0.052 s and `ss-52` 0.255 s. Each proof passed native and independent checks. These are single runs on the same targets, so the differences do not establish a version speedup. The [v0.7.5 record](docs/benchmarks-2026-12-10-v0.7.5.md) preserves the binary hash, conditions and signed proofs.
 
+The same v0.7.5 CPU build also solved the original **December 10 ECDLP-80** challenge with `auto` in **31 m 14 s** (1,873.906 s) within a one-hour budget. Its signed proof passed both checks. This is one fresh run, so it is a completed solve rather than a method or version speedup comparison. The [ECDLP-80 record](docs/benchmarks-80-2026-12-10-v0.7.5.md) retains the exact executable hash, conditions and proof.
+
 A separate matched **ECDLP-80** comparison used the December 8 challenge on the same laptop with an earlier v0.7.1-dev CPU build. Both methods finished and their proofs verified:
 
 | Method | Complete solve wall time |
@@ -144,7 +146,7 @@ The v0.7.5 build understands all 40 challenges listed by the live project on Dec
 | `ecdlp-36`, `ss-36` | Small puzzles for learning the workflow. |
 | `ecdlp-52`, `ss-52` | Good next steps after your first successful submission. |
 | `ecdlp-64` | More work; measure performance on your machine. |
-| `ecdlp-80` | One verified daily solve took 43 m 8 s on this laptop; other one-hour attempts did not finish. Allow for wide variation between targets and runs. |
+| `ecdlp-80` | Verified daily solves took 31 m 14 s and 43 m 8 s on this laptop; other one-hour attempts did not finish. Allow for wide variation between targets and runs. |
 | `ecdlp-96` and the larger challenges | Supported for experiments, but a full solve may be far beyond a practical local run. |
 
 The numbers in the small challenge names describe their approximate size in **bits**. More bits mean many more possibilities. With this kind of search, adding two bits roughly doubles the expected work, even before differences between curves and implementations are considered.

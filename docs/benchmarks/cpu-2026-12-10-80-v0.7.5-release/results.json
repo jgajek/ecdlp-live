@@ -1,0 +1,89 @@
+{
+  "schema": "ecdlp-participant/actual-curve-benchmarks/v1",
+  "utc": "2026-12-10T09:44:38.393278+00:00",
+  "machine": {
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H",
+    "logical_cpus": 22,
+    "os": "Windows-11-10.0.26300-SP0",
+    "arch": "AMD64"
+  },
+  "binary_version": "ecdlp 0.7.5",
+  "binary_sha256": "679b050772528023fef51b340bb34a65be94b11000c459521bd7c407d486347a",
+  "threads": 22,
+  "repeats": 1,
+  "seconds": 3600,
+  "grace": 10,
+  "conditions": "Windows 11 x64 laptop, Intel Core Ultra 7 155H, 22 workers. Exact v0.7.5 source and local release CPU binary. Fresh process and empty scratch directory. No other solver/compiler jobs at start. No submissions. CPU power, thermals, OS activity and caches uncontrolled.",
+  "curves": [
+    "ecdlp-80"
+  ],
+  "methods": [
+    "auto"
+  ],
+  "beacons": [
+    {
+      "date": "2026-12-10",
+      "beacon": {
+        "round": 34685812,
+        "randomness": "0a0448b3ad0708354ed15701299f3840950b1b7579711c65acf72499d170ce69",
+        "signature": "9578fad75fbdda4a24278a995939f237fb3bdd0698554f55685b930c7623fff17ef7c2831351d0dc13a5e592f7f5ff8b"
+      },
+      "sha256": "51f07b700de91fa10bfdfd0178146f1d26145c5e24d585d9de2a2e92558ff38f"
+    }
+  ],
+  "runs": [
+    {
+      "repeat": 0,
+      "date": "2026-12-10",
+      "round": 34685812,
+      "curve": "ecdlp-80",
+      "method": "auto",
+      "threads": 22,
+      "affinity": "0x3fffff",
+      "status": "verified",
+      "command": [
+        "ecdlp",
+        "solve",
+        "--curve",
+        "ecdlp-80",
+        "--handle",
+        "CPU_BENCH",
+        "--date",
+        "2026-12-10",
+        "--beacon",
+        "fixtures/beacon-2026-12-10.json",
+        "--threads",
+        "22",
+        "--max-seconds",
+        "3600",
+        "--out",
+        "proof.json",
+        "--checkpoint",
+        "checkpoint.bin"
+      ],
+      "observed_wall_seconds": 1873.9056483000022,
+      "solve_wall_seconds": 1873.9056483000022,
+      "compute_ms": 1873844,
+      "verify_wall_seconds": 0.050652500009164214,
+      "proof_sha256": "8ef22df0b9c247efb7784c86e9525e9de00cb491f8417041f4024e1e551e97c0",
+      "proof": "cases/0-2026-12-10-ecdlp-80-auto/proof.json",
+      "engine_revision": "6d691ecc98348acac60a550ab3cf5074d915ec5c+crandall-word-v2",
+      "native_beacon_target_signature_verified": true,
+      "independent_ecdsa_verified": true
+    }
+  ],
+  "complete": true,
+  "summary": [
+    {
+      "curve": "ecdlp-80",
+      "threads": 22,
+      "method": "auto",
+      "verified": 1,
+      "expected": 1,
+      "median_wall_seconds": 1873.9056483000022,
+      "median_compute_ms": 1873844
+    }
+  ],
+  "publication_verifier_sha256": "679b050772528023fef51b340bb34a65be94b11000c459521bd7c407d486347a",
+  "raw_report_sha256": "2f692fd8e3df1ee7deac496ac528bf589ccf2460ea85af36e3b30c0dd114d24d"
+}

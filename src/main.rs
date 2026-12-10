@@ -705,7 +705,7 @@ fn solve(args: SolveArgs) -> Result<()> {
                 format!("{ENGINE_REVISION}+generic-rho-v1")
             }
         } else if use_word_negation {
-            format!("{ENGINE_REVISION}+crandall-word-negation-v1")
+            format!("{ENGINE_REVISION}+crandall-word-negation-v2")
         } else if matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96) {
             format!("{ENGINE_REVISION}+crandall-word-v2")
         } else {

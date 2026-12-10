@@ -22,7 +22,12 @@ macro_rules! word_backend {
         const BRANCHES: usize = 64;
         const SHARDS: usize = 64;
         const CYCLE_WINDOW: usize = 12;
-        const CYCLE_CHECK_INTERVAL: usize = 8;
+        // Bernstein/Lange/Schwabe, PKC 2011, section 3: longer fruitless
+        // cycles occur much less often than two-cycles. Our scalar check
+        // costs only a coordinate comparison unless an escape is needed, so
+        // keep the existing short-cycle cadence and scan longer cycles less.
+        const CYCLE_CHECK_INTERVAL: u64 = 8;
+        const LONG_CYCLE_CHECK_INTERVAL: u64 = 128;
         type Shard = Mutex<HashMap<u128, (u128, u128, u128)>>;
 
         #[inline(always)]
@@ -224,12 +229,17 @@ macro_rules! word_backend {
                 .wrapping_mul(0x9e3779b97f4a7c15)
                 >> 58) as usize
         }
-        fn escape_cycles(walks: &mut [Walk; BATCH], histories: &mut [History; BATCH]) -> u64 {
-            let mut pending = Vec::new();
+        fn escape_cycles(
+            walks: &mut [Walk; BATCH],
+            histories: &mut [History; BATCH],
+            max_length: usize,
+            pending: &mut Vec<(usize, Walk)>,
+        ) -> u64 {
+            pending.clear();
             for (i, w) in walks.iter().enumerate() {
                 let history = &histories[i];
-                for length in (2..=CYCLE_WINDOW).step_by(2) {
-                    if history.len < length || w.x != history.ago(length).x {
+                for length in (2..=max_length.min(history.len)).step_by(2) {
+                    if w.x != history.ago(length).x {
                         continue;
                     }
                     let mut least = *w;
@@ -281,7 +291,8 @@ macro_rules! word_backend {
             q: Point,
             rng: &mut SplitMix64,
             histories: &mut [History; BATCH],
-            check_cycles: bool,
+            cycle_check_length: usize,
+            cycle_scratch: &mut Vec<(usize, Walk)>,
         ) -> u64 {
             let mut prefix = [0u128; BATCH];
             let mut diffs = [0u128; BATCH];
@@ -332,8 +343,17 @@ macro_rules! word_backend {
                     }
                 }
             }
-            if NEG && check_cycles {
-                escape_cycles(walks, histories)
+            if NEG && cycle_check_length != 0 {
+                escape_cycles(walks, histories, cycle_check_length, cycle_scratch)
+            } else {
+                0
+            }
+        }
+        fn cycle_check_length(iteration: u64) -> usize {
+            if iteration % LONG_CYCLE_CHECK_INTERVAL == 0 {
+                CYCLE_WINDOW
+            } else if iteration % CYCLE_CHECK_INTERVAL == 0 {
+                2
             } else {
                 0
             }
@@ -491,17 +511,26 @@ macro_rules! word_backend {
                         );
                         let mut walks = std::array::from_fn(|_| seed::<NEG>(q, &mut rng));
                         let mut histories = [History::new(); BATCH];
+                        let mut cycle_scratch = Vec::new();
+                        let mut iteration_count = 0u64;
                         while !done.load(Ordering::Relaxed) {
                             let mut points = Vec::new();
                             let mut extra_ops = 0;
-                            for iteration in 0..64 {
+                            for _ in 0..64 {
+                                let check_length = if NEG {
+                                    iteration_count = iteration_count.wrapping_add(1);
+                                    cycle_check_length(iteration_count)
+                                } else {
+                                    0
+                                };
                                 extra_ops += batch::<NEG>(
                                     &mut walks,
                                     steps,
                                     q,
                                     &mut rng,
                                     &mut histories,
-                                    iteration % CYCLE_CHECK_INTERVAL == CYCLE_CHECK_INTERVAL - 1,
+                                    check_length,
+                                    &mut cycle_scratch,
                                 );
                                 for (i, w) in walks.iter_mut().enumerate() {
                                     if w.x & mask == 0 {
@@ -660,6 +689,7 @@ macro_rules! word_backend {
                 let table = table::<false>(q, 42);
                 let mut walks = std::array::from_fn(|_| seed::<false>(q, &mut rng));
                 let mut histories = [History::new(); BATCH];
+                let mut cycle_scratch = Vec::new();
                 // A constant table forces the zero-denominator doubling and infinity paths.
                 let constant = [table[0]; BRANCHES];
                 walks[0] = table[0];
@@ -670,9 +700,25 @@ macro_rules! word_backend {
                     b: sub(0, table[0].b, N),
                     steps: 0,
                 };
-                batch::<false>(&mut walks, &constant, q, &mut rng, &mut histories, false);
+                batch::<false>(
+                    &mut walks,
+                    &constant,
+                    q,
+                    &mut rng,
+                    &mut histories,
+                    0,
+                    &mut cycle_scratch,
+                );
                 for _ in 0..10 {
-                    batch::<false>(&mut walks, &table, q, &mut rng, &mut histories, false);
+                    batch::<false>(
+                        &mut walks,
+                        &table,
+                        q,
+                        &mut rng,
+                        &mut histories,
+                        0,
+                        &mut cycle_scratch,
+                    );
                 }
                 for w in walks {
                     assert!(on_curve(Point::Affine(w.x, w.y)));
@@ -690,15 +736,17 @@ macro_rules! word_backend {
                 let mut rng = SplitMix64::new(123);
                 let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
                 let mut histories = [History::new(); BATCH];
+                let mut cycle_scratch = Vec::new();
                 let mut escapes = 0;
-                for iteration in 0..16 {
+                for iteration in 1..=16 {
                     escapes += batch::<true>(
                         &mut walks,
                         &constant,
                         q,
                         &mut rng,
                         &mut histories,
-                        iteration % CYCLE_CHECK_INTERVAL == CYCLE_CHECK_INTERVAL - 1,
+                        cycle_check_length(iteration),
+                        &mut cycle_scratch,
                     );
                 }
                 assert!(
@@ -750,6 +798,8 @@ macro_rules! word_backend {
                 reverse[0] = first;
                 let mut forward_history = [History::new(); BATCH];
                 let mut reverse_history = [History::new(); BATCH];
+                let mut forward_scratch = Vec::new();
+                let mut reverse_scratch = Vec::new();
                 forward_history[0].push(first);
                 reverse_history[0].push(second);
                 batch::<true>(
@@ -758,7 +808,8 @@ macro_rules! word_backend {
                     q,
                     &mut rng,
                     &mut forward_history,
-                    true,
+                    CYCLE_WINDOW,
+                    &mut forward_scratch,
                 );
                 batch::<true>(
                     &mut reverse,
@@ -766,13 +817,60 @@ macro_rules! word_backend {
                     q,
                     &mut rng,
                     &mut reverse_history,
-                    true,
+                    CYCLE_WINDOW,
+                    &mut reverse_scratch,
                 );
                 assert_eq!(
                     (forward[0].x, forward[0].y, forward[0].a, forward[0].b),
                     (reverse[0].x, reverse[0].y, reverse[0].a, reverse[0].b)
                 );
                 assert!(on_curve(Point::Affine(forward[0].x, forward[0].y)));
+            }
+            #[test]
+            fn longer_cycle_waits_for_its_scheduled_check() {
+                let points = [1u128, 2, 3, 4].map(|a| {
+                    let Point::Affine(x, y) = point_mul(G, a) else {
+                        panic!("unexpected identity")
+                    };
+                    let mut walk = Walk {
+                        x,
+                        y,
+                        a,
+                        b: 0,
+                        steps: 0,
+                    };
+                    canonicalize::<true>(&mut walk);
+                    walk
+                });
+                let mut walks = [points[0]; BATCH];
+                let mut histories = [History::new(); BATCH];
+                let mut cycle_scratch = Vec::new();
+                for point in &points {
+                    histories[0].push(*point);
+                }
+                assert_eq!(
+                    escape_cycles(&mut walks, &mut histories, 2, &mut cycle_scratch),
+                    0
+                );
+                assert_eq!(walks[0].x, points[0].x);
+                let least = points.into_iter().min_by_key(|w| (w.x, w.y)).unwrap();
+                assert_eq!(
+                    escape_cycles(&mut walks, &mut histories, CYCLE_WINDOW, &mut cycle_scratch),
+                    1
+                );
+                let escaped = walks[0];
+                assert_eq!(escaped.y & 1, 0);
+                assert_eq!(Point::Affine(escaped.x, escaped.y), point_mul(G, escaped.a));
+                assert!(
+                    escaped.a == add(least.a, least.a, N)
+                        || escaped.a == sub(0, add(least.a, least.a, N), N)
+                );
+                assert_eq!(cycle_check_length(7), 0);
+                assert_eq!(cycle_check_length(8), 2);
+                assert_eq!(cycle_check_length(15), 0);
+                assert_eq!(cycle_check_length(16), 2);
+                assert_eq!(cycle_check_length(127), 0);
+                assert_eq!(cycle_check_length(128), CYCLE_WINDOW);
             }
             #[test]
             fn collision_recovers_known_answer_with_both_point_signs() {
@@ -878,6 +976,11 @@ macro_rules! word_backend {
                     (45, 67)
                 );
                 assert!(load_checkpoint::<false>(&path, q, &options, &restored).is_err());
+                let mut old_magic = fs::read(&path).unwrap();
+                old_magic[7] = 1;
+                fs::write(&path, old_magic).unwrap();
+                assert!(load_checkpoint::<true>(&path, q, &options, &restored).is_err());
+                write_checkpoint::<true>(&path, q, &options, &neg_shards, 45, 67).unwrap();
                 let mut bytes = fs::read(&path).unwrap();
                 bytes.pop();
                 fs::write(&path, bytes).unwrap();

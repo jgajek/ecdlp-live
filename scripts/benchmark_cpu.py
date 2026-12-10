@@ -101,7 +101,8 @@ def validate_proof(proof,item,beacon):
     if (proof['curve_id']!=item['curve'] or proof['handle']!='CPU_BENCH'
             or proof['beacon']!=beacon or proof['threads']!=item['threads']):
         raise ValueError('proof does not match the exact benchmark case')
-    if item['method']=='word-negation' and not proof['engine_revision'].endswith('+crandall-word-negation-v1'):
+    if item['method']=='word-negation' and not proof['engine_revision'].endswith(
+            ('+crandall-word-negation-v1','+crandall-word-negation-v2')):
         raise ValueError('proof did not use the word-negation engine')
     audit(proof)  # independent curve/subgroup, canonical message and ECDSA checks
 

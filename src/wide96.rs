@@ -7,6 +7,6 @@ word_backend!(
     2,
     0x6eaad194bd901851b2f6cfaa,
     b"ECDLP96\x02",
-    b"ECDLN96\x01",
+    b"ECDLN96\x02",
     ecdlp_core::curves::CurveId::Ecdlp96
 );
