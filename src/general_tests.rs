@@ -103,6 +103,78 @@ fn fourq_negation_preserves_full_group_relation_and_reduces_sign() {
 }
 
 #[test]
+fn fourq_point_and_its_negative_share_one_canonical_walk() {
+    let group = Group::FourQ;
+    let p = ecdlp_core::fourq::field_p();
+    let n = group.order();
+    let target = group.scale(&group.generator(), &54321u32.into());
+    let mut rng = SplitMix64::new(899);
+    let mut positive = seed(&group, &target, &n, &mut rng);
+    let mut negative = positive.clone();
+    let Point::FourQ(((x0, x1), _)) = &mut negative.q else {
+        unreachable!()
+    };
+    if !x0.is_zero() {
+        *x0 = &p - &*x0;
+    }
+    if !x1.is_zero() {
+        *x1 = &p - &*x1;
+    }
+    negative.a = sub(&BigUint::zero(), &negative.a, &n);
+    negative.b = sub(&BigUint::zero(), &negative.b, &n);
+    canonicalize_fourq(&mut positive, &p, &n);
+    canonicalize_fourq(&mut negative, &p, &n);
+    assert_eq!(positive.q, negative.q);
+    assert_eq!(positive.a, negative.a);
+    assert_eq!(positive.b, negative.b);
+    assert_eq!(group.key(&positive.q)[31] & 0x80, 0);
+}
+
+#[test]
+fn fourq_same_branch_correction_keeps_the_original_group_relation() {
+    let group = Group::FourQ;
+    let p = ecdlp_core::fourq::field_p();
+    let n = group.order();
+    let generator = group.generator();
+    let target = group.scale(&generator, &987654321u64.into());
+    let mut rng = SplitMix64::new(234);
+    let t = seed(&group, &target, &n, &mut rng);
+    let mut w = seed_fourq(&group, &target, &n, &p, &mut rng);
+    let mut selected = None;
+    for _ in 0..1024 {
+        let mut candidate = Walk {
+            q: group.plus(&w.q, &t.q),
+            a: add(&w.a, &t.a, &n),
+            b: add(&w.b, &t.b, &n),
+            steps: w.steps + 1,
+            selector: 0,
+        };
+        canonicalize_fourq(&mut candidate, &p, &n);
+        candidate.selector = group.selector(&candidate.q);
+        if candidate.q != group.identity() && branch(candidate.selector) == branch(w.selector) {
+            selected = Some(w);
+            break;
+        }
+        w.q = group.plus(&w.q, &generator);
+        w.a = add(&w.a, &BigUint::one(), &n);
+        canonicalize_fourq(&mut w, &p, &n);
+        w.selector = group.selector(&w.q);
+    }
+    let mut walks = vec![selected.expect("a same-branch FourQ transition")];
+    let table = vec![t; BRANCHES];
+    assert_eq!(
+        batch(&group, &target, &n, &table, &mut walks, &mut rng, Some(&p)),
+        2
+    );
+    let w = &walks[0];
+    assert_eq!(group.key(&w.q)[31] & 0x80, 0);
+    assert_eq!(
+        w.q,
+        group.plus(&group.scale(&generator, &w.a), &group.scale(&target, &w.b))
+    );
+}
+
+#[test]
 fn fourq_cycle_tracker_detects_short_fruitless_cycle() {
     let group = Group::FourQ;
     let p = ecdlp_core::fourq::field_p();

@@ -605,7 +605,9 @@ fn batch(
         }
     };
     let mut operations = walks.len() as u64;
-    for ((w, point), &i) in walks.iter_mut().zip(next).zip(&indices) {
+    let mut correction_indices = Vec::new();
+    let mut correction_walks = Vec::new();
+    for (index, ((w, point), &i)) in walks.iter_mut().zip(next).zip(&indices).enumerate() {
         if point == group.identity() {
             *w = if let Some(p) = fourq_p {
                 seed_fourq(group, q, n, p, rng)
@@ -624,23 +626,39 @@ fn batch(
                 canonicalize_fourq(&mut candidate, p, n);
             }
             candidate.selector = group.selector(&candidate.q);
-            if let Some(p) = fourq_p {
-                // A branch that maps back to itself often starts a short
-                // negation-map cycle. A corrective double changes the walk.
+            if fourq_p.is_some() {
+                // Collect same-branch corrections so their doubles share a
+                // single GF(p²) inversion, as the main batch does.
                 if branch(candidate.selector) == branch(w.selector) {
-                    candidate.q = group.plus(&w.q, &w.q);
-                    candidate.a = add(&w.a, &w.a, n);
-                    candidate.b = add(&w.b, &w.b, n);
-                    operations += 1;
-                    if candidate.q == group.identity() {
-                        candidate = seed_fourq(group, q, n, p, rng);
-                    } else {
-                        canonicalize_fourq(&mut candidate, p, n);
-                        candidate.selector = group.selector(&candidate.q);
-                    }
+                    correction_indices.push(index);
+                    correction_walks.push(w.clone());
                 }
             }
             *w = candidate;
+        }
+    }
+    if let Some(p) = fourq_p {
+        if !correction_walks.is_empty() {
+            let indices: Vec<_> = (0..correction_walks.len()).collect();
+            let doubled = fourq_batch::add(&correction_walks, &correction_walks, &indices);
+            operations += doubled.len() as u64;
+            for ((index, old), point) in correction_indices
+                .into_iter()
+                .zip(correction_walks)
+                .zip(doubled)
+            {
+                let w = &mut walks[index];
+                if point == group.identity() {
+                    *w = seed_fourq(group, q, n, p, rng);
+                } else {
+                    w.q = point;
+                    w.a = add(&old.a, &old.a, n);
+                    w.b = add(&old.b, &old.b, n);
+                    w.steps = old.steps + 1;
+                    canonicalize_fourq(w, p, n);
+                    w.selector = group.selector(&w.q);
+                }
+            }
         }
     }
     operations
