@@ -174,6 +174,89 @@ fn independently_factored_quartic_terms_reproduce_certified_field_logs() {
     }
 }
 #[test]
+fn a_single_missing_quartic_ideal_keeps_an_exact_linear_log_equation() {
+    let mut runtime = super::super::tests::runtime();
+    let c = control();
+    let lift = [-2, 1, 0, 0].map(BigInt::from);
+    let complete = Prepared::new(&runtime, &c)
+        .unwrap()
+        .leaf(&runtime, &lift, &c)
+        .unwrap()
+        .unwrap();
+    let terms = factored_terms(&lift, &[(17, 1)], &c).unwrap().unwrap();
+    assert_eq!(terms.len(), 1);
+    let (column, exponent, sign) = &terms[0];
+    assert_eq!(*exponent, 1);
+    let missing_value = runtime.logs.remove(column).unwrap();
+    let prepared = Prepared::new(&runtime, &c).unwrap();
+    assert!(prepared.leaf(&runtime, &lift, &c).unwrap().is_none());
+    let Some(LiftLog::OneMissing {
+        known,
+        column: actual_column,
+        coefficient,
+    }) = prepared
+        .leaf_candidate(&ReadOnly::from(&runtime), &lift, &norm(&lift), &c)
+        .unwrap()
+    else {
+        panic!("the lift should expose exactly one missing ideal")
+    };
+    assert_eq!(&actual_column, column);
+    assert_eq!(coefficient, i64::from(*sign));
+    let reconstructed = if coefficient < 0 {
+        (&known + &runtime.group.n - &missing_value) % &runtime.group.n
+    } else {
+        (&known + &missing_value) % &runtime.group.n
+    };
+    assert_eq!(reconstructed, complete);
+
+    // With no q=17 logarithm at all, the product filter leaves a proved
+    // one-prime cofactor; the exact root valuation yields the same equation.
+    runtime.logs.retain(|column, _| column.prime() != Some(17));
+    runtime.primes = [Vec::new(), Vec::new()];
+    for column in runtime.logs.keys() {
+        Runtime::register(&mut runtime.primes, column);
+    }
+    for primes in &mut runtime.primes {
+        primes.sort_unstable();
+        primes.dedup();
+    }
+    let no_q = Prepared::new(&runtime, &c).unwrap();
+    let Some(LiftLog::OneMissing {
+        known: other_known,
+        column: other_column,
+        coefficient: other_coefficient,
+    }) = no_q
+        .leaf_candidate(&ReadOnly::from(&runtime), &lift, &norm(&lift), &c)
+        .unwrap()
+    else {
+        panic!("one missing proved prime should retain the lift equation")
+    };
+    assert_eq!(other_known, known);
+    assert_eq!(other_column, actual_column);
+    assert_eq!(other_coefficient, coefficient);
+
+    // A workspace can register a certified forest prime without adding its
+    // logarithm to the direct table. The product filter then contains q=17,
+    // but the leaf still has to treat its ideal logarithm as missing.
+    runtime.primes[0].push(17);
+    runtime.primes[0].sort_unstable();
+    runtime.primes[0].dedup();
+    let forest_registered = Prepared::new(&runtime, &c).unwrap();
+    let Some(LiftLog::OneMissing {
+        known: forest_known,
+        column: forest_column,
+        coefficient: forest_coefficient,
+    }) = forest_registered
+        .leaf_candidate(&ReadOnly::from(&runtime), &lift, &norm(&lift), &c)
+        .unwrap()
+    else {
+        panic!("a registered prime without a direct log should remain a partial lift")
+    };
+    assert_eq!(forest_known, known);
+    assert_eq!(forest_column, actual_column);
+    assert_eq!(forest_coefficient, coefficient);
+}
+#[test]
 fn higher_degree_leaves_match_exact_field_powers_with_both_split_orbits() {
     let runtime = super::super::tests::runtime();
     let c = control();
