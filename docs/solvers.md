@@ -1,12 +1,12 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes the current development build; release-specific limits are noted below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes v0.7.5; release-specific limits are noted below.
 
 ## Current curve catalog
 
-The development build pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live/releases/tag/v4.16.0) core revision [`6d691ecc`](https://github.com/grittygrease/ecdlp.live/tree/6d691ecc98348acac60a550ab3cf5074d915ec5c) and covers all 40 daily curves in that catalog. The tagged v0.7.3 release pins the earlier v4.9.0 core and covers 34; v0.7.0 covered 22. Use `ecdlp curves` for the exact supported IDs and backend capabilities.
+Version 0.7.5 pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live/releases/tag/v4.16.0) core revision [`6d691ecc`](https://github.com/grittygrease/ecdlp.live/tree/6d691ecc98348acac60a550ab3cf5074d915ec5c) and covers all 40 daily curves in that catalog. The tagged v0.7.3 release pins the earlier v4.9.0 core and covers 34; v0.7.0 covered 22. Use `ecdlp curves` for the exact supported IDs and backend capabilities.
 
-| Development additions after v0.7.3 | Automatic CPU route | Additional support and limits |
+| Additions in v0.7.4 | Automatic CPU route | Additional support and limits |
 | --- | --- | --- |
 | MNT6-124, MNT4-298 | Fixed-width batched rho | k=6/k=4 pairing and exTNFS remain missing |
 | BLS12-184/256, BLS24-509 | Fixed-width batched rho with verified six-point symmetry | Pairing and tower NFS remain missing |
@@ -20,6 +20,9 @@ The development build pins upstream [v4.16.0](https://github.com/grittygrease/ec
 | P-521 | Nine-limb batched rho | Project SHA-512 message hashing and 66-byte coordinates/scalars |
 | SS-320, SS-384 | Five/six-limb batched rho | Native Tate/Fp2 rho via `--backend mov`; full NFS recovery remains missing |
 | CP3-240, MNT6-159 | Fixed-width batched rho | Coordinate and scalar widths differ on CP3; k=3/k=6 pairing and TNFS methods remain missing |
+
+| Additions in v0.7.5 | Automatic CPU route | Additional support and limits |
+| --- | --- | --- |
 | Ed448 | Seven-limb batched rho through a verified Edwards-to-Weierstrass map | Native negation orbit; final scalar is checked on the original Edwards curve. The older generic route remains available with `--backend generic` |
 | FourQ | Negation-aware CPU rho with fixed-width, batched GF(p²) affine additions | Coordinates use 127-bit Mersenne arithmetic. The main 64-walk batch shares one extension-field inversion; corrective doubles share another when needed. The default generic route identifies `P` and `-P`, corrects same-branch steps, and escapes detected short cycles. `--orbit none` selects the original unquotiented walk. Checkpoints are separate and final answers are verified in the original FourQ group. The large subgroup still makes a laptop full solve impractical |
 

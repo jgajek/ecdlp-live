@@ -135,14 +135,14 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The v0.7.4 build understands all 40 challenges listed by the live project on December 10, 2026. The v0.7.3 release understands 34; version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The v0.7.5 build understands all 40 challenges listed by the live project on December 10, 2026. The v0.7.3 release understands 34; version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
 | `ecdlp-36`, `ss-36` | Small puzzles for learning the workflow. |
 | `ecdlp-52`, `ss-52` | Good next steps after your first successful submission. |
 | `ecdlp-64` | More work; measure performance on your machine. |
-| `ecdlp-80` | One verified daily solve took 43 m 8 s on this laptop; another one-hour attempt did not finish. Allow for wide variation between targets and runs. |
+| `ecdlp-80` | One verified daily solve took 43 m 8 s on this laptop; other one-hour attempts did not finish. Allow for wide variation between targets and runs. |
 | `ecdlp-96` and the larger challenges | Supported for experiments, but a full solve may be far beyond a practical local run. |
 
 The numbers in the small challenge names describe their approximate size in **bits**. More bits mean many more possibilities. With this kind of search, adding two bits roughly doubles the expected work, even before differences between curves and implementations are considered.
@@ -151,7 +151,7 @@ Search time also depends on hardware, cooling, and chance. The [running CPU benc
 
 Version 0.6.0 adds `eccp-109`, `ss-192`, `ss-256`, and `mnt4-126`. All four have native CPU search; the two new supersingular curves also support the explicit MOV method. These larger puzzles are experimental targets. Use v0.6.0 or later for these additions.
 
-Current releases also include `curve125`, `eccp-131`, `secp144k1`, `brainpoolp256r1`, `p521`, `ed448`, `fourq`, `ss-320`, `ss-384`, `cp3-240`, `mnt6-159`, `bn-96`, `mnt6-124`, `bls12-184`, `ss-512`, `mnt4-298`, `bls12-256`, and `bls24-509`. The latest six have native CPU search, and SS-512 has a native Tate/Fp2 route. Their large field logarithms still need substantial algorithm work. None of those six has a demonstrated practical full solve on this laptop. The development build adds a fixed-width CPU route for Ed448 and fixed-width, batched extension-field additions plus negation-aware search for FourQ. See the [current curve support](docs/solvers.md#current-curve-catalog).
+Current releases also include `curve125`, `eccp-131`, `secp144k1`, `brainpoolp256r1`, `p521`, `ed448`, `fourq`, `ss-320`, `ss-384`, `cp3-240`, `mnt6-159`, `bn-96`, `mnt6-124`, `bls12-184`, `ss-512`, `mnt4-298`, `bls12-256`, and `bls24-509`. The latest six have native CPU search, and SS-512 has a native Tate/Fp2 route. Their large field logarithms still need substantial algorithm work. None of those six has a demonstrated practical full solve on this laptop. Version 0.7.5 adds fixed-width CPU search for Ed448 and fixed-width, batched extension-field arithmetic with negation-aware search for FourQ. See the [current curve support](docs/solvers.md#current-curve-catalog).
 
 List the supported challenges with:
 
@@ -261,4 +261,4 @@ For sieve development, the client can divide a search into non-overlapping parts
 
 Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
 
-See the [v0.7.3 release notes](docs/releases/v0.7.3.md) and [v0.7.4 release notes](docs/releases/v0.7.4.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+See the [v0.7.5 release notes](docs/releases/v0.7.5.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
