@@ -195,14 +195,15 @@ def audit(directory, minimum, maximum, limit, frobenius=False, missing_logs=None
             extension = json.loads(raw)
             schema = extension.get('schema')
             require(schema in ('ecdlp-participant/sieve-log-extension/v1',
-                               'ecdlp-participant/sieve-log-extension/v2'), 'unsupported log extension')
+                               'ecdlp-participant/sieve-log-extension/v2',
+                               'ecdlp-participant/sieve-log-extension/v3'), 'unsupported log extension')
             ordered(extension, ('schema','base_record_sha256','polynomial_sha256','sources','steps')+
-                    (('blocks',) if schema.endswith('/v2') else ()))
+                    (('blocks',) if schema.endswith(('/v2','/v3')) else ()))
             require(extension['base_record_sha256']==digest(ordered(record,RECORD_FIELDS)) and
                     extension['polynomial_sha256']==log_polynomial,
                     'log extension is not bound to the selected certified base')
             extra = [step['column'] for step in extension['steps']]
-            if schema.endswith('/v2'):
+            if schema.endswith(('/v2','/v3')):
                 extra += [column for block in extension['blocks'] for column in block['columns']]
             for column in extra:
                 ordered(column, ('kind','side','prime','root'))
