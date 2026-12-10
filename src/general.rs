@@ -1,5 +1,5 @@
 //! Bounded batched rho over all project groups. Uses native Edwards arithmetic
-//! and batch-inverted affine arithmetic for short Weierstrass curves.
+//! and batch-inverted affine arithmetic for short Weierstrass and FourQ curves.
 use curve25519_dalek::{
     constants::ED25519_BASEPOINT_POINT,
     edwards::{CompressedEdwardsY, EdwardsPoint},
@@ -486,11 +486,12 @@ fn batch(
 ) {
     let indices: Vec<_> = walks.iter().map(|w| branch(w.selector)).collect();
     let next: Vec<Point> = match group {
-        Group::Ed | Group::Ed448 | Group::FourQ => walks
+        Group::Ed | Group::Ed448 => walks
             .iter()
             .zip(&indices)
             .map(|(w, &i)| group.plus(&w.q, &table[i].q))
             .collect(),
+        Group::FourQ => fourq_batch::add(walks, table, &indices),
         Group::Big(c) => {
             let mut prefix = Vec::with_capacity(walks.len());
             let mut diffs = Vec::with_capacity(walks.len());
@@ -866,3 +867,6 @@ mod tests;
 
 #[path = "general/edwards448.rs"]
 mod edwards448;
+
+#[path = "general/fourq_batch.rs"]
+mod fourq_batch;
