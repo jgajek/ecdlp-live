@@ -47,6 +47,11 @@ class BenchmarkTests(unittest.TestCase):
         beacon=copy.deepcopy(self.proof['beacon']);beacon['round']+=1
         with self.assertRaises(ValueError):bench.validate_proof(self.proof,self.item,beacon)
 
+    def test_word_negation_claim_requires_that_engine(self):
+        self.item['method']='word-negation'
+        with self.assertRaisesRegex(ValueError,'word-negation engine'):
+            bench.validate_proof(self.proof,self.item,self.proof['beacon'])
+
     def test_published_evidence_hashes_and_actual_curve_proofs_survive_checkout(self):
         reports=sorted((bench.ROOT/'docs/benchmarks').glob('*/results.json'))
         self.assertTrue(reports,'the public benchmark evidence must be packaged')

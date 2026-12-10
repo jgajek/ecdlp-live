@@ -1,7 +1,7 @@
 // Shared specialized Crandall kernel. The 80-bit instance preserves its v2
 // checkpoint format and transition function; the 96-bit instance uses a distinct magic.
 macro_rules! word_backend {
-    ($bits:expr, $offset:expr, $curve_b:expr, $order:expr, $gx:expr, $gy:expr, $magic:expr, $curve_id:path) => {
+    ($bits:expr, $offset:expr, $curve_b:expr, $order:expr, $gx:expr, $gy:expr, $magic:expr, $neg_magic:expr, $curve_id:path) => {
         use ecdlp_core::rho::SplitMix64;
         use std::{
             collections::HashMap,
@@ -21,6 +21,8 @@ macro_rules! word_backend {
         const BATCH: usize = 128;
         const BRANCHES: usize = 64;
         const SHARDS: usize = 64;
+        const CYCLE_WINDOW: usize = 12;
+        const CYCLE_CHECK_INTERVAL: usize = 8;
         type Shard = Mutex<HashMap<u128, (u128, u128, u128)>>;
 
         #[inline(always)]
@@ -154,23 +156,66 @@ macro_rules! word_backend {
             b: u128,
             steps: u64,
         }
-        fn seed(q: Point, rng: &mut SplitMix64) -> Walk {
+        #[inline(always)]
+        fn canonicalize<const NEG: bool>(w: &mut Walk) {
+            if NEG && w.y & 1 != 0 {
+                w.y = P - w.y;
+                w.a = sub(0, w.a, N);
+                w.b = sub(0, w.b, N);
+            }
+        }
+        fn seed<const NEG: bool>(q: Point, rng: &mut SplitMix64) -> Walk {
             loop {
                 let (a, b) = (random(rng) % N, random(rng) % N);
                 if let Point::Affine(x, y) = point_add(point_mul(G, a), point_mul(q, b)) {
-                    return Walk {
+                    let mut walk = Walk {
                         x,
                         y,
                         a,
                         b,
                         steps: 0,
                     };
+                    canonicalize::<NEG>(&mut walk);
+                    return walk;
                 }
             }
         }
-        fn table(q: Point, seed: u64) -> [Walk; BRANCHES] {
+        fn table<const NEG: bool>(q: Point, seed: u64) -> [Walk; BRANCHES] {
             let mut rng = SplitMix64::new(seed);
-            std::array::from_fn(|_| self::seed(q, &mut rng))
+            std::array::from_fn(|_| self::seed::<NEG>(q, &mut rng))
+        }
+        #[derive(Clone, Copy)]
+        struct History {
+            recent: [Walk; CYCLE_WINDOW],
+            len: usize,
+            next: usize,
+        }
+        impl History {
+            fn new() -> Self {
+                Self {
+                    recent: [Walk {
+                        x: 0,
+                        y: 0,
+                        a: 0,
+                        b: 0,
+                        steps: 0,
+                    }; CYCLE_WINDOW],
+                    len: 0,
+                    next: 0,
+                }
+            }
+            fn push(&mut self, walk: Walk) {
+                self.recent[self.next] = walk;
+                self.next = (self.next + 1) % CYCLE_WINDOW;
+                self.len = (self.len + 1).min(CYCLE_WINDOW);
+            }
+            fn ago(&self, steps: usize) -> Walk {
+                self.recent[(self.next + CYCLE_WINDOW - steps) % CYCLE_WINDOW]
+            }
+            fn clear(&mut self) {
+                self.len = 0;
+                self.next = 0;
+            }
         }
         #[inline(always)]
         fn branch(x: u128, y: u128) -> usize {
@@ -179,12 +224,65 @@ macro_rules! word_backend {
                 .wrapping_mul(0x9e3779b97f4a7c15)
                 >> 58) as usize
         }
-        fn batch(
+        fn escape_cycles(walks: &mut [Walk; BATCH], histories: &mut [History; BATCH]) -> u64 {
+            let mut pending = Vec::new();
+            for (i, w) in walks.iter().enumerate() {
+                let history = &histories[i];
+                for length in (2..=CYCLE_WINDOW).step_by(2) {
+                    if history.len < length || w.x != history.ago(length).x {
+                        continue;
+                    }
+                    let mut least = *w;
+                    for back in 1..length {
+                        let candidate = history.ago(back);
+                        if (candidate.x, candidate.y) < (least.x, least.y) {
+                            least = candidate;
+                        }
+                    }
+                    pending.push((i, least));
+                    break;
+                }
+            }
+            if pending.is_empty() {
+                return 0;
+            }
+            // One Montgomery batch inversion covers all escape doublings.
+            let mut prefixes = [0u128; BATCH];
+            let mut denominators = [0u128; BATCH];
+            let mut product = 1;
+            for (j, (_, least)) in pending.iter().enumerate() {
+                prefixes[j] = product;
+                denominators[j] = add(least.y, least.y, P);
+                product = mul(product, denominators[j]);
+            }
+            let mut inverse_product = inverse(product, P).expect("nonzero cycle doubling product");
+            for j in (0..pending.len()).rev() {
+                let (i, least) = pending[j];
+                let inverse_denominator = mul(inverse_product, prefixes[j]);
+                inverse_product = mul(inverse_product, denominators[j]);
+                let numerator = sub(mul(3, mul(least.x, least.x)), 3, P);
+                let slope = mul(numerator, inverse_denominator);
+                let x = sub(mul(slope, slope), add(least.x, least.x, P), P);
+                let y = sub(mul(slope, sub(least.x, x, P)), least.y, P);
+                let w = &mut walks[i];
+                w.x = x;
+                w.y = y;
+                w.a = add(least.a, least.a, N);
+                w.b = add(least.b, least.b, N);
+                w.steps += 1;
+                canonicalize::<true>(w);
+                histories[i].clear();
+            }
+            pending.len() as u64
+        }
+        fn batch<const NEG: bool>(
             walks: &mut [Walk; BATCH],
             table: &[Walk; BRANCHES],
             q: Point,
             rng: &mut SplitMix64,
-        ) {
+            histories: &mut [History; BATCH],
+            check_cycles: bool,
+        ) -> u64 {
             let mut prefix = [0u128; BATCH];
             let mut diffs = [0u128; BATCH];
             let mut indices = [0usize; BATCH];
@@ -203,6 +301,7 @@ macro_rules! word_backend {
             let mut inv = inverse(product, P).expect("nonzero batch product");
             for i in (0..BATCH).rev() {
                 let w = &mut walks[i];
+                let old = *w;
                 let t = table[indices[i]];
                 let next = if diffs[i] == 0 {
                     point_add(Point::Affine(w.x, w.y), Point::Affine(t.x, t.y))
@@ -214,15 +313,29 @@ macro_rules! word_backend {
                     Point::Affine(xx, sub(mul(slope, sub(w.x, xx, P)), w.y, P))
                 };
                 match next {
-                    Point::Infinity => *w = seed(q, rng),
+                    Point::Infinity => {
+                        *w = seed::<NEG>(q, rng);
+                        if NEG {
+                            histories[i].clear();
+                        }
+                    }
                     Point::Affine(x, y) => {
                         w.x = x;
                         w.y = y;
                         w.a = add(w.a, t.a, N);
                         w.b = add(w.b, t.b, N);
                         w.steps += 1;
+                        if NEG {
+                            canonicalize::<NEG>(w);
+                            histories[i].push(old);
+                        }
                     }
                 }
+            }
+            if NEG && check_cycles {
+                escape_cycles(walks, histories)
+            } else {
+                0
             }
         }
         fn collision(q: Point, left: Walk, right: Walk) -> Option<u128> {
@@ -249,7 +362,7 @@ macro_rules! word_backend {
             pub checkpoint: Option<&'a Path>,
         }
 
-        fn write_checkpoint(
+        fn write_checkpoint<const NEG: bool>(
             path: &Path,
             q: Point,
             options: &Options<'_>,
@@ -265,7 +378,7 @@ macro_rules! word_backend {
             }
             let tmp = crate::runtime::sidecar(path, ".checkpoint.tmp");
             let mut file = std::io::BufWriter::new(File::create(&tmp)?);
-            file.write_all($magic)?;
+            file.write_all(if NEG { $neg_magic } else { $magic })?;
             for value in [
                 x,
                 y,
@@ -296,14 +409,17 @@ macro_rules! word_backend {
             fs::rename(tmp, path)?;
             Ok(())
         }
-        fn load_checkpoint(
+        fn load_checkpoint<const NEG: bool>(
             path: &Path,
             q: Point,
             options: &Options<'_>,
             shards: &[Shard],
         ) -> crate::Result<(u64, u64)> {
             let bytes = fs::read(path)?;
-            if bytes.len() < 104 || &bytes[..8] != $magic || (bytes.len() - 104) % 64 != 0 {
+            if bytes.len() < 104
+                || &bytes[..8] != if NEG { $neg_magic } else { $magic }
+                || (bytes.len() - 104) % 64 != 0
+            {
                 return Err("invalid checkpoint format".into());
             }
             let value =
@@ -322,7 +438,12 @@ macro_rules! word_backend {
                     value(offset + 32),
                     value(offset + 48),
                 );
-                if !on_curve(Point::Affine(x, y)) || a >= N || b >= N || x & mask != 0 {
+                if !on_curve(Point::Affine(x, y))
+                    || (NEG && y & 1 != 0)
+                    || a >= N
+                    || b >= N
+                    || x & mask != 0
+                {
                     return Err("invalid checkpoint record".into());
                 }
                 let shard = ((x >> options.dp_bits) as usize) & (SHARDS - 1);
@@ -332,6 +453,12 @@ macro_rules! word_backend {
         }
 
         pub fn solve(q: Point, options: Options<'_>) -> crate::Result<Stats> {
+            solve_inner::<false>(q, options)
+        }
+        pub fn solve_negating(q: Point, options: Options<'_>) -> crate::Result<Stats> {
+            solve_inner::<true>(q, options)
+        }
+        fn solve_inner<const NEG: bool>(q: Point, options: Options<'_>) -> crate::Result<Stats> {
             let _checkpoint_lock = crate::runtime::lock_checkpoint(options.checkpoint)?;
             if !on_curve(q) || point_mul(q, N) != Point::Infinity {
                 return Err("invalid Crandall subgroup target".into());
@@ -339,11 +466,11 @@ macro_rules! word_backend {
             if !(1..=30).contains(&options.dp_bits) || options.threads == 0 {
                 return Err("invalid wide solver options".into());
             }
-            let steps = table(q, options.seed);
+            let steps = table::<NEG>(q, options.seed);
             let shards: Vec<Shard> = (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
             let (previous_ops, previous_ms) =
                 if let Some(path) = options.checkpoint.filter(|p| p.exists()) {
-                    load_checkpoint(path, q, &options, &shards)?
+                    load_checkpoint::<NEG>(path, q, &options, &shards)?
                 } else {
                     (0, 0)
                 };
@@ -362,21 +489,33 @@ macro_rules! word_backend {
                         let mut rng = SplitMix64::new(
                             fresh_seed ^ (tid as u64).wrapping_mul(0x9e3779b97f4a7c15),
                         );
-                        let mut walks = std::array::from_fn(|_| seed(q, &mut rng));
+                        let mut walks = std::array::from_fn(|_| seed::<NEG>(q, &mut rng));
+                        let mut histories = [History::new(); BATCH];
                         while !done.load(Ordering::Relaxed) {
                             let mut points = Vec::new();
-                            for _ in 0..64 {
-                                batch(&mut walks, steps, q, &mut rng);
+                            let mut extra_ops = 0;
+                            for iteration in 0..64 {
+                                extra_ops += batch::<NEG>(
+                                    &mut walks,
+                                    steps,
+                                    q,
+                                    &mut rng,
+                                    &mut histories,
+                                    iteration % CYCLE_CHECK_INTERVAL == CYCLE_CHECK_INTERVAL - 1,
+                                );
                                 for (i, w) in walks.iter_mut().enumerate() {
                                     if w.x & mask == 0 {
                                         points.push((i, *w));
                                         w.steps = 0;
                                     } else if w.steps > 32 * (1u64 << options.dp_bits) {
-                                        *w = seed(q, &mut rng);
+                                        *w = seed::<NEG>(q, &mut rng);
+                                        if NEG {
+                                            histories[i].clear();
+                                        }
                                     }
                                 }
                             }
-                            ops.fetch_add((64 * BATCH) as u64, Ordering::Relaxed);
+                            ops.fetch_add((64 * BATCH) as u64 + extra_ops, Ordering::Relaxed);
                             for (i, w) in points {
                                 let shard = ((w.x >> options.dp_bits) as usize) & (SHARDS - 1);
                                 let mut map = shards[shard].lock().unwrap();
@@ -397,7 +536,10 @@ macro_rules! word_backend {
                                         done.store(true, Ordering::Release);
                                         break;
                                     }
-                                    walks[i] = seed(q, &mut rng);
+                                    walks[i] = seed::<NEG>(q, &mut rng);
+                                    if NEG {
+                                        histories[i].clear();
+                                    }
                                 } else {
                                     map.insert(w.x, (w.y, w.a, w.b));
                                     dps.fetch_add(1, Ordering::Relaxed);
@@ -426,7 +568,7 @@ macro_rules! word_backend {
                     }
                     if last_checkpoint.elapsed() >= Duration::from_secs(300) {
                         if let Some(path) = options.checkpoint {
-                            if let Err(e) = write_checkpoint(
+                            if let Err(e) = write_checkpoint::<NEG>(
                                 path,
                                 q,
                                 &options,
@@ -442,7 +584,7 @@ macro_rules! word_backend {
                 }
             });
             if let Some(path) = options.checkpoint {
-                if let Err(e) = write_checkpoint(
+                if let Err(e) = write_checkpoint::<NEG>(
                     path,
                     q,
                     &options,
@@ -515,8 +657,9 @@ macro_rules! word_backend {
                     );
                 }
                 let q = point_mul(G, 987654321);
-                let table = table(q, 42);
-                let mut walks = std::array::from_fn(|_| seed(q, &mut rng));
+                let table = table::<false>(q, 42);
+                let mut walks = std::array::from_fn(|_| seed::<false>(q, &mut rng));
+                let mut histories = [History::new(); BATCH];
                 // A constant table forces the zero-denominator doubling and infinity paths.
                 let constant = [table[0]; BRANCHES];
                 walks[0] = table[0];
@@ -527,9 +670,9 @@ macro_rules! word_backend {
                     b: sub(0, table[0].b, N),
                     steps: 0,
                 };
-                batch(&mut walks, &constant, q, &mut rng);
+                batch::<false>(&mut walks, &constant, q, &mut rng, &mut histories, false);
                 for _ in 0..10 {
-                    batch(&mut walks, &table, q, &mut rng);
+                    batch::<false>(&mut walks, &table, q, &mut rng, &mut histories, false);
                 }
                 for w in walks {
                     assert!(on_curve(Point::Affine(w.x, w.y)));
@@ -538,6 +681,98 @@ macro_rules! word_backend {
                         point_add(point_mul(G, w.a), point_mul(q, w.b))
                     );
                 }
+            }
+            #[test]
+            fn negating_walk_keeps_group_relations_and_escapes_short_cycles() {
+                let q = point_mul(G, 987654321);
+                let step = table::<true>(q, 42)[0];
+                let constant = [step; BRANCHES];
+                let mut rng = SplitMix64::new(123);
+                let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
+                let mut histories = [History::new(); BATCH];
+                let mut escapes = 0;
+                for iteration in 0..16 {
+                    escapes += batch::<true>(
+                        &mut walks,
+                        &constant,
+                        q,
+                        &mut rng,
+                        &mut histories,
+                        iteration % CYCLE_CHECK_INTERVAL == CYCLE_CHECK_INTERVAL - 1,
+                    );
+                }
+                assert!(
+                    escapes > 0,
+                    "constant additive step should expose fruitless cycles"
+                );
+                for w in walks {
+                    assert_eq!(w.y & 1, 0);
+                    assert!(on_curve(Point::Affine(w.x, w.y)));
+                    assert_eq!(
+                        Point::Affine(w.x, w.y),
+                        point_add(point_mul(G, w.a), point_mul(q, w.b))
+                    );
+                }
+            }
+            #[test]
+            fn two_cycle_escapes_to_same_point_from_either_phase() {
+                let q = point_mul(G, 987654321);
+                let step = table::<true>(q, 42)[0];
+                let constant = [step; BRANCHES];
+                let mut rng = SplitMix64::new(19);
+                let advance = |from: Walk| {
+                    let Point::Affine(x, y) =
+                        point_add(Point::Affine(from.x, from.y), Point::Affine(step.x, step.y))
+                    else {
+                        panic!("unexpected identity")
+                    };
+                    let mut next = Walk {
+                        x,
+                        y,
+                        a: add(from.a, step.a, N),
+                        b: add(from.b, step.b, N),
+                        steps: from.steps + 1,
+                    };
+                    canonicalize::<true>(&mut next);
+                    next
+                };
+                let (first, second) = (0..100)
+                    .find_map(|_| {
+                        let first = seed::<true>(q, &mut rng);
+                        let second = advance(first);
+                        (first.x != second.x && advance(second).x == first.x)
+                            .then_some((first, second))
+                    })
+                    .expect("no short cycle found");
+                let mut forward = [first; BATCH];
+                let mut reverse = [second; BATCH];
+                forward[0] = second;
+                reverse[0] = first;
+                let mut forward_history = [History::new(); BATCH];
+                let mut reverse_history = [History::new(); BATCH];
+                forward_history[0].push(first);
+                reverse_history[0].push(second);
+                batch::<true>(
+                    &mut forward,
+                    &constant,
+                    q,
+                    &mut rng,
+                    &mut forward_history,
+                    true,
+                );
+                batch::<true>(
+                    &mut reverse,
+                    &constant,
+                    q,
+                    &mut rng,
+                    &mut reverse_history,
+                    true,
+                );
+                assert_eq!(
+                    (forward[0].x, forward[0].y, forward[0].a, forward[0].b),
+                    (reverse[0].x, reverse[0].y, reverse[0].a, reverse[0].b)
+                );
+                assert!(on_curve(Point::Affine(forward[0].x, forward[0].y)));
             }
             #[test]
             fn collision_recovers_known_answer_with_both_point_signs() {
@@ -604,29 +839,49 @@ macro_rules! word_backend {
                 let shards: Vec<Shard> = (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
                 let mut rng = SplitMix64::new(7);
                 let w = loop {
-                    let w = seed(q, &mut rng);
+                    let w = seed::<false>(q, &mut rng);
                     if w.x & 1 == 0 {
                         break w;
                     }
                 };
                 let index = ((w.x >> 1) as usize) & (SHARDS - 1);
                 shards[index].lock().unwrap().insert(w.x, (w.y, w.a, w.b));
-                write_checkpoint(&path, q, &options, &shards, 123456, 789).unwrap();
+                write_checkpoint::<false>(&path, q, &options, &shards, 123456, 789).unwrap();
                 let restored: Vec<Shard> =
                     (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
                 assert_eq!(
-                    load_checkpoint(&path, q, &options, &restored).unwrap(),
+                    load_checkpoint::<false>(&path, q, &options, &restored).unwrap(),
                     (123456, 789)
                 );
                 assert_eq!(
                     restored[index].lock().unwrap().get(&w.x),
                     Some(&(w.y, w.a, w.b))
                 );
-                assert!(load_checkpoint(&path, G, &options, &restored).is_err());
+                assert!(load_checkpoint::<false>(&path, G, &options, &restored).is_err());
+                assert!(load_checkpoint::<true>(&path, q, &options, &restored).is_err());
+                let neg_shards: Vec<Shard> =
+                    (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
+                let neg = loop {
+                    let w = seed::<true>(q, &mut rng);
+                    if w.x & 1 == 0 {
+                        break w;
+                    }
+                };
+                let neg_index = ((neg.x >> 1) as usize) & (SHARDS - 1);
+                neg_shards[neg_index]
+                    .lock()
+                    .unwrap()
+                    .insert(neg.x, (neg.y, neg.a, neg.b));
+                write_checkpoint::<true>(&path, q, &options, &neg_shards, 45, 67).unwrap();
+                assert_eq!(
+                    load_checkpoint::<true>(&path, q, &options, &restored).unwrap(),
+                    (45, 67)
+                );
+                assert!(load_checkpoint::<false>(&path, q, &options, &restored).is_err());
                 let mut bytes = fs::read(&path).unwrap();
                 bytes.pop();
                 fs::write(&path, bytes).unwrap();
-                assert!(load_checkpoint(&path, q, &options, &restored).is_err());
+                assert!(load_checkpoint::<true>(&path, q, &options, &restored).is_err());
                 fs::remove_file(path).unwrap();
             }
         }

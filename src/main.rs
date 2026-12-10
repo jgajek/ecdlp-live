@@ -148,6 +148,8 @@ enum Backend {
     Native,
     /// Native negation/cycle engine with specialized small-prime arithmetic
     Crandall,
+    /// Experimental word-sized negation walk for ECDLP-80/96
+    WordNegation,
     Mov,
 }
 
@@ -341,6 +343,14 @@ fn solve(args: SolveArgs) -> Result<()> {
             "Crandall CPU supports ECDLP-36/52/64/80/96 and SS-36/52 in 64-bit builds".into(),
         );
     }
+    if matches!(backend, Backend::WordNegation)
+        && !matches!(
+            CurveId::from_str(&curve),
+            Some(CurveId::Ecdlp80 | CurveId::Ecdlp96)
+        )
+    {
+        return Err("word negation supports ECDLP-80 and ECDLP-96 only".into());
+    }
     if field_logs.is_some()
         && (!matches!(backend, Backend::Auto)
             || !matches!(
@@ -392,6 +402,7 @@ fn solve(args: SolveArgs) -> Result<()> {
     let use_cuda = matches!(backend, Backend::Cuda);
     let use_mov = matches!(backend, Backend::Mov);
     let use_crandall = matches!(backend, Backend::Crandall);
+    let use_word_negation = matches!(backend, Backend::WordNegation);
     let use_native = matches!(backend, Backend::Native | Backend::Mov | Backend::Crandall)
         || (matches!(backend, Backend::Auto)
             && native::supported(cid)
@@ -540,18 +551,25 @@ fn solve(args: SolveArgs) -> Result<()> {
             u128::from_str_radix(&pk.x_hex, 16)?,
             u128::from_str_radix(pk.y_hex.as_ref().ok_or("missing y")?, 16)?,
         );
-        let checkpoint =
-            checkpoint.unwrap_or_else(|| PathBuf::from(format!("checkpoints/{curve}-{round}.bin")));
-        let stats = wide96::solve(
-            q,
-            wide96::Options {
-                threads,
-                dp_bits: dp_bits.unwrap_or(26),
-                seed: round,
-                seconds: max_seconds,
-                checkpoint: Some(&checkpoint),
-            },
-        )?;
+        let checkpoint = checkpoint.unwrap_or_else(|| {
+            PathBuf::from(if use_word_negation {
+                format!("checkpoints/{curve}-{round}-neg.bin")
+            } else {
+                format!("checkpoints/{curve}-{round}.bin")
+            })
+        });
+        let options = wide96::Options {
+            threads,
+            dp_bits: dp_bits.unwrap_or(26),
+            seed: round,
+            seconds: max_seconds,
+            checkpoint: Some(&checkpoint),
+        };
+        let stats = if use_word_negation {
+            wide96::solve_negating(q, options)?
+        } else {
+            wide96::solve(q, options)?
+        };
         let d = stats.scalar.ok_or_else(|| {
             format!(
                 "solve budget expired; {} ops, {} DPs saved in {}",
@@ -569,18 +587,25 @@ fn solve(args: SolveArgs) -> Result<()> {
             u128::from_str_radix(&pk.x_hex, 16)?,
             u128::from_str_radix(pk.y_hex.as_ref().ok_or("missing y")?, 16)?,
         );
-        let checkpoint =
-            checkpoint.unwrap_or_else(|| PathBuf::from(format!("checkpoints/{curve}-{round}.bin")));
-        let stats = wide::solve(
-            q,
-            wide::Options {
-                threads,
-                dp_bits: dp_bits.unwrap_or(22),
-                seed: round,
-                seconds: max_seconds,
-                checkpoint: Some(&checkpoint),
-            },
-        )?;
+        let checkpoint = checkpoint.unwrap_or_else(|| {
+            PathBuf::from(if use_word_negation {
+                format!("checkpoints/{curve}-{round}-neg.bin")
+            } else {
+                format!("checkpoints/{curve}-{round}.bin")
+            })
+        });
+        let options = wide::Options {
+            threads,
+            dp_bits: dp_bits.unwrap_or(22),
+            seed: round,
+            seconds: max_seconds,
+            checkpoint: Some(&checkpoint),
+        };
+        let stats = if use_word_negation {
+            wide::solve_negating(q, options)?
+        } else {
+            wide::solve(q, options)?
+        };
         let d = stats.scalar.ok_or_else(|| {
             format!(
                 "solve budget expired; {} ops, {} DPs saved in {}. Run the same command to resume",
@@ -663,6 +688,8 @@ fn solve(args: SolveArgs) -> Result<()> {
             format!("{ENGINE_REVISION}+{engine}+{orbit:?}")
         } else if use_generic {
             format!("{ENGINE_REVISION}+generic-rho-v1")
+        } else if use_word_negation {
+            format!("{ENGINE_REVISION}+crandall-word-negation-v1")
         } else if matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96) {
             format!("{ENGINE_REVISION}+crandall-word-v2")
         } else {
