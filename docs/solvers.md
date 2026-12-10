@@ -1,10 +1,10 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes the v0.7.2 build; release-specific limits are noted below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes the v0.7.3 build; release-specific limits are noted below.
 
 ## Current curve catalog
 
-v0.7.2 pins upstream v4.9.0 core revision [`3e1f6a95`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f), containing 34 curves. Use `ecdlp curves` for the exact supported IDs and backend capabilities. The earlier v0.7.0 client had a 22-curve catalog.
+v0.7.3 pins upstream v4.9.0 core revision [`3e1f6a95`](https://github.com/grittygrease/ecdlp.live/tree/3e1f6a9502b158ffc70f473015a696bc81f25c2f), containing 34 curves. The [live project's December 10 v4.16.0 catalog](https://ecdlp.live/llms-full.txt) lists 40 daily curves. This release does not yet support `mnt6-124`, `bls12-184`, `ss-512`, `mnt4-298`, `bls12-256`, or `bls24-509`. Use `ecdlp curves` for the exact supported IDs and backend capabilities. The earlier v0.7.0 client had a 22-curve catalog.
 
 | Additions in v0.7.1 | Automatic CPU route | Additional support and limits |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Pollard rho needs roughly the square root of the subgroup size in group operatio
 | Curve family | Automatic CPU route | Additional native method | Remaining algorithm gap |
 | --- | --- | --- | --- |
 | ECDLP-36/52/64, SS-36/52 | Existing small-curve engine | Fixed-width rho on all five; MOV/Fp2 rho on SS | No claim of optimal performance on every CPU |
-| ECDLP-80/96 | Existing specialized Crandall rho | General fixed-width rho with optional negation | SIMD/GPU hardware tuning |
+| ECDLP-80/96 | Existing specialized Crandall rho | Experimental word-sized negation walk; general fixed-width rho with optional negation | Completed daily-curve comparison and SIMD/GPU tuning |
 | ECCp-109, secp112r1, P-160/192/256/384 | Fixed-width batched rho | Optional negation quotient | Architecture-specific arithmetic tuning |
 | Ed25519 | Fixed-width batched rho | Exact birational curve conversion, optional negation | Compare against a tuned projective Edwards implementation |
 | secp256k1 | Fixed-width batched rho | Verified six-point automorphism quotient | GPU/SIMD tuning |
@@ -55,6 +55,8 @@ Ed25519 is converted exactly through its Montgomery model to a short Weierstrass
 v0.7.1 offers `solve --backend crandall` for ECDLP-36/52/64/80/96 and SS-36/52 in 64-bit builds. This combines compile-time small-prime coordinate arithmetic with the native engine's batched inversion, negation quotient, cycle handling, bounded point store and checkpoints. Scalar arithmetic remains Montgomery. Choose `--orbit none` for a comparison without the quotient. Automatic routing remains unchanged because completed daily solves have not shown a benefit; use the [running solve record](benchmarks.md) for measured results.
 
 This method has its own checkpoint representation and default filename. Montgomery-native checkpoints and legacy automatic 80/96-bit binary checkpoints remain separate; a mismatched file is refused. The explicit method is also available in `daily init --backend crandall` for supported curves.
+
+v0.7.3 also offers `solve --backend word-negation` for ECDLP-80/96. It applies the sign quotient directly to the specialized word-sized walk, checks for short even cycles and escapes them by doubling a cycle representative. Its checkpoint format and default path are separate from the automatic word walk. The method remains opt-in pending complete daily-curve solve evidence; the [technical guide](technical.md#ecdlp-80) gives a command and the cycle reference.
 
 Negation identifies P and -P, reducing the effective search space by two. For secp256k1, BN-128, BN254 and BLS12-381, the native engine derives a cube root beta in the coordinate field and its matching scalar lambda. It checks lambda G = (beta Gx, Gy) before enabling the six-point quotient. Coefficients are multiplied by lambda or negated whenever the point representative changes.
 
