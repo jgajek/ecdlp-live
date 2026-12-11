@@ -69,7 +69,7 @@ enum Command {
         #[command(subcommand)]
         command: daily::Command,
     },
-    /// Wait for the next UTC round and attempt record-eligible 36-bit proofs
+    /// Wait for the next UTC round and attempt record-eligible small-curve proofs
     RecordSprint(sprint::Args),
     /// List every supported challenge and its automatic backend
     Curves,
@@ -1087,6 +1087,11 @@ fn run() -> Result<()> {
                     .is_some_and(walk96::supported);
                 row["cuda_compiled"] = serde_json::json!(cfg!(feature = "cuda"));
                 row["cuda_supported"] = serde_json::json!(supported);
+                row["cuda_bsgs_supported"] = serde_json::json!(matches!(
+                    row["curve"].as_str(),
+                    Some("ecdlp-36" | "ss-36" | "ecdlp-52" | "ss-52")
+                ));
+                row["cuda_bsgs_compiled"] = serde_json::json!(cfg!(feature = "cuda"));
                 let native_supported = row["curve"]
                     .as_str()
                     .and_then(CurveId::from_str)

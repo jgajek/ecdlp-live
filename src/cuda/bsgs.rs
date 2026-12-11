@@ -343,6 +343,18 @@ impl Prepared {
         }
         Err("complete BSGS interval search found no candidate".into())
     }
+    pub(crate) fn threads(&self) -> usize {
+        self.threads as usize
+    }
+    pub(crate) fn last_operations(&self) -> u64 {
+        if self.last_giants == 0 {
+            return 0;
+        }
+        let batch = u64::from(self.threads) * BATCH as u64;
+        batch
+            * (self.last_giants.div_ceil(batch)
+                + u64::from(self.last_giants < u64::from(self.geometry.giants)))
+    }
 }
 
 pub(crate) fn run(args: Args) -> Result<()> {
@@ -422,12 +434,7 @@ pub(crate) fn run(args: Args) -> Result<()> {
             message: canonical_message(id, round, &args.handle),
             signature_hex: signature,
             compute_ms: online.elapsed().as_millis() as u64,
-            total_ops: u64::from(engine.threads)
-                * BATCH as u64
-                * (engine
-                    .last_giants
-                    .div_ceil(u64::from(engine.threads) * BATCH as u64)
-                    + u64::from(engine.last_giants < u64::from(engine.geometry.giants))),
+            total_ops: engine.last_operations(),
             threads: args.gpu_threads as usize,
             engine_revision: format!("{ENGINE_REVISION}+cuda-bsgs-negation-experimental-v1"),
         };
