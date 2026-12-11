@@ -79,12 +79,12 @@ Configuration fields:
 
 | Field | Meaning |
 | --- | --- |
-| `curves` | Ordered, unique curve IDs from `curves`; one to eighteen. |
+| `curves` | Ordered, unique curve IDs from `curves`; one to forty. |
 | `backend` | `auto`, `native`, `generic`, `mov` or `cuda`; MOV accepts only supersingular curves. |
 | `threads` | CPU workers, 1–1024; `null` lets the executable choose. |
-| `device`, `gpu_threads` | CUDA device index and launch size (128–65536). |
+| `device`, `gpu_threads` | CUDA device index and launch size (128–131072). |
 | `max_seconds_per_curve` | Each curve's daily compute budget, 1–86400 seconds. |
-| `max_points`, `dp_bits` | Distinguished-point limit (up to one million) and optional tuning (1–30); `null` uses the solver's DP default. |
+| `max_points`, `dp_bits` | Distinguished-point limit (up to four million) and optional tuning (1–30); `null` uses the solver's DP default. |
 | `orbit` | Native symmetry mode: `none`, `negation`, `endomorphism`. |
 | `state_dir` | State location, relative to the configuration file unless absolute. |
 | `submit` | Whether verified saved proofs may be published automatically. |

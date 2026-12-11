@@ -68,7 +68,7 @@ sys.exit(1 if mode=='failed-proof' else 0)
         return subprocess.run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',
                                str(ROOT/'scripts/test-cuda.ps1'),'-Binary',str(self.client),
                                '-OutputDirectory',str(self.output),'-Curves','ecdlp-36',
-                               '-Handle','CPU_BENCH','-GpuThreads','128','-Seconds','1'],
+                               '-Handle','CPU_BENCH','-GpuThreads','128','-MaxPoints','2000000','-DpBits','20','-Seconds','1'],
                               capture_output=True,text=True,env=environment,timeout=60)
 
     def report(self):
@@ -86,6 +86,12 @@ sys.exit(1 if mode=='failed-proof' else 0)
         self.assertEqual(hashlib.sha256(proof.read_bytes()).hexdigest(),entry['proof_sha256'])
         commands = [json.loads(line)[0] for line in self.calls.read_text().splitlines()]
         self.assertEqual(commands,['--version','cuda-check','solve','verify'])
+        solve_args = next(json.loads(line) for line in self.calls.read_text().splitlines()
+                          if json.loads(line)[0] == 'solve')
+        self.assertEqual(solve_args[solve_args.index('--max-points') + 1], '2000000')
+        self.assertEqual(report['max_points'], 2000000)
+        self.assertEqual(solve_args[solve_args.index('--dp-bits') + 1], '20')
+        self.assertEqual(report['dp_bits'], 20)
         before = (self.output/'results.json').read_bytes()
         self.assertNotEqual(self.collect().returncode,0)
         self.assertEqual((self.output/'results.json').read_bytes(),before)

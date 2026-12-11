@@ -204,8 +204,11 @@ fn checkpoint_round_trip_binding_corruption_and_storage_limit() {
     assert_eq!(ops, 1234);
     assert_eq!(ms, 56);
     assert_eq!(map[&(w.x, w.y)], w);
-    // Replacing an existing checkpoint is required for periodic persistence.
-    save(&path, s()).unwrap();
+    // A background writer must atomically replace an existing checkpoint.
+    finish_checkpoint(start_checkpoint(&path, s())).unwrap();
+    // An early return still waits for its writer before releasing the lock.
+    drop(start_checkpoint(&path, s()));
+    assert!(load(&path, CurveId::Ecdlp36, &r, &target, &o).is_ok());
     let other = r.group.plus(&target, &r.group.generator());
     assert!(load(&path, CurveId::Ecdlp36, &r, &other, &o).is_err());
     let limit = Options { max_points: 0, ..o };

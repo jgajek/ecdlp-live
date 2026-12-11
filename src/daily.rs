@@ -161,9 +161,9 @@ impl Config {
             }
         }
         if self.threads.is_some_and(|n| !(1..=1024).contains(&n))
-            || !(128..=65536).contains(&self.gpu_threads)
+            || !(128..=131072).contains(&self.gpu_threads)
             || !(1..=86400).contains(&self.max_seconds_per_curve)
-            || !(1..=1000000).contains(&self.max_points)
+            || !(1..=4000000).contains(&self.max_points)
             || self.dp_bits.is_some_and(|n| !(1..=30).contains(&n))
             || !(1..=3600).contains(&self.beacon_wait_seconds)
             || self.state_dir.as_os_str().is_empty()

@@ -102,6 +102,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/benchmark-proof-2026-12-08-ecdlp36.json": (root / "fixtures/benchmark-proof-2026-12-08-ecdlp36.json").read_bytes(),
         "docs/solvers.md": (root / "docs/solvers.md").read_bytes(),
         "docs/daily.md": (root / "docs/daily.md").read_bytes(),
+        "docs/record-sprint.md": (root / "docs/record-sprint.md").read_bytes(),
         "docs/cluster.md": (root / "docs/cluster.md").read_bytes(),
         "docs/mnt4.md": (root / "docs/mnt4.md").read_bytes(),
         "docs/validation-mnt4-ate.json": (root / "docs/validation-mnt4-ate.json").read_bytes(),
@@ -222,6 +223,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/beacon-2026-12-09.json": (root / "fixtures/beacon-2026-12-09.json").read_bytes(),
         "fixtures/beacon-2026-12-10.json": (root / "fixtures/beacon-2026-12-10.json").read_bytes(),
         "scripts/test-cuda.ps1": (root / "scripts/test-cuda.ps1").read_bytes(),
+        "scripts/benchmark-workstation-cpu.ps1": (root / "scripts/benchmark-workstation-cpu.ps1").read_bytes(),
         "SOURCE.txt": f"Tag: {tag}\nCommit: {commit}\nTarget: {target}\nVariant: {variant}\nSource: https://github.com/jgajek/ecdlp-live/tree/{commit}\n".encode(),
     }
     # Include versioned public notes so links in the walkthrough also work in
