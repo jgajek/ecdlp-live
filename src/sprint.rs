@@ -327,7 +327,7 @@ fn make_proof(
     handle: &str,
     threads: usize,
     solver: &mut Solver,
-) -> Result<Proof> {
+) -> Result<VerifiedProof> {
     let started = Instant::now();
     let round = beacon.round;
     let pk = derive_public_key(id, round, &randomness_bytes(&beacon.randomness)?)?;
@@ -386,8 +386,7 @@ fn make_proof(
         threads,
         engine_revision: format!("{ENGINE_REVISION}+{engine}"),
     };
-    verify(&proof)?;
-    Ok(proof)
+    VerifiedProof::new(proof)
 }
 
 struct AttemptPlan {
@@ -432,10 +431,11 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         online_elapsed_seconds: None,
     };
     let result = (|| -> Result<()> {
-        let proof = make_proof(id, &beacon, &handle, threads, solver)?;
+        let verified = make_proof(id, &beacon, &handle, threads, solver)?;
+        let proof = verified.proof();
         let path = out_dir.join(format!("{}-{}-{}.json", id.as_str(), beacon.round, handle));
         let _lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
-        save_new(&path, &proof)?;
+        save_new(&path, proof)?;
         outcome.proof = Some(path.display().to_string());
         outcome.online_elapsed_seconds = Some(online_started.elapsed().as_secs_f64());
         outcome.local_ready_ms = Some(
@@ -454,7 +454,7 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         // and any ambiguous response for recovery; never re-sign on retry.
         let anchor_confirmed =
             Utc::now() + clock_adjustment >= midnight(date_for_daily_round(beacon.round)?)?;
-        match submit_receipt_at_checked(&proof, &agent, ORIGIN, anchor_confirmed) {
+        match post_verified_receipt_at_checked(&verified, &agent, ORIGIN, anchor_confirmed) {
             Ok(receipt) => {
                 outcome.status = if receipt["submission"]["solveMs"]
                     .as_u64()

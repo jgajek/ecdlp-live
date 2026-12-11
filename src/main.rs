@@ -250,7 +250,7 @@ fn solve_cpu_threads(threads: Option<u16>, field_logs: bool) -> Result<usize> {
     Ok(threads)
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Proof {
     schema: String,
@@ -295,6 +295,21 @@ fn verify(proof: &Proof) -> Result<()> {
         return Err(format!("signature verification failed: {:?}", result.error).into());
     }
     Ok(())
+}
+
+// Own the checked proof so record-sprint can save it and submit it without
+// repeating the full beacon, key-derivation and signature verification.
+struct VerifiedProof(Proof);
+
+impl VerifiedProof {
+    fn new(proof: Proof) -> Result<Self> {
+        verify(&proof)?;
+        Ok(Self(proof))
+    }
+
+    fn proof(&self) -> &Proof {
+        &self.0
+    }
 }
 
 // create_new prevents accidental overwrite, including when two solvers finish together.
@@ -820,7 +835,17 @@ fn submit_receipt_at_checked(
     origin: &str,
     externally_confirmed_anchor: bool,
 ) -> Result<serde_json::Value> {
-    verify(proof)?;
+    let verified = VerifiedProof::new(proof.clone())?;
+    post_verified_receipt_at_checked(&verified, agent, origin, externally_confirmed_anchor)
+}
+
+fn post_verified_receipt_at_checked(
+    verified: &VerifiedProof,
+    agent: &ureq::Agent,
+    origin: &str,
+    externally_confirmed_anchor: bool,
+) -> Result<serde_json::Value> {
+    let proof = verified.proof();
     if proof.beacon.round > daily_round(None)? && !externally_confirmed_anchor {
         return Err("cannot submit a future daily round".into());
     }

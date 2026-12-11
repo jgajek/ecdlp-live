@@ -152,7 +152,8 @@ fn a_lost_submission_ack_is_reconciled_with_the_same_signature() {
         .build();
     let original = serde_json::to_vec(&proof).unwrap();
     assert!(submit_receipt_at(&proof, &agent, &origin).is_err());
-    let receipt = submit_receipt_at(&proof, &agent, &origin).unwrap();
+    let verified = VerifiedProof::new(proof.clone()).unwrap();
+    let receipt = post_verified_receipt_at_checked(&verified, &agent, &origin, false).unwrap();
     assert_eq!(receipt["reconciled"], true);
     validate_submission_receipt(&proof, &receipt).unwrap();
     assert_eq!(serde_json::to_vec(&proof).unwrap(), original);
