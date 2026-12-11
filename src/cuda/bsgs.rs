@@ -8,7 +8,9 @@ const SOURCE_BSGS: &str = concat!(
     "\n",
     include_str!("bsgs_kernel.cu"),
     "\n",
-    include_str!("l2_kernel.cu")
+    include_str!("l2_kernel.cu"),
+    "\n",
+    include_str!("precomp_kernel.cu")
 );
 
 #[derive(clap::Args)]

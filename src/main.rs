@@ -97,6 +97,9 @@ enum Command {
     /// Experimental complete signed small-curve solve with a process-local GPU baby table
     #[cfg(feature = "cuda")]
     CudaBsgs(cuda::bsgs::Args),
+    /// Experimental signed solves with reusable fixed-generator GPU walk preprocessing
+    #[cfg(feature = "cuda")]
+    CudaPrecomputed(cuda::precomp::Args),
     /// Bounded CUDA known-answer benchmark; includes CPU/device self-tests
     BenchCuda {
         #[arg(long, default_value = "ecdlp-80", value_parser = parse_curve)]
@@ -1072,6 +1075,8 @@ fn run() -> Result<()> {
         Command::CudaDevices => cuda_devices(),
         #[cfg(feature = "cuda")]
         Command::CudaBsgs(args) => cuda::bsgs::run(args),
+        #[cfg(feature = "cuda")]
+        Command::CudaPrecomputed(args) => cuda::precomp::run(args),
         Command::BenchCuda {
             curve,
             seconds,

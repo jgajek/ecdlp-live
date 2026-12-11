@@ -402,6 +402,10 @@ fn nvrtc_compiles_device_kernels() {
         "bsgs_search",
         "rho_sequence",
         "l2_walk",
+        "precomp_clear",
+        "precomp_build",
+        "precomp_search",
+        "precomp_target",
     ] {
         assert!(bsgs.to_src().contains(&format!(".entry {name}")));
     }
