@@ -143,5 +143,6 @@
     "speedup_claimed": false,
     "gpu_orbit": "Full points; CPU six-point quotient remains separate",
     "proof_submitted": false
-  }
+  },
+  "tested_source_commit": "df85d8e84fbc50f622eb2f5e11ab04a0e983d3af"
 }

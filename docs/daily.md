@@ -73,7 +73,7 @@ Edit the JSON while the runner is stopped, or let it reload resource changes at 
 ./ecdlp.exe daily run --config gpu-daily.json
 ```
 
-CUDA requires the CUDA-enabled executable and a supported NVIDIA driver/GPU. The v0.7.10 downloads support seven curves through 96 bits; later source builds add `bn-96` as an eighth. The daily runner validates its list against the shared GPU catalog. Larger curves require CPU backends. GPU startup is still per solve: persistent contexts and prewarming remain development work. A second profile is a separate resource allocation; do not start several profiles expecting them to share a budget.
+CUDA requires the CUDA-enabled executable and a supported NVIDIA driver/GPU. Version 0.7.11 supports eight curves through 96 bits, including `bn-96`; v0.7.10 supports seven. The daily runner validates its list against the shared GPU catalog. Larger curves require CPU backends. GPU startup is still per solve: persistent contexts and prewarming remain development work. A second profile is a separate resource allocation; do not start several profiles expecting them to share a budget.
 
 Configuration fields:
 

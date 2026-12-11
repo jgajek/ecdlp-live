@@ -1,0 +1,69 @@
+{
+  "schema": "ecdlp-participant/record-sprint-validation/v1",
+  "date_utc": "2026-12-11",
+  "version": "0.7.11",
+  "tested_source_commit": "c671e5e48bcb8d2eb128f93fa3002b6f5fa98163",
+  "binary_sha256": "1727be5f20a82cec815e1789c74677b7a520a2ac0ccc342422d484899a58d5cb",
+  "source_files_sha256_lf": {
+    "Cargo.toml": "3d4bc806a04e03d99ef1f68c81e94fcaf4c7f67e2627c2d02d681ce8c4455574",
+    "Cargo.lock": "903de08c72a37c792050630f707a1b8484d3cf062ff5ceb33be3ff309754775e",
+    "src/protocol.rs": "71c7a51f13ecee898e3696733a5f78a1ee613828ee5f39194cdca72f86ea7c46",
+    "src/sprint.rs": "bbe15156e819c1c8d6a93e56692cdd1c6373b6c75d115efba830aecf88f66a2e",
+    "src/cuda.rs": "83f81b2d311528676d854b414be17d6496ee875991820d9f844d7404f66b2892",
+    "src/cuda_kernel.cu": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1",
+    "src/walk96.rs": "7ef423c04f0f42385f349fb07b6e23ef2c1bc62c8654c5b1f163da6e3478abbf"
+  },
+  "cuda_feature_release_tests": {
+    "passed": 310,
+    "failed": 0,
+    "ignored_hardware_dependent": 2
+  },
+  "hardware": {
+    "binary_architecture": 89,
+    "curves": [
+      "ecdlp-36",
+      "ecdlp-52",
+      "ecdlp-64",
+      "ecdlp-80",
+      "ecdlp-96",
+      "ss-36",
+      "ss-52",
+      "bn-96"
+    ],
+    "device": 0,
+    "kernel": "cuda-mont96-v2",
+    "local_bytes_per_thread": 224,
+    "name": "NVIDIA GeForce RTX 4090",
+    "ptx_version": 75,
+    "registers_per_thread": 56
+  },
+  "live_readiness": {
+    "beacon_round_verified": 34714612,
+    "ecdlp_36_record_ms": 205,
+    "ntp_remote_minus_local_ms": 944.21,
+    "ss_36_record_ms": 225,
+    "warm_sessions_ready": 4
+  },
+  "catalog_matches_live_api": {
+    "native_count": 40,
+    "live_count": 40,
+    "id_differences": []
+  },
+  "rehearsal_proofs": [
+    {
+      "curve": "ecdlp-36",
+      "file": "docs/validation/record-sprint-v0711/ecdlp-36-34628212-RELEASE_CHECK.json",
+      "sha256": "6a6773f36d0ef31c4ba96d0b8352e68e2573454818f2b209589ab4bf46688ce7"
+    },
+    {
+      "curve": "ss-36",
+      "file": "docs/validation/record-sprint-v0711/ss-36-34628212-RELEASE_CHECK.json",
+      "sha256": "822354217395f5747b0b307246bf4b73cc71cbd64c4c874dcefca623e609ee30"
+    }
+  ],
+  "native_and_published_v0710_verifiers_passed": true,
+  "independent_python_ecdsa_audits_passed": true,
+  "benchmark": false,
+  "submitted": false,
+  "limits": "Hardware diagnostics, live readiness and a signed historical two-curve rehearsal. No new solve-time benchmark or record claimed. Published CI release binaries will have their own checksums."
+}
