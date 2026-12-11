@@ -2,7 +2,7 @@
 use super::*;
 use num_traits::ToPrimitive;
 
-const SEED: u64 = 0xec_d1_6400;
+const SEED: u64 = 0xecd1_6400;
 
 #[derive(clap::Args)]
 pub(crate) struct Args {

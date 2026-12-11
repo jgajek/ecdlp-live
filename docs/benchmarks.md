@@ -1,6 +1,6 @@
 # Current actual-curve benchmarks
 
-**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and CUDA rho baselines use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); CUDA BSGS uses explicitly identified development binaries. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared online times are shown separately. No benchmark proof was submitted.
+**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and CUDA rho baselines use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); CUDA BSGS and fixed-generator preprocessing use explicitly identified development binaries. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared online times are shown separately. No benchmark proof was submitted.
 
 ## CPU algorithm versus CUDA comparison
 
@@ -31,6 +31,10 @@ These development measurements use 32,768 GPU threads and one curve per prepared
 | `ss-52` | 0.378 s | 10.339 ms | 32,768 |
 
 The [BSGS development record](benchmarks-2026-12-11-cuda-bsgs.md) keeps all 40 audited cold/prepared proofs, exact source and executable hashes, the three thread configurations and setup costs. Each 52-bit table uses 3 GiB for keys and indices. No benchmark proof was submitted and no site record is claimed. A simultaneous record sprint has its own scheduling and network costs.
+
+## Prepared CUDA fixed-generator search
+
+For `ecdlp-64`, a target-independent table of 2^29 distinguished endpoints took 60.991 s to prepare and occupied about 12 GiB of GPU memory. On the same three original signed daily targets, the median contiguous beacon-file-to-durable-proof time was 93.686 ms at 32,768 GPU threads. The three individual times were 93.686 ms, 131.922 ms, 47.967 ms. GPU hits were checked in the original curve group before signing; the saved proofs passed independent signature and released-verifier checks. The [audited report and three proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) include exact hashes and setup cost. This local timer excludes beacon download and submission delivery, so it does not establish a site record.
 
 ## All 40 daily curves and live-site records
 

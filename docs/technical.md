@@ -125,6 +125,14 @@ For a single current-day proof, omit `--beacon-series` and `--out-dir`; `--date`
 
 `preparation_seconds` reports fixed public preparation. `online_complete_seconds` is a contiguous beacon-read-through-durable-proof interval after preparation. Fresh-process and prepared measurements are separate in the [benchmark comparison](benchmarks.md). For conditional midnight submissions, use the explicit [record sprint](record-sprint.md) GPU options. Ordinary `solve --backend cuda`, daily CUDA profiles and cluster workers continue to use the existing rho engine.
 
+Development version 0.7.13 also adds `cuda-precomputed` for the five curves supported by `cuda-bsgs` plus `ecdlp-64`. It walks from public generator points before the target is known and stores distinguished endpoints in a process-local GPU hash table. After the signed beacon arrives, target walks look for those endpoints. Every candidate is checked by original-group scalar multiplication on the CPU before signing; equal fingerprint collisions remain in the probe chain until checked. The table is rebuilt on each launch and is never treated as a trusted disk cache.
+
+```powershell
+./ecdlp.exe cuda-precomputed --curve ecdlp-64 --handle YOUR_HANDLE --table-bits 29 --dp-bits 9 --gpu-threads 32768 --beacon-series fixtures/beacon-2026-12-09.json fixtures/beacon-2026-12-10.json fixtures/beacon-2026-12-11.json --out-dir precomputed-series
+```
+
+At `--table-bits 29`, the endpoint table needs about 12 GiB of GPU memory and took about a minute to prepare on the RTX 4090. The [three independently audited original solves](benchmarks/precomp-64-2026-12-11/audited-results.json) had a 93.686 ms median complete online interval. This command saves proofs without submitting. For an eligible midnight attempt, use the separately documented `record-sprint --cuda-precomputed-64` mode. No complete `ecdlp-80` or larger fixed-generator precomputation is claimed.
+
 ## Solve, verify and submit
 
 ```powershell
