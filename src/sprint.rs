@@ -317,6 +317,7 @@ pub fn run(args: Args) -> Result<()> {
         "Record sprint armed for {deadline}, round {round}, handle {}",
         args.handle
     );
+    prewarm_beacon_verification();
     // Keep independent submission sessions: two simultaneous POSTs must not
     // contend for the same HTTP/1.1 connection after the beacon arrives.
     let site_agents = [http_agent(), http_agent()];
