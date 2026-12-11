@@ -62,7 +62,7 @@ Running `solve` does **not** submit anything. You choose when to publish your pr
 
 The optional [daily runner](docs/daily.md) remembers your handle and resource preferences, then attempts puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run.
 
-For an all-time record attempt, the [midnight record sprint](docs/record-sprint.md) waits for the next UTC day and submits only time-eligible verified proofs. It defaults to the two 36-bit CPU curves. Optional CUDA tables prepared before midnight cover all four 36/52-bit curves, and a separate fixed-generator mode targets `ecdlp-64`. The site's arrival timestamp determines whether an attempt sets a record.
+For an all-time record attempt, the [midnight record sprint](docs/record-sprint.md) waits for the next UTC day and submits only time-eligible verified proofs. Run it on the solving workstation: it posts directly to the site from that machine. It defaults to the two 36-bit CPU curves. Optional CUDA tables prepared before midnight cover all four 36/52-bit curves, and a separate fixed-generator mode targets `ecdlp-64`. The site's arrival timestamp determines whether an attempt sets a record.
 
 ## 1. Get the program
 
