@@ -93,6 +93,7 @@ struct Device {
     walk: CudaFunction,
     arithmetic: CudaFunction,
     batch_test: CudaFunction,
+    initialize: CudaFunction,
 }
 
 /// A persistent device search stream; collision storage lives in the coordinator.
@@ -136,10 +137,7 @@ impl ClusterDevice {
         );
         let table = device.stream.clone_htod(&r.table(target, seed))?;
         let params = device.stream.clone_htod(&[r.params])?;
-        let states = device.stream.clone_htod(&soa(
-            &r.states(target, nonce, threads as usize * BATCH),
-            threads as usize,
-        ))?;
+        let states = device.initial_states(r, target, nonce, threads, &params)?;
         let output = device.stream.alloc_zeros::<Walk>(CAPACITY)?;
         let count = device.stream.alloc_zeros::<u32>(1)?;
         let overflow = device.stream.alloc_zeros::<u32>(1)?;
@@ -211,15 +209,13 @@ impl ClusterDevice {
                 .reseeds
                 .checked_add(1)
                 .ok_or("GPU worker reseed counter overflow")?;
-            let fresh = soa(
-                &self.reference.states(
-                    &self.target,
-                    self.nonce.wrapping_add(self.reseeds),
-                    self.threads as usize * BATCH,
-                ),
-                self.threads as usize,
-            );
-            self.device.stream.memcpy_htod(&fresh, &mut self.states)?;
+            self.states = self.device.initial_states(
+                &self.reference,
+                &self.target,
+                self.nonce.wrapping_add(self.reseeds),
+                self.threads,
+                &self.params,
+            )?;
             self.age = 0;
         }
         if started.elapsed() < Duration::from_millis(40) {
@@ -342,13 +338,88 @@ impl Device {
         }
         let stream = context.default_stream();
         let module = context.load_module((*compiled_kernels()?).clone())?;
+        let sequence_module = context.load_module((*bsgs::kernels()?).clone())?;
         Ok(Self {
             context,
             stream,
             walk: module.load_function("walk")?,
             arithmetic: module.load_function("arithmetic")?,
             batch_test: module.load_function("batch_test")?,
+            initialize: sequence_module.load_function("rho_sequence")?,
         })
+    }
+    fn initial_states(
+        &self,
+        r: &Reference,
+        target: &Point,
+        nonce: u64,
+        threads: u32,
+        params: &CudaSlice<Params>,
+    ) -> Result<CudaSlice<u32>> {
+        if !(128..=131072).contains(&threads) {
+            return Err("invalid GPU initialization dimensions".into());
+        }
+        let origin = r.states(target, nonce, 1)[0];
+        let generator = r.encode(r.group.generator(), BigUint::zero(), BigUint::zero());
+        let mut states = self
+            .stream
+            .alloc_zeros::<u32>(threads as usize * BATCH * 12)?;
+        // SAFETY: output has threads*8*12 words in the legacy SoA layout.
+        // Both points and the matching parameters come from the CPU reference;
+        // the largest index is below 2^20 and every supported group order.
+        unsafe {
+            self.stream
+                .launch_builder(&self.initialize)
+                .arg(&mut states)
+                .arg(params)
+                .arg(&origin)
+                .arg(&generator)
+                .arg(&threads)
+                .launch(LaunchConfig {
+                    grid_dim: (threads.div_ceil(128), 1, 1),
+                    block_dim: (128, 1, 1),
+                    shared_mem_bytes: 0,
+                })?;
+        }
+        // Complete initialization before reporting setup time or starting a
+        // search; surface asynchronous launch failures at this boundary too.
+        self.stream.synchronize()?;
+        Ok(states)
+    }
+    fn check_initial_dimensions(&self, r: &Reference, target: &Point) -> Result<()> {
+        let params = self.stream.clone_htod(&[r.params])?;
+        // Run by cuda-check, not on every solve. Check the partial last block,
+        // usual geometry and maximum allocation against independent CPU points.
+        for threads in [129u32, 32768, 131072] {
+            for nonce in [43, u64::MAX] {
+                let origin = r.states(target, nonce, 1)[0];
+                let states = self.initial_states(r, target, nonce, threads, &params)?;
+                let words = self.stream.clone_dtoh(&states)?;
+                let t = threads as usize;
+                for i in [0, 1, t - 1, t, t + 1, 7 * t, 8 * t - 1] {
+                    let a = (integer(origin.a) + i) % &r.c.n;
+                    let b = integer(origin.b);
+                    let expected = r.encode(
+                        r.group.plus(
+                            &r.group.scale(&r.group.generator(), &a),
+                            &r.group.scale(target, &b),
+                        ),
+                        a,
+                        b,
+                    );
+                    let expected =
+                        [expected.x.0, expected.y.0, expected.a.0, expected.b.0].concat();
+                    for j in 0..12 {
+                        if words[((i / t) * 12 + j) * t + i % t] != expected[j] {
+                            return Err(format!(
+                                "CUDA initialization dimension check failed: threads={threads}, index={i}, word={j}"
+                            ).into());
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
     }
     fn check(&self, r: &Reference, target: &Point) -> Result<()> {
         let (a, b, expected) = arithmetic_vectors(r, 128);
@@ -404,7 +475,10 @@ impl Device {
                 }
             }
         }
-        let mut device_states = self.stream.clone_htod(&input)?;
+        let mut device_states = self.initial_states(r, target, 44, 128, &params)?;
+        if self.stream.clone_dtoh(&device_states)? != input {
+            return Err("CUDA initial states differ from the independent CPU sequence".into());
+        }
         let device_table = self.stream.clone_htod(&table)?;
         let mut records = self.stream.alloc_zeros::<Walk>(2048)?;
         let mut count = self.stream.alloc_zeros::<u32>(1)?;
@@ -530,8 +604,9 @@ pub fn diagnose(device: usize) -> Result<()> {
             .group
             .scale(&r.group.generator(), &BigUint::from(1234567u32));
         d.check(&r, &target)?;
+        d.check_initial_dimensions(&r, &target)?;
         eprintln!(
-            "{}: hardware arithmetic and batch self-test passed",
+            "{}: hardware arithmetic, initial-state dimensions and batch self-test passed",
             id.as_str()
         );
     }
@@ -737,10 +812,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let table = d.stream.clone_htod(&r.table(target, o.seed))?;
     let params = d.stream.clone_htod(&[r.params])?;
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos() as u64;
-    let mut states = d.stream.clone_htod(&soa(
-        &r.states(target, nonce, o.gpu_threads as usize * BATCH),
-        o.gpu_threads as usize,
-    ))?;
+    let mut states = d.initial_states(&r, target, nonce, o.gpu_threads, &params)?;
     let mut output = d.stream.alloc_zeros::<Walk>(CAPACITY)?;
     let mut count = d.stream.alloc_zeros::<u32>(1)?;
     let mut overflow = d.stream.alloc_zeros::<u32>(1)?;
@@ -841,15 +913,13 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         if age > 32 * (1u64 << o.dp_bits) {
             reseeds += 1;
             age = 0;
-            let fresh = soa(
-                &r.states(
-                    target,
-                    nonce.wrapping_add(reseeds),
-                    o.gpu_threads as usize * BATCH,
-                ),
-                o.gpu_threads as usize,
-            );
-            d.stream.memcpy_htod(&fresh, &mut states)?;
+            states = d.initial_states(
+                &r,
+                target,
+                nonce.wrapping_add(reseeds),
+                o.gpu_threads,
+                &params,
+            )?;
         }
         if reported.elapsed() >= Duration::from_secs(10) {
             eprintln!(

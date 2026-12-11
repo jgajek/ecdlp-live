@@ -54,6 +54,20 @@ __device__ __forceinline__ u64 bhash(u64 x){
     x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;x^=x>>27;x*=0x94d049bb133111ebULL;return x^(x>>31);
 }
 #ifdef __CUDACC__
+// Exact legacy initialization: origin+iG, a=origin.a+i mod n, b=origin.b.
+// The starting origin is computed once by the independent CPU reference.
+extern "C" __global__ void rho_sequence(W *output,const Params *params,W origin,W generator,u32 threads){
+    u32 tid=blockIdx.x*blockDim.x+threadIdx.x;if(tid>=threads)return;
+    CoalescedWalks states={(u32*)output,tid,threads};
+    for(int i=0;i<BATCH;++i){
+        u64 index=(u64)i*threads+tid;
+        W offset=bscale(generator,index,*params);
+        W value=pointadd(origin,offset,*params);
+        value.a=add(origin.a,U{{(u32)index,0,0}},params->n);
+        value.b=origin.b;
+        states.set(i,value);
+    }
+}
 extern "C" __global__ void bsgs_clear(u64 *keys,u32 capacity){
     u32 tid=blockIdx.x*blockDim.x+threadIdx.x;
     if(tid<capacity)keys[tid]=~0ULL;

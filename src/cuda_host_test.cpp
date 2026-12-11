@@ -12,6 +12,10 @@ inline unsigned int atomicExch(unsigned int *p,unsigned int v) { unsigned int ol
 inline unsigned int atomicCAS(unsigned int *p,unsigned int expected,unsigned int value) {unsigned int old=*p;if(old==expected)*p=value;return old;}
 inline unsigned long long atomicCAS(unsigned long long *p,unsigned long long expected,unsigned long long value) {unsigned long long old=*p;if(old==expected)*p=value;return old;}
 #include "cuda/bsgs_kernel.cu"
+extern "C" void host_rho_sequence(u32 *states,const Params *params,const W *origin,const W *g,u32 threads) {
+    blockDim.x=128;
+    for(u32 tid=0;tid<threads;++tid){blockIdx.x=tid/128;threadIdx.x=tid%128;rho_sequence((W*)states,params,*origin,*g,threads);}
+}
 extern "C" void host_bsgs_multiply(const W *g,const u64 *scalars,W *output,const Params *params,u32 count) {
     for(u32 i=0;i<count;++i)output[i]=bscale(*g,scalars[i],*params);
 }
