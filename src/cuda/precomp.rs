@@ -444,6 +444,9 @@ impl Prepared {
         }
         Ok(())
     }
+    pub(crate) fn threads(&self) -> usize {
+        self.threads as usize
+    }
 }
 
 pub(crate) fn run(args: Args) -> Result<()> {
