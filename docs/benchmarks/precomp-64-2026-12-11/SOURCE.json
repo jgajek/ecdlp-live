@@ -1,0 +1,27 @@
+{
+  "version": "ecdlp 0.7.13 development prototype",
+  "variant": "precomp",
+  "source_commit": "4e6287c7db6e6be8b6f5d7674d4a742396769e0b",
+  "base_release": "v0.7.12",
+  "binary_sha256": "2381d84f8156e6eb53ba5a56bc6160864d53b0f7cf227a4cb3d6f7b8a9f26f68",
+  "source_files_sha256_lf": {
+    "Cargo.toml": "da88f5eafb5aead7b7beeaad2b74924b840d9572b4589e9d69b738cdc0cdd2d3",
+    "Cargo.lock": "f703b0b3dd5647ab682b5c9b2bd5d2b0de66a1fc5a8d7b45795560d1acc24b52",
+    "build.rs": "a1ea6b5f9a5aa5daf59cbdee5bdf798b311f0d135593a811103ae3f104fc18bb",
+    "src/main.rs": "cc5895025d8e8e3064c3888c0bc7be614f02031c55e351bddc1d3d76275af415",
+    "src/cuda.rs": "07d04d42a6809dfdffc9d3468b85298742d183bbd01f11cf75423dea386aa99b",
+    "src/walk96.rs": "7ef423c04f0f42385f349fb07b6e23ef2c1bc62c8654c5b1f163da6e3478abbf",
+    "src/cuda_kernel.cu": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1",
+    "src/cuda/bsgs.rs": "fecaeafd176019274ccf6dd504fb6268ac62772e5f35a7e249ca128b01f0cc52",
+    "src/cuda/bsgs_kernel.cu": "e4bf385bf2dfde27506991131dd7b0244658554794d50c05c1be854288e448af",
+    "src/cuda/tests.rs": "bde0ec301e06c32d88e0b1f77427be782fdfe63b4eae7ada6c97a51a3bdb4722",
+    "src/cuda_host_test.cpp": "aee15c08008490b2cb5682319998631d2578bcc7b88e9c51b9f289275e537878",
+    "src/cuda/l2_kernel.cu": "c96c07ee6f313958fc741ad395b406c48f4fa084ab57bff832b7594f054ddbd4",
+    "src/cuda/precomp_kernel.cu": "961e60fdedcf407cbd2573e1540be31d15eedb564abc3c2ea4e2791e9a922f67",
+    "src/cuda/precomp.rs": "91bfc0c24aad90b879016b376ee2b81860658b1f772bfe12c065663d6d29a87a",
+    "src/cuda/precomp/tests.rs": "dce691cc44ef0721789a16da3668ccf91d861fd76ca54f7da7a6e7a11824afaa"
+  },
+  "legacy_rho_transition_source_unchanged": true,
+  "build": "cargo build --release --locked --features cuda; default optimized release profile",
+  "scope": "Fixed-generator endpoint preprocessing on five <=64-bit curves; GPU candidate hits require original-group CPU verification."
+}

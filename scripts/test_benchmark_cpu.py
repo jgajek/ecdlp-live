@@ -17,6 +17,33 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_fixed_generator_original_proofs_are_independently_audited_and_native_verified(self):
+        import render_workstation_benchmarks as render
+        rows=render.precomp_rows()
+        self.assertEqual({row['date'] for row in rows},render.DATES)
+        for row in rows:
+            proof=render.PRECOMP_64.parent/row['proof']
+            if BINARY is not None:
+                result=subprocess.run([str(BINARY),'verify',str(proof)],capture_output=True,text=True,timeout=15)
+                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        small=render.precomp_small_rows()
+        self.assertEqual(len(small),12)
+        for row in small:
+            proof=render.PRECOMP_SMALL.parent/row['proof']
+            if BINARY is not None:
+                result=subprocess.run([str(BINARY),'verify',str(proof)],capture_output=True,text=True,timeout=15)
+                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
+    def test_cuda_l2_original_proofs_keep_exact_hashes_and_verify(self):
+        import render_workstation_benchmarks as render
+        rows=render.cuda_l2_rows()
+        self.assertEqual(len(rows),18)
+        for row in rows:
+            proof=render.CUDA_L2.parent/row['proof']
+            if BINARY is not None:
+                result=subprocess.run([str(BINARY),'verify',str(proof)],capture_output=True,text=True,timeout=15)
+                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
     def test_bsgs_actual_proofs_keep_hashes_and_pass_native_beacon_verification(self):
         import render_workstation_benchmarks as render
         reports=[(render.BSGS_COLD,'827d97f979fefe53cb30bb68786314111e2724811609b12411934afae931ddff','fresh_process_wall_seconds'),

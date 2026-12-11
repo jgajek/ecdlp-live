@@ -12,6 +12,20 @@ inline unsigned int atomicExch(unsigned int *p,unsigned int v) { unsigned int ol
 inline unsigned int atomicCAS(unsigned int *p,unsigned int expected,unsigned int value) {unsigned int old=*p;if(old==expected)*p=value;return old;}
 inline unsigned long long atomicCAS(unsigned long long *p,unsigned long long expected,unsigned long long value) {unsigned long long old=*p;if(old==expected)*p=value;return old;}
 #include "cuda/bsgs_kernel.cu"
+#include "cuda/l2_kernel.cu"
+#include "cuda/precomp_kernel.cu"
+extern "C" void host_precomp_target(const u32 *seeds,u32 *states,const Params *params,const W *q,u32 threads){
+    blockDim.x=128;for(u32 tid=0;tid<threads;++tid){blockIdx.x=tid/128;threadIdx.x=tid%128;precomp_target((W*)seeds,(W*)states,params,*q,threads);}
+}
+extern "C" void host_precomp_walk(u32 build,u32 *states,u32 *prefix,const W *table,const Params *params,u32 *keys,u64 *values,
+    u32 mask,u32 *count,u32 goal,u32 *error,u64 *answer,u32 threads,u32 iterations,u32 dp_mask){
+    blockDim.x=128;for(u32 tid=0;tid<threads;++tid){blockIdx.x=tid/128;threadIdx.x=tid%128;
+        precomp_walk_body((W*)states,prefix,table,params,keys,values,mask,count,goal,error,answer,threads,iterations,dp_mask,build!=0);}
+}
+extern "C" void host_rho_sequence(u32 *states,const Params *params,const W *origin,const W *g,u32 threads) {
+    blockDim.x=128;
+    for(u32 tid=0;tid<threads;++tid){blockIdx.x=tid/128;threadIdx.x=tid%128;rho_sequence((W*)states,params,*origin,*g,threads);}
+}
 extern "C" void host_bsgs_multiply(const W *g,const u64 *scalars,W *output,const Params *params,u32 count) {
     for(u32 i=0;i<count;++i)output[i]=bscale(*g,scalars[i],*params);
 }
@@ -43,5 +57,13 @@ extern "C" void host_walk(u32 *states,const W *table,const Params *params,W *out
     for(u32 tid=0;tid<threads;++tid) {
         blockIdx.x=tid/128;threadIdx.x=tid%128;
         walk((W*)states,table,params,output,count,overflow,capacity,threads,iterations,mask);
+    }
+}
+extern "C" void host_l2_walk(u32 *states,u32 *prefix,const W *table,const Params *params,W *output,
+                          u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask) {
+    blockDim.x=128;
+    for(u32 tid=0;tid<threads;++tid) {
+        blockIdx.x=tid/128;threadIdx.x=tid%128;
+        l2_walk((W*)states,prefix,table,params,output,count,overflow,capacity,threads,iterations,mask);
     }
 }

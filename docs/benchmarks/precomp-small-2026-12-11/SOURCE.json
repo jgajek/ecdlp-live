@@ -1,0 +1,10 @@
+{
+  "schema": "ecdlp-participant/record-binary-source/v1",
+  "commit": "3451db8a00d7cbf3bd8bcb8c711027d663daaef9",
+  "binary_sha256": "d773a0a336be1f006f2050a8d289205c6d9183c9463a8086a60b3b8f64428d5c",
+  "source_sha256": {
+    "src/sprint.rs": "2d15b053beea5e874376d215b8eb7f101b57f4726ca37dc798ffb563ab3fa774",
+    "src/cuda/precomp_kernel.cu": "961e60fdedcf407cbd2573e1540be31d15eedb564abc3c2ea4e2791e9a922f67",
+    "src/cuda/precomp.rs": "b4003a134912d08924caf6f6dc055d2f4f144387dad9f52898d0958451399471"
+  }
+}

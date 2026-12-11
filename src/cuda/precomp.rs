@@ -1,0 +1,553 @@
+//! Experimental fixed-generator DP preprocessing; every hit is CPU-verified.
+use super::*;
+use num_traits::ToPrimitive;
+
+const SEED: u64 = 0xecd1_6400;
+
+#[derive(clap::Args)]
+pub(crate) struct Args {
+    #[arg(long, default_value="ecdlp-64", value_parser=crate::parse_curve)]
+    curve: String,
+    #[arg(long, value_parser=crate::parse_handle)]
+    handle: String,
+    #[arg(long)]
+    date: Option<String>,
+    #[arg(long)]
+    beacon: Option<std::path::PathBuf>,
+    #[arg(long,num_args=1..,requires="out_dir",conflicts_with_all=["date","beacon","out"])]
+    beacon_series: Vec<std::path::PathBuf>,
+    #[arg(long)]
+    out: Option<std::path::PathBuf>,
+    #[arg(long, requires = "beacon_series", conflicts_with = "out")]
+    out_dir: Option<std::path::PathBuf>,
+    /// Number of stored public endpoints: 2^table-bits; default 27 for ECDLP-64
+    #[arg(long,value_parser=clap::value_parser!(u32).range(8..=29))]
+    table_bits: Option<u32>,
+    #[arg(long,value_parser=clap::value_parser!(u32).range(1..=24))]
+    dp_bits: Option<u32>,
+    #[arg(long, default_value_t = 0)]
+    device: usize,
+    #[arg(long,default_value_t=32768,value_parser=clap::value_parser!(u32).range(128..=131072))]
+    gpu_threads: u32,
+    #[arg(long,default_value_t=300,value_parser=clap::value_parser!(u64).range(1..=86400))]
+    build_seconds: u64,
+    #[arg(long,default_value_t=5,value_parser=clap::value_parser!(u64).range(1..=86400))]
+    max_seconds: u64,
+}
+
+pub(crate) fn supported(id: CurveId) -> bool {
+    matches!(
+        id,
+        CurveId::Ecdlp36 | CurveId::Ss36 | CurveId::Ecdlp52 | CurveId::Ss52 | CurveId::Ecdlp64
+    )
+}
+fn limits(id: CurveId, bits: Option<u32>, dp: Option<u32>) -> Result<(u32, u32, u32)> {
+    if !supported(id) {
+        return Err(
+            "fixed-generator GPU preprocessing supports ecdlp-36/52/64 and ss-36/52".into(),
+        );
+    }
+    let (default_bits, default_dp) = match id {
+        CurveId::Ecdlp36 | CurveId::Ss36 => (12, 4),
+        CurveId::Ecdlp52 | CurveId::Ss52 => (24, 5),
+        CurveId::Ecdlp64 => (27, 9),
+        _ => {
+            return Err(
+                "fixed-generator GPU preprocessing supports ecdlp-36/52/64 and ss-36/52".into(),
+            )
+        }
+    };
+    let bits = bits.unwrap_or(default_bits);
+    let dp = dp.unwrap_or(default_dp);
+    let r = Reference::new(id)?;
+    if !(8..=29).contains(&bits)
+        || !(1..=24).contains(&dp)
+        || u64::from(bits + dp + 4) >= r.c.n.bits()
+        || r.c.p.bits() > 64
+        || r.c.n.bits() > 64
+    {
+        return Err("invalid preprocessing size, density or field width".into());
+    }
+    Ok((1u32 << bits, 1u32 << (bits + 1), dp))
+}
+fn jumps(r: &Reference) -> Vec<Walk> {
+    r.table(&r.group.generator(), SEED)
+        .into_iter()
+        .map(|mut w| {
+            w.a = limbs(&((integer(w.a) + integer(w.b)) % &r.c.n));
+            w.b = U::default();
+            w
+        })
+        .collect()
+}
+fn mix(mut x: u64) -> u64 {
+    x ^= x >> 30;
+    x = x.wrapping_mul(0xbf58476d1ce4e5b9);
+    x ^= x >> 27;
+    x = x.wrapping_mul(0x94d049bb133111eb);
+    x ^ (x >> 31)
+}
+fn point_hash(w: Walk) -> u64 {
+    let x = u64::from(w.x.0[0]) | (u64::from(w.x.0[1]) << 32);
+    let y = u64::from(w.y.0[0]) | (u64::from(w.y.0[1]) << 32);
+    mix(x ^ y.rotate_left(23))
+}
+fn fingerprint(hash: u64) -> u32 {
+    let key = (hash >> 32) as u32;
+    if key == u32::MAX {
+        u32::MAX - 1
+    } else {
+        key
+    }
+}
+fn launch(threads: u32) -> LaunchConfig {
+    LaunchConfig {
+        grid_dim: (threads.div_ceil(128), 1, 1),
+        block_dim: (128, 1, 1),
+        shared_mem_bytes: 0,
+    }
+}
+
+fn recover(r: &Reference, target: &Point, pre: u64, online: u64) -> Result<Option<BigUint>> {
+    let n = r.c.n.to_u64().ok_or("precomputed scalar width mismatch")?;
+    if pre >= n || online >= n {
+        return Err("precomputed candidate coefficient is out of range".into());
+    }
+    let d = if pre >= online {
+        pre - online
+    } else {
+        n - (online - pre)
+    };
+    let scalar = BigUint::from(d);
+    if r.group.scale(&r.group.generator(), &scalar) == *target {
+        Ok(Some(scalar))
+    } else {
+        Ok(None)
+    }
+}
+
+// Equal fingerprints must all be tried: a false candidate can precede the
+// genuine row in the same probe chain. The GPU publishes the first row's
+// exact slot and hash, then the CPU verifies each matching coefficient.
+fn recover_chain(
+    r: &Reference,
+    target: &Point,
+    pair: [u64; 4],
+    mask: u32,
+    mut row: impl FnMut(usize) -> Result<(u32, u64)>,
+) -> Result<Option<BigUint>> {
+    let slot = usize::try_from(pair[3])?;
+    if slot > mask as usize {
+        return Err("precomputed candidate slot is out of range".into());
+    }
+    if let Some(d) = recover(r, target, pair[0], pair[1])? {
+        return Ok(Some(d));
+    }
+    let key = fingerprint(pair[2]);
+    for offset in 1..4096usize {
+        let next = (slot + offset) & mask as usize;
+        let (found_key, a) = row(next)?;
+        if found_key == u32::MAX {
+            return Ok(None);
+        }
+        if found_key == key {
+            if let Some(d) = recover(r, target, a, pair[1])? {
+                return Ok(Some(d));
+            }
+        }
+    }
+    Err("precomputed lookup exceeded its 4096-row probe bound".into())
+}
+
+pub(crate) struct Prepared {
+    device: Arc<Device>,
+    reference: Reference,
+    threads: u32,
+    goal: u32,
+    slots: u32,
+    dp: u32,
+    params: CudaSlice<Params>,
+    table: CudaSlice<Walk>,
+    seeds: CudaSlice<u32>,
+    states: CudaSlice<u32>,
+    prefix: CudaSlice<u32>,
+    keys: CudaSlice<u32>,
+    values: CudaSlice<u64>,
+    count: CudaSlice<u32>,
+    error: CudaSlice<u32>,
+    answer: CudaSlice<u64>,
+    build: CudaFunction,
+    search: CudaFunction,
+    target: CudaFunction,
+}
+impl Prepared {
+    pub(crate) fn new(
+        id: CurveId,
+        index: usize,
+        bits: Option<u32>,
+        dp: Option<u32>,
+        threads: u32,
+        budget: Duration,
+    ) -> Result<Self> {
+        let (goal, slots, dp) = limits(id, bits, dp)?;
+        if !(128..=131072).contains(&threads) || budget.is_zero() {
+            return Err("invalid preprocessing execution limits".into());
+        }
+        let reference = Reference::new(id)?;
+        let device = Device::new(index)?;
+        device.check(&reference, &reference.group.generator())?;
+        device.stream.synchronize()?;
+        let required = (slots as usize)
+            .checked_mul(12)
+            .and_then(|n| n.checked_add(threads as usize * BATCH * 108 + 4096))
+            .ok_or("preprocessing memory size overflow")?;
+        let (free, _) = device.context.mem_get_info()?;
+        if required > free.saturating_sub(64 << 20) {
+            return Err(format!(
+                "preprocessing needs {required} GPU bytes, but only {free} are available"
+            )
+            .into());
+        }
+        let module = device.context.load_module((*bsgs::kernels()?).clone())?;
+        let clear = module.load_function("precomp_clear")?;
+        let build = module.load_function("precomp_build")?;
+        let search = module.load_function("precomp_search")?;
+        let target = module.load_function("precomp_target")?;
+        let params = device.stream.clone_htod(&[reference.params])?;
+        let entries = jumps(&reference);
+        for w in &entries {
+            if reference.point(*w)
+                != reference
+                    .group
+                    .scale(&reference.group.generator(), &integer(w.a))
+            {
+                return Err("public jump coefficient mismatch".into());
+            }
+        }
+        let table = device.stream.clone_htod(&entries)?;
+        let identity = reference
+            .group
+            .scale(&reference.group.generator(), &BigUint::zero());
+        // With target=identity the point is aG; its unused b coefficient has no
+        // effect. Online initialization restores a and explicitly sets b=1.
+        let seeds =
+            device.initial_states(&reference, &identity, SEED ^ 0x4090, threads, &params)?;
+        let states = device.stream.clone_dtod(&seeds)?;
+        let prefix = device
+            .stream
+            .alloc_zeros::<u32>(threads as usize * BATCH * 3)?;
+        let mut keys = device.stream.alloc_zeros::<u32>(slots as usize)?;
+        let values = device.stream.alloc_zeros::<u64>(slots as usize)?;
+        let count = device.stream.alloc_zeros::<u32>(1)?;
+        let error = device.stream.alloc_zeros::<u32>(1)?;
+        let answer = device.stream.alloc_zeros::<u64>(4)?;
+        // SAFETY: one initialized key per slot; capacity is bounded and exact.
+        unsafe {
+            device
+                .stream
+                .launch_builder(&clear)
+                .arg(&mut keys)
+                .arg(&slots)
+                .launch(launch(slots))?;
+        }
+        let mut engine = Self {
+            device,
+            reference,
+            threads,
+            goal,
+            slots,
+            dp,
+            params,
+            table,
+            seeds,
+            states,
+            prefix,
+            keys,
+            values,
+            count,
+            error,
+            answer,
+            build,
+            search,
+            target,
+        };
+        let started = Instant::now();
+        let mut reported = Instant::now();
+        loop {
+            if started.elapsed() >= budget {
+                return Err(
+                    "public preprocessing reached its build budget; no table was promoted".into(),
+                );
+            }
+            let found = engine.advance(true, 16)?;
+            if found >= goal {
+                break;
+            }
+            if reported.elapsed() >= Duration::from_secs(5) {
+                eprintln!("Public generator preprocessing: {found}/{goal} endpoints");
+                reported = Instant::now();
+            }
+        }
+        engine.check_samples()?;
+        engine.prewarm()?;
+        Ok(engine)
+    }
+    fn advance(&mut self, building: bool, iterations: u32) -> Result<u32> {
+        let kernel = if building { &self.build } else { &self.search };
+        let mask = self.slots - 1;
+        let dp_mask = (1u32 << self.dp) - 1;
+        // SAFETY: threads*8-state SoA and prefix storage, a 64-entry jump table,
+        // two half-full hash arrays, counters and a four-u64 answer match the ABI.
+        // Search uses the table read-only; construction is complete before it.
+        unsafe {
+            self.device
+                .stream
+                .launch_builder(kernel)
+                .arg(&mut self.states)
+                .arg(&mut self.prefix)
+                .arg(&self.table)
+                .arg(&self.params)
+                .arg(&mut self.keys)
+                .arg(&mut self.values)
+                .arg(&mask)
+                .arg(&mut self.count)
+                .arg(&self.goal)
+                .arg(&mut self.error)
+                .arg(&mut self.answer)
+                .arg(&self.threads)
+                .arg(&iterations)
+                .arg(&dp_mask)
+                .launch(launch(self.threads))?;
+        }
+        let code = self.device.stream.clone_dtoh(&self.error)?[0];
+        if code != 0 {
+            return Err(format!(
+                "precomputed GPU table failed: error {code} (probe or scalar bound)"
+            )
+            .into());
+        }
+        Ok(self.device.stream.clone_dtoh(&self.count)?[0])
+    }
+    fn check_samples(&self) -> Result<()> {
+        let mut checked = Vec::new();
+        let mask = self.slots - 1;
+        for i in 0..1024u64 {
+            let slot = (mix(i ^ SEED) as u32 & mask) as usize;
+            if checked.contains(&slot) {
+                continue;
+            }
+            let key = self
+                .device
+                .stream
+                .clone_dtoh(&self.keys.slice(slot..slot + 1))?[0];
+            if key == u32::MAX {
+                continue;
+            }
+            let a = self
+                .device
+                .stream
+                .clone_dtoh(&self.values.slice(slot..slot + 1))?[0];
+            if BigUint::from(a) >= self.reference.c.n {
+                return Err("precomputed scalar is out of range".into());
+            }
+            let point = self
+                .reference
+                .group
+                .scale(&self.reference.group.generator(), &BigUint::from(a));
+            let w = self
+                .reference
+                .encode(point, BigUint::from(a), BigUint::zero());
+            if w.x == U::default() && w.y == U::default()
+                || w.x.0[0] & ((1u32 << self.dp) - 1) != 0
+                || fingerprint(point_hash(w)) != key
+            {
+                return Err(
+                    "precomputed row failed CPU generator/DP/fingerprint verification".into(),
+                );
+            }
+            checked.push(slot);
+            if checked.len() == 64 {
+                return Ok(());
+            }
+        }
+        Err("not enough distinct valid preprocessing samples".into())
+    }
+    pub(crate) fn solve(&mut self, target: &Point, budget: Duration) -> Result<BigUint> {
+        self.reference.group.validate(target)?;
+        if budget.is_zero() {
+            return Err("zero precomputed search budget".into());
+        }
+        let q = self
+            .reference
+            .encode(target.clone(), BigUint::zero(), BigUint::zero());
+        self.device.stream.memcpy_htod(&[0u32], &mut self.count)?;
+        self.device.stream.memcpy_htod(&[0u32], &mut self.error)?;
+        // SAFETY: immutable public seeds and distinct invocation scratch have
+        // identical SoA dimensions. Every target resets all eight states/lane.
+        unsafe {
+            self.device
+                .stream
+                .launch_builder(&self.target)
+                .arg(&self.seeds)
+                .arg(&mut self.states)
+                .arg(&self.params)
+                .arg(&q)
+                .arg(&self.threads)
+                .launch(launch(self.threads))?;
+        }
+        let started = Instant::now();
+        let mut rejected = 0;
+        while started.elapsed() < budget {
+            let found = self.advance(false, 16)?;
+            if found == 0 {
+                continue;
+            }
+            if found != 1 {
+                return Err("invalid precomputed candidate publication flag".into());
+            }
+            let words = self.device.stream.clone_dtoh(&self.answer)?;
+            let pair: [u64; 4] = words
+                .try_into()
+                .map_err(|_| "invalid precomputed answer size")?;
+            let key = fingerprint(pair[2]);
+            let found = recover_chain(&self.reference, target, pair, self.slots - 1, |slot| {
+                let found_key = self
+                    .device
+                    .stream
+                    .clone_dtoh(&self.keys.slice(slot..slot + 1))?[0];
+                let a = if found_key == key {
+                    self.device
+                        .stream
+                        .clone_dtoh(&self.values.slice(slot..slot + 1))?[0]
+                } else {
+                    0
+                };
+                Ok((found_key, a))
+            })?;
+            if let Some(scalar) = found {
+                return Ok(scalar);
+            }
+            rejected += 1;
+            if rejected > 64 {
+                return Err(
+                    "too many false precomputed candidates; table remains untrusted".into(),
+                );
+            }
+            self.device.stream.memcpy_htod(&[0u32], &mut self.count)?;
+        }
+        Err("precomputed walk reached its search budget without an original-group solution".into())
+    }
+    pub(crate) fn prewarm(&mut self) -> Result<()> {
+        let g = self.reference.group.generator();
+        if self.solve(&g, Duration::from_secs(5))? != BigUint::one() {
+            return Err("precomputed public generator self-check failed".into());
+        }
+        Ok(())
+    }
+    pub(crate) fn threads(&self) -> usize {
+        self.threads as usize
+    }
+}
+
+pub(crate) fn run(args: Args) -> Result<()> {
+    use crate::{protocol::*, runtime, Proof, ENGINE_REVISION, SCHEMA};
+    use ecdlp_core::{
+        curves::canonical_message, keygen::derive_public_key, verify::sign_with_scalar,
+    };
+    let id = CurveId::from_str(&args.curve).ok_or("invalid curve")?;
+    let _limits = limits(id, args.table_bits, args.dp_bits)?;
+    let series = !args.beacon_series.is_empty();
+    let expected = if series {
+        None
+    } else {
+        Some(daily_round(args.date.as_deref())?)
+    };
+    let inputs: Vec<Option<&Path>> = if series {
+        args.beacon_series
+            .iter()
+            .map(|p| Some(p.as_path()))
+            .collect()
+    } else {
+        vec![args.beacon.as_deref()]
+    };
+    if args.out.as_ref().is_some_and(|p| p.exists()) {
+        return Err("proof already exists".into());
+    }
+    let started = Instant::now();
+    let mut engine = Prepared::new(
+        id,
+        args.device,
+        args.table_bits,
+        args.dp_bits,
+        args.gpu_threads,
+        Duration::from_secs(args.build_seconds),
+    )?;
+    crate::prewarm_beacon_verification();
+    let preparation_seconds = started.elapsed().as_secs_f64();
+    for (i, input) in inputs.into_iter().enumerate() {
+        let online = Instant::now();
+        let beacon: Beacon = match input {
+            Some(path) => serde_json::from_str(&read_bounded(path)?)?,
+            None => fetch_beacon(expected.ok_or("missing daily round")?)?,
+        };
+        if expected.is_some_and(|r| r != beacon.round) {
+            return Err("beacon differs from requested daily round".into());
+        }
+        let round = beacon.round;
+        validate_daily_round(round)?;
+        verify_beacon(&beacon)?;
+        let public_key = derive_public_key(id, round, &randomness_bytes(&beacon.randomness)?)?;
+        let path = args.out.clone().unwrap_or_else(|| {
+            args.out_dir
+                .clone()
+                .unwrap_or_else(|| "proofs".into())
+                .join(format!(
+                    "{}-{round}-precomputed-{}.json",
+                    args.curve, args.handle
+                ))
+        });
+        if path.exists() {
+            return Err("proof already exists".into());
+        }
+        let _lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
+        if path.exists() {
+            return Err("proof already exists".into());
+        }
+        let target = crate::general::Group::for_curve(id).target(&public_key)?;
+        let search = Instant::now();
+        let scalar = engine.solve(&target, Duration::from_secs(args.max_seconds))?;
+        let search_seconds = search.elapsed().as_secs_f64();
+        let width = id.spec().sig_bytes;
+        let signature = sign_with_scalar(
+            id,
+            round,
+            &args.handle,
+            &format!("{:0>width$}", scalar.to_str_radix(16)),
+        )?;
+        let proof = Proof {
+            schema: SCHEMA.into(),
+            curve_id: args.curve.clone(),
+            handle: args.handle.clone(),
+            beacon,
+            public_key_compressed: public_key.compressed_hex,
+            message: canonical_message(id, round, &args.handle),
+            signature_hex: signature,
+            compute_ms: online.elapsed().as_millis() as u64,
+            total_ops: 0,
+            threads: args.gpu_threads as usize,
+            engine_revision: format!("{ENGINE_REVISION}+cuda-fixed-generator-dp-experimental-v1"),
+        };
+        crate::verify(&proof)?;
+        crate::save_new(&path, &proof)?;
+        println!(
+            "{}",
+            serde_json::json!({"curve":id.as_str(),"round":round,"proof":path,"preparation_seconds":preparation_seconds,
+            "search_seconds":search_seconds,"online_complete_seconds":online.elapsed().as_secs_f64(),"session_elapsed_seconds":started.elapsed().as_secs_f64(),
+            "submitted":false,"experimental":true,"prepared_before_beacon":true,"table_reused":i>0})
+        );
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

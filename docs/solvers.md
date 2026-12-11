@@ -1,6 +1,6 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.7.12; release-specific limits are noted below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers the v0.7.13 development build; release-specific limits are noted below.
 
 ## Current curve catalog
 
@@ -38,7 +38,7 @@ Pollard rho needs roughly the square root of the subgroup size in group operatio
 
 | Curve family | Automatic CPU route | Additional native method | Remaining algorithm gap |
 | --- | --- | --- | --- |
-| ECDLP-36/52/64, SS-36/52 | Existing small-curve engine | Fixed-width rho on all five; MOV/Fp2 rho on SS | No claim of optimal performance on every CPU |
+| ECDLP-36/52/64, SS-36/52 | Existing small-curve engine | Fixed-width rho on all five; MOV/Fp2 rho on SS; prepared CUDA BSGS on 36/52 and fixed-generator CUDA search on all five | No claim of optimal performance on every CPU |
 | ECDLP-80/96 | Existing specialized Crandall rho | Experimental word-sized negation walk; general fixed-width rho with optional negation | Completed daily-curve comparison and SIMD/GPU tuning |
 | ECCp-109, secp112r1, P-160/192/256/384 | Fixed-width batched rho | Optional negation quotient | Architecture-specific arithmetic tuning |
 | Ed25519 | Fixed-width batched rho | Exact birational curve conversion, optional negation | Compare against a tuned projective Edwards implementation |

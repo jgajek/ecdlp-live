@@ -27,6 +27,7 @@ const BATCH: usize = 8;
 const CAPACITY: usize = 65536;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
 pub(crate) mod bsgs;
+pub(crate) mod precomp;
 mod resident;
 
 fn compiled_kernels() -> Result<Arc<Ptx>> {
@@ -91,14 +92,17 @@ struct Device {
     context: Arc<CudaContext>,
     stream: Arc<CudaStream>,
     walk: CudaFunction,
+    legacy_walk: CudaFunction,
     arithmetic: CudaFunction,
     batch_test: CudaFunction,
+    initialize: CudaFunction,
 }
 
 /// A persistent device search stream; collision storage lives in the coordinator.
 pub(crate) struct ClusterDevice {
     device: Arc<Device>,
     states: CudaSlice<u32>,
+    prefix: CudaSlice<u32>,
     table: CudaSlice<Walk>,
     params: CudaSlice<Params>,
     output: CudaSlice<Walk>,
@@ -136,10 +140,10 @@ impl ClusterDevice {
         );
         let table = device.stream.clone_htod(&r.table(target, seed))?;
         let params = device.stream.clone_htod(&[r.params])?;
-        let states = device.stream.clone_htod(&soa(
-            &r.states(target, nonce, threads as usize * BATCH),
-            threads as usize,
-        ))?;
+        let states = device.initial_states(r, target, nonce, threads, &params)?;
+        let prefix = device
+            .stream
+            .alloc_zeros::<u32>(threads as usize * BATCH * 3)?;
         let output = device.stream.alloc_zeros::<Walk>(CAPACITY)?;
         let count = device.stream.alloc_zeros::<u32>(1)?;
         let overflow = device.stream.alloc_zeros::<u32>(1)?;
@@ -149,6 +153,7 @@ impl ClusterDevice {
         Ok(Self {
             device,
             states,
+            prefix,
             table,
             params,
             output,
@@ -178,6 +183,7 @@ impl ClusterDevice {
                 .stream
                 .launch_builder(&self.device.walk)
                 .arg(&mut self.states)
+                .arg(&mut self.prefix)
                 .arg(&self.table)
                 .arg(&self.params)
                 .arg(&mut self.output)
@@ -211,15 +217,13 @@ impl ClusterDevice {
                 .reseeds
                 .checked_add(1)
                 .ok_or("GPU worker reseed counter overflow")?;
-            let fresh = soa(
-                &self.reference.states(
-                    &self.target,
-                    self.nonce.wrapping_add(self.reseeds),
-                    self.threads as usize * BATCH,
-                ),
-                self.threads as usize,
-            );
-            self.device.stream.memcpy_htod(&fresh, &mut self.states)?;
+            self.states = self.device.initial_states(
+                &self.reference,
+                &self.target,
+                self.nonce.wrapping_add(self.reseeds),
+                self.threads,
+                &self.params,
+            )?;
             self.age = 0;
         }
         if started.elapsed() < Duration::from_millis(40) {
@@ -342,13 +346,89 @@ impl Device {
         }
         let stream = context.default_stream();
         let module = context.load_module((*compiled_kernels()?).clone())?;
+        let sequence_module = context.load_module((*bsgs::kernels()?).clone())?;
         Ok(Self {
             context,
             stream,
-            walk: module.load_function("walk")?,
+            walk: sequence_module.load_function("l2_walk")?,
+            legacy_walk: module.load_function("walk")?,
             arithmetic: module.load_function("arithmetic")?,
             batch_test: module.load_function("batch_test")?,
+            initialize: sequence_module.load_function("rho_sequence")?,
         })
+    }
+    fn initial_states(
+        &self,
+        r: &Reference,
+        target: &Point,
+        nonce: u64,
+        threads: u32,
+        params: &CudaSlice<Params>,
+    ) -> Result<CudaSlice<u32>> {
+        if !(128..=131072).contains(&threads) {
+            return Err("invalid GPU initialization dimensions".into());
+        }
+        let origin = r.states(target, nonce, 1)[0];
+        let generator = r.encode(r.group.generator(), BigUint::zero(), BigUint::zero());
+        let mut states = self
+            .stream
+            .alloc_zeros::<u32>(threads as usize * BATCH * 12)?;
+        // SAFETY: output has threads*8*12 words in the legacy SoA layout.
+        // Both points and the matching parameters come from the CPU reference;
+        // the largest index is below 2^20 and every supported group order.
+        unsafe {
+            self.stream
+                .launch_builder(&self.initialize)
+                .arg(&mut states)
+                .arg(params)
+                .arg(&origin)
+                .arg(&generator)
+                .arg(&threads)
+                .launch(LaunchConfig {
+                    grid_dim: (threads.div_ceil(128), 1, 1),
+                    block_dim: (128, 1, 1),
+                    shared_mem_bytes: 0,
+                })?;
+        }
+        // Complete initialization before reporting setup time or starting a
+        // search; surface asynchronous launch failures at this boundary too.
+        self.stream.synchronize()?;
+        Ok(states)
+    }
+    fn check_initial_dimensions(&self, r: &Reference, target: &Point) -> Result<()> {
+        let params = self.stream.clone_htod(&[r.params])?;
+        // Run by cuda-check, not on every solve. Check the partial last block,
+        // usual geometry and maximum allocation against independent CPU points.
+        for threads in [129u32, 32768, 131072] {
+            for nonce in [43, u64::MAX] {
+                let origin = r.states(target, nonce, 1)[0];
+                let states = self.initial_states(r, target, nonce, threads, &params)?;
+                let words = self.stream.clone_dtoh(&states)?;
+                let t = threads as usize;
+                for i in [0, 1, t - 1, t, t + 1, 7 * t, 8 * t - 1] {
+                    let a = (integer(origin.a) + i) % &r.c.n;
+                    let b = integer(origin.b);
+                    let expected = r.encode(
+                        r.group.plus(
+                            &r.group.scale(&r.group.generator(), &a),
+                            &r.group.scale(target, &b),
+                        ),
+                        a,
+                        b,
+                    );
+                    let expected =
+                        [expected.x.0, expected.y.0, expected.a.0, expected.b.0].concat();
+                    for j in 0..12 {
+                        if words[((i / t) * 12 + j) * t + i % t] != expected[j] {
+                            return Err(format!(
+                                "CUDA initialization dimension check failed: threads={threads}, index={i}, word={j}"
+                            ).into());
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
     }
     fn check(&self, r: &Reference, target: &Point) -> Result<()> {
         let (a, b, expected) = arithmetic_vectors(r, 128);
@@ -404,7 +484,11 @@ impl Device {
                 }
             }
         }
-        let mut device_states = self.stream.clone_htod(&input)?;
+        let mut device_states = self.initial_states(r, target, 44, 128, &params)?;
+        let mut prefix = self.stream.alloc_zeros::<u32>(128 * BATCH * 3)?;
+        if self.stream.clone_dtoh(&device_states)? != input {
+            return Err("CUDA initial states differ from the independent CPU sequence".into());
+        }
         let device_table = self.stream.clone_htod(&table)?;
         let mut records = self.stream.alloc_zeros::<Walk>(2048)?;
         let mut count = self.stream.alloc_zeros::<u32>(1)?;
@@ -415,6 +499,7 @@ impl Device {
             self.stream
                 .launch_builder(&self.walk)
                 .arg(&mut device_states)
+                .arg(&mut prefix)
                 .arg(&device_table)
                 .arg(&params)
                 .arg(&mut records)
@@ -438,6 +523,115 @@ impl Device {
         expected_records.sort_unstable();
         if actual_records != expected_records {
             return Err("CUDA distinguished-point buffer self-test failed".into());
+        }
+        Ok(())
+    }
+    fn check_l2_equivalence(&self, r: &Reference, target: &Point) -> Result<()> {
+        let threads = 129usize;
+        let params = self.stream.clone_htod(&[r.params])?;
+        for exceptional in [false, true] {
+            let mut states = r.states(target, 43, threads * BATCH);
+            let mut table = r.table(target, 42);
+            if exceptional {
+                let high = &r.c.n - 1u32;
+                let jump = r.encode(
+                    r.group.plus(
+                        &r.group.scale(&r.group.generator(), &high),
+                        &r.group.scale(target, &high),
+                    ),
+                    high.clone(),
+                    high,
+                );
+                table.fill(jump);
+                states[0] = jump;
+                states[1] = r.encode(
+                    r.group.scale(&r.point(jump), &(&r.c.n - 1u32)),
+                    BigUint::one(),
+                    BigUint::one(),
+                );
+                states[2] = Walk::default();
+            }
+            let input = soa(&states, threads);
+            let mut expected = Vec::new();
+            for _ in 0..3 {
+                for state in &mut states {
+                    let jump = table[selector(*state)];
+                    *state = r.encode(
+                        r.group.plus(&r.point(*state), &r.point(jump)),
+                        (integer(state.a) + integer(jump.a)) % &r.c.n,
+                        (integer(state.b) + integer(jump.b)) % &r.c.n,
+                    );
+                    if state.x != U::default() || state.y != U::default() {
+                        expected.push(*state);
+                    }
+                }
+            }
+            expected.sort_unstable();
+            let final_states = soa(&states, threads);
+            let table = self.stream.clone_htod(&table)?;
+            for legacy in [false, true] {
+                for capacity in [4096usize, 8] {
+                    let mut states = self.stream.clone_htod(&input)?;
+                    let mut prefix = self.stream.alloc_zeros::<u32>(threads * BATCH * 3)?;
+                    let sentinel = Walk {
+                        x: U([123, 456, 789]),
+                        ..Walk::default()
+                    };
+                    let mut output = self.stream.clone_htod(&vec![sentinel; capacity + 1])?;
+                    let mut count = self.stream.alloc_zeros::<u32>(1)?;
+                    let mut overflow = self.stream.alloc_zeros::<u32>(1)?;
+                    let kernel = if legacy {
+                        &self.legacy_walk
+                    } else {
+                        &self.walk
+                    };
+                    let launch = LaunchConfig {
+                        grid_dim: ((threads as u32).div_ceil(128), 1, 1),
+                        block_dim: (128, 1, 1),
+                        shared_mem_bytes: 0,
+                    };
+                    // SAFETY: each launch receives the same 129*8-state SoA,
+                    // 64-entry table and initialized counters; one guard record
+                    // follows the output capacity. Each prefix scratch element belongs to one thread.
+                    unsafe {
+                        let mut builder = self.stream.launch_builder(kernel);
+                        builder.arg(&mut states);
+                        if !legacy {
+                            builder.arg(&mut prefix);
+                        }
+                        builder
+                            .arg(&table)
+                            .arg(&params)
+                            .arg(&mut output)
+                            .arg(&mut count)
+                            .arg(&mut overflow)
+                            .arg(&(capacity as u32))
+                            .arg(&(threads as u32))
+                            .arg(&3u32)
+                            .arg(&0u32)
+                            .launch(launch)?;
+                    }
+                    let n = self.stream.clone_dtoh(&count)?[0] as usize;
+                    let overflow = self.stream.clone_dtoh(&overflow)?[0];
+                    let mut output = self.stream.clone_dtoh(&output)?;
+                    if n != expected.len()
+                        || overflow != u32::from(n > capacity)
+                        || output[capacity] != sentinel
+                        || self.stream.clone_dtoh(&states)? != final_states
+                    {
+                        return Err(format!("CUDA L2/legacy state or overflow mismatch: legacy={legacy}, exceptional={exceptional}, capacity={capacity}").into());
+                    }
+                    if n <= capacity {
+                        output.truncate(n);
+                        output.sort_unstable();
+                        if output != expected {
+                            return Err(
+                                "CUDA L2/legacy records differ from independent CPU replay".into(),
+                            );
+                        }
+                    }
+                }
+            }
         }
         Ok(())
     }
@@ -522,7 +716,7 @@ pub fn diagnose(device: usize) -> Result<()> {
     let d = Device::new(device)?;
     println!(
         "{}",
-        serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v2","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
+        serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v2-l2","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"prefix_bytes_per_state":12,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
     );
     for id in CURVES {
         let r = Reference::new(id)?;
@@ -530,8 +724,10 @@ pub fn diagnose(device: usize) -> Result<()> {
             .group
             .scale(&r.group.generator(), &BigUint::from(1234567u32));
         d.check(&r, &target)?;
+        d.check_initial_dimensions(&r, &target)?;
+        d.check_l2_equivalence(&r, &target)?;
         eprintln!(
-            "{}: hardware arithmetic and batch self-test passed",
+            "{}: hardware arithmetic, initial-state dimensions and batch self-test passed",
             id.as_str()
         );
     }
@@ -737,10 +933,10 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let table = d.stream.clone_htod(&r.table(target, o.seed))?;
     let params = d.stream.clone_htod(&[r.params])?;
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos() as u64;
-    let mut states = d.stream.clone_htod(&soa(
-        &r.states(target, nonce, o.gpu_threads as usize * BATCH),
-        o.gpu_threads as usize,
-    ))?;
+    let mut states = d.initial_states(&r, target, nonce, o.gpu_threads, &params)?;
+    let mut prefix = d
+        .stream
+        .alloc_zeros::<u32>(o.gpu_threads as usize * BATCH * 3)?;
     let mut output = d.stream.alloc_zeros::<Walk>(CAPACITY)?;
     let mut count = d.stream.alloc_zeros::<u32>(1)?;
     let mut overflow = d.stream.alloc_zeros::<u32>(1)?;
@@ -791,6 +987,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             d.stream
                 .launch_builder(&d.walk)
                 .arg(&mut states)
+                .arg(&mut prefix)
                 .arg(&table)
                 .arg(&params)
                 .arg(&mut output)
@@ -841,15 +1038,13 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         if age > 32 * (1u64 << o.dp_bits) {
             reseeds += 1;
             age = 0;
-            let fresh = soa(
-                &r.states(
-                    target,
-                    nonce.wrapping_add(reseeds),
-                    o.gpu_threads as usize * BATCH,
-                ),
-                o.gpu_threads as usize,
-            );
-            d.stream.memcpy_htod(&fresh, &mut states)?;
+            states = d.initial_states(
+                &r,
+                target,
+                nonce.wrapping_add(reseeds),
+                o.gpu_threads,
+                &params,
+            )?;
         }
         if reported.elapsed() >= Duration::from_secs(10) {
             eprintln!(

@@ -1,0 +1,24 @@
+{
+  "version": "ecdlp 0.7.13 development prototype",
+  "variant": "l2",
+  "source_commit": "4ef84f0336cb379890c6d731260c5a37894d691d",
+  "base_release": "v0.7.12",
+  "binary_sha256": "41f6f2a314504431f153e6cb3def890e200ba1103e47eb8e8b31c9080258451f",
+  "source_files_sha256_lf": {
+    "Cargo.toml": "da88f5eafb5aead7b7beeaad2b74924b840d9572b4589e9d69b738cdc0cdd2d3",
+    "Cargo.lock": "f703b0b3dd5647ab682b5c9b2bd5d2b0de66a1fc5a8d7b45795560d1acc24b52",
+    "build.rs": "76574e542b904617ed926aaa672bbe56950aa832e8805cba7e63132c515b34b2",
+    "src/main.rs": "d61463a4e2027e5dd170c7e4b37594831caf7a697a80aab31f99bbbed41d342a",
+    "src/cuda.rs": "204f63e3b0e339e9a9ffccffe8ee10362febee8cd2666c86cf26d936ffbe3220",
+    "src/walk96.rs": "7ef423c04f0f42385f349fb07b6e23ef2c1bc62c8654c5b1f163da6e3478abbf",
+    "src/cuda_kernel.cu": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1",
+    "src/cuda/bsgs.rs": "d3ffefba2940d00d5df30cccbb5891a1be65afa82a2cb638c3595854ea6bd81d",
+    "src/cuda/bsgs_kernel.cu": "e4bf385bf2dfde27506991131dd7b0244658554794d50c05c1be854288e448af",
+    "src/cuda/l2_kernel.cu": "c96c07ee6f313958fc741ad395b406c48f4fa084ab57bff832b7594f054ddbd4",
+    "src/cuda/tests.rs": "55fadc43f13959e675fd0625d9fd8c116b2161127fbf475943fa94e12d82c66e",
+    "src/cuda_host_test.cpp": "880db0bd0da51cb8cd6c2ddd7a9956442b92a9ba3ba329c7186d48eb15285b18"
+  },
+  "legacy_rho_transition_source_unchanged": true,
+  "build": "cargo build --release --locked --features cuda; default optimized release profile",
+  "scope": "Arithmetic-equivalent l2 execution and GPU initial sequences. Full hardware equivalence and original proofs required before performance or compatibility claims."
+}

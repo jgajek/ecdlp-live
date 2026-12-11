@@ -1,6 +1,26 @@
 use super::*;
 
 extern "C" {
+    fn host_l2_walk(
+        states: *mut u32,
+        prefix: *mut u32,
+        table: *const Walk,
+        params: *const Params,
+        output: *mut Walk,
+        count: *mut u32,
+        overflow: *mut u32,
+        capacity: u32,
+        threads: u32,
+        iterations: u32,
+        mask: u32,
+    );
+    fn host_rho_sequence(
+        states: *mut u32,
+        params: *const Params,
+        origin: *const Walk,
+        generator: *const Walk,
+        threads: u32,
+    );
     fn host_arithmetic(a: *const U, b: *const U, out: *mut U, params: *const Params, n: u32);
     fn host_batch(w: *mut Walk, table: *const Walk, params: *const Params);
     fn host_walk(
@@ -28,6 +48,66 @@ fn layouts_match_cuda_abi() {
     assert_eq!(std::mem::size_of::<Walk>(), 48);
     assert_eq!(std::mem::size_of::<Params>(), 64);
     assert_eq!(std::mem::align_of::<Walk>(), 4);
+}
+#[test]
+fn gpu_initial_sequence_matches_all_curves_and_exceptional_origins() {
+    for id in CURVES {
+        let r = Reference::new(id).unwrap();
+        let generator = r.encode(r.group.generator(), BigUint::zero(), BigUint::zero());
+        let target = r.group.scale(&r.group.generator(), &BigUint::from(1234u32));
+        let n = &r.c.n;
+        let cases = [
+            (BigUint::zero(), BigUint::zero()),
+            (BigUint::one(), BigUint::zero()),
+            (n - 1u32, BigUint::zero()),
+            (n - 1u32, n - 1u32),
+            (n - 13u32, BigUint::from(7u32)),
+        ];
+        for (a, b) in cases {
+            let origin = r.encode(
+                r.group.plus(
+                    &r.group.scale(&r.group.generator(), &a),
+                    &r.group.scale(&target, &b),
+                ),
+                a.clone(),
+                b.clone(),
+            );
+            // Non-block-multiple launch dimensions exercise indexing guards;
+            // the near-order origins force scalar wrap and inverse-to-identity.
+            let threads = 3;
+            let mut actual = vec![0u32; threads * BATCH * 12];
+            let expected: Vec<_> = (0..threads * BATCH)
+                .map(|i| {
+                    let next_a = (&a + i) % n;
+                    r.encode(
+                        r.group.plus(
+                            &r.group.scale(&r.group.generator(), &next_a),
+                            &r.group.scale(&target, &b),
+                        ),
+                        next_a,
+                        b.clone(),
+                    )
+                })
+                .collect();
+            // SAFETY: the host emulator runs the exact production entry point
+            // over initialized, correctly sized SoA and repr(C) input buffers.
+            unsafe {
+                host_rho_sequence(
+                    actual.as_mut_ptr(),
+                    &r.params,
+                    &origin,
+                    &generator,
+                    threads as u32,
+                );
+            }
+            assert_eq!(
+                actual,
+                soa(&expected, threads),
+                "{} a={a} b={b}",
+                id.as_str()
+            );
+        }
+    }
 }
 #[test]
 fn prewarm_rejects_invalid_device_selections_before_loading_cuda() {
@@ -112,13 +192,31 @@ fn production_kernel_state_output_and_overflow_match_reference() {
     }
 }
 fn check_production_kernel(id: CurveId) {
+    check_production_variant(id, false, false);
+}
+#[test]
+fn l2_production_kernel_matches_all_curves_exceptional_points_and_output_guards() {
+    for id in CURVES {
+        for exceptional in [false, true] {
+            check_production_variant(id, true, exceptional);
+        }
+    }
+}
+fn check_production_variant(id: CurveId, l2: bool, exceptional: bool) {
     let r = Reference::new(id).unwrap();
     let target = r
         .group
         .scale(&r.group.generator(), &BigUint::from(1234567u32));
     let mut states = r.states(&target, 44, 128 * BATCH);
+    let mut table = r.table(&target, 45);
+    if exceptional {
+        let (special, jumps, _) = batch_vectors(&r, &target);
+        for (i, state) in states.iter_mut().enumerate() {
+            *state = special[i % BATCH];
+        }
+        table = jumps;
+    }
     let input = soa(&states, 128);
-    let table = r.table(&target, 45);
     let mut expected = Vec::new();
     for _ in 0..2 {
         for w in &mut states {
@@ -143,21 +241,38 @@ fn check_production_kernel(id: CurveId) {
         let mut output = vec![guard; capacity + 1];
         let mut count = 0u32;
         let mut overflow = 0u32;
+        let mut prefix = vec![0u32; 128 * BATCH * 3];
         // SAFETY: host launch emulator executes sequentially on buffers sized
         // for 128*8 states and capacity records, followed by an untouched guard.
         unsafe {
-            host_walk(
-                device_states.as_mut_ptr(),
-                table.as_ptr(),
-                &r.params,
-                output.as_mut_ptr(),
-                &mut count,
-                &mut overflow,
-                capacity as u32,
-                128,
-                2,
-                0,
-            );
+            if l2 {
+                host_l2_walk(
+                    device_states.as_mut_ptr(),
+                    prefix.as_mut_ptr(),
+                    table.as_ptr(),
+                    &r.params,
+                    output.as_mut_ptr(),
+                    &mut count,
+                    &mut overflow,
+                    capacity as u32,
+                    128,
+                    2,
+                    0,
+                );
+            } else {
+                host_walk(
+                    device_states.as_mut_ptr(),
+                    table.as_ptr(),
+                    &r.params,
+                    output.as_mut_ptr(),
+                    &mut count,
+                    &mut overflow,
+                    capacity as u32,
+                    128,
+                    2,
+                    0,
+                );
+            }
         }
         assert_eq!(device_states, soa(&states, 128));
         assert_eq!(count as usize, expected.len());
@@ -281,7 +396,17 @@ fn nvrtc_compiles_device_kernels() {
         .unwrap();
     assert!(Arc::ptr_eq(&old.upgrade().unwrap(), &again));
     let bsgs = bsgs::kernels().unwrap();
-    for name in ["bsgs_seed", "bsgs_build", "bsgs_search"] {
+    for name in [
+        "bsgs_seed",
+        "bsgs_build",
+        "bsgs_search",
+        "rho_sequence",
+        "l2_walk",
+        "precomp_clear",
+        "precomp_build",
+        "precomp_search",
+        "precomp_target",
+    ] {
         assert!(bsgs.to_src().contains(&format!(".entry {name}")));
     }
     let second = std::thread::spawn(|| bsgs::kernels().map_err(|e| e.to_string()))

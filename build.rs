@@ -7,6 +7,8 @@ fn main() {
     println!("cargo:rerun-if-changed=src/cuda_kernel.cu");
     println!("cargo:rerun-if-changed=src/cuda_host_test.cpp");
     println!("cargo:rerun-if-changed=src/cuda/bsgs_kernel.cu");
+    println!("cargo:rerun-if-changed=src/cuda/l2_kernel.cu");
+    println!("cargo:rerun-if-changed=src/cuda/precomp_kernel.cu");
     // The diagnostic cluster worker also uses the exact kernel on CPU.
     // CUDA compilation itself happens at runtime through NVRTC.
     cc::Build::new()
