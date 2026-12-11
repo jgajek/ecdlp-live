@@ -1,0 +1,147 @@
+{
+  "schema": "ecdlp-participant/bn96-cuda-validation/v1",
+  "observed_utc": "2026-12-11T07:50:16.708738+00:00",
+  "version_scope": "Post-v0.7.10 development; executable still reports 0.7.10",
+  "base_commit": "e009ce5477cfdc0e1cf1aff48922eaa686430de0",
+  "binary_sha256": "4b1666cb125af1f674b41df3a017be498c3c2feb66693a3a6976f99625f8aea2",
+  "source_files_sha256_lf": {
+    "src/cuda.rs": "83f81b2d311528676d854b414be17d6496ee875991820d9f844d7404f66b2892",
+    "src/cuda_kernel.cu": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1",
+    "src/walk96.rs": "7ef423c04f0f42385f349fb07b6e23ef2c1bc62c8654c5b1f163da6e3478abbf",
+    "src/main.rs": "652db6244fa89e3eecd0b1e2ce8af9fd70780bf4aa194a588ccec0852c614829",
+    "src/daily.rs": "4e371a2e1f7a20f1a10b11d8f1508efb5dc1b64fc90de8317badac420a1c6d6f",
+    "Cargo.lock": "db9c7c58d522c7d46d1d9a6f93a6499d93443f315ce9267b6b39fc3276dde784"
+  },
+  "kernel_unchanged_from_published_v0_7_10": true,
+  "hardware": {
+    "binary_architecture": 89,
+    "curves": [
+      "ecdlp-36",
+      "ecdlp-52",
+      "ecdlp-64",
+      "ecdlp-80",
+      "ecdlp-96",
+      "ss-36",
+      "ss-52",
+      "bn-96"
+    ],
+    "device": 0,
+    "kernel": "cuda-mont96-v2",
+    "local_bytes_per_thread": 224,
+    "name": "NVIDIA GeForce RTX 4090",
+    "ptx_version": 75,
+    "registers_per_thread": 56
+  },
+  "correctness": {
+    "cuda_feature_release_tests": {
+      "passed": 304,
+      "ignored_hardware_dependent": 2,
+      "failed": 0
+    },
+    "clippy_cpu_and_cuda_all_targets": "passed with warnings denied",
+    "daily_process_tests": {
+      "passed": 10,
+      "failed": 0
+    },
+    "windows_cuda_collector_contract_tests": {
+      "passed": 5,
+      "failed": 0
+    },
+    "independent_python_curve_vectors": {
+      "curves_checked": 15,
+      "passed": true
+    },
+    "bn96_moduli_and_generator": "Pinned independently in the integer-arithmetic auditor and native regression",
+    "bn96_scalar_carry": "Device batch self-test forces a=b=n-1 and a 97th carry bit",
+    "bn96_journal_collision": "CPU component known answer with a 91-bit scalar; cross-worker ACK replay and restart",
+    "bn96_checkpoint": "Round-trip, replacement, wrong curve/target, invalid coefficients, duplicates, checksum and capacity rejection",
+    "device_assignment_reuse": "Thread turnover and three independent target/curve buffers, including BN-96",
+    "daily_profile": "BN-96 CUDA profile created with submission disabled",
+    "signed_cluster_job_replayed": true
+  },
+  "site_challenge_comparison": {
+    "source": "https://ecdlp.live/api/curve/bn-96?date=2026-12-11",
+    "curve": "bn-96",
+    "date_utc": "2026-12-11",
+    "round": 34714612,
+    "parameters_hex": {
+      "p": "0x800edc33324abaad30caa07b",
+      "a": "0x0",
+      "b": "0x3",
+      "n": "0x800edc33324a059dbcf2a185",
+      "gx": "0x1",
+      "gy": "0x2"
+    },
+    "public_key_compressed": "033ed7b413c06d72dd4653d334",
+    "exact_native_key_and_beacon_match": true
+  },
+  "legacy_job_compatibility": {
+    "baseline_binary_sha256": "1895f63b61f4d3bff741be74ee0e94608fc2ddd37b6ab0de09f38651a772d1a9",
+    "scope": "Each client prepared a signed original daily job and the other client replayed its empty journal; table, engine and public-key hashes matched",
+    "curves": [
+      {
+        "curve": "ecdlp-36",
+        "old_job_accepted_by_new": true,
+        "new_job_accepted_by_old": true,
+        "engine_sha256": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1",
+        "table_sha256": "c3cece856a67968a456e382dd563e9c1928e7ea6512a7f8c385443ad49a2aec9",
+        "public_key": "0200cc98258f"
+      },
+      {
+        "curve": "ecdlp-52",
+        "old_job_accepted_by_new": true,
+        "new_job_accepted_by_old": true,
+        "engine_sha256": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1",
+        "table_sha256": "94aa46da6f389e09530961389a0927e73ca57a97e540b09e8a65120b91a1b6cc",
+        "public_key": "020de4dcecc62e6a"
+      },
+      {
+        "curve": "ecdlp-64",
+        "old_job_accepted_by_new": true,
+        "new_job_accepted_by_old": true,
+        "engine_sha256": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1",
+        "table_sha256": "b47768905380e173c2a30e41b906b75bfc460ad8d9db382c22c83d871e19ca8d",
+        "public_key": "03fdcf9971b02e34fa"
+      },
+      {
+        "curve": "ecdlp-80",
+        "old_job_accepted_by_new": true,
+        "new_job_accepted_by_old": true,
+        "engine_sha256": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1",
+        "table_sha256": "195b5865ab78ceb9bdda780724debf9a2568cb7ff15ca76d36ea99ba0c2e38b5",
+        "public_key": "024e2180ad06ed91214ee9"
+      },
+      {
+        "curve": "ecdlp-96",
+        "old_job_accepted_by_new": true,
+        "new_job_accepted_by_old": true,
+        "engine_sha256": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1",
+        "table_sha256": "d2108f8db1d7eb0730b1ce00b70f6f1ebc1d0a4a85da36913a025b9192ada41b",
+        "public_key": "029913d824b123aba6147834ed"
+      },
+      {
+        "curve": "ss-36",
+        "old_job_accepted_by_new": true,
+        "new_job_accepted_by_old": true,
+        "engine_sha256": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1",
+        "table_sha256": "4ffc54d9b4b43c458f88e703362bd7086e4caa8cf1b510d3434a96fc34725350",
+        "public_key": "02208dc563fb"
+      },
+      {
+        "curve": "ss-52",
+        "old_job_accepted_by_new": true,
+        "new_job_accepted_by_old": true,
+        "engine_sha256": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1",
+        "table_sha256": "46cd0595ca085e8c676d85f9b307116bfcab3d9b758c3775de0164b0fb8474e1",
+        "public_key": "023e7764e3336d1e"
+      }
+    ]
+  },
+  "performance": {
+    "complete_original_daily_bn96_proof": false,
+    "solve_time_benchmark": null,
+    "speedup_claimed": false,
+    "gpu_orbit": "Full points; CPU six-point quotient remains separate",
+    "proof_submitted": false
+  }
+}

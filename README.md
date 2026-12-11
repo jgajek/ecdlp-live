@@ -177,6 +177,8 @@ Only some search progress is saved; active paths restart when you resume. An abr
 
 A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The optional CUDA build can search `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, and `ss-52`.
 
+Source builds after v0.7.10 also support `bn-96` through the same GPU search engine, daily runner and cluster. It passed [RTX 4090 correctness checks](docs/validation-bn96-cuda.json). A complete BN-96 workstation solve remains unmeasured.
+
 You need a CUDA-enabled build of this program, a compatible NVIDIA GPU and driver, and CUDA 12.x NVRTC runtime libraries. CUDA Toolkit 12.x supplies them; the [NVIDIA setup guide](docs/technical.md#nvidia-cuda-development) also describes the smaller runtime-only option. An ordinary CPU download does not gain GPU support just because an NVIDIA card is installed.
 
 **CUDA support is still experimental.** The v0.7.10 build passed hardware checks and completed two independently verified original ECDLP-80 solves on an RTX 4090. The published v0.7.9 build produced six independently verified original daily proofs; its [actual-solve record](docs/benchmarks-2026-12-11-v0.7.9-cuda.md) remains the current benchmark comparison. Multi-GPU, cluster GPU throughput and ECDLP-96 complete solves remain unvalidated.
@@ -237,7 +239,7 @@ Workers keep checking in after a solve and pick up a new assignment automaticall
 
 The first proof appears at `cluster/job/proof.json`; later assignments save proofs under `cluster/jobs/JOB_ID/`. Run `verify` and `submit` explicitly when ready. Cluster commands never submit automatically. New assignments inherit the handle chosen at setup.
 
-Cluster support currently covers the same seven curves as the CUDA backend. Process tests exercise enrollment, shared solves, assignment changes and crash recovery using the CPU diagnostic backend; real NVIDIA and multi-machine performance still need validation. The [cluster guide](docs/cluster.md) covers passwords, offline practice, recovery, saved settings and manual deployment.
+Cluster support shares the CUDA curve list above. Process tests exercise enrollment, shared solves, assignment changes and crash recovery using the CPU diagnostic backend; real NVIDIA and multi-machine performance still need validation. The [cluster guide](docs/cluster.md) covers passwords, offline practice, recovery, saved settings and manual deployment.
 
 ## Where to go from here
 

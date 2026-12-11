@@ -11,7 +11,7 @@ use ecdlp_core::{
 use num_bigint::BigUint;
 use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
-pub const CURVES: [CurveId; 7] = [
+pub const CURVES: [CurveId; 8] = [
     CurveId::Ecdlp36,
     CurveId::Ecdlp52,
     CurveId::Ecdlp64,
@@ -19,7 +19,11 @@ pub const CURVES: [CurveId; 7] = [
     CurveId::Ecdlp96,
     CurveId::Ss36,
     CurveId::Ss52,
+    CurveId::Bn96,
 ];
+pub fn supported(id: CurveId) -> bool {
+    CURVES.contains(&id)
+}
 pub fn default_dp(id: CurveId) -> u32 {
     match id {
         CurveId::Ecdlp36 | CurveId::Ss36 => 4,
@@ -121,14 +125,17 @@ pub(crate) struct Reference {
 }
 impl Reference {
     pub(crate) fn new(id: CurveId) -> Result<Self> {
-        if !CURVES.contains(&id) {
-            return Err("CUDA supports ecdlp-36/52/64/80/96 and ss-36/52; select a CPU backend for this curve".into());
+        if !supported(id) {
+            return Err("CUDA supports ecdlp-36/52/64/80/96, ss-36/52 and bn-96; select a CPU backend for this curve".into());
         }
         let group = Group::for_curve(id);
         let Group::Big(c) = &group else {
             unreachable!()
         };
         let c = (**c).clone();
+        if c.p.bits() > 96 || c.n.bits() > 96 {
+            return Err("CUDA coordinate or scalar modulus exceeds 96 bits".into());
+        }
         let r = (BigUint::one() << 96usize) % &c.p;
         let rinv = r.modinv(&c.p).ok_or("invalid Montgomery radix")?;
         let p0 = limbs(&c.p).0[0];
@@ -245,6 +252,26 @@ pub(crate) fn random(rng: &mut SplitMix64) -> BigUint {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn bn96_parameters_fit_the_kernel_and_match_independent_curve_vectors() {
+        let r = Reference::new(CurveId::Bn96).unwrap();
+        let number = |s: &[u8]| BigUint::parse_bytes(s, 16).unwrap();
+        // Published BN-96 constants, also pinned by the independent Python
+        // curve/signature auditor. This is not a pseudo-Mersenne field.
+        assert_eq!(r.c.p, number(b"800edc33324abaad30caa07b"));
+        assert_eq!(r.c.n, number(b"800edc33324a059dbcf2a185"));
+        assert_eq!(r.c.a, BigUint::zero());
+        assert_eq!(r.c.b, 3u32.into());
+        assert_eq!(
+            r.group.generator(),
+            Point::Big(BigPoint::Affine(1u32.into(), 2u32.into()))
+        );
+        assert_eq!(r.c.p.bits(), 96);
+        assert_eq!(r.c.n.bits(), 96);
+        assert!(supported(CurveId::Bn96));
+        assert!(!supported(CurveId::Bn128));
+        assert!(Reference::new(CurveId::Bn128).is_err());
+    }
     #[test]
     fn fixed_coordinator_validation_matches_independent_big_integer_arithmetic() {
         for id in CURVES {

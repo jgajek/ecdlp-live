@@ -63,11 +63,11 @@ sys.exit(1 if mode=='failed-proof' else 0)
         # Let the Windows PowerShell 5 child construct its own standard paths.
         self.environment.pop('PSModulePath', None)
 
-    def collect(self, mode='ok'):
+    def collect(self, mode='ok', curve='ecdlp-36'):
         environment = dict(self.environment, COLLECTOR_TEST_MODE=mode)
         return subprocess.run(['powershell.exe','-NoProfile','-ExecutionPolicy','Bypass','-File',
                                str(ROOT/'scripts/test-cuda.ps1'),'-Binary',str(self.client),
-                               '-OutputDirectory',str(self.output),'-Curves','ecdlp-36',
+                               '-OutputDirectory',str(self.output),'-Curves',curve,
                                '-Handle','CPU_BENCH','-GpuThreads','128','-MaxPoints','2000000','-DpBits','20','-Seconds','1'],
                               capture_output=True,text=True,env=environment,timeout=60)
 
@@ -100,6 +100,14 @@ sys.exit(1 if mode=='failed-proof' else 0)
         result = self.collect('budget');self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         report = self.report();self.assertTrue(report['complete']);self.assertFalse(report['all_curves_solved'])
         self.assertEqual(report['runs'][0]['status'],'incomplete')
+        self.assertNotIn('solve_wall_seconds',report['runs'][0])
+
+    def test_bn96_is_accepted_without_turning_an_incomplete_search_into_a_benchmark(self):
+        result = self.collect('budget', curve='bn-96')
+        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        report = self.report()
+        self.assertEqual(report['runs'][0]['curve'], 'bn-96')
+        self.assertEqual(report['runs'][0]['status'], 'incomplete')
         self.assertNotIn('solve_wall_seconds',report['runs'][0])
 
     def test_bad_identity_signature_and_unexpected_failures_have_no_timing(self):

@@ -70,8 +70,18 @@ class DailyProcessTests(unittest.TestCase):
         self.assertEqual(bn96['endomorphism_orbit_size'], 6)
         self.assertEqual(bn96['backend'], 'native-montgomery-rho-v1')
         self.assertFalse(bn96['crandall_supported'])
-        self.assertFalse(bn96['cuda_supported'])
+        self.assertTrue(bn96['cuda_supported'])
         self.assertFalse(bn96['mov_supported'])
+        self.assertEqual({row['curve'] for row in catalog if row['cuda_supported']},
+                         {'ecdlp-36','ecdlp-52','ecdlp-64','ecdlp-80','ecdlp-96',
+                          'ss-36','ss-52','bn-96'})
+        gpu_profile = self.root / 'bn96-gpu.json'
+        self.call('daily', 'init', '--handle', 'daily_test', '--curves', 'bn-96',
+                  '--backend', 'cuda', '--out', gpu_profile)
+        profile = json.loads(gpu_profile.read_text())
+        self.assertEqual(profile['curves'], ['bn-96'])
+        self.assertEqual(profile['backend'], 'cuda')
+        self.assertFalse(profile['submit'])
         added = {'eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'curve125', 'eccp-131',
                  'secp144k1', 'brainpoolp256r1', 'p521', 'ed448', 'fourq',
                  'ss-320', 'ss-384', 'cp3-240', 'mnt6-159', 'bn-96',
@@ -86,7 +96,7 @@ class DailyProcessTests(unittest.TestCase):
         for row in catalog:
             if row['curve'] in added:
                 self.assertEqual(row['native_supported'], row['curve'] != 'fourq')
-                self.assertFalse(row['cuda_supported'])
+                self.assertEqual(row['cuda_supported'], row['curve'] == 'bn-96')
                 self.assertEqual(row['mov_supported'], row['curve'] in ('ss-192', 'ss-256', 'ss-320', 'ss-384', 'ss-512'))
                 self.assertEqual(row['endomorphism_orbit_size'], 6 if row['curve'] in ('secp144k1', 'bn-96', 'bls12-184', 'bls12-256', 'bls24-509')
                                  else 1 if row['curve'] == 'fourq' else 2)

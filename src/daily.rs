@@ -146,15 +146,8 @@ impl Config {
                 return Err("MOV requires supersingular curves".into());
             }
             if matches!(self.backend, Backend::Cuda)
-                && !matches!(
-                    curve.as_str(),
-                    "ecdlp-36"
-                        | "ecdlp-52"
-                        | "ecdlp-64"
-                        | "ecdlp-80"
-                        | "ecdlp-96"
-                        | "ss-36"
-                        | "ss-52"
+                && !crate::walk96::supported(
+                    ecdlp_core::curves::CurveId::from_str(curve).ok_or("invalid curve")?,
                 )
             {
                 return Err(format!("CUDA does not yet support {curve}").into());
@@ -794,6 +787,20 @@ mod tests {
             state_dir: "state".into(),
             submit: false,
             beacon_wait_seconds: 120,
+        }
+    }
+    #[test]
+    fn daily_cuda_capabilities_match_the_shared_kernel_catalog() {
+        let mut config = test_config();
+        config.backend = Backend::Cuda;
+        for spec in ecdlp_core::curves::ALL_CURVES {
+            config.curves = vec![spec.id.as_str().into()];
+            assert_eq!(
+                config.validate().is_ok(),
+                crate::walk96::supported(spec.id),
+                "{}",
+                spec.id.as_str()
+            );
         }
     }
     #[test]

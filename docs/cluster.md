@@ -2,7 +2,7 @@
 
 A cluster lets several GPUs work on the same puzzle. **Workers** do the calculations. A **coordinator** remembers selected points from every worker, checks when paths meet, and saves the final verified proof. Workers make outbound connections, so they need to reach only the coordinator.
 
-v0.5.1 introduced native TLS authentication, multiple device streams per worker process, durable batch replay and persistent per-job GPU contexts. The network workflow is tested with the production GPU arithmetic running on CPUs; real NVIDIA execution, multi-machine measurements and large-cluster capacity remain to be verified. It currently supports seven of the development catalog's 40 curves. v0.7.1 prepares CUDA sessions before assignment polling and reuses them between assignments. Automatic daily assignment scheduling, journal compaction and distributed sieve computation remain development work.
+v0.5.1 introduced native TLS authentication, multiple device streams per worker process, durable batch replay and persistent per-job GPU contexts. The network workflow is tested with the production GPU arithmetic running on CPUs; real NVIDIA execution, multi-machine measurements and large-cluster capacity remain to be verified. The v0.7.10 downloads support seven of the catalog's 40 curves; later source builds add BN-96 as an eighth. v0.7.1 prepares CUDA sessions before assignment polling and reuses them between assignments. Automatic daily assignment scheduling, journal compaction and distributed sieve computation remain development work.
 
 ## Quick setup: download, join, and keep checking in
 
@@ -114,7 +114,7 @@ The following lower-level commands remain available for existing deployments and
 ./ecdlp.exe cluster status --directory cluster-job
 ```
 
-Preparation verifies the signed daily beacon, derives the original target, constructs the exact CUDA transition table, and saves `job.json`. It refuses to overwrite an existing job. The coordinator can be built without CUDA or NVIDIA hardware. Current jobs use the seven existing CUDA curves: ECDLP-36/52/64/80/96 and SS-36/52. Larger GPU engines remain development work. No command in this module submits a proof.
+Preparation verifies the signed daily beacon, derives the original target, constructs the exact CUDA transition table, and saves `job.json`. It refuses to overwrite an existing job. The coordinator can be built without CUDA or NVIDIA hardware. Jobs support ECDLP-36/52/64/80/96 and SS-36/52. Source builds after v0.7.10 also support BN-96: update both the coordinator and workers to use that new curve. Existing seven-curve job identities and wire records retain their format. Larger GPU engines remain development work. No command in this module submits a proof.
 
 For an offline fixture, add `--date 2026-12-06 --beacon fixtures/beacon-2026-12-06.json`. The directory contains the manifest, `points.log`, and operating-system lock files. Keep the manifest with the journal. Status replays the journal and can repair an incomplete final append; it requires exclusive access and can take time for a large job.
 
@@ -220,4 +220,4 @@ Idle agents retain some GPU memory for these sessions until the process exits. R
 
 Tests cover a constructed collision contributed by two workers, ACK loss/retry, replay/restart, wrong job identities, invalid endpoints, conflicting/skipped sequences, resource limits, damaged checksums, interrupted appends and write failure. The CUDA-feature suite also executes two independent instances of the actual C++/CUDA walk kernel on the CPU against a signed historical daily target, requires a cross-worker collision, saves a verified proof, then replays and preserves that proof. This tests shared mathematical work and storage, not NVIDIA execution or network throughput.
 
-The fixed-width endpoint validator is compared against independent BigUint arithmetic over all seven current GPU curves, including malformed coordinates and coefficients. Real NVIDIA hardware measurements and multi-machine failure/throughput tests are still required.
+The fixed-width endpoint validator is compared against independent BigUint arithmetic over all eight source-build GPU curves, including malformed coordinates and coefficients. BN-96 also exercises full-width scalar collision recovery, replayed acknowledgements and journal restart. Real multi-machine failure/throughput measurements are still required.

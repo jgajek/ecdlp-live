@@ -8,6 +8,8 @@ The development CUDA build raised distinguished-point storage to four million an
 
 Post-v0.7.10 development combines beacon verification into one joint pairing equation and reuses prepared fixed G2 points. The [signed-solve comparison](benchmarks-2026-12-11-joint-beacon.md) retains an initial 60 solves and a larger 240-solve follow-up on the workstation. In the latter, full CPU process medians fell from 31.376 to 29.279 ms on ECDLP-36 and from 30.595 to 28.413 ms on SS-36; every proof passed the independent ECDSA audit and the published baseline verifier. This improves the observed proof-readiness margin for the immediate record candidates. It leaves the larger-curve search and precomputation requirements below open.
 
+Development also adds BN-96 to the existing three-limb CUDA, daily and cluster paths, bringing GPU coverage to eight curves. The [validation](validation-bn96-cuda.json) records 304 passing release tests, RTX 4090 checks, an exact match with the site's signed daily target and bidirectional compatibility on the seven earlier curves. This is full-point G1 rho; the CPU six-point quotient, GPU cycle/symmetry tuning, complete signed BN-96 solves and wider GPU arithmetic remain separate work. The common actual-solve comparison still has no BN-96 time. Native NFS/TNFS completion remains required for the larger pairing curves.
+
 ## Historical CPU development after v0.7.0
 
 The earlier laptop work established CPU and field-log components. Its original-target evidence remains in [laptop history](benchmarks-laptop-history.md). Record cold precomputation and reuse separately for algorithms that need a logarithm database. A missing completed solve remains an explicit gap.

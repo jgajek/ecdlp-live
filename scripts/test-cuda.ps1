@@ -8,7 +8,7 @@ param(
     [int]$MaxPoints = 1000000,
     [int]$DpBits = 0,
     [string]$OutputDirectory = 'benchmarks/cuda-workstation',
-    [ValidateSet('ecdlp-36','ecdlp-52','ecdlp-64','ecdlp-80','ecdlp-96','ss-36','ss-52')]
+    [ValidateSet('ecdlp-36','ecdlp-52','ecdlp-64','ecdlp-80','ecdlp-96','ss-36','ss-52','bn-96')]
     [string[]]$Curves = @('ecdlp-36','ecdlp-52','ecdlp-64','ss-36','ss-52'),
     [string]$Date = '2026-12-08',
     [string]$Beacon = '',

@@ -1076,18 +1076,10 @@ fn run() -> Result<()> {
         Command::Curves => {
             let mut catalog = general::catalog();
             for row in catalog.as_array_mut().expect("catalog array") {
-                let supported = matches!(
-                    row["curve"].as_str(),
-                    Some(
-                        "ecdlp-36"
-                            | "ecdlp-52"
-                            | "ecdlp-64"
-                            | "ecdlp-80"
-                            | "ecdlp-96"
-                            | "ss-36"
-                            | "ss-52"
-                    )
-                );
+                let supported = row["curve"]
+                    .as_str()
+                    .and_then(CurveId::from_str)
+                    .is_some_and(walk96::supported);
                 row["cuda_compiled"] = serde_json::json!(cfg!(feature = "cuda"));
                 row["cuda_supported"] = serde_json::json!(supported);
                 let native_supported = row["curve"]
