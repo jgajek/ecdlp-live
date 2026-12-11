@@ -55,8 +55,8 @@ def main():
     for filename in sys.argv[1:]:
         snapshot, digest = load(Path(filename))
         q = point(snapshot["target"])
-        assert mul(N, q) is None
-        assert mul(N, (GX, GY)) is None
+        if mul(N, q) is not None or mul(N, (GX, GY)) is not None:
+            raise ValueError(f"{filename}: target or generator outside subgroup")
         rng = random.Random(0xEC96)
         entries = snapshot["entries"]
         indices = sorted(set([0, len(entries) - 1] +
