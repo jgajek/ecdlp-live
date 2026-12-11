@@ -15,10 +15,13 @@ import platform
 import statistics
 import subprocess
 import time
-from audit_ecdsa import audit
+from audit_ecdsa import CURVES as AUDITED_WEIERSTRASS_CURVES, audit
 
 ROOT=Path(__file__).resolve().parents[1]
-CURVES=('ecdlp-36','ecdlp-52','ecdlp-64','ecdlp-80','ecdlp-96','ss-36','ss-52')
+# Every accepted curve has a second, independent integer-arithmetic proof audit.
+# The remaining catalog curves need a corresponding auditor before inclusion.
+CURVES=tuple(sorted(AUDITED_WEIERSTRASS_CURVES))
+CRANDALL_CURVES={'ecdlp-36','ecdlp-52','ecdlp-64','ecdlp-80','ecdlp-96','ss-36','ss-52'}
 START='<!-- actual-solves:start -->';END='<!-- actual-solves:end -->'
 METHODS={'auto':[], 'native':['--backend','native'],
          'native-none':['--backend','native','--orbit','none'],
@@ -28,6 +31,13 @@ METHODS={'auto':[], 'native':['--backend','native'],
          'word-seeded':['--backend','word-seeded'],
          'mov':['--backend','mov'], 'mov-none':['--backend','mov','--orbit','none'],
          'generic':['--backend','generic']}
+
+
+def applicable(curve,method):
+    if method.startswith('mov'):return curve.startswith('ss-')
+    if method.startswith('word-'):return curve in ('ecdlp-80','ecdlp-96')
+    if method.startswith('crandall'):return curve in CRANDALL_CURVES
+    return True
 
 
 @contextmanager
@@ -118,8 +128,7 @@ def summaries(report):
     if report.get('complete'):
         expected={(b['date'],r,c,m) for b in report['beacons'] for r in range(report['repeats'])
                   for c in report['curves'] for m in report['methods']
-                  if (not m.startswith('mov') or c.startswith('ss-'))
-                  and (not m.startswith('word-') or c in ('ecdlp-80','ecdlp-96'))}
+                  if applicable(c,m)}
         actual={(x['date'],x['repeat'],x['curve'],x['method']) for x in report['runs']}
         if actual!=expected or len(actual)!=len(report['runs']):
             raise ValueError('completed series has missing or duplicate cases')
@@ -139,6 +148,9 @@ def summaries(report):
 def run(args):
     binary=args.binary.resolve(strict=True)
     if args.out.exists():raise ValueError('choose a fresh output directory; existing runs are never overwritten')
+    work=[(curve,method) for curve in args.curves for method in args.methods
+          if applicable(curve,method)]
+    if not work:raise ValueError('no selected method applies to the selected curves')
     beacons=[]
     for date in args.dates:
         dt.date.fromisoformat(date)
@@ -159,9 +171,6 @@ def run(args):
         pending.write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
         pending.replace(directory/'results.json')
     save()
-    work=[(curve,method) for curve in args.curves for method in args.methods
-          if (not method.startswith('mov') or curve.startswith('ss-'))
-          and (not method.startswith('word-') or curve in ('ecdlp-80','ecdlp-96'))]
     for repeat in range(args.repeats):
         for index,beacon in enumerate(beacons):
             order=work if (repeat+index)%2==0 else list(reversed(work))
