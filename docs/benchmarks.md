@@ -2,7 +2,7 @@
 
 This is the running record of **actual ecdlp.live challenges solved on this laptop**. It identifies the shortest observed complete solve times among the methods tested. Update it when a solver changes, retaining the dated evidence in version control.
 
-The reference machine is an Intel Core Ultra 7 155H running Windows 11 x64, with 22 logical CPUs. Results from the separate RTX 4090 workstation belong in a separate hardware record when they are available.
+The reference machine is an Intel Core Ultra 7 155H running Windows 11 x64, with 22 logical CPUs. The separate [RTX 4090 hardware record](benchmarks-2026-12-11-v0.7.9-cuda.md) reports six verified CUDA daily solves, including ECDLP-80, without mixing its timings into the CPU method ranking.
 
 ## What earns a timing
 
@@ -79,6 +79,8 @@ The [December 10 UTC v0.7.5 daily snapshot](benchmarks-2026-12-10-v0.7.5.md) add
 The [December 10 UTC v0.7.7 packaged CPU snapshot](benchmarks-2026-12-10-v0.7.7.md) adds five verified `auto` solves using the published Windows archive after its SHA256SUMS check. Its exact binary SHA-256 and signed proofs are retained. The same day's targets and one run per version cannot establish a v0.7.7 performance change; the three-day method ranking above remains the comparison evidence.
 
 The [December 10 UTC v0.7.8 packaged CPU snapshot](benchmarks-2026-12-10-v0.7.8.md) adds five more verified `auto` solves from the published Windows archive, with its SHA256SUMS check, exact binary hash and signed proofs retained. The single repeated targets do not establish a v0.7.8 performance change or alter the three-day method ranking.
+
+The [December 11 UTC v0.7.9 packaged CPU snapshot](benchmarks-2026-12-11-v0.7.9.md) adds five verified original-target `auto` solves with the tagged Windows archive, exact binary hash and signed proofs. These are single daily solves and leave the matched method ranking above unchanged.
 
 This published v0.7.1 comparison includes the two Crandall modes introduced after v0.7.0. The automatic route for these five curves is unchanged from v0.7.0; differences between snapshots include search randomness and laptop conditions. The [earlier v0.7.1-dev snapshot](benchmarks/cpu-2026-12-08-v0.7.1-dev/results.json) preserves its separate measurements. The matched ECDLP-80 comparison below used that earlier development build.
 

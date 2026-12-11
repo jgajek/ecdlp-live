@@ -26,6 +26,8 @@ The published **v0.7.7 Windows CPU archive** solved all five **December 10 UTC**
 
 The published **v0.7.8 Windows CPU archive** also solved all five **December 10 UTC** daily targets with `auto`: `ecdlp-36` 0.042 s, `ecdlp-52` 0.620 s, `ecdlp-64` 31.085 s, `ss-36` 0.062 s and `ss-52` 0.318 s. Every signed proof passed both verification paths. The [v0.7.8 record](docs/benchmarks-2026-12-10-v0.7.8.md) preserves the exact packaged executable and proofs. These single runs do not establish a performance change from v0.7.7.
 
+The published **v0.7.9 Windows CPU archive** solved the five **December 11 UTC** small curves in 0.056–8.943 s on the laptop. Separately, the published **v0.7.9 CUDA archive** solved all five in 7.095–19.235 s and **ECDLP-80 in 5 m 1 s** on one RTX 4090. Every signed proof passed native and independent checks. The [CPU](docs/benchmarks-2026-12-11-v0.7.9.md) and [RTX 4090](docs/benchmarks-2026-12-11-v0.7.9-cuda.md) records preserve the individual times, executable hashes, conditions and proofs. These are single daily solves on different machines, not a general CPU/GPU speedup comparison.
+
 The same v0.7.5 CPU build also solved the original **December 10 ECDLP-80** challenge with `auto` in **31 m 14 s** (1,873.906 s) within a one-hour budget. Its signed proof passed both checks. This is one fresh run, so it is a completed solve rather than a method or version speedup comparison. The [ECDLP-80 record](docs/benchmarks-80-2026-12-10-v0.7.5.md) retains the exact executable hash, conditions and proof.
 
 A separate matched **ECDLP-80** comparison used the December 8 challenge on the same laptop with an earlier v0.7.1-dev CPU build. Both methods finished and their proofs verified:
@@ -191,9 +193,9 @@ Only some search progress is saved; active paths restart when you resume. An abr
 
 A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The optional CUDA build can search `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, and `ss-52`.
 
-You need a CUDA-enabled build of this program, a compatible NVIDIA GPU and driver, and CUDA Toolkit 12.x. An ordinary CPU download does not gain GPU support just because an NVIDIA card is installed. The [NVIDIA setup guide](docs/technical.md#nvidia-cuda-development) covers installation and building from source.
+You need a CUDA-enabled build of this program, a compatible NVIDIA GPU and driver, and CUDA 12.x NVRTC runtime libraries. CUDA Toolkit 12.x supplies them; the [NVIDIA setup guide](docs/technical.md#nvidia-cuda-development) also describes the smaller runtime-only option. An ordinary CPU download does not gain GPU support just because an NVIDIA card is installed.
 
-**CUDA support is development code. Its arithmetic has passed CPU checks and NVIDIA compiler checks, but GPU execution and RTX 4090 performance still need hardware validation.** No GPU speedup is claimed yet.
+**CUDA support is still experimental.** The published v0.7.9 build passed hardware checks on an RTX 4090 and produced six independently verified original daily proofs, including ECDLP-80. See the [actual-solve record](docs/benchmarks-2026-12-11-v0.7.9-cuda.md). Multi-GPU, cluster GPU throughput and ECDLP-96 complete solves remain unvalidated.
 
 With the CUDA build and toolkit installed, start with its hardware check:
 
