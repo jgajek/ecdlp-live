@@ -9,4 +9,5 @@ fixtures/sieve-fp2-ss128-selected.json text eol=lf
 fixtures/sieve-unit-class-ss128-selected.json text eol=lf
 # Preserve byte hashes in the actual-solve benchmark evidence across checkouts.
 docs/benchmarks/**/*.json text eol=lf
+docs/benchmarks/**/*.ps1 text eol=lf
 fixtures/benchmark-proof-*.json text eol=lf

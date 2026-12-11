@@ -2,11 +2,11 @@
 // a42866b2e0b27e3138e21fca99600efe1fdbb139, crates/ecdlp-solver/src/main.rs.
 use crate::Result;
 use bls12_381::hash_to_curve::{ExpandMsgXmd, HashToCurve};
-use bls12_381::{G1Affine, G1Projective, G2Affine};
+use bls12_381::{multi_miller_loop, G1Affine, G1Projective, G2Affine, G2Prepared, Gt};
 use chrono::{NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{io::Read, path::Path, time::Duration};
+use std::{io::Read, path::Path, sync::OnceLock, time::Duration};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Beacon {
@@ -168,6 +168,31 @@ const DRAND_QUICKNET_DST: &[u8] = b"BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_"
 const DRAND_GENESIS_TIME: i64 = 1692803367;
 const DRAND_PERIOD: i64 = 3;
 
+fn prepared_quicknet_points() -> &'static (G2Prepared, G2Prepared) {
+    static POINTS: OnceLock<(G2Prepared, G2Prepared)> = OnceLock::new();
+    POINTS.get_or_init(|| {
+        // These are fixed public parameters, independent of untrusted beacons.
+        // Checked decompression still validates the pinned key's subgroup.
+        let raw: [u8; 96] = hex::decode(DRAND_QUICKNET_PUBKEY_HEX)
+            .expect("pinned quicknet key is hex")
+            .try_into()
+            .expect("pinned quicknet key has 96 bytes");
+        let public_key =
+            G2Affine::from_compressed(&raw).expect("pinned quicknet key is a prime-order point");
+        assert!(!bool::from(public_key.is_identity()));
+        (
+            G2Prepared::from(G2Affine::generator()),
+            G2Prepared::from(public_key),
+        )
+    })
+}
+
+/// Prepare only fixed public parameters before a latency-sensitive beacon fetch.
+/// The arriving beacon still undergoes the full signature and subgroup checks.
+pub fn prewarm_beacon_verification() {
+    let _ = prepared_quicknet_points();
+}
+
 fn strip_hex_prefix(s: &str) -> String {
     s.trim()
         .trim_start_matches("0x")
@@ -216,13 +241,8 @@ pub fn verify_drand_quicknet_beacon(
         return Err("beacon signature must not be the G1 identity point".to_string());
     }
 
-    // 3. Decompress pinned quicknet G2 group public key
-    let pk_raw = hex::decode(DRAND_QUICKNET_PUBKEY_HEX)
-        .map_err(|e| format!("internal pinned G2 pubkey decode error: {}", e))?;
-    let pk_arr: [u8; 96] = pk_raw
-        .try_into()
-        .map_err(|_| "internal pinned G2 pubkey length error".to_string())?;
-    let pk_g2 = G2Affine::from_compressed(&pk_arr).unwrap();
+    // 3. Reuse the two fixed, checked G2 points and their Miller-loop lines.
+    let (generator, public_key) = prepared_quicknet_points();
 
     // 4. Hash message = SHA-256(be_u64(round)) to G1 via RFC 9380 SSWU_RO_NUL
     let msg_digest: [u8; 32] = Sha256::digest(round.to_be_bytes()).into();
@@ -232,14 +252,124 @@ pub fn verify_drand_quicknet_beacon(
     );
     let hm_g1 = G1Affine::from(hm_proj);
 
-    // 5. Verify e(sig, G2) == e(H(m), PK)
-    let lhs = bls12_381::pairing(&sig_g1, &G2Affine::generator());
-    let rhs = bls12_381::pairing(&hm_g1, &pk_g2);
-    if lhs != rhs {
+    // 5. The same equation as e(sig, G2) == e(H(m), PK), with one
+    // simultaneous Miller loop and one final exponentiation. Each beacon
+    // remains independently verified; no probabilistic signature batching.
+    let negative_hash = -hm_g1;
+    let check = multi_miller_loop(&[(&sig_g1, generator), (&negative_hash, public_key)])
+        .final_exponentiation();
+    if check != Gt::identity() {
         return Err(format!(
             "BLS12-381 pairing verification FAILED for drand quicknet round {}",
             round
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Retain the original two-pairing equation as an independent algorithmic
+    // oracle for the joint check, including valid-subgroup forged signatures.
+    fn separate_pairings(round: u64, signature: G1Affine) -> bool {
+        let raw: [u8; 96] = hex::decode(DRAND_QUICKNET_PUBKEY_HEX)
+            .unwrap()
+            .try_into()
+            .unwrap();
+        let key = G2Affine::from_compressed(&raw).unwrap();
+        let digest: [u8; 32] = Sha256::digest(round.to_be_bytes()).into();
+        let hash = G1Affine::from(
+            <G1Projective as HashToCurve<ExpandMsgXmd<Sha256>>>::hash_to_curve(
+                [digest.as_slice()],
+                DRAND_QUICKNET_DST,
+            ),
+        );
+        !bool::from(signature.is_identity())
+            && bls12_381::pairing(&signature, &G2Affine::generator())
+                == bls12_381::pairing(&hash, &key)
+    }
+
+    #[test]
+    fn joint_beacon_equation_matches_separate_pairings_and_rejects_forgeries() {
+        let beacons = [
+            crate::tests::fixture().beacon,
+            serde_json::from_str(include_str!("../fixtures/beacon-2026-12-08.json")).unwrap(),
+        ];
+        for beacon in beacons {
+            let bytes: [u8; 48] = hex::decode(&beacon.signature).unwrap().try_into().unwrap();
+            let signature = G1Affine::from_compressed(&bytes).unwrap();
+            let cases = [
+                (beacon.round, signature, true),
+                (beacon.round + 1, signature, false),
+                (beacon.round, -signature, false),
+                (beacon.round, G1Affine::generator(), false),
+                (beacon.round, G1Affine::identity(), false),
+                (
+                    beacon.round,
+                    G1Affine::from(G1Projective::from(signature).double()),
+                    false,
+                ),
+            ];
+            for (round, candidate, expected) in cases {
+                let encoded = candidate.to_compressed();
+                let randomness = hex::encode(Sha256::digest(encoded));
+                assert_eq!(separate_pairings(round, candidate), expected);
+                assert_eq!(
+                    verify_drand_quicknet_beacon(round, &randomness, &hex::encode(encoded)).is_ok(),
+                    expected
+                );
+            }
+            verify_beacon(&beacon).unwrap();
+        }
+    }
+
+    #[test]
+    fn prepared_beacon_points_are_shared_across_concurrent_verifiers() {
+        let handles = (0..8)
+            .map(|_| {
+                std::thread::spawn(|| {
+                    let beacon: Beacon =
+                        serde_json::from_str(include_str!("../fixtures/beacon-2026-12-08.json"))
+                            .unwrap();
+                    verify_beacon(&beacon).unwrap();
+                    prepared_quicknet_points() as *const _ as usize
+                })
+            })
+            .collect::<Vec<_>>();
+        let addresses = handles
+            .into_iter()
+            .map(|h| h.join().unwrap())
+            .collect::<Vec<_>>();
+        assert!(addresses.iter().all(|address| *address == addresses[0]));
+    }
+
+    #[test]
+    fn joint_beacon_check_keeps_encoding_hash_and_subgroup_validation() {
+        let beacon = crate::tests::fixture().beacon;
+        let mut torsion = [0u8; 48];
+        torsion[0] = 0x80; // Compressed (0, 2), on the curve but outside G1.
+        assert!(bool::from(
+            G1Affine::from_compressed_unchecked(&torsion).is_some()
+        ));
+        assert!(!bool::from(G1Affine::from_compressed(&torsion).is_some()));
+        for bytes in [
+            vec![0u8; 48],
+            vec![0xff; 48],
+            vec![0u8; 47],
+            torsion.to_vec(),
+        ] {
+            assert!(verify_drand_quicknet_beacon(
+                beacon.round,
+                &hex::encode(Sha256::digest(&bytes)),
+                &hex::encode(bytes),
+            )
+            .is_err());
+        }
+        assert!(
+            verify_drand_quicknet_beacon(beacon.round, &"00".repeat(32), &beacon.signature,)
+                .is_err()
+        );
+    }
 }
