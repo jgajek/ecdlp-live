@@ -24,12 +24,23 @@ pub(super) struct HttpWorkerPermit {
     _private: (),
 }
 pub(super) fn try_http_worker() -> Option<HttpWorkerPermit> {
-    HTTP_WORKERS
-        .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
-            (n < 16).then_some(n + 1)
-        })
-        .ok()
-        .map(|_| HttpWorkerPermit { _private: () })
+    // Keep the declared Rust 1.89 floor without using the deprecated
+    // fetch_update name or its newer try_update replacement.
+    let mut current = HTTP_WORKERS.load(Ordering::Acquire);
+    loop {
+        if current >= 16 {
+            return None;
+        }
+        match HTTP_WORKERS.compare_exchange_weak(
+            current,
+            current + 1,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => return Some(HttpWorkerPermit { _private: () }),
+            Err(observed) => current = observed,
+        }
+    }
 }
 impl Drop for HttpWorkerPermit {
     fn drop(&mut self) {
