@@ -84,7 +84,7 @@ impl Geometry {
     }
 }
 
-fn kernels() -> Result<Arc<Ptx>> {
+pub(super) fn kernels() -> Result<Arc<Ptx>> {
     static PTX: OnceLock<resident::Resident<Ptx>> = OnceLock::new();
     PTX.get_or_init(|| resident::Resident::new(1)).get(0, || {
         Ok(compile_ptx_with_opts(

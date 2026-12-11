@@ -17,6 +17,37 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_bsgs_actual_proofs_keep_hashes_and_pass_native_beacon_verification(self):
+        import render_workstation_benchmarks as render
+        reports=[(render.BSGS_COLD,'827d97f979fefe53cb30bb68786314111e2724811609b12411934afae931ddff','fresh_process_wall_seconds'),
+                 (render.BSGS_PREPARED,'aaff67cf798ea6ffff1a815d210620656c4dea5788760e8df9e4b8035176c917','online_complete_seconds')]
+        count=0
+        for path,digest,time_key in reports:
+            for row in render.bsgs_rows(path,digest,time_key):
+                count+=1
+                if BINARY is not None:
+                    result=subprocess.run([str(BINARY),'verify',str(path.parent/row['proof'])],capture_output=True,text=True,timeout=15)
+                    self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        self.assertEqual(count,40)
+        for number in (1,2):
+            path=bench.ROOT/f'docs/benchmarks/bsgs-2026-12-11/sprint-{number}/results.json'
+            report=json.loads(path.read_text(encoding='utf-8-sig'))
+            self.assertFalse(report['submitted'])
+            self.assertTrue(report['existing_proofs_and_outcomes_preserved'])
+            self.assertEqual(len(report['runs']),30)
+            for row in report['runs']:
+                self.assertFalse(row['submitted'])
+                self.assertEqual(row['status'],'dry-run-verified')
+                self.assertIsNone(row['record_ms'])
+                self.assertIsNone(row['receipt'])
+                proof=path.parent/row['proof']
+                self.assertTrue(proof.resolve().is_relative_to(path.parent.resolve()))
+                self.assertEqual(bench.sha(proof),row['proof_sha256'])
+                bench.audit(json.loads(proof.read_text(encoding='utf-8-sig')))
+                if BINARY is not None:
+                    result=subprocess.run([str(BINARY),'verify',str(proof)],capture_output=True,text=True,timeout=15)
+                    self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
     def test_current_workstation_matrix_covers_entire_dated_leaderboard(self):
         snapshot=json.loads((bench.ROOT/'docs/benchmarks/leaderboard-2026-12-11.json').read_text(encoding='utf-8'))
         self.assertEqual(len(snapshot['curves']),40)

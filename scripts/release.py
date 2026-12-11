@@ -222,6 +222,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/beacon-2026-12-08.json": (root / "fixtures/beacon-2026-12-08.json").read_bytes(),
         "fixtures/beacon-2026-12-09.json": (root / "fixtures/beacon-2026-12-09.json").read_bytes(),
         "fixtures/beacon-2026-12-10.json": (root / "fixtures/beacon-2026-12-10.json").read_bytes(),
+        "fixtures/beacon-2026-12-11.json": (root / "fixtures/beacon-2026-12-11.json").read_bytes(),
         "scripts/test-cuda.ps1": (root / "scripts/test-cuda.ps1").read_bytes(),
         "scripts/benchmark-workstation-cpu.ps1": (root / "scripts/benchmark-workstation-cpu.ps1").read_bytes(),
         "SOURCE.txt": f"Tag: {tag}\nCommit: {commit}\nTarget: {target}\nVariant: {variant}\nSource: https://github.com/jgajek/ecdlp-live/tree/{commit}\n".encode(),

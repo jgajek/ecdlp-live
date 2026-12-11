@@ -280,6 +280,15 @@ fn nvrtc_compiles_device_kernels() {
         .unwrap()
         .unwrap();
     assert!(Arc::ptr_eq(&old.upgrade().unwrap(), &again));
+    let bsgs = bsgs::kernels().unwrap();
+    for name in ["bsgs_seed", "bsgs_build", "bsgs_search"] {
+        assert!(bsgs.to_src().contains(&format!(".entry {name}")));
+    }
+    let second = std::thread::spawn(|| bsgs::kernels().map_err(|e| e.to_string()))
+        .join()
+        .unwrap()
+        .unwrap();
+    assert!(Arc::ptr_eq(&bsgs, &second));
 }
 #[test]
 #[ignore = "requires an NVIDIA GPU and CUDA Toolkit; run cuda-check on the target workstation"]

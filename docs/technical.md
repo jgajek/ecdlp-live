@@ -113,6 +113,18 @@ cargo test --release --locked --features cuda cuda::tests::hardware_self_test_an
 
 CI compiles and tests CUDA-feature builds on Windows/Linux without a GPU, including NVRTC compilation. CUDA-feature tests compile the same arithmetic as ordinary C++ for CPU differential checks, so a C++ compiler is needed for that build. Hardware tests are explicitly ignored in hosted CI. The [v0.3.0 development validation report](validation-cuda.json) records its then-pending hardware check; the [v0.7.9 RTX 4090 record](benchmarks-2026-12-11-v0.7.9-cuda.md) supplies current hardware and complete-solve evidence.
 
+## Prepared CUDA small-curve tables
+
+Version 0.7.12 adds the experimental `cuda-bsgs` command for ECDLP-36/52 and SS-36/52. It builds a process-local table from the public generator, then reads and verifies the signed beacon before deriving the original daily target. It saves a verified participant proof and never submits. Reuse one table across different signed daily targets:
+
+```powershell
+./ecdlp.exe cuda-bsgs --curve ecdlp-52 --handle YOUR_HANDLE --beacon-series fixtures/beacon-2026-12-09.json fixtures/beacon-2026-12-10.json fixtures/beacon-2026-12-11.json --out-dir bsgs-series
+```
+
+For a single current-day proof, omit `--beacon-series` and `--out-dir`; `--date`, `--beacon` and `--out` retain explicit single-case control. The default baby exponent is 17 on 36-bit curves and 27 on 52-bit curves. `--baby-bits` changes the bounded table geometry; unsupported curves or excessive giant counts fail before allocation. A 52-bit table uses 3 GiB for full-width keys and indices at half load. No disk cache is trusted or loaded. The GPU uses bounded launches and probe limits; independent CPU scalar verification precedes signing.
+
+`preparation_seconds` reports fixed public preparation. `online_complete_seconds` is a contiguous beacon-read-through-durable-proof interval after preparation. Fresh-process and prepared measurements are separate in the [benchmark comparison](benchmarks.md). For conditional midnight submissions, use the explicit [record sprint](record-sprint.md) GPU options. Ordinary `solve --backend cuda`, daily CUDA profiles and cluster workers continue to use the existing rho engine.
+
 ## Solve, verify and submit
 
 ```powershell

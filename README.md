@@ -8,18 +8,18 @@ This walkthrough explains the ideas and takes you through your first submission.
 
 ## Current benchmarks
 
-**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090; published v0.7.9 build.** These are complete, independently verified solves of signed daily challenges. CPU values are three-day medians; CUDA values are single December 11 solves.
+**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU/rho use published v0.7.9; BSGS uses development builds. CPU and prepared values are three-day medians; fresh CUDA values are single December 11 solves.
 
-| Curve | Fastest measured CPU method | CUDA | Site all-time record* |
-| --- | ---: | ---: | ---: |
-| `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 7.283 s | [0.205 s](https://ecdlp.live/proof/3102) · gunnar |
-| `ecdlp-52` | 0.368 s (`auto`, 16 threads) | 19.235 s | [0.187 s](https://ecdlp.live/proof/3085) · gunnar |
-| `ecdlp-64` | 12.578 s (`native`, 12 threads) | 17.431 s | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
-| `ecdlp-80` | — | 301.138 s | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
-| `ss-36` | 0.033 s (`auto`, 4 threads) | 7.095 s | [0.225 s](https://ecdlp.live/proof/3095) · grittygrease |
-| `ss-52` | 0.357 s (`auto`, 12 threads) | 9.585 s | [0.230 s](https://ecdlp.live/proof/3109) · grittygrease |
+| Curve | Fastest measured CPU method | Fastest CUDA fresh process | CUDA prepared (dev)* | Site all-time record* |
+| --- | ---: | ---: | ---: | ---: |
+| `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 0.709 s (BSGS, dev) | 3.702 ms | [0.205 s](https://ecdlp.live/proof/3102) · gunnar |
+| `ecdlp-52` | 0.368 s (`auto`, 16 threads) | 0.451 s (BSGS, dev) | 10.686 ms | [0.187 s](https://ecdlp.live/proof/3085) · gunnar |
+| `ecdlp-64` | 12.578 s (`native`, 12 threads) | 17.431 s | — | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
+| `ecdlp-80` | — | 301.138 s | — | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
+| `ss-36` | 0.033 s (`auto`, 4 threads) | 0.256 s (BSGS, dev) | 2.853 ms | [0.225 s](https://ecdlp.live/proof/3095) · grittygrease |
+| `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.339 ms | [0.230 s](https://ecdlp.live/proof/3109) · grittygrease |
 
-*The site record measures midnight UTC to submission arrival, while our times measure a fresh local process through proof output. These clocks, hardware and sample sizes differ. The [full workstation algorithm comparison and all 40 curves](docs/benchmarks.md) include the complete evidence, unsolved rows and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
+*Prepared BSGS excludes one-time GPU setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The site clock includes beacon publication and network delivery. These clocks, builds and sample sizes differ; no benchmark proof was submitted. The [full algorithm comparison, setup costs and all 40 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
 
 ## What are we trying to solve?
 
@@ -62,7 +62,7 @@ Running `solve` does **not** submit anything. You choose when to publish your pr
 
 The optional [daily runner](docs/daily.md) remembers your handle and resource preferences, then attempts puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run.
 
-For an all-time record attempt on the RTX 4090 workstation, the [midnight record sprint](docs/record-sprint.md) targets the two 36-bit CPU curves where our measured solves leave a plausible margin. It checks live records and clock offset, warms connections, saves verified proofs, and sends only time-eligible attempts. The site's arrival timestamp determines whether an attempt actually sets a record.
+For an all-time record attempt, the [midnight record sprint](docs/record-sprint.md) waits for the next UTC day and submits only time-eligible verified proofs. It defaults to the two 36-bit CPU curves. Version 0.7.12 adds optional CUDA tables prepared before midnight for all four 36/52-bit curves. The site's arrival timestamp determines whether an attempt sets a record.
 
 ## 1. Get the program
 
@@ -253,4 +253,4 @@ For sieve development, the client can divide a search into non-overlapping parts
 
 Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
 
-See the [v0.7.11 release notes](docs/releases/v0.7.11.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+See the [v0.7.12 release notes](docs/releases/v0.7.12.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
