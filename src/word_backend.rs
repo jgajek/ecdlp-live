@@ -715,9 +715,6 @@ macro_rules! word_backend {
                             }
                             ops.fetch_add((64 * BATCH) as u64, Ordering::Relaxed);
                             for w in points {
-                                if done.load(Ordering::Relaxed) {
-                                    break;
-                                }
                                 let shard = ((w.x >> options.dp_bits) as usize) & (SHARDS - 1);
                                 let mut map = shards[shard].lock().unwrap();
                                 if let Some(&(y, a, b, steps)) = map.get(&w.x) {
