@@ -34,7 +34,17 @@ The [BSGS development record](benchmarks-2026-12-11-cuda-bsgs.md) keeps all 40 a
 
 ## Prepared CUDA fixed-generator search
 
-For `ecdlp-64`, a target-independent table of 2^29 distinguished endpoints took 60.991 s to prepare and occupied about 12 GiB of GPU memory. On the same three original signed daily targets, the median contiguous beacon-file-to-durable-proof time was 93.686 ms at 32,768 GPU threads. The three individual times were 93.686 ms, 131.922 ms, 47.967 ms. GPU hits were checked in the original curve group before signing; the saved proofs passed independent signature and released-verifier checks. The [audited report and three proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) include exact hashes and setup cost. This local timer excludes beacon download and submission delivery, so it does not establish a site record.
+The fixed-generator engine was measured on the same three original signed daily targets as BSGS, with 32,768 GPU threads. Each median spans beacon-file read through durable verified proof after public preparation. The 64-bit table used 2^29 distinguished endpoints and about 12 GiB of GPU memory; the smaller tables use less memory. All candidates were checked in the original curve group before signing.
+
+| Curve | Fixed-generator setup | Fixed-generator online median | BSGS online median |
+| --- | ---: | ---: | ---: |
+| `ecdlp-36` | 0.198 s | 4.860 ms | 3.702 ms |
+| `ecdlp-52` | 0.345 s | 7.311 ms | 10.686 ms |
+| `ss-36` | 0.192 s | 4.337 ms | 2.853 ms |
+| `ss-52` | 0.343 s | 10.100 ms | 10.339 ms |
+| `ecdlp-64` | 60.991 s | 93.686 ms | — |
+
+The [twelve audited 36/52-bit proofs](benchmarks/precomp-small-2026-12-11/audited-results.json) and [three audited 64-bit proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) retain individual timings, exact source/binary and proof hashes. These local intervals exclude beacon download and submission delivery; millisecond differences in three samples are not guaranteed future speedups or site records.
 
 ## All 40 daily curves and live-site records
 

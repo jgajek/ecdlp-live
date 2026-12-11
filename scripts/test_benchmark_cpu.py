@@ -26,6 +26,13 @@ class BenchmarkTests(unittest.TestCase):
             if BINARY is not None:
                 result=subprocess.run([str(BINARY),'verify',str(proof)],capture_output=True,text=True,timeout=15)
                 self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+        small=render.precomp_small_rows()
+        self.assertEqual(len(small),12)
+        for row in small:
+            proof=render.PRECOMP_SMALL.parent/row['proof']
+            if BINARY is not None:
+                result=subprocess.run([str(BINARY),'verify',str(proof)],capture_output=True,text=True,timeout=15)
+                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
     def test_bsgs_actual_proofs_keep_hashes_and_pass_native_beacon_verification(self):
         import render_workstation_benchmarks as render

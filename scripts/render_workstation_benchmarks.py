@@ -17,6 +17,7 @@ SITE = DOCS / 'benchmarks/leaderboard-2026-12-11.json'
 BSGS_COLD = DOCS / 'benchmarks/bsgs-2026-12-11/cold/results.json'
 BSGS_PREPARED = DOCS / 'benchmarks/bsgs-2026-12-11/prepared/results.json'
 PRECOMP_64 = DOCS / 'benchmarks/precomp-64-2026-12-11/audited-results.json'
+PRECOMP_SMALL = DOCS / 'benchmarks/precomp-small-2026-12-11/audited-results.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
            'ss-36': 4, 'ss-52': 12}
 CURVES = ('ecdlp-36', 'ecdlp-52', 'ecdlp-64', 'ecdlp-80', 'ss-36', 'ss-52')
@@ -99,6 +100,35 @@ def precomp_rows():
     return rows
 
 
+def precomp_small_rows():
+    report = load(PRECOMP_SMALL)
+    expected_hash = 'd773a0a336be1f006f2050a8d289205c6d9183c9463a8086a60b3b8f64428d5c'
+    source = load(PRECOMP_SMALL.parent / 'SOURCE.json')
+    curves = {'ecdlp-36', 'ss-36', 'ecdlp-52', 'ss-52'}
+    if (report['schema'] != 'ecdlp-participant/cuda-precomputed-small-original-solves/v1' or
+            report['binary_sha256'] != expected_hash or source['binary_sha256'] != expected_hash or
+            report['submitted'] or not report['complete_original_signed_daily_solves']):
+        raise ValueError('wrong or incomplete small fixed-generator evidence')
+    rows = report['runs']
+    if len(rows) != 12 or {(r['curve'], r['date']) for r in rows} != {(c, d) for c in curves for d in DATES}:
+        raise ValueError('small fixed-generator evidence must cover twelve original targets')
+    for row in rows:
+        if (row['submitted'] or not all(row[key] for key in
+                ('native_verified', 'published_v0712_verified', 'independent_ecdsa_verified')) or
+                not math.isfinite(row['online_complete_seconds']) or row['online_complete_seconds'] <= 0):
+            raise ValueError('invalid small fixed-generator solve report')
+        proof_path = (PRECOMP_SMALL.parent / row['proof']).resolve()
+        if not proof_path.is_relative_to(PRECOMP_SMALL.parent.resolve()):
+            raise ValueError('small fixed-generator proof escapes its evidence directory')
+        if hashlib.sha256(proof_path.read_bytes()).hexdigest() != row['proof_sha256']:
+            raise ValueError('small fixed-generator proof hash mismatch')
+        proof = load(proof_path)
+        if proof['curve_id'] != row['curve'] or proof['beacon']['round'] != row['round']:
+            raise ValueError('small fixed-generator proof mismatch')
+        audit(proof)
+    return rows
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
@@ -109,6 +139,11 @@ def main():
     precomp = precomp_rows()
     precomp_online = statistics.median(row['online_complete_seconds'] for row in precomp)
     precomp_setup = precomp[0]['preparation_seconds']
+    precomp_small = precomp_small_rows()
+    precomp_small_online = {curve: statistics.median(row['online_complete_seconds'] for row in precomp_small if row['curve'] == curve)
+                            for curve in ('ecdlp-36', 'ss-36', 'ecdlp-52', 'ss-52')}
+    precomp_small_setup = {curve: next(row['preparation_seconds'] for row in precomp_small if row['curve'] == curve)
+                           for curve in precomp_small_online}
     bsgs_curves = {'ecdlp-36', 'ss-36', 'ecdlp-52', 'ss-52'}
     if len(bsgs_cold) != 4 or {row['curve'] for row in bsgs_cold} != bsgs_curves or len(bsgs_prepared) != 36:
         raise ValueError('incomplete BSGS comparison')
@@ -177,7 +212,14 @@ def main():
     intro += ['',
         'The [BSGS development record](benchmarks-2026-12-11-cuda-bsgs.md) keeps all 40 audited cold/prepared proofs, exact source and executable hashes, the three thread configurations and setup costs. Each 52-bit table uses 3 GiB for keys and indices. No benchmark proof was submitted and no site record is claimed. A simultaneous record sprint has its own scheduling and network costs.', '',
         '## Prepared CUDA fixed-generator search', '',
-        'For `ecdlp-64`, a target-independent table of 2^29 distinguished endpoints took ' + seconds(precomp_setup) + ' to prepare and occupied about 12 GiB of GPU memory. On the same three original signed daily targets, the median contiguous beacon-file-to-durable-proof time was ' + f'{precomp_online * 1000:.3f} ms' + ' at 32,768 GPU threads. The three individual times were ' + ', '.join(f'{row["online_complete_seconds"] * 1000:.3f} ms' for row in precomp) + '. GPU hits were checked in the original curve group before signing; the saved proofs passed independent signature and released-verifier checks. The [audited report and three proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) include exact hashes and setup cost. This local timer excludes beacon download and submission delivery, so it does not establish a site record.', '',
+        'The fixed-generator engine was measured on the same three original signed daily targets as BSGS, with 32,768 GPU threads. Each median spans beacon-file read through durable verified proof after public preparation. The 64-bit table used 2^29 distinguished endpoints and about 12 GiB of GPU memory; the smaller tables use less memory. All candidates were checked in the original curve group before signing.', '',
+        '| Curve | Fixed-generator setup | Fixed-generator online median | BSGS online median |',
+        '| --- | ---: | ---: | ---: |',
+    ]
+    for curve in ('ecdlp-36', 'ecdlp-52', 'ss-36', 'ss-52'):
+        intro.append(f'| `{curve}` | {seconds(precomp_small_setup[curve])} | {precomp_small_online[curve] * 1000:.3f} ms | {bsgs_online[curve] * 1000:.3f} ms |')
+    intro += [f'| `ecdlp-64` | {seconds(precomp_setup)} | {precomp_online * 1000:.3f} ms | — |', '',
+        'The [twelve audited 36/52-bit proofs](benchmarks/precomp-small-2026-12-11/audited-results.json) and [three audited 64-bit proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) retain individual timings, exact source/binary and proof hashes. These local intervals exclude beacon download and submission delivery; millisecond differences in three samples are not guaranteed future speedups or site records.', '',
         '## All 40 daily curves and live-site records', '',
         'This table includes the 34 main-ladder curves and six auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.', '',
         'The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 11, 2026 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-11.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.', '',
@@ -216,8 +258,13 @@ def main():
         cuda = seconds(gpu_by_curve[curve]['solve_wall_seconds'])
         if curve in bsgs_fresh and bsgs_fresh[curve] < gpu_by_curve[curve]['solve_wall_seconds']:
             cuda = seconds(bsgs_fresh[curve]) + ' (BSGS, dev)'
-        prepared = (f'{bsgs_online[curve] * 1000:.3f} ms (BSGS)' if curve in bsgs_online else
-                    f'{precomp_online * 1000:.3f} ms (fixed generator)' if curve == 'ecdlp-64' else '—')
+        if curve in bsgs_online:
+            if bsgs_online[curve] <= precomp_small_online[curve]:
+                prepared = f'{bsgs_online[curve] * 1000:.3f} ms (BSGS)'
+            else:
+                prepared = f'{precomp_small_online[curve] * 1000:.3f} ms (fixed generator)'
+        else:
+            prepared = f'{precomp_online * 1000:.3f} ms (fixed generator)' if curve == 'ecdlp-64' else '—'
         record = site_record(site_by_id[curve])
         headline.append(f'| `{curve}` | {cpu} | {cuda} | {prepared} | {record} |')
     headline += ['',
