@@ -1,6 +1,6 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide includes development after v0.7.10; release-specific limits are noted below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.7.11; release-specific limits are noted below.
 
 ## Current curve catalog
 
@@ -26,7 +26,7 @@ Version 0.7.8 pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live
 | Ed448 | Seven-limb batched rho through a verified Edwards-to-Weierstrass map | Native negation orbit; final scalar is checked on the original Edwards curve. The older generic route remains available with `--backend generic` |
 | FourQ | Negation-aware CPU rho with fixed-width, batched GF(p²) affine additions | Coordinates use 127-bit Mersenne arithmetic. The main 64-walk batch shares one extension-field inversion; corrective doubles share another when needed. The default generic route identifies `P` and `-P`, corrects same-branch steps, and escapes detected short cycles. `--orbit none` selects the original unquotiented walk. Checkpoints are separate and final answers are verified in the original FourQ group. The large subgroup still makes a laptop full solve impractical |
 
-All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for the six latest additions. CUDA and network cluster compute support seven curves in v0.7.10; later source builds add BN-96 as an eighth. The actual-solve benchmark history is unchanged by this coverage addition.
+All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for the six latest additions. CUDA and network cluster compute support eight curves in v0.7.11, including BN-96; v0.7.10 supports seven. The actual-solve benchmark history is unchanged by this coverage addition.
 
 Independent Python integer arithmetic checks 21 selected Weierstrass generators, subgroup orders, compressed keys and deterministic signatures. The six latest curves include exact cofactor and embedding-degree checks; SS-512 and BLS24-509 use SHA-512 for ECDSA message hashing while retaining SHA-256 nonce derivation. The two Edwards groups additionally have point arithmetic, encoding, subgroup, collision and signature tests. These known-scalar checks are correctness tests, not curve-solve benchmarks. See the [v4.16.0 integration validation](validation-v416-curves.md) for the exact scope.
 
@@ -104,7 +104,7 @@ The [experimental native sieve pipeline](sieve.md) includes certified SS Fp2 con
 
 The CUDA curves use binary extended GCD inversion instead of Fermat exponentiation. Initialization with R squared returns an inverse already in Montgomery representation; modular halving preserves a possible 97th carry bit. Walk states stay in coalesced device storage rather than a per-thread array of eight complete points. Batch arithmetic is shared between local-array reference tests and the production coalesced accessor; the CPU harness executes the exact production indexing and output code too.
 
-Source builds after v0.7.10 add `bn-96` to this same arithmetic engine. Its coordinate and subgroup moduli fit three 32-bit limbs. Standalone solves, daily profiles and cluster jobs share one supported-curve list. The CUDA route searches full G1 points; the native CPU route can use the verified six-point cubic/negation quotient. GPU symmetry handling, complete signed BN-96 solves and same-machine algorithm comparisons remain open. Wider BN/BLS curves and pairing/NFS algorithms still require additional engines.
+Version 0.7.11 adds `bn-96` to this same arithmetic engine. Its coordinate and subgroup moduli fit three 32-bit limbs. Standalone solves, daily profiles and cluster jobs share one supported-curve list. The CUDA route searches full G1 points; the native CPU route can use the verified six-point cubic/negation quotient. GPU symmetry handling, complete signed BN-96 solves and same-machine algorithm comparisons remain open. Wider BN/BLS curves and pairing/NFS algorithms still require additional engines.
 
 The [BN-96 validation record](validation-bn96-cuda.json) covers RTX 4090 arithmetic, forced scalar carries, exceptional additions, three independent assignment buffers, daily initialization and signed cluster preparation. The native daily key matches the public December 11 challenge. All seven earlier curves passed bidirectional job loading with the published v0.7.10 client and exact transition-table hashes. The record contains no BN-96 solve time.
 
