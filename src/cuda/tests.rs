@@ -1,6 +1,19 @@
 use super::*;
 
 extern "C" {
+    fn host_l2_walk(
+        states: *mut u32,
+        prefix: *mut u32,
+        table: *const Walk,
+        params: *const Params,
+        output: *mut Walk,
+        count: *mut u32,
+        overflow: *mut u32,
+        capacity: u32,
+        threads: u32,
+        iterations: u32,
+        mask: u32,
+    );
     fn host_rho_sequence(
         states: *mut u32,
         params: *const Params,
@@ -179,13 +192,31 @@ fn production_kernel_state_output_and_overflow_match_reference() {
     }
 }
 fn check_production_kernel(id: CurveId) {
+    check_production_variant(id, false, false);
+}
+#[test]
+fn l2_production_kernel_matches_all_curves_exceptional_points_and_output_guards() {
+    for id in CURVES {
+        for exceptional in [false, true] {
+            check_production_variant(id, true, exceptional);
+        }
+    }
+}
+fn check_production_variant(id: CurveId, l2: bool, exceptional: bool) {
     let r = Reference::new(id).unwrap();
     let target = r
         .group
         .scale(&r.group.generator(), &BigUint::from(1234567u32));
     let mut states = r.states(&target, 44, 128 * BATCH);
+    let mut table = r.table(&target, 45);
+    if exceptional {
+        let (special, jumps, _) = batch_vectors(&r, &target);
+        for (i, state) in states.iter_mut().enumerate() {
+            *state = special[i % BATCH];
+        }
+        table = jumps;
+    }
     let input = soa(&states, 128);
-    let table = r.table(&target, 45);
     let mut expected = Vec::new();
     for _ in 0..2 {
         for w in &mut states {
@@ -210,21 +241,38 @@ fn check_production_kernel(id: CurveId) {
         let mut output = vec![guard; capacity + 1];
         let mut count = 0u32;
         let mut overflow = 0u32;
+        let mut prefix = vec![0u32; 128 * BATCH * 3];
         // SAFETY: host launch emulator executes sequentially on buffers sized
         // for 128*8 states and capacity records, followed by an untouched guard.
         unsafe {
-            host_walk(
-                device_states.as_mut_ptr(),
-                table.as_ptr(),
-                &r.params,
-                output.as_mut_ptr(),
-                &mut count,
-                &mut overflow,
-                capacity as u32,
-                128,
-                2,
-                0,
-            );
+            if l2 {
+                host_l2_walk(
+                    device_states.as_mut_ptr(),
+                    prefix.as_mut_ptr(),
+                    table.as_ptr(),
+                    &r.params,
+                    output.as_mut_ptr(),
+                    &mut count,
+                    &mut overflow,
+                    capacity as u32,
+                    128,
+                    2,
+                    0,
+                );
+            } else {
+                host_walk(
+                    device_states.as_mut_ptr(),
+                    table.as_ptr(),
+                    &r.params,
+                    output.as_mut_ptr(),
+                    &mut count,
+                    &mut overflow,
+                    capacity as u32,
+                    128,
+                    2,
+                    0,
+                );
+            }
         }
         assert_eq!(device_states, soa(&states, 128));
         assert_eq!(count as usize, expected.len());
@@ -348,7 +396,13 @@ fn nvrtc_compiles_device_kernels() {
         .unwrap();
     assert!(Arc::ptr_eq(&old.upgrade().unwrap(), &again));
     let bsgs = bsgs::kernels().unwrap();
-    for name in ["bsgs_seed", "bsgs_build", "bsgs_search", "rho_sequence"] {
+    for name in [
+        "bsgs_seed",
+        "bsgs_build",
+        "bsgs_search",
+        "rho_sequence",
+        "l2_walk",
+    ] {
         assert!(bsgs.to_src().contains(&format!(".entry {name}")));
     }
     let second = std::thread::spawn(|| bsgs::kernels().map_err(|e| e.to_string()))
