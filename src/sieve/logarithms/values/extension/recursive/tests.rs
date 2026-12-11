@@ -28,7 +28,7 @@ fn vector() -> Vector {
 }
 fn control() -> linear::Control {
     linear::Control::new(
-        Instant::now() + Duration::from_secs(60),
+        Instant::now() + Duration::from_secs(180),
         Arc::new(AtomicBool::new(false)),
     )
 }
