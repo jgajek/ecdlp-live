@@ -189,6 +189,12 @@ An experimental `--backend word-negation` mode is available for ECDLP-80 and ECD
 ./target/release/ecdlp.exe solve --backend word-negation --curve ecdlp-80 --handle YOUR_HANDLE --threads 22 --max-seconds 3600
 ```
 
+The opt-in `--backend word-seeded` mode uses the same 80/96-bit point arithmetic and unquotiented walk as `auto`, but carries only each walk's initial coefficients and its length. At a distinguished point it saves those seed values and starts a new walk. On a collision it replays both paths, reconstructs their coefficients, checks the exact endpoints and verifies the recovered scalar on the original curve. This follows the coefficient-elimination method described by [Bernstein, Lange and Schwabe](https://cr.yp.to/elliptic/negation-20110102.pdf#page=4). Replay is rare but can add latency when a collision is found. Seeded checkpoints use a distinct format and default to `checkpoints/CURVE-ROUND-seeded.bin`; they do not replace or load automatic checkpoints. The mode is experimental until complete daily-curve solves establish its end-to-end wall time.
+
+```powershell
+./target/release/ecdlp.exe solve --backend word-seeded --curve ecdlp-80 --handle YOUR_HANDLE --threads 22 --max-seconds 3600
+```
+
 The default budget is **24 hours per invocation**. Distinguished points are saved every five minutes and at budget expiration to `checkpoints/ecdlp-80-ROUND.bin`. Repeat the command with the same date, checkpoint and `--dp-bits` to resume. Use an explicit date for a historical run or a resume across UTC midnight. The checkpoint binds the public-key target, branch seed and distinguished-point setting. Cumulative operation counts and compute time survive resume; active walks restart. Abrupt interruption can lose up to five minutes of newly collected points.
 
 Use `--checkpoint PATH` for a custom checkpoint. Do not run multiple solvers against the same checkpoint file. Budget expiration saves the checkpoint and exits with a nonzero status. The optimized small-curve runs do not implement checkpointing or a time limit; select `--backend generic` for a bounded, checkpointed small-curve attempt. There is no hard memory limit. The computer must remain awake for work to progress.

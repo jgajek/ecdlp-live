@@ -175,6 +175,8 @@ For example, this attempts the 80-bit challenge with four CPU threads and a one-
 
 For ECDLP-80 and ECDLP-96, `--backend word-negation` selects an experimental CPU search that treats a point and its negative as one search location. It keeps a separate checkpoint from the normal search. The [technical guide](docs/technical.md#ecdlp-80) explains the method; completed daily solves are required before making a speed claim.
 
+`--backend word-seeded` is another experimental 80/96-bit CPU option. It records each walk's starting point and reconstructs the arithmetic needed for a proof only when two walks meet. This avoids updating two large coefficients on every search step. It has its own checkpoint and needs verified full solves before it can replace the default.
+
 Keep the computer awake while it searches. Heavy computation can keep its fans running and reduce its responsiveness.
 
 Longer searches save **checkpoints**: files containing useful search progress. A checkpoint is different from a proof. It lets a search continue; it does not establish that you have solved the puzzle.

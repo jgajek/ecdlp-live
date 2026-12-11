@@ -156,6 +156,17 @@ class DailyProcessTests(unittest.TestCase):
             audit(proof)
             self.assertIn('+native-crandall-rho-v1+',proof['engine_revision'])
 
+    def test_seeded_daily_configuration_is_limited_to_word_curves(self):
+        valid = self.root / 'seeded.json'
+        self.call('daily', 'init', '--handle', 'daily_test', '--curves', 'ecdlp-80,ecdlp-96',
+                  '--backend', 'word-seeded', '--out', valid)
+        config = json.loads(valid.read_text(encoding='utf-8'))
+        self.assertEqual(config['backend'], 'word-seeded')
+        invalid = self.root / 'invalid-seeded.json'
+        self.call('daily', 'init', '--handle', 'daily_test', '--curves', 'ss-36',
+                  '--backend', 'word-seeded', '--out', invalid, ok=False)
+        self.assertFalse(invalid.exists())
+
     def test_complete_offline_run_and_reuse_immutable_proofs(self):
         self.init("ecdlp-36,ss-36")
         self.call(*self.run_args())

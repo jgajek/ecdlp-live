@@ -100,7 +100,11 @@ impl Config {
         crate::parse_handle(&self.handle)?;
         let mut seen = HashSet::new();
         if self.curves.is_empty() || self.curves.len() > ecdlp_core::curves::ALL_CURVES.len() {
-            return Err("choose between one and thirty-three daily curves".into());
+            return Err(format!(
+                "choose between one and {} daily curves",
+                ecdlp_core::curves::ALL_CURVES.len()
+            )
+            .into());
         }
         for curve in &self.curves {
             crate::parse_curve(curve)?;
@@ -117,6 +121,11 @@ impl Config {
                 )
             {
                 return Err(format!("Crandall CPU does not support {curve}").into());
+            }
+            if matches!(self.backend, Backend::WordNegation | Backend::WordSeeded)
+                && !matches!(curve.as_str(), "ecdlp-80" | "ecdlp-96")
+            {
+                return Err(format!("word CPU does not support {curve}").into());
             }
             if !seen.insert(curve) {
                 return Err(format!("duplicate daily curve {curve}").into());
@@ -277,6 +286,7 @@ fn backend_name(backend: Backend) -> &'static str {
         Backend::Native => "native",
         Backend::Crandall => "crandall",
         Backend::WordNegation => "word-negation",
+        Backend::WordSeeded => "word-seeded",
         Backend::Generic => "generic",
         Backend::Mov => "mov",
         Backend::Cuda => "cuda",
