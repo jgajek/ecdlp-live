@@ -2,6 +2,8 @@
 
 The site's clock starts at **00:00:00 UTC**, when the new drand round is released, and stops when the submission reaches the site. The client waits for that new signed beacon, solves the original challenge, checks the answer, signs and verifies its proof, and saves it durably. It submits only when its clock-adjusted ready time plus a network margin is below the live all-time record. The site's receipt determines the official result.
 
+Run the live command **on the workstation that solves the challenge**. The same process fetches the beacon, saves the verified proof, and sends the HTTPS submission directly from that machine. Copying a proof to another computer before submitting adds transfer and process-start time to the site's clock. The proof and receipt stay in the workstation's output directory for later inspection.
+
 The default mode uses the CPU for `ecdlp-36` and `ss-36`. The CUDA build has three explicit options:
 
 | Option | Curves and method |
