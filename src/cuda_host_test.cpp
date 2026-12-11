@@ -5,7 +5,7 @@
 #define __global__
 #define __forceinline__ inline
 struct Index { unsigned int x; };
-static Index blockIdx,blockDim,threadIdx;
+static thread_local Index blockIdx,blockDim,threadIdx;
 inline unsigned int atomicAdd(unsigned int *p,unsigned int v) { unsigned int old=*p; *p+=v; return old; }
 inline unsigned int atomicExch(unsigned int *p,unsigned int v) { unsigned int old=*p; *p=v; return old; }
 #include "cuda_kernel.cu"

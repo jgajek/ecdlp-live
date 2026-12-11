@@ -93,6 +93,14 @@ fn kernels() -> Result<Arc<Ptx>> {
     })
 }
 
+fn launch_config(elements: u32) -> LaunchConfig {
+    LaunchConfig {
+        grid_dim: (elements.div_ceil(128), 1, 1),
+        block_dim: (128, 1, 1),
+        shared_mem_bytes: 0,
+    }
+}
+
 pub(crate) struct Prepared {
     device: Arc<Device>,
     reference: Reference,
@@ -157,7 +165,7 @@ impl Prepared {
                 .launch_builder(&clear)
                 .arg(&mut keys)
                 .arg(&geometry.slots)
-                .launch(LaunchConfig::for_num_elems(geometry.slots))?;
+                .launch(launch_config(geometry.slots))?;
             device
                 .stream
                 .launch_builder(&seed)
@@ -167,7 +175,7 @@ impl Prepared {
                 .arg(&1u64)
                 .arg(&threads)
                 .arg(&1u32)
-                .launch(LaunchConfig::for_num_elems(threads))?;
+                .launch(launch_config(threads))?;
         }
         Self::check_seeds(&device, &reference, &scratch, threads, &geometry, true)?;
         // SAFETY: mask is slots-1 for a power-of-two table at half load;
@@ -189,7 +197,7 @@ impl Prepared {
                     .arg(&end)
                     .arg(&threads)
                     .arg(&mut error)
-                    .launch(LaunchConfig::for_num_elems(threads))?;
+                    .launch(launch_config(threads))?;
             }
         }
         if device.stream.clone_dtoh(&error)?[0] != 0 {
@@ -206,7 +214,7 @@ impl Prepared {
                 .arg(&geometry.stride)
                 .arg(&threads)
                 .arg(&0u32)
-                .launch(LaunchConfig::for_num_elems(threads))?;
+                .launch(launch_config(threads))?;
         }
         Self::check_seeds(&device, &reference, &seeds, threads, &geometry, false)?;
         Ok(Self {
@@ -302,7 +310,7 @@ impl Prepared {
                     .arg(&end)
                     .arg(&self.threads)
                     .arg(&mut answer)
-                    .launch(LaunchConfig::for_num_elems(self.threads))?;
+                    .launch(launch_config(self.threads))?;
             }
             self.last_giants = end;
             let answer = self.device.stream.clone_dtoh(&answer)?;
