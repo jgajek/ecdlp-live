@@ -18,6 +18,7 @@ use std::{
     io::{BufReader, Write},
     path::Path,
     sync::{Arc, OnceLock},
+    thread::{self, JoinHandle},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -122,7 +123,7 @@ impl ClusterDevice {
         threads: u32,
         dp: u32,
     ) -> Result<Self> {
-        if !(128..=65536).contains(&threads) || !(1..=30).contains(&dp) {
+        if !(128..=131072).contains(&threads) || !(1..=30).contains(&dp) {
             return Err("invalid GPU worker limits".into());
         }
         r.group.validate(target)?;
@@ -613,6 +614,41 @@ fn save(path: &Path, snapshot: Snapshot) -> Result<()> {
     fs::rename(tmp, path)?;
     Ok(())
 }
+
+struct CheckpointWriter(Option<JoinHandle<std::result::Result<(), String>>>);
+
+impl CheckpointWriter {
+    fn is_finished(&self) -> bool {
+        self.0.as_ref().is_some_and(JoinHandle::is_finished)
+    }
+}
+
+impl Drop for CheckpointWriter {
+    fn drop(&mut self) {
+        // A device or I/O error may leave the search loop through `?`.
+        // Keep the checkpoint lock held until its writer has stopped.
+        if let Some(writer) = self.0.take() {
+            let _ = writer.join();
+        }
+    }
+}
+
+fn start_checkpoint(path: &Path, snapshot: Snapshot) -> CheckpointWriter {
+    let path = path.to_path_buf();
+    CheckpointWriter(Some(thread::spawn(move || {
+        save(&path, snapshot).map_err(|error| error.to_string())
+    })))
+}
+
+fn finish_checkpoint(mut writer: CheckpointWriter) -> Result<()> {
+    writer
+        .0
+        .take()
+        .expect("checkpoint writer exists")
+        .join()
+        .map_err(|_| "CUDA checkpoint writer panicked")?
+        .map_err(Into::into)
+}
 fn load(
     path: &Path,
     id: CurveId,
@@ -620,8 +656,8 @@ fn load(
     target: &Point,
     o: &Options<'_>,
 ) -> Result<(Points, u64, u64)> {
-    if fs::metadata(path)?.len() > 512 * 1024 * 1024 {
-        return Err("CUDA checkpoint exceeds 512 MiB".into());
+    if fs::metadata(path)?.len() > 1024 * 1024 * 1024 {
+        return Err("CUDA checkpoint exceeds 1 GiB".into());
     }
     let e: Envelope = serde_json::from_reader(BufReader::new(File::open(path)?))?;
     let s = e.snapshot;
@@ -662,10 +698,10 @@ fn soa(w: &[Walk], threads: usize) -> Vec<u32> {
 
 pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let _checkpoint_lock = crate::runtime::lock_checkpoint(o.checkpoint)?;
-    if !(128..=65536).contains(&o.gpu_threads)
+    if !(128..=131072).contains(&o.gpu_threads)
         || !(1..=30).contains(&o.dp_bits)
         || o.max_points == 0
-        || o.max_points > 1000000
+        || o.max_points > 4000000
         || o.seconds == 0
     {
         return Err("invalid CUDA solve limits".into());
@@ -709,6 +745,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let mut reseeds = 0u64;
     let mut reported = Instant::now();
     let mut checkpointed = Instant::now();
+    let mut checkpoint_writer: Option<CheckpointWriter> = None;
     let header = |points: &Points, ops: u64| Snapshot {
         schema: SCHEMA.into(),
         curve: id.as_str().into(),
@@ -722,6 +759,12 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let setup_ms = start.elapsed().as_millis() as u64;
     let search_start = Instant::now();
     while start.elapsed() < Duration::from_secs(o.seconds) && points.len() < o.max_points {
+        if checkpoint_writer
+            .as_ref()
+            .is_some_and(CheckpointWriter::is_finished)
+        {
+            finish_checkpoint(checkpoint_writer.take().expect("finished writer exists"))?;
+        }
         let launched = Instant::now();
         d.stream.memcpy_htod(&[0u32], &mut count)?;
         d.stream.memcpy_htod(&[0u32], &mut overflow)?;
@@ -805,9 +848,9 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             );
             reported = Instant::now();
         }
-        if checkpointed.elapsed() >= Duration::from_secs(300) {
+        if checkpointed.elapsed() >= Duration::from_secs(300) && checkpoint_writer.is_none() {
             if let Some(p) = o.checkpoint {
-                save(p, header(&points, ops))?;
+                checkpoint_writer = Some(start_checkpoint(p, header(&points, ops)));
             }
             checkpointed = Instant::now();
         }
@@ -816,12 +859,17 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     if points.len() >= o.max_points && scalar.is_none() {
         reason = "distinguished-point storage cap";
     }
-    if let Some(path) = o.checkpoint {
-        if let Err(error) = save(path, header(&points, ops)) {
+    if let Some(writer) = checkpoint_writer {
+        if let Err(error) = finish_checkpoint(writer) {
             if scalar.is_none() {
                 return Err(error);
             }
-            eprintln!("Final CUDA checkpoint failed; preserving recovered scalar for the verified proof: {error}");
+            eprintln!("CUDA checkpoint failed; preserving recovered scalar for the verified proof: {error}");
+        }
+    }
+    if scalar.is_none() {
+        if let Some(path) = o.checkpoint {
+            save(path, header(&points, ops))?;
         }
     }
     Ok(Stats {

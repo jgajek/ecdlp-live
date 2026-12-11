@@ -12,6 +12,7 @@ mod native_model;
 mod pairing;
 mod runtime;
 mod sieve;
+mod sprint;
 mod walk96;
 mod wide;
 mod wide96;
@@ -68,6 +69,8 @@ enum Command {
         #[command(subcommand)]
         command: daily::Command,
     },
+    /// Wait for the next UTC round and attempt record-eligible 36-bit proofs
+    RecordSprint(sprint::Args),
     /// List every supported challenge and its automatic backend
     Curves,
     /// Benchmark the native fixed-width engine with verified automorphism orbits
@@ -99,7 +102,7 @@ enum Command {
         seconds: u64,
         #[arg(long, default_value_t = 0)]
         device: usize,
-        #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=65536))]
+        #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=131072))]
         gpu_threads: u32,
     },
     /// Solve and save a proof locally. Does not submit.
@@ -204,10 +207,10 @@ struct SolveArgs {
     #[arg(long, default_value_t = 0)]
     device: usize,
     /// CUDA threads, each carrying eight walks (independent of CPU --threads)
-    #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=65536))]
+    #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=131072))]
     gpu_threads: u32,
     /// Generic/CUDA backend's distinguished-point storage cap
-    #[arg(long, default_value_t = 1000000, value_parser = clap::value_parser!(u32).range(1..=1000000))]
+    #[arg(long, default_value_t = 1000000, value_parser = clap::value_parser!(u32).range(1..=4000000))]
     max_points: u32,
 }
 
@@ -802,8 +805,17 @@ fn submit_receipt_at(
     agent: &ureq::Agent,
     origin: &str,
 ) -> Result<serde_json::Value> {
+    submit_receipt_at_checked(proof, agent, origin, false)
+}
+
+fn submit_receipt_at_checked(
+    proof: &Proof,
+    agent: &ureq::Agent,
+    origin: &str,
+    externally_confirmed_anchor: bool,
+) -> Result<serde_json::Value> {
     verify(proof)?;
-    if proof.beacon.round > daily_round(None)? {
+    if proof.beacon.round > daily_round(None)? && !externally_confirmed_anchor {
         return Err("cannot submit a future daily round".into());
     }
     let payload = serde_json::json!({"curve_id":proof.curve_id,"round":proof.beacon.round,
@@ -1037,6 +1049,7 @@ fn run() -> Result<()> {
     match Cli::parse().command {
         Command::Sieve { command } => sieve::run(command),
         Command::Daily { command } => daily::run(command),
+        Command::RecordSprint(args) => sprint::run(args),
         Command::Cluster { command } => cluster::run(command),
         Command::BenchNative {
             curve,

@@ -62,6 +62,8 @@ Running `solve` does **not** submit anything. You choose when to publish your pr
 
 The optional [daily runner](docs/daily.md) remembers your handle and resource preferences, then attempts puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run.
 
+For an all-time record attempt on the RTX 4090 workstation, the [midnight record sprint](docs/record-sprint.md) targets the two 36-bit CPU curves where our measured solves leave a plausible margin. It checks live records and clock offset, warms connections, saves verified proofs, and sends only time-eligible attempts. The site's arrival timestamp determines whether an attempt actually sets a record.
+
 ## 1. Get the program
 
 The easiest route is a ready-made download from [GitHub Releases](https://github.com/jgajek/ecdlp-live/releases). Choose the archive for your operating system and processor, extract it, and open a terminal in the extracted folder. Release downloads cover Windows x64 (`.zip`) and Linux x64 (`.tar.gz`), with CPU and CUDA variants for each. macOS is no longer included in CI or release builds.
@@ -117,7 +119,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The v0.7.9 build understands all 40 challenges listed by the live project on December 10, 2026. The v0.7.3 release understands 34; version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The v0.7.10 build understands all 40 challenges listed by the live project on December 10, 2026. The v0.7.3 release understands 34; version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -177,7 +179,7 @@ A GPU is a processor designed to perform many calculations at once. **CUDA** is 
 
 You need a CUDA-enabled build of this program, a compatible NVIDIA GPU and driver, and CUDA 12.x NVRTC runtime libraries. CUDA Toolkit 12.x supplies them; the [NVIDIA setup guide](docs/technical.md#nvidia-cuda-development) also describes the smaller runtime-only option. An ordinary CPU download does not gain GPU support just because an NVIDIA card is installed.
 
-**CUDA support is still experimental.** The published v0.7.9 build passed hardware checks on an RTX 4090 and produced six independently verified original daily proofs, including ECDLP-80. See the [actual-solve record](docs/benchmarks-2026-12-11-v0.7.9-cuda.md). Multi-GPU, cluster GPU throughput and ECDLP-96 complete solves remain unvalidated.
+**CUDA support is still experimental.** The v0.7.10 build passed hardware checks and completed two independently verified original ECDLP-80 solves on an RTX 4090. The published v0.7.9 build produced six independently verified original daily proofs; its [actual-solve record](docs/benchmarks-2026-12-11-v0.7.9-cuda.md) remains the current benchmark comparison. Multi-GPU, cluster GPU throughput and ECDLP-96 complete solves remain unvalidated.
 
 With the CUDA build and runtime libraries available, start with its hardware check:
 
@@ -249,4 +251,4 @@ For sieve development, the client can divide a search into non-overlapping parts
 
 Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
 
-See the [v0.7.9 release notes](docs/releases/v0.7.9.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+See the [v0.7.10 release notes](docs/releases/v0.7.10.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.

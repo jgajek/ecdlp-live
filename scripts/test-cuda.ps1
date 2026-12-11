@@ -5,6 +5,8 @@ param(
     [int]$Device = 0,
     [int]$Seconds = 30,
     [int]$GpuThreads = 32768,
+    [int]$MaxPoints = 1000000,
+    [int]$DpBits = 0,
     [string]$OutputDirectory = 'benchmarks/cuda-workstation',
     [ValidateSet('ecdlp-36','ecdlp-52','ecdlp-64','ecdlp-80','ecdlp-96','ss-36','ss-52')]
     [string[]]$Curves = @('ecdlp-36','ecdlp-52','ecdlp-64','ss-36','ss-52'),
@@ -35,8 +37,8 @@ function Invoke-CapturedNative {
         return $LASTEXITCODE
     } finally { $ErrorActionPreference = $PreviousPreference }
 }
-if ($Seconds -lt 1 -or $Seconds -gt 86400 -or $Device -lt 0 -or $GpuThreads -lt 128 -or $GpuThreads -gt 65536) {
-    throw 'Seconds must be 1-86400, Device nonnegative, and GpuThreads 128-65536.'
+if ($Seconds -lt 1 -or $Seconds -gt 86400 -or $Device -lt 0 -or $GpuThreads -lt 128 -or $GpuThreads -gt 131072 -or $MaxPoints -lt 1 -or $MaxPoints -gt 4000000 -or ($DpBits -ne 0 -and ($DpBits -lt 1 -or $DpBits -gt 30))) {
+    throw 'Seconds must be 1-86400, Device nonnegative, GpuThreads 128-131072, MaxPoints 1-4000000, and DpBits 0 or 1-30.'
 }
 if ($Curves.Count -eq 0 -or @($Curves | Select-Object -Unique).Count -ne $Curves.Count) {
     throw 'Choose distinct curves.'
@@ -57,7 +59,7 @@ $Report = [ordered]@{
     binary_sha256 = Get-Sha256 -LiteralPath $Binary
     os = [Environment]::OSVersion.VersionString
     logical_cpus = [Environment]::ProcessorCount
-    device = $Device; gpu_threads = $GpuThreads; seconds_per_curve = $Seconds
+    device = $Device; gpu_threads = $GpuThreads; max_points = $MaxPoints; dp_bits = $DpBits; seconds_per_curve = $Seconds
     date = $Date; handle = $Handle; curves = $Curves
     beacon = $BeaconData
     beacon_sha256 = Get-Sha256 -LiteralPath $Beacon
@@ -89,7 +91,9 @@ foreach ($Curve in $Curves) {
     Push-Location -LiteralPath $Case
     $Timer = [Diagnostics.Stopwatch]::StartNew()
     try {
-        $SolveExit = Invoke-CapturedNative -Arguments @('solve','--backend','cuda','--curve',$Curve,'--handle',$Handle,'--date',$Date,'--beacon',$Beacon,'--threads','1','--device',"$Device",'--gpu-threads',"$GpuThreads",'--max-seconds',"$Seconds",'--checkpoint','checkpoint.json','--out','proof.json') -Stdout 'solve.stdout.log' -Stderr 'solve.stderr.log'
+        $SolveArguments = @('solve','--backend','cuda','--curve',$Curve,'--handle',$Handle,'--date',$Date,'--beacon',$Beacon,'--threads','1','--device',"$Device",'--gpu-threads',"$GpuThreads",'--max-points',"$MaxPoints",'--max-seconds',"$Seconds",'--checkpoint','checkpoint.json','--out','proof.json')
+        if ($DpBits -gt 0) { $SolveArguments += @('--dp-bits',"$DpBits") }
+        $SolveExit = Invoke-CapturedNative -Arguments $SolveArguments -Stdout 'solve.stdout.log' -Stderr 'solve.stderr.log'
     } finally { $Timer.Stop(); Pop-Location }
     try {
         if ($SolveExit -eq 0) {
