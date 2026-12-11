@@ -1,0 +1,5 @@
+Tag: v0.7.9
+Commit: f27f4f44e723b526abc22f56ebd5f990d850f5a7
+Target: x86_64-pc-windows-msvc
+Variant: cuda
+Source: https://github.com/jgajek/ecdlp-live/tree/f27f4f44e723b526abc22f56ebd5f990d850f5a7

@@ -3,6 +3,7 @@ import argparse
 import copy
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,19 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_current_workstation_matrix_covers_entire_dated_leaderboard(self):
+        snapshot=json.loads((bench.ROOT/'docs/benchmarks/leaderboard-2026-12-11.json').read_text(encoding='utf-8'))
+        self.assertEqual(len(snapshot['curves']),40)
+        page=(bench.ROOT/'docs/benchmarks.md').read_text(encoding='utf-8')
+        catalog=page.split('## All 40 daily curves and live-site records',1)[1]
+        shown=re.findall(r'^\| `([a-z0-9-]+)`(?: \(aux\))? \|',catalog,re.MULTILINE)
+        self.assertEqual(shown,[curve['id'] for curve in snapshot['curves']])
+        for curve in snapshot['curves']:
+            record=curve['record']
+            if record:
+                self.assertIn(f'https://ecdlp.live/proof/{record["proof_id"]}',catalog)
+        self.assertIn('midnight UTC drand anchor to submission arrival',catalog)
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
@@ -63,7 +77,7 @@ class BenchmarkTests(unittest.TestCase):
         for report_path in reports:
             report=json.loads(report_path.read_text(encoding='utf-8'))
             for item in report['runs']:
-                if item.get('status','verified')!='verified':continue
+                if item.get('status','verified') not in ('verified', 'verified-native'):continue
                 with self.subTest(report=report_path.parent.name,proof=item['proof']):
                     path=(report_path.parent/item['proof']).resolve()
                     self.assertTrue(path.is_relative_to(report_path.parent.resolve()))

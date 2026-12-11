@@ -13,4 +13,4 @@ The GPU self-test passed on all seven CUDA-supported curve kernels before timing
 | `ss-36` | 7.095 s |
 | `ss-52` | 9.585 s |
 
-The [raw reports and signed proofs](benchmarks/gpu-2026-12-11-v0.7.9-release/results.json) retain exact timings, executable identity and proof hashes. One random target per curve does not establish a GPU throughput ranking or a guaranteed time for another round. The [same-day CPU record](benchmarks-2026-12-11-v0.7.9.md) is a different machine and backend; its timings are shown separately because CPU and GPU startup costs differ substantially. ECDLP-96 did not receive a complete within-hour GPU solve and has no solve-time claim.
+The [raw reports and signed proofs](benchmarks/gpu-2026-12-11-v0.7.9-release/results.json) retain exact timings, executable identity and proof hashes. One random target per curve does not establish a GPU throughput ranking or a guaranteed time for another round. The [current workstation comparison](benchmarks.md) places these single-day CUDA solves beside the three-day CPU method medians and labels the different sample sizes. ECDLP-96 did not receive a complete within-hour GPU solve and has no solve-time claim.
