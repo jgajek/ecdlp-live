@@ -1,0 +1,363 @@
+{
+  "source": "https://ecdlp.live/api/overview",
+  "snapshot_utc_date": "2026-12-11",
+  "round": 34714612,
+  "metric": "allTimeRecord.solveMs: milliseconds from 00:00 UTC beacon to submission receipt, not local compute time",
+  "curves": [
+    {
+      "id": "ecdlp-36",
+      "track": "prime",
+      "effective_security_bits": 18,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 3102,
+        "handle": "gunnar",
+        "solve_ms": 205,
+        "utc_date": "2026-12-11"
+      }
+    },
+    {
+      "id": "ecdlp-52",
+      "track": "prime",
+      "effective_security_bits": 26,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 3085,
+        "handle": "gunnar",
+        "solve_ms": 187,
+        "utc_date": "2026-12-11"
+      }
+    },
+    {
+      "id": "ecdlp-64",
+      "track": "prime",
+      "effective_security_bits": 32,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 3068,
+        "handle": "rossng",
+        "solve_ms": 208,
+        "utc_date": "2026-12-11"
+      }
+    },
+    {
+      "id": "ecdlp-80",
+      "track": "prime",
+      "effective_security_bits": 40,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 2914,
+        "handle": "rossng",
+        "solve_ms": 385,
+        "utc_date": "2026-12-10"
+      }
+    },
+    {
+      "id": "ecdlp-96",
+      "track": "prime",
+      "effective_security_bits": 48,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 2455,
+        "handle": "Hatted_Magi",
+        "solve_ms": 32084,
+        "utc_date": "2026-12-08"
+      }
+    },
+    {
+      "id": "eccp-109",
+      "track": "prime",
+      "effective_security_bits": 54,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 2590,
+        "handle": "Hatted_Magi",
+        "solve_ms": 44012637,
+        "utc_date": "2026-12-08"
+      }
+    },
+    {
+      "id": "secp112r1",
+      "track": "prime",
+      "effective_security_bits": 56,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 2556,
+        "handle": "MAXSIM",
+        "solve_ms": 104581055,
+        "utc_date": "2026-12-07"
+      }
+    },
+    {
+      "id": "curve125",
+      "track": "prime",
+      "effective_security_bits": 61,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "eccp-131",
+      "track": "prime",
+      "effective_security_bits": 65,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "secp144k1",
+      "track": "prime",
+      "effective_security_bits": 71,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "p160",
+      "track": "prime",
+      "effective_security_bits": 80,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "p192",
+      "track": "prime",
+      "effective_security_bits": 96,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "fourq",
+      "track": "prime",
+      "effective_security_bits": 122,
+      "auxiliary": true,
+      "record": null
+    },
+    {
+      "id": "ed25519",
+      "track": "prime",
+      "effective_security_bits": 126,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "secp256k1",
+      "track": "prime",
+      "effective_security_bits": 128,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "p256",
+      "track": "prime",
+      "effective_security_bits": 128,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "brainpoolp256r1",
+      "track": "prime",
+      "effective_security_bits": 128,
+      "auxiliary": true,
+      "record": null
+    },
+    {
+      "id": "p384",
+      "track": "prime",
+      "effective_security_bits": 192,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "ed448",
+      "track": "prime",
+      "effective_security_bits": 223,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "p521",
+      "track": "prime",
+      "effective_security_bits": 261,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "ss-36",
+      "track": "pairing",
+      "effective_security_bits": 18,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 3095,
+        "handle": "grittygrease",
+        "solve_ms": 225,
+        "utc_date": "2026-12-11"
+      }
+    },
+    {
+      "id": "ss-52",
+      "track": "pairing",
+      "effective_security_bits": 26,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 3109,
+        "handle": "grittygrease",
+        "solve_ms": 230,
+        "utc_date": "2026-12-11"
+      }
+    },
+    {
+      "id": "ss-128",
+      "track": "pairing",
+      "effective_security_bits": 34,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 3092,
+        "handle": "zkgbo",
+        "solve_ms": 319,
+        "utc_date": "2026-12-11"
+      }
+    },
+    {
+      "id": "ss-192",
+      "track": "pairing",
+      "effective_security_bits": 42,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 3069,
+        "handle": "zkgbo",
+        "solve_ms": 422,
+        "utc_date": "2026-12-11"
+      }
+    },
+    {
+      "id": "bn-96",
+      "track": "pairing",
+      "effective_security_bits": 47,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 2996,
+        "handle": "gunnar",
+        "solve_ms": 217744,
+        "utc_date": "2026-12-10"
+      }
+    },
+    {
+      "id": "ss-256",
+      "track": "pairing",
+      "effective_security_bits": 49,
+      "auxiliary": true,
+      "record": {
+        "proof_id": 3104,
+        "handle": "zkgbo",
+        "solve_ms": 1204,
+        "utc_date": "2026-12-11"
+      }
+    },
+    {
+      "id": "mnt4-126",
+      "track": "pairing",
+      "effective_security_bits": 52,
+      "auxiliary": false,
+      "record": {
+        "proof_id": 3119,
+        "handle": "DrWhax",
+        "solve_ms": 16203,
+        "utc_date": "2026-12-11"
+      }
+    },
+    {
+      "id": "mnt6-124",
+      "track": "pairing",
+      "effective_security_bits": 54,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "ss-320",
+      "track": "pairing",
+      "effective_security_bits": 55,
+      "auxiliary": true,
+      "record": {
+        "proof_id": 3128,
+        "handle": "lockbox",
+        "solve_ms": 8083231,
+        "utc_date": "2026-12-11"
+      }
+    },
+    {
+      "id": "cp3-240",
+      "track": "pairing",
+      "effective_security_bits": 57,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "mnt6-159",
+      "track": "pairing",
+      "effective_security_bits": 58,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "ss-384",
+      "track": "pairing",
+      "effective_security_bits": 60,
+      "auxiliary": true,
+      "record": null
+    },
+    {
+      "id": "bls12-184",
+      "track": "pairing",
+      "effective_security_bits": 61,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "bn-128",
+      "track": "pairing",
+      "effective_security_bits": 64,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "ss-512",
+      "track": "pairing",
+      "effective_security_bits": 70,
+      "auxiliary": true,
+      "record": null
+    },
+    {
+      "id": "mnt4-298",
+      "track": "pairing",
+      "effective_security_bits": 75,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "bls12-256",
+      "track": "pairing",
+      "effective_security_bits": 85,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "bn254",
+      "track": "pairing",
+      "effective_security_bits": 100,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "bls12-381",
+      "track": "pairing",
+      "effective_security_bits": 124,
+      "auxiliary": false,
+      "record": null
+    },
+    {
+      "id": "bls24-509",
+      "track": "pairing",
+      "effective_security_bits": 185,
+      "auxiliary": false,
+      "record": null
+    }
+  ]
+}

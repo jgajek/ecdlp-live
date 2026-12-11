@@ -63,7 +63,7 @@ class BenchmarkTests(unittest.TestCase):
         for report_path in reports:
             report=json.loads(report_path.read_text(encoding='utf-8'))
             for item in report['runs']:
-                if item.get('status','verified')!='verified':continue
+                if item.get('status','verified') not in ('verified', 'verified-native'):continue
                 with self.subTest(report=report_path.parent.name,proof=item['proof']):
                     path=(report_path.parent/item['proof']).resolve()
                     self.assertTrue(path.is_relative_to(report_path.parent.resolve()))

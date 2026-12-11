@@ -8,18 +8,18 @@ This walkthrough explains the ideas and takes you through your first submission.
 
 ## Current benchmarks
 
-**Current reference: Windows 11 x64 workstation with an Intel Core i9-14900K and one NVIDIA RTX 4090, running the published v0.7.9 CUDA build.** These are complete solves of original signed daily challenges, timed from process launch through proof output. Every proof passed native and independent checks.
+**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090; published v0.7.9 build.** These are complete, independently verified solves of signed daily challenges. CPU values are three-day medians; CUDA values are single December 11 solves.
 
-| Curve | Recommended backend on this workstation | Complete solve time |
-| --- | --- | ---: |
-| `ecdlp-36` | CPU `auto`, 4 threads | 0.033 s median |
-| `ecdlp-52` | CPU `auto`, 16 threads | 0.368 s median |
-| `ecdlp-64` | CPU `auto`, 12 threads | 15.802 s median |
-| `ss-36` | CPU `auto`, 4 threads | 0.033 s median |
-| `ss-52` | CPU `auto`, 12 threads | 0.357 s median |
-| `ecdlp-80` | CUDA, 32,768 GPU threads | 301.138 s (5 m 1 s) |
+| Curve | Fastest measured CPU method | CUDA | Site all-time record* |
+| --- | ---: | ---: | ---: |
+| `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 7.283 s | [0.205 s](https://ecdlp.live/proof/3102) · gunnar |
+| `ecdlp-52` | 0.368 s (`auto`, 16 threads) | 19.235 s | [0.187 s](https://ecdlp.live/proof/3085) · gunnar |
+| `ecdlp-64` | 12.578 s (`native`, 12 threads) | 17.431 s | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
+| `ecdlp-80` | — | 301.138 s | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
+| `ss-36` | 0.033 s (`auto`, 4 threads) | 7.095 s | [0.225 s](https://ecdlp.live/proof/3095) · grittygrease |
+| `ss-52` | 0.357 s (`auto`, 12 threads) | 9.585 s | [0.230 s](https://ecdlp.live/proof/3109) · grittygrease |
 
-The CPU medians cover three original daily targets each (December 9–11 UTC) and come from [99 verified thread-sweep solves](docs/benchmarks-2026-12-11-v0.7.9-workstation-cpu.md). ECDLP-80 is one [verified December 11 GPU solve](docs/benchmarks-2026-12-11-v0.7.9-cuda.md); search luck can change its time substantially. The CPU is faster for these small curves because each fresh CUDA process has setup costs. The settings above are measured choices for this machine, not guaranteed times or universal defaults. No ECDLP-96 or larger-curve complete solve earned a within-hour benchmark. The earlier [laptop comparison and historical solves](docs/benchmarks.md) remain available; from now on the workstation is the solve and benchmark machine.
+*The site record measures midnight UTC to submission arrival, while our times measure a fresh local process through proof output. These clocks, hardware and sample sizes differ. The [full workstation algorithm comparison and all 40 curves](docs/benchmarks.md) include the complete evidence, unsolved rows and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
 
 ## What are we trying to solve?
 
