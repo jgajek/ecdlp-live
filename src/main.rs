@@ -94,6 +94,9 @@ enum Command {
     },
     /// List NVIDIA GPU indices and capabilities without creating search contexts
     CudaDevices,
+    /// Experimental complete signed small-curve solve with a process-local GPU baby table
+    #[cfg(feature = "cuda")]
+    CudaBsgs(cuda::bsgs::Args),
     /// Bounded CUDA known-answer benchmark; includes CPU/device self-tests
     BenchCuda {
         #[arg(long, default_value = "ecdlp-80", value_parser = parse_curve)]
@@ -1067,6 +1070,8 @@ fn run() -> Result<()> {
         }
         Command::CudaCheck { device } => cuda_check(device),
         Command::CudaDevices => cuda_devices(),
+        #[cfg(feature = "cuda")]
+        Command::CudaBsgs(args) => cuda::bsgs::run(args),
         Command::BenchCuda {
             curve,
             seconds,
