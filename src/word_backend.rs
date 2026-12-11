@@ -29,6 +29,9 @@ macro_rules! word_backend {
         const CYCLE_CHECK_INTERVAL: u64 = 8;
         const LONG_CYCLE_CHECK_INTERVAL: u64 = 128;
         type Shard = Mutex<HashMap<u128, (u128, u128, u128)>>;
+        // The seeded walk stores only its starting coefficients and length at a
+        // distinguished point. Coefficients are reconstructed after a collision.
+        type SeededShard = Mutex<HashMap<u128, (u128, u128, u128, u64)>>;
 
         #[inline(always)]
         pub fn mul(a: u128, b: u128) -> u128 {
@@ -349,6 +352,77 @@ macro_rules! word_backend {
                 0
             }
         }
+        fn batch_seeded(
+            walks: &mut [Walk; BATCH],
+            table: &[Walk; BRANCHES],
+            q: Point,
+            rng: &mut SplitMix64,
+        ) {
+            let mut prefix = [0u128; BATCH];
+            let mut diffs = [0u128; BATCH];
+            let mut indices = [0usize; BATCH];
+            let mut product = 1;
+            for i in 0..BATCH {
+                let w = walks[i];
+                let j = branch(w.x, w.y);
+                indices[i] = j;
+                let d = sub(table[j].x, w.x, P);
+                diffs[i] = d;
+                if d != 0 {
+                    product = mul(product, d);
+                }
+                prefix[i] = product;
+            }
+            let mut inv = inverse(product, P).expect("nonzero batch product");
+            for i in (0..BATCH).rev() {
+                let w = &mut walks[i];
+                let t = table[indices[i]];
+                let next = if diffs[i] == 0 {
+                    point_add(Point::Affine(w.x, w.y), Point::Affine(t.x, t.y))
+                } else {
+                    let d = mul(inv, if i == 0 { 1 } else { prefix[i - 1] });
+                    inv = mul(inv, diffs[i]);
+                    let slope = mul(sub(t.y, w.y, P), d);
+                    let xx = sub(sub(mul(slope, slope), w.x, P), t.x, P);
+                    Point::Affine(xx, sub(mul(slope, sub(w.x, xx, P)), w.y, P))
+                };
+                match next {
+                    Point::Infinity => *w = seed::<false>(q, rng),
+                    Point::Affine(x, y) => {
+                        w.x = x;
+                        w.y = y;
+                        w.steps += 1;
+                    }
+                }
+            }
+        }
+        fn retrace_seeded(
+            q: Point,
+            table: &[Walk; BRANCHES],
+            endpoint: Point,
+            seed_a: u128,
+            seed_b: u128,
+            steps: u64,
+        ) -> Option<Walk> {
+            let mut point = point_add(point_mul(G, seed_a), point_mul(q, seed_b));
+            let (mut a, mut b) = (seed_a, seed_b);
+            for _ in 0..steps {
+                let Point::Affine(x, y) = point else {
+                    return None;
+                };
+                let t = table[branch(x, y)];
+                point = point_add(point, Point::Affine(t.x, t.y));
+                a = add(a, t.a, N);
+                b = add(b, t.b, N);
+            }
+            if point != endpoint {
+                return None;
+            }
+            let Point::Affine(x, y) = point else {
+                return None;
+            };
+            Some(Walk { x, y, a, b, steps })
+        }
         fn cycle_check_length(iteration: u64) -> usize {
             if iteration % LONG_CYCLE_CHECK_INTERVAL == 0 {
                 CYCLE_WINDOW
@@ -472,11 +546,275 @@ macro_rules! word_backend {
             Ok((u64::try_from(value(72))?, u64::try_from(value(88))?))
         }
 
+        fn seeded_magic() -> &'static [u8; 8] {
+            if $bits == 80 {
+                b"ECDLS80\x01"
+            } else {
+                b"ECDLS96\x01"
+            }
+        }
+        fn write_seeded_checkpoint(
+            path: &Path,
+            q: Point,
+            options: &Options<'_>,
+            shards: &[SeededShard],
+            ops: u64,
+            compute_ms: u64,
+        ) -> crate::Result<()> {
+            use sha2::Digest;
+            let Point::Affine(x, y) = q else {
+                return Err("identity target".into());
+            };
+            if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+                fs::create_dir_all(parent)?;
+            }
+            let tmp = crate::runtime::sidecar(path, ".checkpoint.tmp");
+            let mut file = std::io::BufWriter::new(File::create(&tmp)?);
+            let mut digest = sha2::Sha256::new();
+            file.write_all(seeded_magic())?;
+            digest.update(seeded_magic());
+            for value in [
+                x,
+                y,
+                options.seed as u128,
+                options.dp_bits as u128,
+                ops as u128,
+                compute_ms as u128,
+            ] {
+                let bytes = value.to_le_bytes();
+                file.write_all(&bytes)?;
+                digest.update(bytes);
+            }
+            for shard in shards {
+                let entries: Vec<_> = shard
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .map(|(&x, &(y, a, b, steps))| (x, y, a, b, steps))
+                    .collect();
+                for (x, y, a, b, steps) in entries {
+                    for value in [x, y, a, b, steps as u128] {
+                        let bytes = value.to_le_bytes();
+                        file.write_all(&bytes)?;
+                        digest.update(bytes);
+                    }
+                }
+            }
+            file.write_all(&digest.finalize())?;
+            file.flush()?;
+            file.get_ref().sync_all()?;
+            drop(file);
+            fs::rename(tmp, path)?;
+            Ok(())
+        }
+        fn load_seeded_checkpoint(
+            path: &Path,
+            q: Point,
+            options: &Options<'_>,
+            shards: &[SeededShard],
+        ) -> crate::Result<(u64, u64)> {
+            use sha2::Digest;
+            let bytes = fs::read(path)?;
+            if bytes.len() < 136 || &bytes[..8] != seeded_magic() || (bytes.len() - 136) % 80 != 0 {
+                return Err("invalid seeded checkpoint format".into());
+            }
+            let records_end = bytes.len() - 32;
+            let actual: [u8; 32] = sha2::Sha256::digest(&bytes[..records_end]).into();
+            if actual[..] != bytes[records_end..] {
+                return Err("seeded checkpoint checksum mismatch".into());
+            }
+            let value =
+                |offset: usize| u128::from_le_bytes(bytes[offset..offset + 16].try_into().unwrap());
+            if q != Point::Affine(value(8), value(24))
+                || value(40) != options.seed as u128
+                || value(56) != options.dp_bits as u128
+            {
+                return Err("seeded checkpoint target, seed or dp-bits mismatch".into());
+            }
+            let mask = (1u128 << options.dp_bits) - 1;
+            let max_steps = 32 * (1u64 << options.dp_bits);
+            for offset in (104..records_end).step_by(80) {
+                let (x, y, a, b, raw_steps) = (
+                    value(offset),
+                    value(offset + 16),
+                    value(offset + 32),
+                    value(offset + 48),
+                    value(offset + 64),
+                );
+                if !on_curve(Point::Affine(x, y))
+                    || a >= N
+                    || b >= N
+                    || x & mask != 0
+                    || raw_steps > max_steps as u128
+                {
+                    return Err("invalid seeded checkpoint record".into());
+                }
+                let shard = ((x >> options.dp_bits) as usize) & (SHARDS - 1);
+                let mut map = shards[shard].lock().unwrap();
+                if map.insert(x, (y, a, b, raw_steps as u64)).is_some() {
+                    return Err("duplicate seeded checkpoint record".into());
+                }
+            }
+            Ok((u64::try_from(value(72))?, u64::try_from(value(88))?))
+        }
+
         pub fn solve(q: Point, options: Options<'_>) -> crate::Result<Stats> {
             solve_inner::<false>(q, options)
         }
         pub fn solve_negating(q: Point, options: Options<'_>) -> crate::Result<Stats> {
             solve_inner::<true>(q, options)
+        }
+        pub fn solve_seeded(q: Point, options: Options<'_>) -> crate::Result<Stats> {
+            let _checkpoint_lock = crate::runtime::lock_checkpoint(options.checkpoint)?;
+            if !on_curve(q) || point_mul(q, N) != Point::Infinity {
+                return Err("invalid seeded Crandall subgroup target".into());
+            }
+            if !(1..=30).contains(&options.dp_bits) || options.threads == 0 {
+                return Err("invalid seeded wide solver options".into());
+            }
+            let table = table::<false>(q, options.seed);
+            let shards: Vec<SeededShard> =
+                (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
+            let (previous_ops, previous_ms) =
+                if let Some(path) = options.checkpoint.filter(|p| p.exists()) {
+                    load_seeded_checkpoint(path, q, &options, &shards)?
+                } else {
+                    (0, 0)
+                };
+            let ops = AtomicU64::new(previous_ops);
+            let dps = AtomicU64::new(shards.iter().map(|s| s.lock().unwrap().len() as u64).sum());
+            let done = AtomicBool::new(false);
+            let result = Mutex::new(None);
+            let failure = Mutex::new(None::<String>);
+            let start = Instant::now();
+            let mask = (1u128 << options.dp_bits) - 1;
+            let max_steps = 32 * (1u64 << options.dp_bits);
+            let fresh_seed = chrono::Utc::now().timestamp_nanos_opt().unwrap_or(1) as u64;
+            std::thread::scope(|scope| {
+                for tid in 0..options.threads {
+                    let (table, shards, ops, dps, done, result, failure, options) = (
+                        &table, &shards, &ops, &dps, &done, &result, &failure, &options,
+                    );
+                    scope.spawn(move || {
+                        let mut rng = SplitMix64::new(
+                            fresh_seed ^ (tid as u64).wrapping_mul(0x9e3779b97f4a7c15),
+                        );
+                        let mut walks = std::array::from_fn(|_| seed::<false>(q, &mut rng));
+                        while !done.load(Ordering::Relaxed) {
+                            let mut points = Vec::new();
+                            for _ in 0..64 {
+                                batch_seeded(&mut walks, table, q, &mut rng);
+                                for w in &mut walks {
+                                    if w.x & mask == 0 {
+                                        points.push(*w);
+                                        *w = seed::<false>(q, &mut rng);
+                                    } else if w.steps >= max_steps {
+                                        *w = seed::<false>(q, &mut rng);
+                                    }
+                                }
+                            }
+                            ops.fetch_add((64 * BATCH) as u64, Ordering::Relaxed);
+                            for w in points {
+                                let shard = ((w.x >> options.dp_bits) as usize) & (SHARDS - 1);
+                                let mut map = shards[shard].lock().unwrap();
+                                if let Some(&(y, a, b, steps)) = map.get(&w.x) {
+                                    drop(map);
+                                    let left = retrace_seeded(
+                                        q,
+                                        table,
+                                        Point::Affine(w.x, w.y),
+                                        w.a,
+                                        w.b,
+                                        w.steps,
+                                    );
+                                    let right = retrace_seeded(
+                                        q,
+                                        table,
+                                        Point::Affine(w.x, y),
+                                        a,
+                                        b,
+                                        steps,
+                                    );
+                                    let (Some(left), Some(right)) = (left, right) else {
+                                        *failure.lock().unwrap() = Some(
+                                            "seeded collision path failed exact replay".into(),
+                                        );
+                                        done.store(true, Ordering::Release);
+                                        break;
+                                    };
+                                    if let Some(d) = collision(q, left, right) {
+                                        *result.lock().unwrap() = Some(d);
+                                        done.store(true, Ordering::Release);
+                                        break;
+                                    }
+                                } else {
+                                    map.insert(w.x, (w.y, w.a, w.b, w.steps));
+                                    dps.fetch_add(1, Ordering::Relaxed);
+                                }
+                            }
+                            if start.elapsed() >= Duration::from_secs(options.seconds) {
+                                done.store(true, Ordering::Release);
+                            }
+                        }
+                    });
+                }
+                let mut last_report = Instant::now();
+                let mut last_checkpoint = Instant::now();
+                while !done.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(250));
+                    if last_report.elapsed() >= Duration::from_secs(10) {
+                        let work = ops.load(Ordering::Relaxed) - previous_ops;
+                        eprintln!(
+                            "[wide-seeded] {:.1}s | {:.2} M ops/s | {} total ops | {} DPs",
+                            start.elapsed().as_secs_f64(),
+                            work as f64 / start.elapsed().as_secs_f64() / 1e6,
+                            ops.load(Ordering::Relaxed),
+                            dps.load(Ordering::Relaxed)
+                        );
+                        last_report = Instant::now();
+                    }
+                    if last_checkpoint.elapsed() >= Duration::from_secs(300) {
+                        if let Some(path) = options.checkpoint {
+                            if let Err(e) = write_seeded_checkpoint(
+                                path,
+                                q,
+                                &options,
+                                &shards,
+                                ops.load(Ordering::Relaxed),
+                                previous_ms + start.elapsed().as_millis() as u64,
+                            ) {
+                                eprintln!("Checkpoint failed: {e}");
+                            }
+                        }
+                        last_checkpoint = Instant::now();
+                    }
+                }
+            });
+            if let Some(message) = failure.into_inner().unwrap() {
+                return Err(message.into());
+            }
+            if let Some(path) = options.checkpoint {
+                if let Err(e) = write_seeded_checkpoint(
+                    path,
+                    q,
+                    &options,
+                    &shards,
+                    ops.load(Ordering::Relaxed),
+                    previous_ms + start.elapsed().as_millis() as u64,
+                ) {
+                    if result.lock().unwrap().is_none() {
+                        return Err(e);
+                    }
+                    eprintln!("Final checkpoint failed; preserving solved proof instead: {e}");
+                }
+            }
+            let scalar = *result.lock().unwrap();
+            Ok(Stats {
+                scalar,
+                ops: ops.load(Ordering::Relaxed),
+                dps: dps.load(Ordering::Relaxed),
+                compute_ms: previous_ms + start.elapsed().as_millis() as u64,
+            })
         }
         fn solve_inner<const NEG: bool>(q: Point, options: Options<'_>) -> crate::Result<Stats> {
             let _checkpoint_lock = crate::runtime::lock_checkpoint(options.checkpoint)?;
@@ -640,6 +978,7 @@ macro_rules! word_backend {
         mod tests {
             use super::*;
             use num_bigint::BigUint;
+            use sha2::Digest;
             #[test]
             fn multiplication_and_inversion_match_big_integers() {
                 let mut rng = SplitMix64::new(42);
@@ -917,6 +1256,143 @@ macro_rules! word_backend {
                     Some(d)
                 );
                 assert_eq!(collision(q, left, left), None);
+            }
+
+            #[test]
+            fn seeded_walk_replays_exact_coefficients_and_recovers_collision() {
+                let d = 0x123456789abcdef01234;
+                let q = point_mul(G, d);
+                let table = table::<false>(q, 42);
+                let (a, b) = (13, 17);
+                let Point::Affine(x, y) = point_add(point_mul(G, a), point_mul(q, b)) else {
+                    panic!("unexpected identity")
+                };
+                let initial = Walk {
+                    x,
+                    y,
+                    a,
+                    b,
+                    steps: 0,
+                };
+                let mut seeded = [initial; BATCH];
+                let mut tracked = [initial; BATCH];
+                let mut rng_seeded = SplitMix64::new(7);
+                let mut rng_tracked = SplitMix64::new(7);
+                let mut histories = [History::new(); BATCH];
+                let mut scratch = Vec::new();
+                for _ in 0..16 {
+                    batch_seeded(&mut seeded, &table, q, &mut rng_seeded);
+                    batch::<false>(
+                        &mut tracked,
+                        &table,
+                        q,
+                        &mut rng_tracked,
+                        &mut histories,
+                        0,
+                        &mut scratch,
+                    );
+                }
+                let endpoint = Point::Affine(seeded[0].x, seeded[0].y);
+                assert_eq!(endpoint, Point::Affine(tracked[0].x, tracked[0].y));
+                assert_eq!((seeded[0].a, seeded[0].b), (a, b));
+                let replay = retrace_seeded(q, &table, endpoint, a, b, 16).unwrap();
+                assert_eq!((replay.a, replay.b), (tracked[0].a, tracked[0].b));
+                let other_b = 29;
+                let other_a = sub(
+                    add(a, scalar_mul_mod(b, d), N),
+                    scalar_mul_mod(other_b, d),
+                    N,
+                );
+                let other = retrace_seeded(q, &table, endpoint, other_a, other_b, 16).unwrap();
+                assert_eq!(collision(q, replay, other), Some(d));
+                assert!(retrace_seeded(q, &table, G, a, b, 16).is_none());
+            }
+
+            #[test]
+            fn seeded_checkpoint_is_separate_and_rejects_invalid_records() {
+                let path = std::env::temp_dir().join(format!(
+                    "{}-seeded-checkpoint-{}.bin",
+                    $curve_id.as_str(),
+                    std::process::id()
+                ));
+                let q = point_mul(G, 12345);
+                let options = Options {
+                    threads: 1,
+                    dp_bits: 1,
+                    seed: 42,
+                    seconds: 1,
+                    checkpoint: None,
+                };
+                let table = table::<false>(q, options.seed);
+                let mut rng = SplitMix64::new(7);
+                let (first_seed, endpoint) = loop {
+                    let w = seed::<false>(q, &mut rng);
+                    let t = table[branch(w.x, w.y)];
+                    if let Point::Affine(x, y) =
+                        point_add(Point::Affine(w.x, w.y), Point::Affine(t.x, t.y))
+                    {
+                        if x & 1 == 0 {
+                            break (w, Point::Affine(x, y));
+                        }
+                    }
+                };
+                let Point::Affine(x, y) = endpoint else {
+                    panic!()
+                };
+                let shards: Vec<SeededShard> =
+                    (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
+                let index = ((x >> 1) as usize) & (SHARDS - 1);
+                shards[index]
+                    .lock()
+                    .unwrap()
+                    .insert(x, (y, first_seed.a, first_seed.b, 1));
+                let zero_step = loop {
+                    let w = seed::<false>(q, &mut rng);
+                    if w.x & 1 == 0 && w.x != x {
+                        break w;
+                    }
+                };
+                let zero_index = ((zero_step.x >> 1) as usize) & (SHARDS - 1);
+                shards[zero_index]
+                    .lock()
+                    .unwrap()
+                    .insert(zero_step.x, (zero_step.y, zero_step.a, zero_step.b, 0));
+                write_seeded_checkpoint(&path, q, &options, &shards, 123456, 789).unwrap();
+                let restored: Vec<SeededShard> =
+                    (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
+                assert_eq!(
+                    load_seeded_checkpoint(&path, q, &options, &restored).unwrap(),
+                    (123456, 789)
+                );
+                assert_eq!(
+                    restored[index].lock().unwrap().get(&x),
+                    Some(&(y, first_seed.a, first_seed.b, 1))
+                );
+                assert_eq!(
+                    restored[zero_index].lock().unwrap().get(&zero_step.x),
+                    Some(&(zero_step.y, zero_step.a, zero_step.b, 0))
+                );
+                assert!(load_seeded_checkpoint(&path, G, &options, &restored).is_err());
+                let ordinary: Vec<Shard> =
+                    (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
+                assert!(load_checkpoint::<false>(&path, q, &options, &ordinary).is_err());
+                let mut bytes = fs::read(&path).unwrap();
+                let original = bytes.clone();
+                bytes[168..184].copy_from_slice(&(65u128).to_le_bytes());
+                fs::write(&path, &bytes).unwrap();
+                let empty: Vec<SeededShard> =
+                    (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
+                assert!(load_seeded_checkpoint(&path, q, &options, &empty).is_err());
+                let end = bytes.len() - 32;
+                let digest = sha2::Sha256::digest(&bytes[..end]);
+                bytes[end..].copy_from_slice(&digest);
+                fs::write(&path, &bytes).unwrap();
+                assert!(load_seeded_checkpoint(&path, q, &options, &empty).is_err());
+                bytes = original;
+                bytes.pop();
+                fs::write(&path, bytes).unwrap();
+                assert!(load_seeded_checkpoint(&path, q, &options, &empty).is_err());
+                fs::remove_file(path).unwrap();
             }
 
             #[test]

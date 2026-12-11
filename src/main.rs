@@ -150,6 +150,8 @@ enum Backend {
     Crandall,
     /// Experimental word-sized negation walk for ECDLP-80/96
     WordNegation,
+    /// Word-sized walk that reconstructs coefficients only after a collision
+    WordSeeded,
     Mov,
 }
 
@@ -343,13 +345,13 @@ fn solve(args: SolveArgs) -> Result<()> {
             "Crandall CPU supports ECDLP-36/52/64/80/96 and SS-36/52 in 64-bit builds".into(),
         );
     }
-    if matches!(backend, Backend::WordNegation)
+    if matches!(backend, Backend::WordNegation | Backend::WordSeeded)
         && !matches!(
             CurveId::from_str(&curve),
             Some(CurveId::Ecdlp80 | CurveId::Ecdlp96)
         )
     {
-        return Err("word negation supports ECDLP-80 and ECDLP-96 only".into());
+        return Err("word backends support ECDLP-80 and ECDLP-96 only".into());
     }
     if field_logs.is_some()
         && (!matches!(backend, Backend::Auto)
@@ -403,6 +405,7 @@ fn solve(args: SolveArgs) -> Result<()> {
     let use_mov = matches!(backend, Backend::Mov);
     let use_crandall = matches!(backend, Backend::Crandall);
     let use_word_negation = matches!(backend, Backend::WordNegation);
+    let use_word_seeded = matches!(backend, Backend::WordSeeded);
     let use_native = matches!(backend, Backend::Native | Backend::Mov | Backend::Crandall)
         || (matches!(backend, Backend::Auto)
             && native::supported(cid)
@@ -566,6 +569,8 @@ fn solve(args: SolveArgs) -> Result<()> {
         let checkpoint = checkpoint.unwrap_or_else(|| {
             PathBuf::from(if use_word_negation {
                 format!("checkpoints/{curve}-{round}-neg.bin")
+            } else if use_word_seeded {
+                format!("checkpoints/{curve}-{round}-seeded.bin")
             } else {
                 format!("checkpoints/{curve}-{round}.bin")
             })
@@ -579,6 +584,8 @@ fn solve(args: SolveArgs) -> Result<()> {
         };
         let stats = if use_word_negation {
             wide96::solve_negating(q, options)?
+        } else if use_word_seeded {
+            wide96::solve_seeded(q, options)?
         } else {
             wide96::solve(q, options)?
         };
@@ -602,6 +609,8 @@ fn solve(args: SolveArgs) -> Result<()> {
         let checkpoint = checkpoint.unwrap_or_else(|| {
             PathBuf::from(if use_word_negation {
                 format!("checkpoints/{curve}-{round}-neg.bin")
+            } else if use_word_seeded {
+                format!("checkpoints/{curve}-{round}-seeded.bin")
             } else {
                 format!("checkpoints/{curve}-{round}.bin")
             })
@@ -615,6 +624,8 @@ fn solve(args: SolveArgs) -> Result<()> {
         };
         let stats = if use_word_negation {
             wide::solve_negating(q, options)?
+        } else if use_word_seeded {
+            wide::solve_seeded(q, options)?
         } else {
             wide::solve(q, options)?
         };
@@ -706,6 +717,8 @@ fn solve(args: SolveArgs) -> Result<()> {
             }
         } else if use_word_negation {
             format!("{ENGINE_REVISION}+crandall-word-negation-v2")
+        } else if use_word_seeded {
+            format!("{ENGINE_REVISION}+crandall-word-seeded-v1")
         } else if matches!(cid, CurveId::Ecdlp80 | CurveId::Ecdlp96) {
             format!("{ENGINE_REVISION}+crandall-word-v2")
         } else {

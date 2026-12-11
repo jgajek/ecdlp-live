@@ -25,6 +25,7 @@ METHODS={'auto':[], 'native':['--backend','native'],
          'crandall':['--backend','crandall'],
          'crandall-none':['--backend','crandall','--orbit','none'],
          'word-negation':['--backend','word-negation'],
+         'word-seeded':['--backend','word-seeded'],
          'mov':['--backend','mov'], 'mov-none':['--backend','mov','--orbit','none'],
          'generic':['--backend','generic']}
 
@@ -104,6 +105,9 @@ def validate_proof(proof,item,beacon):
     if item['method']=='word-negation' and not proof['engine_revision'].endswith(
             ('+crandall-word-negation-v1','+crandall-word-negation-v2')):
         raise ValueError('proof did not use the word-negation engine')
+    if item['method']=='word-seeded' and not proof['engine_revision'].endswith(
+            '+crandall-word-seeded-v1'):
+        raise ValueError('proof did not use the word-seeded engine')
     audit(proof)  # independent curve/subgroup, canonical message and ECDSA checks
 
 
@@ -115,7 +119,7 @@ def summaries(report):
         expected={(b['date'],r,c,m) for b in report['beacons'] for r in range(report['repeats'])
                   for c in report['curves'] for m in report['methods']
                   if (not m.startswith('mov') or c.startswith('ss-'))
-                  and (m!='word-negation' or c in ('ecdlp-80','ecdlp-96'))}
+                  and (not m.startswith('word-') or c in ('ecdlp-80','ecdlp-96'))}
         actual={(x['date'],x['repeat'],x['curve'],x['method']) for x in report['runs']}
         if actual!=expected or len(actual)!=len(report['runs']):
             raise ValueError('completed series has missing or duplicate cases')
@@ -157,7 +161,7 @@ def run(args):
     save()
     work=[(curve,method) for curve in args.curves for method in args.methods
           if (not method.startswith('mov') or curve.startswith('ss-'))
-          and (method!='word-negation' or curve in ('ecdlp-80','ecdlp-96'))]
+          and (not method.startswith('word-') or curve in ('ecdlp-80','ecdlp-96'))]
     for repeat in range(args.repeats):
         for index,beacon in enumerate(beacons):
             order=work if (repeat+index)%2==0 else list(reversed(work))
