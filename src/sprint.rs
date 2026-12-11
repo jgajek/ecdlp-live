@@ -5,6 +5,12 @@ use chrono::{DateTime, Duration as ChronoDuration, NaiveDate, TimeZone, Utc};
 use std::{process::Command, thread, time::Duration};
 
 const CURVES: [CurveId; 2] = [CurveId::Ecdlp36, CurveId::Ss36];
+const CUDA_CURVES: [CurveId; 4] = [
+    CurveId::Ecdlp36,
+    CurveId::Ss36,
+    CurveId::Ecdlp52,
+    CurveId::Ss52,
+];
 const ORIGIN: &str = "https://ecdlp.live";
 const DRAND_HOSTS: [&str; 2] = ["drand.cloudflare.com", "api.drand.sh"];
 
@@ -23,8 +29,19 @@ pub struct Args {
     #[arg(long, default_value_t = 50, value_parser = clap::value_parser!(u64).range(1..=1000))]
     network_margin_ms: u64,
     /// Offline rehearsal with a signed beacon; never contacts or submits to the site
-    #[arg(long)]
-    dry_run_beacon: Option<PathBuf>,
+    #[arg(long, num_args=1..)]
+    dry_run_beacon: Vec<PathBuf>,
+    /// Add prepared CUDA attempts on the two 52-bit curves (about 6 GiB VRAM)
+    #[arg(long, conflicts_with = "cuda_small_curves")]
+    cuda_52: bool,
+    /// Use prepared CUDA for all four 36/52-bit curves (about 6 GiB VRAM)
+    #[arg(long, conflicts_with = "cuda_52")]
+    cuda_small_curves: bool,
+    /// CUDA device index for opt-in GPU attempts
+    #[arg(long, default_value_t = 0)]
+    device: usize,
+    #[arg(long,default_value_t=32768,value_parser=clap::value_parser!(u32).range(128..=131072))]
+    gpu_threads: u32,
     /// Check live all-time records and workstation clock without solving or submitting
     #[arg(long, conflicts_with = "dry_run_beacon")]
     check_readiness: bool,
@@ -40,6 +57,72 @@ struct Outcome {
     status: String,
     receipt: Option<serde_json::Value>,
     error: Option<String>,
+    backend: String,
+    preparation_seconds: f64,
+    online_elapsed_seconds: Option<f64>,
+}
+
+enum Solver {
+    Cpu,
+    #[cfg(feature = "cuda")]
+    Cuda(Box<cuda::bsgs::Prepared>),
+}
+impl Solver {
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Cpu => "cpu",
+            #[cfg(feature = "cuda")]
+            Self::Cuda(_) => "cuda-bsgs",
+        }
+    }
+}
+fn selected_curves(args: &Args) -> &'static [CurveId] {
+    if args.cuda_52 || args.cuda_small_curves {
+        &CUDA_CURVES
+    } else {
+        &CURVES
+    }
+}
+fn prepare(args: &Args, ids: &[CurveId]) -> Result<Vec<Solver>> {
+    if args.cuda_52 || args.cuda_small_curves {
+        require_cuda()?;
+    }
+    prewarm_beacon_verification();
+    let mut solvers = ids
+        .iter()
+        .map(|&id| {
+            if args.cuda_small_curves
+                || (args.cuda_52 && matches!(id, CurveId::Ecdlp52 | CurveId::Ss52))
+            {
+                #[cfg(feature = "cuda")]
+                {
+                    return Ok(Solver::Cuda(Box::new(cuda::bsgs::Prepared::new(
+                        id,
+                        args.device,
+                        None,
+                        args.gpu_threads,
+                    )?)));
+                }
+                #[cfg(not(feature = "cuda"))]
+                {
+                    return Err("record GPU attempts require the CUDA build".into());
+                }
+            }
+            Ok(Solver::Cpu)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    warm_solvers(&mut solvers)?;
+    Ok(solvers)
+}
+fn warm_solvers(solvers: &mut [Solver]) -> Result<()> {
+    for solver in solvers {
+        match solver {
+            Solver::Cpu => {}
+            #[cfg(feature = "cuda")]
+            Solver::Cuda(prepared) => prepared.prewarm()?,
+        }
+    }
+    Ok(())
 }
 
 fn midnight(date: NaiveDate) -> Result<DateTime<Utc>> {
@@ -105,14 +188,14 @@ fn clock_offset() -> Result<ChronoDuration> {
     ))
 }
 
-fn records(agent: &ureq::Agent) -> Result<[u64; 2]> {
+fn records(agent: &ureq::Agent, ids: &[CurveId]) -> Result<Vec<u64>> {
     let response = agent.get(&format!("{ORIGIN}/api/overview")).call()?;
     let data: serde_json::Value = serde_json::from_str(&read_response(response)?)?;
     let list = data["curves"]
         .as_array()
         .ok_or("invalid overview curve list")?;
-    let mut output = [0u64; 2];
-    for (i, curve) in CURVES.iter().enumerate() {
+    let mut output = vec![0u64; ids.len()];
+    for (i, curve) in ids.iter().enumerate() {
         output[i] = list
             .iter()
             .find(|item| item["id"] == curve.as_str())
@@ -189,7 +272,7 @@ fn beacon_agent() -> ureq::Agent {
 }
 
 fn session_requests(
-    site_agents: &[ureq::Agent; 2],
+    site_agents: &[ureq::Agent],
     beacon_agent: &ureq::Agent,
     round: u64,
 ) -> Vec<(ureq::Agent, String)> {
@@ -206,18 +289,45 @@ fn session_requests(
     requests
 }
 
-fn make_proof(id: CurveId, beacon: &Beacon, handle: &str, threads: usize) -> Result<Proof> {
+fn make_proof(
+    id: CurveId,
+    beacon: &Beacon,
+    handle: &str,
+    threads: usize,
+    solver: &mut Solver,
+) -> Result<Proof> {
     let started = Instant::now();
     let round = beacon.round;
     let pk = derive_public_key(id, round, &randomness_bytes(&beacon.randomness)?)?;
-    let sc = get_small_curve(id).ok_or("record sprint requires a 36-bit CPU curve")?;
-    let qx = sc.decode_coord(&hex::decode(&pk.x_hex)?)?;
-    let qy = sc.decode_coord(&hex::decode(pk.y_hex.as_ref().ok_or("missing y")?)?)?;
-    let stats = solve_parallel(sc, qx, qy, threads, None, round, None);
-    if sc.scalar_mul(sc.generator(), stats.scalar) != SmallPoint::Affine(qx, qy) {
-        return Err("record sprint scalar failed curve verification".into());
-    }
-    let scalar = hex::encode(sc.encode_coord(stats.scalar));
+    let (scalar, total_ops, threads, engine) = match solver {
+        Solver::Cpu => {
+            let sc = get_small_curve(id).ok_or("record sprint requires a small CPU curve")?;
+            let qx = sc.decode_coord(&hex::decode(&pk.x_hex)?)?;
+            let qy = sc.decode_coord(&hex::decode(pk.y_hex.as_ref().ok_or("missing y")?)?)?;
+            let stats = solve_parallel(sc, qx, qy, threads, None, round, None);
+            if sc.scalar_mul(sc.generator(), stats.scalar) != SmallPoint::Affine(qx, qy) {
+                return Err("record sprint scalar failed curve verification".into());
+            }
+            (
+                hex::encode(sc.encode_coord(stats.scalar)),
+                stats.total_ops,
+                threads,
+                "record-sprint-v1",
+            )
+        }
+        #[cfg(feature = "cuda")]
+        Solver::Cuda(prepared) => {
+            let target = general::Group::for_curve(id).target(&pk)?;
+            let scalar = prepared.solve(&target)?;
+            let width = id.spec().sig_bytes;
+            (
+                format!("{:0>width$}", scalar.to_str_radix(16)),
+                prepared.last_operations(),
+                prepared.threads(),
+                "record-sprint-cuda-bsgs-v1",
+            )
+        }
+    };
     let signature = sign_with_scalar(id, round, handle, &scalar)?;
     let proof = Proof {
         schema: SCHEMA.into(),
@@ -228,9 +338,9 @@ fn make_proof(id: CurveId, beacon: &Beacon, handle: &str, threads: usize) -> Res
         message: canonical_message(id, round, handle),
         signature_hex: signature,
         compute_ms: started.elapsed().as_millis() as u64,
-        total_ops: stats.total_ops,
+        total_ops,
         threads,
-        engine_revision: format!("{ENGINE_REVISION}+record-sprint-v1"),
+        engine_revision: format!("{ENGINE_REVISION}+{engine}"),
     };
     verify(&proof)?;
     Ok(proof)
@@ -246,9 +356,11 @@ struct AttemptPlan {
     clock_adjustment: ChronoDuration,
     out_dir: PathBuf,
     agent: ureq::Agent,
+    online_started: Instant,
+    preparation_seconds: f64,
 }
 
-fn attempt(plan: AttemptPlan) -> Outcome {
+fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
     let AttemptPlan {
         id,
         beacon,
@@ -259,6 +371,8 @@ fn attempt(plan: AttemptPlan) -> Outcome {
         clock_adjustment,
         out_dir,
         agent,
+        online_started,
+        preparation_seconds,
     } = plan;
     let mut outcome = Outcome {
         curve: id.as_str().into(),
@@ -269,13 +383,17 @@ fn attempt(plan: AttemptPlan) -> Outcome {
         status: "error".into(),
         receipt: None,
         error: None,
+        backend: solver.name().into(),
+        preparation_seconds,
+        online_elapsed_seconds: None,
     };
     let result = (|| -> Result<()> {
-        let proof = make_proof(id, &beacon, &handle, threads)?;
+        let proof = make_proof(id, &beacon, &handle, threads, solver)?;
         let path = out_dir.join(format!("{}-{}-{}.json", id.as_str(), beacon.round, handle));
         let _lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
         save_new(&path, &proof)?;
         outcome.proof = Some(path.display().to_string());
+        outcome.online_elapsed_seconds = Some(online_started.elapsed().as_secs_f64());
         outcome.local_ready_ms = Some(
             (Utc::now() + clock_adjustment).timestamp_millis()
                 - midnight(date_for_daily_round(beacon.round)?)?.timestamp_millis(),
@@ -318,11 +436,94 @@ fn attempt(plan: AttemptPlan) -> Outcome {
     outcome
 }
 
+struct BatchPlan<'a> {
+    args: &'a Args,
+    ids: &'a [CurveId],
+    beacon: &'a Beacon,
+    directory: &'a Path,
+    agents: &'a [ureq::Agent],
+    limits: Option<&'a [u64]>,
+    adjustment: ChronoDuration,
+    online_started: Instant,
+    preparation_seconds: f64,
+}
+fn run_batch(batch: BatchPlan<'_>, solvers: &mut [Solver]) -> Result<Vec<Outcome>> {
+    if batch.ids.len() != solvers.len()
+        || batch.agents.len() != solvers.len()
+        || batch
+            .limits
+            .is_some_and(|limits| limits.len() != solvers.len())
+    {
+        return Err("record batch geometry mismatch".into());
+    }
+    for id in batch.ids {
+        let stem = format!(
+            "{}-{}-{}",
+            id.as_str(),
+            batch.beacon.round,
+            batch.args.handle
+        );
+        if batch.directory.join(format!("{stem}.json")).exists()
+            || batch
+                .directory
+                .join(format!("{stem}-outcome.json"))
+                .exists()
+        {
+            return Err("record proof or outcome already exists; keep it and choose a fresh output directory".into());
+        }
+    }
+    thread::scope(|scope| {
+        batch
+            .ids
+            .iter()
+            .copied()
+            .zip(solvers.iter_mut())
+            .enumerate()
+            .map(|(i, (id, solver))| {
+                let plan = AttemptPlan {
+                    id,
+                    beacon: batch.beacon.clone(),
+                    handle: batch.args.handle.clone(),
+                    threads: usize::from(batch.args.threads),
+                    record_ms: batch.limits.map(|limits| limits[i]),
+                    margin_ms: batch.args.network_margin_ms,
+                    clock_adjustment: batch.adjustment,
+                    out_dir: batch.directory.to_path_buf(),
+                    agent: batch.agents[i].clone(),
+                    online_started: batch.online_started,
+                    preparation_seconds: batch.preparation_seconds,
+                };
+                scope.spawn(move || attempt(plan, solver))
+            })
+            .collect::<Vec<_>>()
+            .into_iter()
+            .map(|job| job.join())
+            .collect::<std::thread::Result<Vec<_>>>()
+    })
+    .map_err(|_| "record sprint worker panicked".into())
+}
+fn save_outcomes(args: &Args, directory: &Path, outcomes: &[Outcome]) -> Result<bool> {
+    let mut failed = false;
+    for outcome in outcomes {
+        failed |= outcome.status == "error" || outcome.status == "submission-unconfirmed";
+        println!("{}", serde_json::to_string(outcome)?);
+        let file = directory.join(format!(
+            "{}-{}-{}-outcome.json",
+            outcome.curve, outcome.round, args.handle
+        ));
+        runtime::atomic_json(&file, outcome)?;
+    }
+    Ok(failed)
+}
 pub fn run(args: Args) -> Result<()> {
+    let ids = selected_curves(&args);
+    if args.cuda_52 || args.cuda_small_curves {
+        require_cuda()?;
+    }
     if args.check_readiness {
         let offset = clock_offset()?;
-        let site_agents = [http_agent(), http_agent()];
-        let limits = records(&site_agents[0])?;
+        let site_agents = ids.iter().map(|_| http_agent()).collect::<Vec<_>>();
+        let limits = records(&site_agents[0], ids)?;
         let round = daily_round(Some(&(Utc::now() + offset).date_naive().to_string()))?;
         let beacon_agent = beacon_agent();
         let warmed = warm_sessions(
@@ -330,18 +531,30 @@ pub fn run(args: Args) -> Result<()> {
             Duration::from_millis(500),
         );
         let verified = fetch_beacon_racing_with_agent(round, &beacon_agent)?;
+        let preparation = Instant::now();
+        let solvers = prepare(&args, ids)?;
+        let preparation_seconds = preparation.elapsed().as_secs_f64();
+        let all_records = ids
+            .iter()
+            .zip(&limits)
+            .map(|(id, limit)| (id.as_str(), *limit))
+            .collect::<std::collections::BTreeMap<_, _>>();
         println!(
             "{}",
-            serde_json::json!({"ntp_remote_minus_local_ms": offset.num_microseconds().unwrap_or(0) as f64 / 1000.0,
-            "ecdlp_36_record_ms":limits[0], "ss_36_record_ms":limits[1],
-            "warm_sessions_ready":warmed, "beacon_round_verified":verified.round})
+            serde_json::json!({
+                "ntp_remote_minus_local_ms":offset.num_microseconds().unwrap_or(0) as f64/1000.0,
+                "ecdlp_36_record_ms":limits[0],"ss_36_record_ms":limits[1],"records":all_records,
+                "warm_sessions_ready":warmed,"beacon_round_verified":verified.round,
+                "prepared_backends":solvers.iter().map(Solver::name).collect::<Vec<_>>(),
+                "preparation_seconds":preparation_seconds,
+            })
         );
         return Ok(());
     }
-    let date = if args.dry_run_beacon.is_some() {
-        None
-    } else {
+    let date = if args.dry_run_beacon.is_empty() {
         Some(Utc::now().date_naive() + ChronoDuration::days(1))
+    } else {
+        None
     };
     let out_dir = args
         .out_dir
@@ -349,49 +562,51 @@ pub fn run(args: Args) -> Result<()> {
         .unwrap_or_else(|_| args.out_dir.clone());
     fs::create_dir_all(&out_dir)?;
     let _process_lock = runtime::JobLock::acquire(&out_dir.join("record-sprint.lock"))?;
-    if let Some(path) = args.dry_run_beacon {
-        let beacon: Beacon = serde_json::from_str(&read_bounded(&path)?)?;
-        verify_beacon(&beacon)?;
-        validate_daily_round(beacon.round)?;
-        let jobs = thread::scope(|scope| {
-            let workers = CURVES
-                .into_iter()
-                .map(|id| {
-                    let beacon = beacon.clone();
-                    let handle = args.handle.clone();
-                    let directory = out_dir.clone();
-                    scope.spawn(move || {
-                        attempt(AttemptPlan {
-                            id,
-                            beacon,
-                            handle,
-                            threads: usize::from(args.threads),
-                            record_ms: None,
-                            margin_ms: args.network_margin_ms,
-                            clock_adjustment: ChronoDuration::zero(),
-                            out_dir: directory,
-                            agent: http_agent(),
-                        })
-                    })
-                })
-                .collect::<Vec<_>>();
-            workers
-                .into_iter()
-                .map(|job| job.join())
-                .collect::<Vec<_>>()
-        });
-        let jobs = jobs
-            .into_iter()
-            .collect::<std::thread::Result<Vec<_>>>()
-            .map_err(|_| "record sprint rehearsal worker panicked")?;
-        for job in &jobs {
-            println!("{}", serde_json::to_string(job)?);
+    let preparation = Instant::now();
+    let mut solvers = prepare(&args, ids)?;
+    let preparation_seconds = preparation.elapsed().as_secs_f64();
+    eprintln!(
+        "Public parameter preparation complete in {preparation_seconds:.3}s: {}",
+        solvers
+            .iter()
+            .map(Solver::name)
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    // Independent sessions keep concurrent POSTs from contending for one TLS
+    // connection. Rehearsals construct agents without making network requests.
+    let site_agents = ids.iter().map(|_| http_agent()).collect::<Vec<_>>();
+    if !args.dry_run_beacon.is_empty() {
+        for path in &args.dry_run_beacon {
+            // This contiguous interval includes reading and verifying the
+            // original beacon, deriving Q, search, signing and durable proof IO.
+            let online_started = Instant::now();
+            let beacon: Beacon = serde_json::from_str(&read_bounded(path)?)?;
+            verify_beacon(&beacon)?;
+            validate_daily_round(beacon.round)?;
+            let outcomes = run_batch(
+                BatchPlan {
+                    args: &args,
+                    ids,
+                    beacon: &beacon,
+                    directory: &out_dir,
+                    agents: &site_agents,
+                    limits: None,
+                    adjustment: ChronoDuration::zero(),
+                    online_started,
+                    preparation_seconds,
+                },
+                &mut solvers,
+            )?;
+            if save_outcomes(&args, &out_dir, &outcomes)?
+                || outcomes
+                    .iter()
+                    .any(|outcome| outcome.status != "dry-run-verified")
+            {
+                return Err("record sprint rehearsal failed".into());
+            }
         }
-        return if jobs.iter().all(|j| j.status == "dry-run-verified") {
-            Ok(())
-        } else {
-            Err("record sprint rehearsal failed".into())
-        };
+        return Ok(());
     }
     let date = date.expect("live sprint date exists");
     let deadline = midnight(date)?;
@@ -400,68 +615,44 @@ pub fn run(args: Args) -> Result<()> {
         "Record sprint armed for {deadline}, round {round}, handle {}",
         args.handle
     );
-    prewarm_beacon_verification();
-    // Keep independent submission sessions: two simultaneous POSTs must not
-    // contend for the same HTTP/1.1 connection after the beacon arrives.
-    let site_agents = [http_agent(), http_agent()];
     let beacon_agent = beacon_agent();
     wait_until(deadline - ChronoDuration::seconds(30));
     let adjustment = clock_offset()?;
+    wait_until(deadline - ChronoDuration::seconds(10) - adjustment);
+    warm_solvers(&mut solvers)?;
     wait_until(deadline - ChronoDuration::seconds(5) - adjustment);
-    let limits = records(&site_agents[0])?;
-    eprintln!(
-        "All-time records: ECDLP-36 {} ms; SS-36 {} ms",
-        limits[0], limits[1]
-    );
+    let limits = records(&site_agents[0], ids)?;
+    for (id, limit) in ids.iter().zip(&limits) {
+        eprintln!("All-time record {}: {limit} ms", id.as_str());
+    }
     wait_until(deadline - ChronoDuration::seconds(2) - adjustment);
-    let warmed = warm_sessions(
-        session_requests(&site_agents, &beacon_agent, round),
-        Duration::from_millis(500),
-    );
-    eprintln!("Session warmup complete: {warmed}/4 ready; proceeding to the anchor");
+    let requests = session_requests(&site_agents, &beacon_agent, round);
+    let session_count = requests.len();
+    let warmed = warm_sessions(requests, Duration::from_millis(500));
+    eprintln!("Session warmup complete: {warmed}/{session_count} ready; proceeding to the anchor");
+    wait_until(deadline - ChronoDuration::milliseconds(250) - adjustment);
+    warm_solvers(&mut solvers)?;
     wait_until(deadline - adjustment);
+    let online_started = Instant::now();
     let remaining = (deadline + ChronoDuration::seconds(4) - (Utc::now() + adjustment))
         .to_std()
         .unwrap_or_default();
     let beacon = fetch_beacon_racing_with_agent_for(round, &beacon_agent, remaining)?;
-    let results = thread::scope(|scope| {
-        let jobs = CURVES
-            .into_iter()
-            .enumerate()
-            .map(|(i, id)| {
-                let beacon = beacon.clone();
-                let handle = args.handle.clone();
-                let directory = out_dir.clone();
-                let agent = site_agents[i].clone();
-                scope.spawn(move || {
-                    attempt(AttemptPlan {
-                        id,
-                        beacon,
-                        handle,
-                        threads: usize::from(args.threads),
-                        record_ms: Some(limits[i]),
-                        margin_ms: args.network_margin_ms,
-                        clock_adjustment: adjustment,
-                        out_dir: directory,
-                        agent,
-                    })
-                })
-            })
-            .collect::<Vec<_>>();
-        jobs.into_iter().map(|job| job.join()).collect::<Vec<_>>()
-    });
-    let mut failed = false;
-    for result in results {
-        let outcome = result.map_err(|_| "record sprint worker panicked")?;
-        failed |= outcome.status == "error" || outcome.status == "submission-unconfirmed";
-        println!("{}", serde_json::to_string(&outcome)?);
-        let file = out_dir.join(format!(
-            "{}-{}-{}-outcome.json",
-            outcome.curve, round, args.handle
-        ));
-        runtime::atomic_json(&file, &outcome)?;
-    }
-    if failed {
+    let outcomes = run_batch(
+        BatchPlan {
+            args: &args,
+            ids,
+            beacon: &beacon,
+            directory: &out_dir,
+            agents: &site_agents,
+            limits: Some(&limits),
+            adjustment,
+            online_started,
+            preparation_seconds,
+        },
+        &mut solvers,
+    )?;
+    if save_outcomes(&args, &out_dir, &outcomes)? {
         Err("record sprint has an error; inspect saved outcomes".into())
     } else {
         Ok(())
@@ -472,6 +663,74 @@ pub fn run(args: Args) -> Result<()> {
 mod tests {
     use super::*;
     use crate::protocol::test_network;
+    fn parse_args(extra: &[&str]) -> Args {
+        use clap::Parser;
+        let cli = crate::Cli::try_parse_from(
+            ["ecdlp", "record-sprint", "--handle", "TEST"]
+                .into_iter()
+                .chain(extra.iter().copied()),
+        )
+        .unwrap();
+        let crate::Command::RecordSprint(args) = cli.command else {
+            panic!("wrong parsed command")
+        };
+        args
+    }
+    #[test]
+    fn gpu_modes_are_explicit_and_offline_series_remains_non_submitting() {
+        use clap::Parser;
+        assert_eq!(selected_curves(&parse_args(&[])), &CURVES);
+        let mixed = parse_args(&["--cuda-52", "--dry-run-beacon", "a.json", "b.json"]);
+        assert_eq!(selected_curves(&mixed), &CUDA_CURVES);
+        assert_eq!(mixed.dry_run_beacon.len(), 2);
+        assert_eq!(
+            selected_curves(&parse_args(&["--cuda-small-curves"])),
+            &CUDA_CURVES
+        );
+        assert!(crate::Cli::try_parse_from([
+            "ecdlp",
+            "record-sprint",
+            "--handle",
+            "TEST",
+            "--cuda-52",
+            "--cuda-small-curves"
+        ])
+        .is_err());
+        assert!(crate::Cli::try_parse_from([
+            "ecdlp",
+            "record-sprint",
+            "--handle",
+            "TEST",
+            "--check-readiness",
+            "--dry-run-beacon",
+            "a.json"
+        ])
+        .is_err());
+        #[cfg(not(feature = "cuda"))]
+        assert!(prepare(&mixed, &CUDA_CURVES).is_err());
+    }
+    #[test]
+    fn batch_dimensions_fail_before_any_solver_or_network_work() {
+        let args = parse_args(&[]);
+        let beacon = crate::tests::fixture().beacon;
+        let agents = [http_agent(), http_agent()];
+        let mut solvers = [Solver::Cpu];
+        assert!(run_batch(
+            BatchPlan {
+                args: &args,
+                ids: &CURVES,
+                beacon: &beacon,
+                directory: Path::new("unused-batch-test"),
+                agents: &agents,
+                limits: None,
+                adjustment: ChronoDuration::zero(),
+                online_started: Instant::now(),
+                preparation_seconds: 0.0
+            },
+            &mut solvers
+        )
+        .is_err());
+    }
 
     #[test]
     fn warmup_failure_does_not_discard_a_healthy_session() {

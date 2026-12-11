@@ -1,23 +1,36 @@
 # Current actual-curve benchmarks
 
-**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). All local timings use the exact published [v0.7.9 CUDA executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9). Every timed case is a complete solve of an original signed daily challenge. The process wall timer starts before launch and ends after the proof is written; it includes beacon verification, target derivation, setup, search and signing. The native verifier and an independent Python curve/subgroup/signature audit checked every published proof. No benchmark proof was submitted.
+**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and CUDA rho baselines use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); CUDA BSGS uses explicitly identified development binaries. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared online times are shown separately. No benchmark proof was submitted.
 
 ## CPU algorithm versus CUDA comparison
 
-CPU cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, with the per-curve worker counts below. CUDA cells are **one complete December 11 UTC solve** at 32,768 GPU threads. The different sample sizes and random-walk luck limit the strength of a CPU/GPU ranking.
+CPU cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, with the per-curve worker counts below. Both CUDA columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. The BSGS column includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.
 
-| Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA | CPU threads |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `ecdlp-36` | 0.033 s | 0.289 s | 0.351 s | — | 7.283 s | 4 |
-| `ecdlp-52` | 0.368 s | 1.392 s | 2.234 s | — | 19.235 s | 16 |
-| `ecdlp-64` | 15.802 s | 12.578 s | 86.372 s | — | 17.431 s | 12 |
-| `ecdlp-80` | — | — | — | — | 301.138 s | — |
-| `ss-36` | 0.033 s | 0.468 s | 0.335 s | 0.293 s | 7.095 s | 4 |
-| `ss-52` | 0.357 s | 1.549 s | 3.952 s | 2.505 s | 9.585 s | 12 |
+| Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA rho | CUDA BSGS (dev) | CPU threads |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `ecdlp-36` | 0.033 s | 0.289 s | 0.351 s | — | 7.283 s | 0.709 s | 4 |
+| `ecdlp-52` | 0.368 s | 1.392 s | 2.234 s | — | 19.235 s | 0.451 s | 16 |
+| `ecdlp-64` | 15.802 s | 12.578 s | 86.372 s | — | 17.431 s | — | 12 |
+| `ecdlp-80` | — | — | — | — | 301.138 s | — | — |
+| `ss-36` | 0.033 s | 0.468 s | 0.335 s | 0.293 s | 7.095 s | 0.256 s | 4 |
+| `ss-52` | 0.357 s | 1.549 s | 3.952 s | 2.505 s | 9.585 s | 0.444 s | 12 |
 
 `auto` is the existing specialized CPU route on these small curves; `native` is batched fixed-width curve rho; `crandall` uses specialized small-prime arithmetic; `mov` maps the supersingular problem into an extension field and runs rho there. A dash means **no published full workstation solve for that method**, not zero work. `auto` has the lowest observed CPU median on four curves; `native` leads ECDLP-64 in this three-target sample. The CPU completed the 36- and 52-bit cases faster than the fresh CUDA processes in this sample. ECDLP-80 has a verified CUDA solve but no comparable three-day CPU method sample.
 
 The [CPU thread sweep](benchmarks-2026-12-11-v0.7.9-workstation-cpu.md) retains 99 complete proofs and all worker counts. The [CPU method record](benchmarks-2026-12-11-v0.7.9-workstation-methods.md) retains 36 additional complete proofs. The [CUDA record](benchmarks-2026-12-11-v0.7.9-cuda.md) retains six complete proofs. Exact executable hashes, timings and individual signed proofs are in their linked raw records.
+
+## Prepared CUDA BSGS: complete online proofs
+
+These development measurements use 32,768 GPU threads and one curve per prepared client. Each cell is the median of three complete original signed daily targets, December 9–11. The contiguous online timer starts **after public table and fixed-point preparation, before reading the signed beacon file**, and ends after target derivation, solving, signing, full native verification and durable proof output. Setup is separate. These times exclude HTTP delivery and process startup and do not establish a prepared CPU/GPU ranking.
+
+| Curve | One-time preparation | Complete online proof | GPU threads |
+| --- | ---: | ---: | ---: |
+| `ecdlp-36` | 0.211 s | 3.702 ms | 32,768 |
+| `ecdlp-52` | 0.387 s | 10.686 ms | 32,768 |
+| `ss-36` | 0.210 s | 2.853 ms | 32,768 |
+| `ss-52` | 0.378 s | 10.339 ms | 32,768 |
+
+The [BSGS development record](benchmarks-2026-12-11-cuda-bsgs.md) keeps all 40 audited cold/prepared proofs, exact source and executable hashes, the three thread configurations and setup costs. Each 52-bit table uses 3 GiB for keys and indices. No benchmark proof was submitted and no site record is claimed. A simultaneous record sprint has its own scheduling and network costs.
 
 ## All 40 daily curves and live-site records
 

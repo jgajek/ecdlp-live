@@ -26,6 +26,7 @@ const SOURCE: &str = include_str!("cuda_kernel.cu");
 const BATCH: usize = 8;
 const CAPACITY: usize = 65536;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
+pub(crate) mod bsgs;
 mod resident;
 
 fn compiled_kernels() -> Result<Arc<Ptx>> {

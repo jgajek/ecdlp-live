@@ -1,8 +1,11 @@
 """Render one workstation-first benchmark view from audited solve evidence."""
 
 import json
+import hashlib
+import math
 from pathlib import Path
 import statistics
+from audit_ecdsa import audit
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -11,6 +14,8 @@ AUTO = DOCS / 'benchmarks/cpu-workstation-2026-12-11-v0.7.9-release/results.json
 METHODS = DOCS / 'benchmarks/cpu-methods-2026-12-11-v0.7.9-release/results.json'
 GPU = DOCS / 'benchmarks/gpu-2026-12-11-v0.7.9-release/results.json'
 SITE = DOCS / 'benchmarks/leaderboard-2026-12-11.json'
+BSGS_COLD = DOCS / 'benchmarks/bsgs-2026-12-11/cold/results.json'
+BSGS_PREPARED = DOCS / 'benchmarks/bsgs-2026-12-11/prepared/results.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
            'ss-36': 4, 'ss-52': 12}
 CURVES = ('ecdlp-36', 'ecdlp-52', 'ecdlp-64', 'ecdlp-80', 'ss-36', 'ss-52')
@@ -40,11 +45,50 @@ def verified_rows(report):
     return report['runs']
 
 
+def bsgs_rows(path, expected_hash, time_key):
+    report = load(path)
+    if report['source']['binary_sha256'] != expected_hash or report['submitted']:
+        raise ValueError('wrong BSGS development binary or submission scope')
+    if not report['complete_original_signed_daily_solves']:
+        raise ValueError('BSGS evidence must contain complete original daily solves')
+    for row in report['runs']:
+        if not all(row[key] for key in ('native_verified', 'published_v0710_verified', 'independent_ecdsa_verified')):
+            raise ValueError('unverified BSGS proof')
+        if row['submitted'] or not math.isfinite(row[time_key]) or row[time_key] <= 0:
+            raise ValueError('invalid BSGS timing or submission scope')
+        proof_path = (path.parent / row['proof']).resolve()
+        if not proof_path.is_relative_to(path.parent.resolve()):
+            raise ValueError('BSGS proof path leaves its evidence directory')
+        if hashlib.sha256(proof_path.read_bytes()).hexdigest() != row['proof_sha256']:
+            raise ValueError('BSGS proof hash mismatch')
+        proof = load(proof_path)
+        if proof['curve_id'] != row['curve']:
+            raise ValueError('BSGS proof curve mismatch')
+        audit(proof)
+    return report['runs']
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
     gpu = verified_rows(load(GPU))
     site = load(SITE)
+    bsgs_cold = bsgs_rows(BSGS_COLD, '827d97f979fefe53cb30bb68786314111e2724811609b12411934afae931ddff', 'fresh_process_wall_seconds')
+    bsgs_prepared = bsgs_rows(BSGS_PREPARED, 'aaff67cf798ea6ffff1a815d210620656c4dea5788760e8df9e4b8035176c917', 'online_complete_seconds')
+    bsgs_curves = {'ecdlp-36', 'ss-36', 'ecdlp-52', 'ss-52'}
+    if len(bsgs_cold) != 4 or {row['curve'] for row in bsgs_cold} != bsgs_curves or len(bsgs_prepared) != 36:
+        raise ValueError('incomplete BSGS comparison')
+    bsgs_fresh = {row['curve']: row['fresh_process_wall_seconds'] for row in bsgs_cold}
+    bsgs_online = {}
+    bsgs_setup = {}
+    for curve in bsgs_curves:
+        for threads in (32768, 65536, 131072):
+            rows = [r for r in bsgs_prepared if r['curve'] == curve and r['gpu_threads'] == threads]
+            if len(rows) != 3 or {r['date'] for r in rows} != DATES or any(not r['prepared_before_beacon'] for r in rows):
+                raise ValueError('incomplete prepared BSGS signed-target sample')
+            if threads == 32768:
+                bsgs_online[curve] = statistics.median(r['online_complete_seconds'] for r in rows)
+                bsgs_setup[curve] = rows[0]['preparation_seconds']
     if site['snapshot_utc_date'] != '2026-12-11' or len(site['curves']) != 40:
         raise ValueError('expected a 40-curve dated leaderboard snapshot')
     if len({c['id'] for c in site['curves']}) != 40:
@@ -73,20 +117,31 @@ def main():
     site_by_id = {c['id']: c for c in site['curves']}
     intro = [
         '# Current actual-curve benchmarks', '',
-        '**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). All local timings use the exact published [v0.7.9 CUDA executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9). Every timed case is a complete solve of an original signed daily challenge. The process wall timer starts before launch and ends after the proof is written; it includes beacon verification, target derivation, setup, search and signing. The native verifier and an independent Python curve/subgroup/signature audit checked every published proof. No benchmark proof was submitted.', '',
+        '**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and CUDA rho baselines use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); CUDA BSGS uses explicitly identified development binaries. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared online times are shown separately. No benchmark proof was submitted.', '',
         '## CPU algorithm versus CUDA comparison', '',
-        'CPU cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, with the per-curve worker counts below. CUDA cells are **one complete December 11 UTC solve** at 32,768 GPU threads. The different sample sizes and random-walk luck limit the strength of a CPU/GPU ranking.', '',
-        '| Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA | CPU threads |',
-        '| --- | ---: | ---: | ---: | ---: | ---: | ---: |',
+        'CPU cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, with the per-curve worker counts below. Both CUDA columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. The BSGS column includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.', '',
+        '| Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA rho | CUDA BSGS (dev) | CPU threads |',
+        '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ]
     for curve in CURVES:
         values = [seconds(method_times[(curve, method)]) if (curve, method) in method_times else '—'
                   for method in ('auto', 'native', 'crandall', 'mov')]
         values.append(seconds(gpu_by_curve[curve]['solve_wall_seconds']))
+        values.append(seconds(bsgs_fresh[curve]) if curve in bsgs_fresh else '—')
         intro.append(f'| `{curve}` | ' + ' | '.join(values) + f' | {THREADS.get(curve, "—")} |')
     intro += ['',
         '`auto` is the existing specialized CPU route on these small curves; `native` is batched fixed-width curve rho; `crandall` uses specialized small-prime arithmetic; `mov` maps the supersingular problem into an extension field and runs rho there. A dash means **no published full workstation solve for that method**, not zero work. `auto` has the lowest observed CPU median on four curves; `native` leads ECDLP-64 in this three-target sample. The CPU completed the 36- and 52-bit cases faster than the fresh CUDA processes in this sample. ECDLP-80 has a verified CUDA solve but no comparable three-day CPU method sample.', '',
         'The [CPU thread sweep](benchmarks-2026-12-11-v0.7.9-workstation-cpu.md) retains 99 complete proofs and all worker counts. The [CPU method record](benchmarks-2026-12-11-v0.7.9-workstation-methods.md) retains 36 additional complete proofs. The [CUDA record](benchmarks-2026-12-11-v0.7.9-cuda.md) retains six complete proofs. Exact executable hashes, timings and individual signed proofs are in their linked raw records.', '',
+        '## Prepared CUDA BSGS: complete online proofs', '',
+        'These development measurements use 32,768 GPU threads and one curve per prepared client. Each cell is the median of three complete original signed daily targets, December 9–11. The contiguous online timer starts **after public table and fixed-point preparation, before reading the signed beacon file**, and ends after target derivation, solving, signing, full native verification and durable proof output. Setup is separate. These times exclude HTTP delivery and process startup and do not establish a prepared CPU/GPU ranking.', '',
+        '| Curve | One-time preparation | Complete online proof | GPU threads |',
+        '| --- | ---: | ---: | ---: |',
+    ]
+    for curve in CURVES:
+        if curve in bsgs_online:
+            intro.append(f'| `{curve}` | {seconds(bsgs_setup[curve])} | {bsgs_online[curve] * 1000:.3f} ms | 32,768 |')
+    intro += ['',
+        'The [BSGS development record](benchmarks-2026-12-11-cuda-bsgs.md) keeps all 40 audited cold/prepared proofs, exact source and executable hashes, the three thread configurations and setup costs. Each 52-bit table uses 3 GiB for keys and indices. No benchmark proof was submitted and no site record is claimed. A simultaneous record sprint has its own scheduling and network costs.', '',
         '## All 40 daily curves and live-site records', '',
         'This table includes the 34 main-ladder curves and six auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.', '',
         'The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 11, 2026 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-11.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.', '',
@@ -110,9 +165,9 @@ def main():
 
     headline = [
         '## Current benchmarks', '',
-        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090; published v0.7.9 build.** These are complete, independently verified solves of signed daily challenges. CPU values are three-day medians; CUDA values are single December 11 solves.', '',
-        '| Curve | Fastest measured CPU method | CUDA | Site all-time record* |',
-        '| --- | ---: | ---: | ---: |',
+        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU/rho use published v0.7.9; BSGS uses development builds. CPU and prepared values are three-day medians; fresh CUDA values are single December 11 solves.', '',
+        '| Curve | Fastest measured CPU method | Fastest CUDA fresh process | CUDA prepared (dev)* | Site all-time record* |',
+        '| --- | ---: | ---: | ---: | ---: |',
     ]
     for curve in CURVES:
         if curve in THREADS:
@@ -123,10 +178,13 @@ def main():
         else:
             cpu = '—'
         cuda = seconds(gpu_by_curve[curve]['solve_wall_seconds'])
+        if curve in bsgs_fresh and bsgs_fresh[curve] < gpu_by_curve[curve]['solve_wall_seconds']:
+            cuda = seconds(bsgs_fresh[curve]) + ' (BSGS, dev)'
+        prepared = f'{bsgs_online[curve] * 1000:.3f} ms' if curve in bsgs_online else '—'
         record = site_record(site_by_id[curve])
-        headline.append(f'| `{curve}` | {cpu} | {cuda} | {record} |')
+        headline.append(f'| `{curve}` | {cpu} | {cuda} | {prepared} | {record} |')
     headline += ['',
-        '*The site record measures midnight UTC to submission arrival, while our times measure a fresh local process through proof output. These clocks, hardware and sample sizes differ. The [full workstation algorithm comparison and all 40 curves](docs/benchmarks.md) include the complete evidence, unsolved rows and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.', '',
+        '*Prepared BSGS excludes one-time GPU setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The site clock includes beacon publication and network delivery. These clocks, builds and sample sizes differ; no benchmark proof was submitted. The [full algorithm comparison, setup costs and all 40 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.', '',
     ]
     readme_path = ROOT / 'README.md'
     readme = readme_path.read_text(encoding='utf-8')

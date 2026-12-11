@@ -1,6 +1,6 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.7.11; release-specific limits are noted below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.7.12; release-specific limits are noted below.
 
 ## Current curve catalog
 
@@ -119,6 +119,14 @@ python scripts/cuda_resources.py --library C:/path/to/CUDA/bin/nvrtc64_120_0.dll
 Use an NVRTC runtime that supports each requested architecture. NVIDIA documents [NVRTC compilation and resource options](https://docs.nvidia.com/cuda/nvrtc/index.html). The published v0.7.9 build passed `cuda-check` on an RTX 4090 and produced six [independently audited complete daily solves](benchmarks-2026-12-11-v0.7.9-cuda.md), including ECDLP-80 in 301.138 s. `cuda-check` covers arithmetic, batch, prewarming and session-reuse diagnostics. `scripts/test-cuda.ps1` collects fresh signed daily solves and times only complete native-verified proofs; the separate publication audit supplies independent verification. Compare 32,768 and 65,536 GPU threads using fresh original daily targets and output directories. More concurrent walks also increase distinguished-point detection delay, so the largest grid is not automatically the fastest complete solver.
 
 Legacy `bench-cuda` JSON exposes engineering setup and kernel/search diagnostics. Those rates are excluded from the actual-solve benchmark record. The workstation collector measures the complete solve process, including setup and proof output; interrupted searches contribute no solve time.
+
+## Prepared CUDA baby-step/giant-step
+
+The optional small-curve engine stores full Montgomery x coordinates for baby points `jG`, identifying both point signs. Giant centers are spaced by `2m+1`; the centered intervals cover the complete subgroup. A lookup recovers candidates `i(2m+1) ± j mod n`, and the CPU checks each against the original public key. The table size stays below half the odd subgroup order, so baby x keys are unique. Empty sentinels lie outside the field. Atomic insertion, bounded probing, complete exceptional additions, target validation and final original-group verification remain enforced.
+
+GPU seeds use Jacobian formulas; the affine search shares one inversion across eight independent points. Explicit 128-thread blocks respect measured register limits, and bounded launches retain scratch state between chunks. CPU differential tests execute the exact seed, table and search code, including identities, both signs, wrapped scalars and continuation. CI compiles both CUDA modules through NVRTC. This engine currently supports four 36/52-bit curves; the eight-curve rho engine and its job format remain separate.
+
+The [actual BSGS record](benchmarks-2026-12-11-cuda-bsgs.md) includes cold solves, prepared signed-target reuse, thread comparisons and simultaneous CPU/CUDA sprint rehearsals. Public-table setup and complete online proof timings are reported separately. These results do not establish competitive NFS/TNFS or completed 48-bit-effective GPU coverage.
 
 ## External comparison
 
