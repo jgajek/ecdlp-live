@@ -63,6 +63,13 @@ def check_variant(catalog, variant: str):
         raise ValueError(f"built binary does not match requested {variant} variant")
 
 
+def tracked_public_notes(root: Path) -> dict[str, bytes]:
+    paths = subprocess.check_output(
+        ["git", "ls-files", "--", "docs/releases/*.md", "docs/benchmarks-*.md", "docs/benchmarks/"], cwd=root, text=True
+    ).splitlines()
+    return {path: (root / path).read_bytes() for path in paths}
+
+
 def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
     version = check_version(root, tag)
     rust = subprocess.check_output(["rustc", "-vV"], text=True)
@@ -219,11 +226,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
     }
     # Include versioned public notes so links in the walkthrough also work in
     # development archives. Never sweep untracked drafts into a public package.
-    notes = subprocess.check_output(
-        ["git", "ls-files", "--", "docs/releases/*.md", "docs/benchmarks/"], cwd=root, text=True
-    ).splitlines()
-    for note in notes:
-        files[note] = (root / note).read_bytes()
+    files.update(tracked_public_notes(root))
     prefix = f"ecdlp-participant-{tag}-{target}"
     if variant == "cuda":
         prefix += "-cuda"

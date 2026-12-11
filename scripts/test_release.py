@@ -1,11 +1,12 @@
 import hashlib
+import subprocess
 import tarfile
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
-from release import archive, check_version, check_variant, checksums
+from release import archive, check_version, check_variant, checksums, tracked_public_notes
 
 
 class ReleaseTests(unittest.TestCase):
@@ -65,6 +66,21 @@ class ReleaseTests(unittest.TestCase):
     def test_empty_asset_directory_is_rejected(self):
         with self.assertRaises(ValueError):
             checksums(self.root)
+
+    def test_tracked_release_notes_include_headline_benchmark_records(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        tracked = {
+            "docs/releases/v0.7.9.md": b"release notes",
+            "docs/benchmarks-2026-12-10-v0.7.8.md": b"headline benchmark",
+            "docs/benchmarks/cpu-2026-12-10/results.json": b"verified results",
+        }
+        for name, data in tracked.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        (self.root / "docs/benchmarks-draft.md").write_bytes(b"untracked draft")
+        subprocess.run(["git", "add", "--", *tracked], cwd=self.root, check=True)
+        self.assertEqual(tracked_public_notes(self.root), tracked)
 
 
 if __name__ == "__main__":
