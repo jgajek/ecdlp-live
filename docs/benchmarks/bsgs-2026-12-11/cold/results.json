@@ -83,5 +83,6 @@
       "proof": "ss-52/proof.json",
       "phases": "ss-52/phases.json"
     }
-  ]
+  ],
+  "current_day_targets_match_fresh_public_api": true
 }

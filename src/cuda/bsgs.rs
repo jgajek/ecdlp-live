@@ -19,8 +19,13 @@ pub(crate) struct Args {
     date: Option<String>,
     #[arg(long)]
     beacon: Option<std::path::PathBuf>,
+    /// Signed daily files, solved with one prepared table; requires --out-dir
+    #[arg(long, num_args=1.., requires="out_dir", conflicts_with_all=["beacon","date","out"])]
+    beacon_series: Vec<std::path::PathBuf>,
     #[arg(long)]
     out: Option<std::path::PathBuf>,
+    #[arg(long, requires = "beacon_series", conflicts_with = "out")]
+    out_dir: Option<std::path::PathBuf>,
     /// Baby table exponent (default: 17 for 36-bit curves, 27 for 52-bit curves)
     #[arg(long, value_parser=clap::value_parser!(u32).range(8..=28))]
     baby_bits: Option<u32>,
@@ -348,69 +353,134 @@ pub(crate) fn run(args: Args) -> Result<()> {
     let started = Instant::now();
     let id = CurveId::from_str(&args.curve).ok_or("invalid curve")?;
     let _geometry = Geometry::new(id, args.baby_bits)?;
-    let round = daily_round(args.date.as_deref())?;
-    let beacon: Beacon = match args.beacon {
-        Some(p) => serde_json::from_str(&read_bounded(&p)?)?,
-        None => fetch_beacon(round)?,
+    let series = !args.beacon_series.is_empty();
+    let expected_round = if series {
+        None
+    } else {
+        Some(daily_round(args.date.as_deref())?)
     };
-    if beacon.round != round {
-        return Err("beacon differs from requested daily round".into());
-    }
-    validate_daily_round(round)?;
-    verify_beacon(&beacon)?;
-    let public_key = derive_public_key(id, round, &randomness_bytes(&beacon.randomness)?)?;
-    let path = args.out.unwrap_or_else(|| {
-        std::path::PathBuf::from(format!(
-            "proofs/{}-{round}-bsgs-{}.json",
-            args.curve, args.handle
-        ))
-    });
-    if path.exists() {
+    let inputs: Vec<Option<&Path>> = if series {
+        args.beacon_series
+            .iter()
+            .map(|p| Some(p.as_path()))
+            .collect()
+    } else {
+        vec![args.beacon.as_deref()]
+    };
+    if args.out.as_ref().is_some_and(|path| path.exists()) {
         return Err("proof already exists".into());
     }
-    let _lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
-    if path.exists() {
-        return Err("proof already exists".into());
-    }
-    let target = crate::general::Group::for_curve(id).target(&public_key)?;
+    // Preparation receives only public, fixed curve parameters. The actual
+    // signed beacon and derived target are first read after this completes.
     let preparation = Instant::now();
     let mut engine = Prepared::new(id, args.device, args.baby_bits, args.gpu_threads)?;
+    prewarm_beacon_verification();
     let prepare_seconds = preparation.elapsed().as_secs_f64();
-    let search = Instant::now();
-    let scalar = engine.solve(&target)?;
-    let search_seconds = search.elapsed().as_secs_f64();
-    let width = id.spec().sig_bytes;
-    let signature = sign_with_scalar(
-        id,
-        round,
-        &args.handle,
-        &format!("{:0>width$}", scalar.to_str_radix(16)),
-    )?;
-    let proof = Proof {
-        schema: SCHEMA.into(),
-        curve_id: args.curve,
-        handle: args.handle.clone(),
-        beacon,
-        public_key_compressed: public_key.compressed_hex,
-        message: canonical_message(id, round, &args.handle),
-        signature_hex: signature,
-        compute_ms: started.elapsed().as_millis() as u64,
-        total_ops: u64::from(engine.geometry.babies) + engine.last_giants,
-        threads: args.gpu_threads as usize,
-        engine_revision: format!("{ENGINE_REVISION}+cuda-bsgs-negation-experimental-v1"),
-    };
-    crate::verify(&proof)?;
-    crate::save_new(&path, &proof)?;
-    println!(
-        "{}",
-        serde_json::json!({"proof":path,"preparation_seconds":prepare_seconds,"search_seconds":search_seconds,"complete_seconds":started.elapsed().as_secs_f64(),"submitted":false,"experimental":true})
-    );
+    for (input_index, input) in inputs.into_iter().enumerate() {
+        let online = Instant::now();
+        let beacon: Beacon = match input {
+            Some(path) => serde_json::from_str(&read_bounded(path)?)?,
+            None => fetch_beacon(expected_round.ok_or("missing requested round")?)?,
+        };
+        if expected_round.is_some_and(|round| round != beacon.round) {
+            return Err("beacon differs from requested daily round".into());
+        }
+        let round = beacon.round;
+        validate_daily_round(round)?;
+        verify_beacon(&beacon)?;
+        let public_key = derive_public_key(id, round, &randomness_bytes(&beacon.randomness)?)?;
+        let path = args.out.clone().unwrap_or_else(|| {
+            args.out_dir
+                .clone()
+                .unwrap_or_else(|| std::path::PathBuf::from("proofs"))
+                .join(format!("{}-{round}-bsgs-{}.json", args.curve, args.handle))
+        });
+        if path.exists() {
+            return Err("proof already exists".into());
+        }
+        let _lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
+        if path.exists() {
+            return Err("proof already exists".into());
+        }
+        let target = crate::general::Group::for_curve(id).target(&public_key)?;
+        let search = Instant::now();
+        let scalar = engine.solve(&target)?;
+        let search_seconds = search.elapsed().as_secs_f64();
+        let width = id.spec().sig_bytes;
+        let signature = sign_with_scalar(
+            id,
+            round,
+            &args.handle,
+            &format!("{:0>width$}", scalar.to_str_radix(16)),
+        )?;
+        let proof = Proof {
+            schema: SCHEMA.into(),
+            curve_id: args.curve.clone(),
+            handle: args.handle.clone(),
+            beacon,
+            public_key_compressed: public_key.compressed_hex,
+            message: canonical_message(id, round, &args.handle),
+            signature_hex: signature,
+            compute_ms: online.elapsed().as_millis() as u64,
+            total_ops: u64::from(engine.threads)
+                * BATCH as u64
+                * (engine
+                    .last_giants
+                    .div_ceil(u64::from(engine.threads) * BATCH as u64)
+                    + u64::from(engine.last_giants < u64::from(engine.geometry.giants))),
+            threads: args.gpu_threads as usize,
+            engine_revision: format!("{ENGINE_REVISION}+cuda-bsgs-negation-experimental-v1"),
+        };
+        crate::verify(&proof)?;
+        crate::save_new(&path, &proof)?;
+        let online_seconds = online.elapsed().as_secs_f64();
+        println!(
+            "{}",
+            serde_json::json!({"curve":id.as_str(),"round":round,"proof":path,"preparation_seconds":prepare_seconds,"search_seconds":search_seconds,"online_complete_seconds":online_seconds,"session_elapsed_seconds":started.elapsed().as_secs_f64(),"submitted":false,"experimental":true,"prepared_before_beacon":true,"table_reused":input_index>0})
+        );
+    }
     Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn signed_series_requires_an_identity_and_distinct_output_mode() {
+        use clap::Parser;
+        let valid = [
+            "ecdlp",
+            "cuda-bsgs",
+            "--curve",
+            "ecdlp-52",
+            "--handle",
+            "TEST",
+            "--beacon-series",
+            "day1.json",
+            "day2.json",
+            "--out-dir",
+            "results",
+        ];
+        assert!(crate::Cli::try_parse_from(valid).is_ok());
+        assert!(
+            crate::Cli::try_parse_from(valid.into_iter().chain(["--date", "2026-12-11"])).is_err()
+        );
+        assert!(
+            crate::Cli::try_parse_from(valid.into_iter().chain(["--out", "one.json"])).is_err()
+        );
+        assert!(crate::Cli::try_parse_from([
+            "ecdlp",
+            "cuda-bsgs",
+            "--curve",
+            "ecdlp-52",
+            "--handle",
+            "TEST",
+            "--beacon-series",
+            "day1.json"
+        ])
+        .is_err());
+        assert!(crate::Cli::try_parse_from(["ecdlp", "cuda-bsgs", "--curve", "ecdlp-52"]).is_err());
+    }
     extern "C" {
         fn host_bsgs_multiply(
             g: *const Walk,
