@@ -479,6 +479,17 @@ fn selector(w: Walk) -> usize {
 fn batch_vectors(r: &Reference, target: &Point) -> (Vec<Walk>, Vec<Walk>, Vec<Walk>) {
     let mut table = r.table(target, 42);
     let mut w = r.states(target, 43, BATCH);
+    // Force scalar carry and reduction, including BN-96's order just above
+    // 2^95: ordinary random coefficients rarely exercise its 97th carry bit.
+    let high = &r.c.n - 1u32;
+    table[0] = r.encode(
+        r.group.plus(
+            &r.group.scale(&r.group.generator(), &high),
+            &r.group.scale(target, &high),
+        ),
+        high.clone(),
+        high,
+    );
     // Force doubling, inverse-point cancellation, and identity-input handling.
     w[0] = table[0];
     table[selector(w[0])] = w[0];
@@ -537,7 +548,7 @@ pub fn diagnose(device: usize) -> Result<()> {
                 return Err("CUDA session was rebuilt on thread turnover".into());
             }
             let mut jobs = Vec::new();
-            for id in [CurveId::Ecdlp36, CurveId::Ss52] {
+            for id in [CurveId::Ecdlp36, CurveId::Ss52, CurveId::Bn96] {
                 let r = Reference::new(id)?;
                 let target = r
                     .group

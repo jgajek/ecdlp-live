@@ -1,6 +1,6 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide describes v0.7.8; release-specific limits are noted below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide includes development after v0.7.10; release-specific limits are noted below.
 
 ## Current curve catalog
 
@@ -16,7 +16,7 @@ Version 0.7.8 pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live
 | --- | --- | --- |
 | Curve125, ECCp-131, BrainpoolP256r1 | Fixed-width batched rho | Strict subgroup and encoding checks; Curve125 uses the project's short Weierstrass model and cleared subgroup |
 | secp144k1 | Fixed-width batched rho | Verified six-way cubic/negation symmetry |
-| BN-96 | Fixed-width batched rho | Verified six-way cubic/negation symmetry; G1 search, without a pairing/NFS route |
+| BN-96 | Fixed-width batched rho | CPU six-way cubic/negation symmetry; source CUDA full-point G1 search; pairing/NFS route remains absent |
 | P-521 | Nine-limb batched rho | Project SHA-512 message hashing and 66-byte coordinates/scalars |
 | SS-320, SS-384 | Five/six-limb batched rho | Native Tate/Fp2 rho via `--backend mov`; full NFS recovery remains missing |
 | CP3-240, MNT6-159 | Fixed-width batched rho | Coordinate and scalar widths differ on CP3; k=3/k=6 pairing and TNFS methods remain missing |
@@ -26,7 +26,7 @@ Version 0.7.8 pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live
 | Ed448 | Seven-limb batched rho through a verified Edwards-to-Weierstrass map | Native negation orbit; final scalar is checked on the original Edwards curve. The older generic route remains available with `--backend generic` |
 | FourQ | Negation-aware CPU rho with fixed-width, batched GF(p²) affine additions | Coordinates use 127-bit Mersenne arithmetic. The main 64-walk batch shares one extension-field inversion; corrective doubles share another when needed. The default generic route identifies `P` and `-P`, corrects same-branch steps, and escapes detected short cycles. `--orbit none` selects the original unquotiented walk. Checkpoints are separate and final answers are verified in the original FourQ group. The large subgroup still makes a laptop full solve impractical |
 
-All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for the six latest additions. CUDA and network cluster compute remain limited to their existing seven small curves. The actual-solve benchmark history is unchanged by this catalog update.
+All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for the six latest additions. CUDA and network cluster compute support seven curves in v0.7.10; later source builds add BN-96 as an eighth. The actual-solve benchmark history is unchanged by this coverage addition.
 
 Independent Python integer arithmetic checks 21 selected Weierstrass generators, subgroup orders, compressed keys and deterministic signatures. The six latest curves include exact cofactor and embedding-degree checks; SS-512 and BLS24-509 use SHA-512 for ECDSA message hashing while retaining SHA-256 nonce derivation. The two Edwards groups additionally have point arithmetic, encoding, subgroup, collision and signature tests. These known-scalar checks are correctness tests, not curve-solve benchmarks. See the [v4.16.0 integration validation](validation-v416-curves.md) for the exact scope.
 
@@ -102,7 +102,11 @@ The [experimental native sieve pipeline](sieve.md) includes certified SS Fp2 con
 
 ## CUDA change
 
-The seven existing CUDA curves now use binary extended GCD inversion instead of Fermat exponentiation. Initialization with R squared returns an inverse already in Montgomery representation; modular halving preserves a possible 97th carry bit. Walk states stay in coalesced device storage rather than a per-thread array of eight complete points. Batch arithmetic is shared between local-array reference tests and the production coalesced accessor; the CPU harness executes the exact production indexing and output code too.
+The CUDA curves use binary extended GCD inversion instead of Fermat exponentiation. Initialization with R squared returns an inverse already in Montgomery representation; modular halving preserves a possible 97th carry bit. Walk states stay in coalesced device storage rather than a per-thread array of eight complete points. Batch arithmetic is shared between local-array reference tests and the production coalesced accessor; the CPU harness executes the exact production indexing and output code too.
+
+Source builds after v0.7.10 add `bn-96` to this same arithmetic engine. Its coordinate and subgroup moduli fit three 32-bit limbs. Standalone solves, daily profiles and cluster jobs share one supported-curve list. The CUDA route searches full G1 points; the native CPU route can use the verified six-point cubic/negation quotient. GPU symmetry handling, complete signed BN-96 solves and same-machine algorithm comparisons remain open. Wider BN/BLS curves and pairing/NFS algorithms still require additional engines.
+
+The [BN-96 validation record](validation-bn96-cuda.json) covers RTX 4090 arithmetic, forced scalar carries, exceptional additions, three independent assignment buffers, daily initialization and signed cluster preparation. The native daily key matches the public December 11 challenge. All seven earlier curves passed bidirectional job loading with the published v0.7.10 client and exact transition-table hashes. The record contains no BN-96 solve time.
 
 Offline NVRTC 12.9 compilation reduced the search entry from 254 to 56 registers for `sm_89` (RTX 4090), and from 255 to 94 for `sm_120` (RTX 5090). Both new targets report zero spill stores/loads and a 224-byte stack frame, reduced from 608 bytes. The baseline here is the development kernel with binary inversion before the storage change, not the published v0.3.0 binary. The extra state-buffer traffic is a real tradeoff: these resource reductions do not prove a runtime speedup. Driver-JIT resource counts may also differ. See the [compiler report](validation-gpu-resources.json).
 
@@ -145,4 +149,4 @@ The initial three-second comparison measured the following million operations pe
 
 A separate five-second SS-128 comparison measured 4.29 million operations/s for plain curve rho, 2.55 million for its negation quotient, 3.69 million for plain MOV/Fp2 rho and 3.71 million with the Fp2 conjugation quotient. Even mathematically identical negation/fallback-endomorphism configurations varied substantially under load. MOV remains an explicit experimental route; the data does not establish a universal winner or an end-to-end speedup.
 
-The tests cover both field and scalar arithmetic against big integers; all 22 curve models and coefficient invariants; batched versus scalar steps for every orbit; exceptional points; verified cubic maps; nontrivial collision recovery; complete 36-bit solves with and without negation; complete MOV/Fp2 recovery; and checkpoint binding, limits, resume and corruption rejection. CUDA arithmetic is checked separately across its seven supported curves. The v0.7.9 RTX 4090 hardware self-test passed all seven kernels; six original daily proofs passed native and independent checks. Other GPUs, multiple devices and cluster execution still need hardware validation.
+The tests cover both field and scalar arithmetic against big integers; catalog group/native-model and coefficient invariants; batched versus scalar steps for every CPU orbit; exceptional points; verified cubic maps; nontrivial collision recovery; complete 36-bit solves with and without negation; complete MOV/Fp2 recovery; and checkpoint binding, limits, resume and corruption rejection. Source-build CUDA arithmetic is checked separately across eight curves. The v0.7.9 RTX 4090 hardware self-test passed the original seven curves; six original daily proofs passed native and independent checks. Other GPUs, multiple devices and cluster execution still need hardware validation.

@@ -1,10 +1,13 @@
 use super::*;
 
 fn context() -> Context {
+    context_for(CurveId::Ecdlp36)
+}
+fn context_for(id: CurveId) -> Context {
     let proof = crate::tests::fixture();
-    let reference = Reference::new(CurveId::Ecdlp36).unwrap();
+    let reference = Reference::new(id).unwrap();
     let key = derive_public_key(
-        CurveId::Ecdlp36,
+        id,
         proof.beacon.round,
         &randomness_bytes(&proof.beacon.randomness).unwrap(),
     )
@@ -15,7 +18,7 @@ fn context() -> Context {
         created_utc: chrono::Utc::now().to_rfc3339(),
         engine: ENGINE.into(),
         engine_sha256: engine_hash(),
-        curve: proof.curve_id,
+        curve: id.as_str().into(),
         handle: proof.handle,
         beacon: proof.beacon,
         seed: 42,
@@ -68,10 +71,19 @@ fn batch(c: &Context, worker: u8, records: Vec<Walk>) -> Batch {
 }
 #[test]
 fn cross_worker_collision_survives_ack_loss_replay_and_restart() {
-    let mut c = context();
+    for id in [CurveId::Ecdlp36, CurveId::Bn96] {
+        check_cross_worker_collision(id);
+    }
+}
+fn check_cross_worker_collision(id: CurveId) {
+    let mut c = context_for(id);
     // Store-component known-answer test. Production Context::from_manifest
     // separately binds the target to its signed beacon (tested below).
-    let secret = BigUint::from(1234567u32);
+    let secret = if id == CurveId::Bn96 {
+        (BigUint::from(1u32) << 90) + 1234567u32
+    } else {
+        BigUint::from(1234567u32)
+    };
     c.target = c
         .reference
         .group

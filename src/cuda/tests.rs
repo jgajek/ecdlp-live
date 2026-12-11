@@ -36,7 +36,7 @@ fn prewarm_rejects_invalid_device_selections_before_loading_cuda() {
     assert!(prewarm(&(0..17).collect::<Vec<_>>()).is_err());
 }
 #[test]
-fn shared_device_arithmetic_matches_big_integers_all_seven_curves() {
+fn shared_device_arithmetic_matches_big_integers_all_supported_curves() {
     for id in CURVES {
         let r = Reference::new(id).unwrap();
         let (a, b, expected) = arithmetic_vectors(&r, 2048);
@@ -107,7 +107,12 @@ fn state_layout_is_coalesced_and_lossless() {
 }
 #[test]
 fn production_kernel_state_output_and_overflow_match_reference() {
-    let r = Reference::new(CurveId::Ecdlp80).unwrap();
+    for id in [CurveId::Ecdlp80, CurveId::Bn96] {
+        check_production_kernel(id);
+    }
+}
+fn check_production_kernel(id: CurveId) {
+    let r = Reference::new(id).unwrap();
     let target = r
         .group
         .scale(&r.group.generator(), &BigUint::from(1234567u32));
@@ -169,7 +174,12 @@ fn production_kernel_state_output_and_overflow_match_reference() {
 }
 #[test]
 fn checkpoint_round_trip_binding_corruption_and_storage_limit() {
-    let r = Reference::new(CurveId::Ecdlp36).unwrap();
+    for id in [CurveId::Ecdlp36, CurveId::Bn96] {
+        check_checkpoint(id);
+    }
+}
+fn check_checkpoint(id: CurveId) {
+    let r = Reference::new(id).unwrap();
     let target = r
         .group
         .scale(&r.group.generator(), &BigUint::from(1234567u32));
@@ -187,11 +197,14 @@ fn checkpoint_round_trip_binding_corruption_and_storage_limit() {
         .into_iter()
         .find(|w| w.x.0[0] & 1 == 0)
         .unwrap();
-    let path =
-        std::env::temp_dir().join(format!("ecdlp-cuda-checkpoint-{}.json", std::process::id()));
+    let path = std::env::temp_dir().join(format!(
+        "ecdlp-cuda-checkpoint-{}-{}.json",
+        id.as_str(),
+        std::process::id()
+    ));
     let s = || Snapshot {
         schema: SCHEMA.into(),
-        curve: "ecdlp-36".into(),
+        curve: id.as_str().into(),
         target: hex::encode(r.group.key(&target)),
         seed: 42,
         dp_bits: 1,
@@ -200,7 +213,7 @@ fn checkpoint_round_trip_binding_corruption_and_storage_limit() {
         entries: vec![w],
     };
     save(&path, s()).unwrap();
-    let (map, ops, ms) = load(&path, CurveId::Ecdlp36, &r, &target, &o).unwrap();
+    let (map, ops, ms) = load(&path, id, &r, &target, &o).unwrap();
     assert_eq!(ops, 1234);
     assert_eq!(ms, 56);
     assert_eq!(map[&(w.x, w.y)], w);
@@ -208,24 +221,25 @@ fn checkpoint_round_trip_binding_corruption_and_storage_limit() {
     finish_checkpoint(start_checkpoint(&path, s())).unwrap();
     // An early return still waits for its writer before releasing the lock.
     drop(start_checkpoint(&path, s()));
-    assert!(load(&path, CurveId::Ecdlp36, &r, &target, &o).is_ok());
+    assert!(load(&path, id, &r, &target, &o).is_ok());
+    assert!(load(&path, CurveId::Bn128, &r, &target, &o).is_err());
     let other = r.group.plus(&target, &r.group.generator());
-    assert!(load(&path, CurveId::Ecdlp36, &r, &other, &o).is_err());
+    assert!(load(&path, id, &r, &other, &o).is_err());
     let limit = Options { max_points: 0, ..o };
-    assert!(load(&path, CurveId::Ecdlp36, &r, &target, &limit).is_err());
+    assert!(load(&path, id, &r, &target, &limit).is_err());
     let mut bad = s();
     bad.entries[0].a = r.params.n;
     save(&path, bad).unwrap();
-    assert!(load(&path, CurveId::Ecdlp36, &r, &target, &o).is_err());
+    assert!(load(&path, id, &r, &target, &o).is_err());
     let mut bad = s();
     bad.entries.push(w);
     save(&path, bad).unwrap();
-    assert!(load(&path, CurveId::Ecdlp36, &r, &target, &o).is_err());
+    assert!(load(&path, id, &r, &target, &o).is_err());
     save(&path, s()).unwrap();
     let mut text = fs::read_to_string(&path).unwrap();
     text = text.replace("1234", "1235");
     fs::write(&path, text).unwrap();
-    assert!(load(&path, CurveId::Ecdlp36, &r, &target, &o).is_err());
+    assert!(load(&path, id, &r, &target, &o).is_err());
     fs::remove_file(path).unwrap();
 }
 #[test]
