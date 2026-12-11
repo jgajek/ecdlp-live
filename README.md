@@ -8,40 +8,18 @@ This walkthrough explains the ideas and takes you through your first submission.
 
 ## Current benchmarks
 
-**Actual daily curve solves on an Intel Core Ultra 7 155H laptop, Windows 11 x64, 22 CPU workers, published v0.7.1 CPU build.** Measured December 9, 2026, using the December 6–8 project challenges. Every completed proof passed the native verifier and an independent Python signature check.
+**Current reference: Windows 11 x64 workstation with an Intel Core i9-14900K and one NVIDIA RTX 4090, running the published v0.7.9 CUDA build.** These are complete solves of original signed daily challenges, timed from process launch through proof output. Every proof passed native and independent checks.
 
-| Curve | Median complete solve time | Fastest method in this sample |
-| --- | ---: | --- |
-| `ecdlp-36` | 0.048 s | `auto` |
-| `ecdlp-52` | 0.224 s | `auto` |
-| `ecdlp-64` | 15.958 s | `auto` |
-| `ss-36` | 0.040 s | `auto` |
-| `ss-52` | 0.341 s | `auto` |
+| Curve | Recommended backend on this workstation | Complete solve time |
+| --- | --- | ---: |
+| `ecdlp-36` | CPU `auto`, 4 threads | 0.033 s median |
+| `ecdlp-52` | CPU `auto`, 16 threads | 0.368 s median |
+| `ecdlp-64` | CPU `auto`, 12 threads | 15.802 s median |
+| `ss-36` | CPU `auto`, 4 threads | 0.033 s median |
+| `ss-52` | CPU `auto`, 12 threads | 0.357 s median |
+| `ecdlp-80` | CUDA, 32,768 GPU threads | 301.138 s (5 m 1 s) |
 
-Each median covers three completed daily challenges and includes process startup, setup, search, signing and proof output. The small-curve comparison contains **75 verified solves** across five methods. The small-curve `auto` algorithm is unchanged from v0.7.0. Daily targets, search luck and laptop conditions affect the results; future solves can take longer.
-
-On the **December 9 UTC** challenges, v0.7.2 also completed fresh `auto` solves of all five small curves. The [December 9 record](docs/benchmarks-2026-12-09-v0.7.2.md) retains exact timings, executable identity and proofs.
-
-The published **v0.7.7 Windows CPU archive** solved all five **December 10 UTC** daily targets with `auto`: `ecdlp-36` 0.045 s, `ecdlp-52` 0.562 s, `ecdlp-64` 25.656 s, `ss-36` 0.060 s and `ss-52` 0.294 s. All five signed proofs passed native and independent checks. The [v0.7.7 record](docs/benchmarks-2026-12-10-v0.7.7.md) preserves the downloaded archive identity, binary hash, conditions and proofs. Earlier runs of the same targets with [v0.7.3](docs/benchmarks-2026-12-10-v0.7.3.md), [v0.7.4](docs/benchmarks-2026-12-10-v0.7.4.md) and [v0.7.5](docs/benchmarks-2026-12-10-v0.7.5.md) are retained. One run per version does not establish a version speedup or replace the three-day method comparison above.
-
-The published **v0.7.8 Windows CPU archive** also solved all five **December 10 UTC** daily targets with `auto`: `ecdlp-36` 0.042 s, `ecdlp-52` 0.620 s, `ecdlp-64` 31.085 s, `ss-36` 0.062 s and `ss-52` 0.318 s. Every signed proof passed both verification paths. The [v0.7.8 record](docs/benchmarks-2026-12-10-v0.7.8.md) preserves the exact packaged executable and proofs. These single runs do not establish a performance change from v0.7.7.
-
-The published **v0.7.9 Windows CPU archive** solved the five **December 11 UTC** small curves in 0.056–8.943 s on the laptop. Separately, the published **v0.7.9 CUDA archive** solved all five in 7.095–19.235 s and **ECDLP-80 in 5 m 1 s** on one RTX 4090. Every signed proof passed native and independent checks. The [CPU](docs/benchmarks-2026-12-11-v0.7.9.md) and [RTX 4090](docs/benchmarks-2026-12-11-v0.7.9-cuda.md) records preserve the individual times, executable hashes, conditions and proofs. These are single daily solves on different machines, not a general CPU/GPU speedup comparison.
-
-The same v0.7.5 CPU build also solved the original **December 10 ECDLP-80** challenge with `auto` in **31 m 14 s** (1,873.906 s) within a one-hour budget. Its signed proof passed both checks. This is one fresh run, so it is a completed solve rather than a method or version speedup comparison. The [ECDLP-80 record](docs/benchmarks-80-2026-12-10-v0.7.5.md) retains the exact executable hash, conditions and proof.
-
-A separate matched **ECDLP-80** comparison used the December 8 challenge on the same laptop with an earlier v0.7.1-dev CPU build. Both methods finished and their proofs verified:
-
-| Method | Complete solve wall time |
-| --- | ---: |
-| `auto` | 43 m 8 s |
-| `crandall` | 4 h 59 m 22 s |
-
-These are one run per method on one target, with `auto` first. They favor `auto` for this sample; search luck, scheduling and laptop conditions prevent a universal ranking. The [full ECDLP-80 record](docs/benchmarks-80-2026-12-08.md) retains exact timings, build identity and signed proofs. It is separate from the small-curve medians above.
-
-Two historical **ECDLP-80** proofs record **1 h 44 m 55 s** and **2 h 11 m 19 s** of solver compute time. Their original wall times and exact build hashes were not retained, so they remain separate historical evidence.
-
-See the [running benchmark record](docs/benchmarks.md) for all method comparisons, signed proofs, exact build details and reproduction commands. Only completed actual curve solves earn benchmark timings.
+The CPU medians cover three original daily targets each (December 9–11 UTC) and come from [99 verified thread-sweep solves](docs/benchmarks-2026-12-11-v0.7.9-workstation-cpu.md). ECDLP-80 is one [verified December 11 GPU solve](docs/benchmarks-2026-12-11-v0.7.9-cuda.md); search luck can change its time substantially. The CPU is faster for these small curves because each fresh CUDA process has setup costs. The settings above are measured choices for this machine, not guaranteed times or universal defaults. No ECDLP-96 or larger-curve complete solve earned a within-hour benchmark. The earlier [laptop comparison and historical solves](docs/benchmarks.md) remain available; from now on the workstation is the solve and benchmark machine.
 
 ## What are we trying to solve?
 
@@ -151,11 +129,11 @@ The v0.7.9 build understands all 40 challenges listed by the live project on Dec
 
 The numbers in the small challenge names describe their approximate size in **bits**. More bits mean many more possibilities. With this kind of search, adding two bits roughly doubles the expected work, even before differences between curves and implementations are considered.
 
-Search time also depends on hardware, cooling, and chance. The [running CPU benchmark record](docs/benchmarks.md) compares actual project challenges with verified proofs and retains the exact build and machine details. Past solve times cannot predict exactly when two useful search paths will meet. A run taking longer than average is not by itself a sign that something is wrong.
+Search time also depends on hardware, cooling, and chance. The [running benchmark record](docs/benchmarks.md) compares actual project challenges with verified proofs and retains the exact build and machine details. Past solve times cannot predict exactly when two useful search paths will meet. A run taking longer than average is not by itself a sign that something is wrong.
 
 Version 0.6.0 adds `eccp-109`, `ss-192`, `ss-256`, and `mnt4-126`. All four have native CPU search; the two new supersingular curves also support the explicit MOV method. These larger puzzles are experimental targets. Use v0.6.0 or later for these additions.
 
-Current releases also include `curve125`, `eccp-131`, `secp144k1`, `brainpoolp256r1`, `p521`, `ed448`, `fourq`, `ss-320`, `ss-384`, `cp3-240`, `mnt6-159`, `bn-96`, `mnt6-124`, `bls12-184`, `ss-512`, `mnt4-298`, `bls12-256`, and `bls24-509`. The latest six have native CPU search, and SS-512 has a native Tate/Fp2 route. Their large field logarithms still need substantial algorithm work. None of those six has a demonstrated practical full solve on this laptop. Version 0.7.5 adds fixed-width CPU search for Ed448 and fixed-width, batched extension-field arithmetic with negation-aware search for FourQ. See the [current curve support](docs/solvers.md#current-curve-catalog).
+Current releases also include `curve125`, `eccp-131`, `secp144k1`, `brainpoolp256r1`, `p521`, `ed448`, `fourq`, `ss-320`, `ss-384`, `cp3-240`, `mnt6-159`, `bn-96`, `mnt6-124`, `bls12-184`, `ss-512`, `mnt4-298`, `bls12-256`, and `bls24-509`. The latest six have native CPU search, and SS-512 has a native Tate/Fp2 route. Their large field logarithms still need substantial algorithm work. None of those six has a demonstrated practical full solve on the workstation. Version 0.7.5 adds fixed-width CPU search for Ed448 and fixed-width, batched extension-field arithmetic with negation-aware search for FourQ. See the [current curve support](docs/solvers.md#current-curve-catalog).
 
 List the supported challenges with:
 
@@ -167,7 +145,11 @@ The full [challenge and implementation reference](docs/technical.md#supported-ch
 
 ## 5. Manage a longer CPU search
 
-The CPU is your computer's general-purpose processor. The program uses all available logical CPU threads by default: it runs several search workers at once. To leave more capacity for other work, choose a smaller number with `--threads`.
+The CPU is your computer's general-purpose processor. The program uses all available logical CPU threads by default: it runs several search workers at once. A measured thread count can be faster than the default. On our i9-14900K workstation, use the per-curve settings in [Current benchmarks](#current-benchmarks); for example, ECDLP-52 uses 16 CPU threads:
+
+```powershell
+./ecdlp.exe solve --curve ecdlp-52 --handle YOUR_HANDLE --threads 16
+```
 
 For example, this attempts the 80-bit challenge with four CPU threads and a one-hour budget. The budget is in seconds:
 
@@ -197,7 +179,7 @@ You need a CUDA-enabled build of this program, a compatible NVIDIA GPU and drive
 
 **CUDA support is still experimental.** The published v0.7.9 build passed hardware checks on an RTX 4090 and produced six independently verified original daily proofs, including ECDLP-80. See the [actual-solve record](docs/benchmarks-2026-12-11-v0.7.9-cuda.md). Multi-GPU, cluster GPU throughput and ECDLP-96 complete solves remain unvalidated.
 
-With the CUDA build and toolkit installed, start with its hardware check:
+With the CUDA build and runtime libraries available, start with its hardware check:
 
 ```powershell
 ./ecdlp.exe cuda-check --device 0
@@ -209,7 +191,7 @@ With the CUDA build and toolkit installed, start with its hardware check:
 ./ecdlp.exe bench-cuda --curve ecdlp-80 --seconds 30 --device 0
 ```
 
-This benchmark uses a test puzzle and does not submit anything. The included `scripts/test-cuda.ps1` runs a broader set of hardware checks, benchmarks, and a historical proof test; instructions are in the setup guide.
+This is a hardware diagnostic on a test puzzle, not a complete daily-curve benchmark or a submission. The included `scripts/test-cuda.ps1` runs hardware checks and complete signed daily-curve solves; instructions are in the setup guide.
 
 To select the GPU for an actual search, add `--backend cuda`:
 

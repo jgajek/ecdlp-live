@@ -1,8 +1,8 @@
-# Running CPU solve benchmark record
+# Running actual-curve solve benchmark record
 
-This is the running record of **actual ecdlp.live challenges solved on this laptop**. It identifies the shortest observed complete solve times among the methods tested. Update it when a solver changes, retaining the dated evidence in version control.
+This is the running record of **actual ecdlp.live challenges solved on our machines**. The RTX 4090 workstation is the current solve and benchmark machine; earlier laptop experiments remain as historical comparisons. Update this record when a solver changes, retaining the dated evidence in version control.
 
-The reference machine is an Intel Core Ultra 7 155H running Windows 11 x64, with 22 logical CPUs. The separate [RTX 4090 hardware record](benchmarks-2026-12-11-v0.7.9-cuda.md) reports six verified CUDA daily solves, including ECDLP-80, without mixing its timings into the CPU method ranking.
+The current reference is a Windows 11 x64 workstation with an Intel Core i9-14900K (32 logical CPUs) and one RTX 4090. Its [CPU thread sweep](benchmarks-2026-12-11-v0.7.9-workstation-cpu.md) contains 99 fully verified signed daily solves. The separate [RTX 4090 CUDA record](benchmarks-2026-12-11-v0.7.9-cuda.md) contains six verified CUDA daily solves, including ECDLP-80. The earlier laptop reference is an Intel Core Ultra 7 155H with 22 logical CPUs.
 
 ## What earns a timing
 
@@ -14,7 +14,13 @@ Every method sees the same listed daily targets. Case order reverses on alternat
 
 The sample covers a small number of actual daily challenges. Random-walk luck, thread scheduling, power limits and thermal conditions affect results. The lowest observed median identifies the leader for this sample; it does not establish a universal fastest algorithm. Runtime metadata is not authenticated by the mathematical proof.
 
-## Current matched comparisons
+## Current workstation settings
+
+The three-day workstation CPU sweep found `auto` with 4 threads suitable for `ecdlp-36` and `ss-36`, 16 for `ecdlp-52`, and 12 for `ss-52` and `ecdlp-64`. The complete-solve medians are 0.033 s, 0.033 s, 0.368 s, 0.357 s and 15.802 s, respectively. The 36-bit differences between worker counts are only a few milliseconds. The separate one-day ECDLP-80 CUDA solve took 301.138 s with 32,768 GPU threads. The [CPU](benchmarks-2026-12-11-v0.7.9-workstation-cpu.md) and [CUDA](benchmarks-2026-12-11-v0.7.9-cuda.md) records retain every measured setting, proof and caveat.
+
+No complete within-hour workstation solve is recorded for ECDLP-96, BN-96, SS-128 or larger curves. Those curves have no current workstation solve-time measurement. The older laptop experiments below remain valuable algorithm evidence but are not the reference for new solves.
+
+## Historical laptop matched comparisons
 
 <!-- actual-solves:start -->
 
