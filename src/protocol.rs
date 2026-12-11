@@ -6,7 +6,43 @@ use bls12_381::{multi_miller_loop, G1Affine, G1Projective, G2Affine, G2Prepared,
 use chrono::{NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{io::Read, path::Path, sync::OnceLock, time::Duration};
+use std::{
+    io::Read,
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        mpsc, Arc, OnceLock,
+    },
+    thread,
+    time::{Duration, Instant},
+};
+
+// Request timeouts cannot interrupt the platform's synchronous DNS resolver.
+// Bound outstanding helper threads as well as how long their callers wait.
+static HTTP_WORKERS: AtomicUsize = AtomicUsize::new(0);
+pub(super) struct HttpWorkerPermit {
+    _private: (),
+}
+pub(super) fn try_http_worker() -> Option<HttpWorkerPermit> {
+    HTTP_WORKERS
+        .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| {
+            (n < 16).then_some(n + 1)
+        })
+        .ok()
+        .map(|_| HttpWorkerPermit { _private: () })
+}
+impl Drop for HttpWorkerPermit {
+    fn drop(&mut self) {
+        HTTP_WORKERS.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+struct StopBeaconWorkers(Arc<AtomicBool>);
+impl Drop for StopBeaconWorkers {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Beacon {
@@ -82,30 +118,115 @@ pub fn fetch_beacon_racing(round: u64) -> Result<Beacon> {
 
 /// The caller may keep this agent's TLS sessions warm before the daily anchor.
 pub fn fetch_beacon_racing_with_agent(round: u64, agent: &ureq::Agent) -> Result<Beacon> {
-    let (send, receive) = std::sync::mpsc::channel();
-    for host in ["api.drand.sh", "drand.cloudflare.com"] {
-        let (agent, send) = (agent.clone(), send.clone());
-        std::thread::spawn(move || {
-            let attempt = || -> Result<Beacon> {
-                let response = agent
-                    .get(&format!("https://{host}/{DRAND_CHAIN_HASH}/public/{round}"))
-                    .call()?;
-                let beacon: Beacon = serde_json::from_str(&read_response(response)?)?;
-                if beacon.round != round {
-                    return Err("beacon mirror returned a different round".into());
+    fetch_beacon_racing_with_agent_for(round, agent, Duration::from_secs(4))
+}
+
+pub fn fetch_beacon_racing_with_agent_for(
+    round: u64,
+    agent: &ureq::Agent,
+    budget: Duration,
+) -> Result<Beacon> {
+    let urls = ["api.drand.sh", "drand.cloudflare.com"]
+        .map(|host| format!("https://{host}/{DRAND_CHAIN_HASH}/public/{round}"));
+    race_beacon_urls(round, agent, &urls, budget.min(Duration::from_secs(4)))
+}
+
+fn race_beacon_urls(
+    round: u64,
+    agent: &ureq::Agent,
+    urls: &[String],
+    budget: Duration,
+) -> Result<Beacon> {
+    if budget.is_zero() {
+        return Err("beacon deadline elapsed".into());
+    }
+    let deadline = Instant::now() + budget;
+    let stop = StopBeaconWorkers(Arc::new(AtomicBool::new(false)));
+    let (send, receive) = mpsc::channel();
+    for url in urls {
+        let Some(permit) = try_http_worker() else {
+            let _ = send.send(Err(format!("{url}: HTTP helper limit reached")));
+            continue;
+        };
+        let (agent, worker_send, cancelled, url) =
+            (agent.clone(), send.clone(), stop.0.clone(), url.clone());
+        if let Err(error) = thread::Builder::new()
+            .name("beacon-mirror".into())
+            .spawn(move || {
+                let _permit = permit;
+                let mut last_error = "no verified response".to_string();
+                // Retry a newly available round independently on each mirror:
+                // a fast mirror's first 404/503 must not wait for a slow peer.
+                for _ in 0..8 {
+                    if cancelled.load(Ordering::Acquire) || Instant::now() >= deadline {
+                        return;
+                    }
+                    let attempt = || -> Result<Beacon> {
+                        let response = agent
+                            .get(&url)
+                            .timeout(
+                                deadline
+                                    .saturating_duration_since(Instant::now())
+                                    .min(Duration::from_millis(500)),
+                            )
+                            .call()?;
+                        let beacon: Beacon = serde_json::from_str(&read_response(response)?)?;
+                        if beacon.round != round {
+                            return Err("beacon mirror returned a different round".into());
+                        }
+                        verify_beacon(&beacon)?;
+                        Ok(beacon)
+                    };
+                    match attempt() {
+                        Ok(beacon) => {
+                            let _ = worker_send.send(Ok(beacon));
+                            return;
+                        }
+                        Err(error) => {
+                            let retry = match error.downcast_ref::<ureq::Error>() {
+                                Some(ureq::Error::Status(status, _)) => {
+                                    !(400..500).contains(status)
+                                        || matches!(*status, 404 | 408 | 425)
+                                }
+                                _ => true,
+                            };
+                            last_error = error.to_string();
+                            if !retry {
+                                break;
+                            }
+                        }
+                    }
+                    if cancelled.load(Ordering::Acquire) {
+                        return;
+                    }
+                    thread::sleep(
+                        deadline
+                            .saturating_duration_since(Instant::now())
+                            .min(Duration::from_millis(20)),
+                    );
                 }
-                verify_beacon(&beacon)?;
-                Ok(beacon)
-            };
-            let _ = send.send(attempt().map_err(|e| format!("{host}: {e}")));
-        });
+                let _ = worker_send.send(Err(format!("{url}: {last_error}")));
+            })
+        {
+            let _ = send.send(Err(format!("cannot start beacon helper: {error}")));
+        }
     }
     drop(send);
     let mut errors = Vec::new();
-    for result in receive {
-        match result {
-            Ok(beacon) => return Ok(beacon),
-            Err(error) => errors.push(error),
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            errors.push("beacon deadline elapsed".into());
+            break;
+        }
+        match receive.recv_timeout(remaining) {
+            Ok(Ok(beacon)) => return Ok(beacon),
+            Ok(Err(error)) => errors.push(error),
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                errors.push("beacon deadline elapsed".into());
+                break;
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
     Err(format!("no verified beacon: {}", errors.join("; ")).into())
@@ -138,28 +259,7 @@ pub fn read_response(resp: ureq::Response) -> Result<String> {
 }
 
 pub fn fetch_beacon(round: u64) -> Result<Beacon> {
-    let agent = http_agent();
-    let mut failures = Vec::new();
-    for host in ["api.drand.sh", "drand.cloudflare.com"] {
-        let attempt = || -> Result<Beacon> {
-            let url = format!("https://{host}/{DRAND_CHAIN_HASH}/public/{round}");
-            let resp = agent.get(&url).call()?;
-            if resp.status() != 200 {
-                return Err(format!("unexpected HTTP {}", resp.status()).into());
-            }
-            let beacon: Beacon = serde_json::from_str(&read_response(resp)?)?;
-            if beacon.round != round {
-                return Err("server returned wrong round".into());
-            }
-            verify_beacon(&beacon)?;
-            Ok(beacon)
-        };
-        match attempt() {
-            Ok(beacon) => return Ok(beacon),
-            Err(e) => failures.push(format!("{host}: {e}")),
-        }
-    }
-    Err(format!("failed to obtain verified beacon: {}", failures.join("; ")).into())
+    fetch_beacon_racing(round)
 }
 pub(super) const DRAND_CHAIN_HASH: &str =
     "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971";
@@ -268,8 +368,154 @@ pub fn verify_drand_quicknet_beacon(
 }
 
 #[cfg(test)]
+pub(super) mod test_network {
+    use super::*;
+    use std::{
+        io::{Read, Write},
+        net::{SocketAddr, TcpListener},
+        sync::Mutex,
+    };
+
+    pub fn serve(replies: Vec<(u16, String)>) -> (String, thread::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/beacon", listener.local_addr().unwrap());
+        listener.set_nonblocking(true).unwrap();
+        let task = thread::spawn(move || {
+            let deadline = Instant::now() + Duration::from_secs(3);
+            for (status, body) in replies {
+                let mut stream = loop {
+                    match listener.accept() {
+                        Ok((stream, _)) => break stream,
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            assert!(Instant::now() < deadline, "missing mock HTTP request");
+                            thread::sleep(Duration::from_millis(1));
+                        }
+                        Err(error) => panic!("{error}"),
+                    }
+                };
+                stream.set_nonblocking(false).unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(1)))
+                    .unwrap();
+                stream
+                    .set_write_timeout(Some(Duration::from_secs(1)))
+                    .unwrap();
+                let mut request = Vec::new();
+                while !request.windows(4).any(|x| x == b"\r\n\r\n") {
+                    let mut buffer = [0; 512];
+                    let read = stream.read(&mut buffer).unwrap();
+                    assert!(read > 0 && request.len() + read <= 8192);
+                    request.extend_from_slice(&buffer[..read]);
+                }
+                write!(stream,"HTTP/1.1 {status} Test\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
+            }
+        });
+        (url, task)
+    }
+
+    pub fn blocked_dns() -> (ureq::Agent, mpsc::Receiver<()>, mpsc::Sender<()>) {
+        let (entered_send, entered_receive) = mpsc::channel();
+        let (release_send, release_receive) = mpsc::channel();
+        let release = Mutex::new(release_receive);
+        let agent = ureq::AgentBuilder::new()
+            .timeout(Duration::from_secs(10))
+            .resolver(move |_: &str| -> std::io::Result<Vec<SocketAddr>> {
+                let _ = entered_send.send(());
+                let _ = release.lock().unwrap().recv_timeout(Duration::from_secs(3));
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::NotFound,
+                    "controlled DNS failure",
+                ))
+            })
+            .build();
+        (agent, entered_receive, release_send)
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fast_mirror_retries_without_waiting_for_its_blocked_peer() {
+        let beacon = crate::tests::fixture().beacon;
+        let (url, server) = test_network::serve(vec![
+            (503, "{}".into()),
+            (200, serde_json::to_string(&beacon).unwrap()),
+        ]);
+        let (blocked, entered, release) = test_network::blocked_dns();
+        // Use one resolver: loopback requests bypass resolution, whereas the
+        // other name blocks. Both mirrors share the same production agent.
+        let agent = ureq::AgentBuilder::new()
+            .resolver(
+                move |host: &str| -> std::io::Result<Vec<std::net::SocketAddr>> {
+                    use std::net::ToSocketAddrs;
+                    if host.starts_with("127.0.0.1:") {
+                        host.to_socket_addrs().map(Iterator::collect)
+                    } else {
+                        // Keep the controlled resolver's owned agent alive and
+                        // execute its blocked request inside this DNS callback.
+                        let _ = blocked.get("http://blocked.invalid/").call();
+                        Err(std::io::Error::new(
+                            std::io::ErrorKind::NotFound,
+                            "blocked peer",
+                        ))
+                    }
+                },
+            )
+            .build();
+        let result = race_beacon_urls(
+            beacon.round,
+            &agent,
+            &[url, "http://slow.invalid/".into()],
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        assert_eq!(result.signature, beacon.signature);
+        entered.recv_timeout(Duration::from_secs(1)).unwrap();
+        let _ = release.send(());
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn beacon_caller_deadline_includes_dns_outside_request_timeouts() {
+        let (agent, entered, release) = test_network::blocked_dns();
+        let started = Instant::now();
+        assert!(race_beacon_urls(
+            34570612,
+            &agent,
+            &["http://blocked.invalid/".into()],
+            Duration::from_millis(250),
+        )
+        .is_err());
+        assert!(started.elapsed() < Duration::from_secs(2));
+        entered.recv_timeout(Duration::from_secs(1)).unwrap();
+        let _ = release.send(());
+    }
+
+    #[test]
+    fn mirror_rejects_a_valid_beacon_for_the_wrong_round() {
+        let beacon = crate::tests::fixture().beacon;
+        let (url, server) =
+            test_network::serve(vec![(200, serde_json::to_string(&beacon).unwrap())]);
+        assert!(race_beacon_urls(
+            beacon.round + 1,
+            &http_agent(),
+            &[url],
+            Duration::from_millis(250),
+        )
+        .is_err());
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn rate_limited_mirrors_are_not_polled_again() {
+        let (url, server) = test_network::serve(vec![(429, "{}".into())]);
+        let error =
+            race_beacon_urls(34570612, &http_agent(), &[url], Duration::from_secs(1)).unwrap_err();
+        assert!(error.to_string().contains("429"));
+        server.join().unwrap();
+    }
 
     // Retain the original two-pairing equation as an independent algorithmic
     // oracle for the joint check, including valid-subgroup forged signatures.

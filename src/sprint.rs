@@ -127,9 +127,83 @@ fn records(agent: &ureq::Agent) -> Result<[u64; 2]> {
 }
 
 fn warm(agent: &ureq::Agent, url: &str) -> std::result::Result<(), String> {
-    let response = agent.get(url).call().map_err(|error| error.to_string())?;
+    let response = agent
+        .get(url)
+        .timeout(Duration::from_millis(500))
+        .call()
+        .map_err(|error| error.to_string())?;
     let _ = read_response(response).map_err(|error| error.to_string())?;
     Ok(())
+}
+
+fn warm_sessions(requests: Vec<(ureq::Agent, String)>, budget: Duration) -> usize {
+    if budget.is_zero() {
+        return 0;
+    }
+    let deadline = Instant::now() + budget;
+    let (send, receive) = std::sync::mpsc::channel();
+    for (agent, url) in requests {
+        let Some(permit) = try_http_worker() else {
+            eprintln!("Skipping session warmup: HTTP helper limit reached");
+            continue;
+        };
+        let worker_send = send.clone();
+        if let Err(error) = thread::Builder::new()
+            .name("session-warmup".into())
+            .spawn(move || {
+                let _permit = permit;
+                if Instant::now() < deadline {
+                    let _ = worker_send.send((url.clone(), warm(&agent, &url)));
+                }
+            })
+        {
+            eprintln!("Skipping session warmup: {error}");
+        }
+    }
+    drop(send);
+    let mut warmed = 0;
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        match receive.recv_timeout(remaining) {
+            Ok((_, Ok(()))) => warmed += 1,
+            Ok((url, Err(error))) => eprintln!("Session warmup failed for {url}: {error}"),
+            Err(_) => break,
+        }
+    }
+    // Warmup is optional. Detached requests can finish or time out without
+    // blocking the anchor, including DNS calls outside ureq's own timeout.
+    warmed
+}
+
+fn beacon_agent() -> ureq::Agent {
+    ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(3))
+        .timeout_connect(Duration::from_secs(1))
+        .timeout_read(Duration::from_secs(2))
+        .redirects(0)
+        .user_agent(concat!("ecdlp-participant/", env!("CARGO_PKG_VERSION")))
+        .build()
+}
+
+fn session_requests(
+    site_agents: &[ureq::Agent; 2],
+    beacon_agent: &ureq::Agent,
+    round: u64,
+) -> Vec<(ureq::Agent, String)> {
+    let mut requests = site_agents
+        .iter()
+        .map(|agent| (agent.clone(), format!("{ORIGIN}/api/health")))
+        .collect::<Vec<_>>();
+    requests.extend(DRAND_HOSTS.map(|host| {
+        (
+            beacon_agent.clone(),
+            format!("https://{host}/{DRAND_CHAIN_HASH}/public/{}", round - 1),
+        )
+    }));
+    requests
 }
 
 fn make_proof(id: CurveId, beacon: &Beacon, handle: &str, threads: usize) -> Result<Proof> {
@@ -247,11 +321,20 @@ fn attempt(plan: AttemptPlan) -> Outcome {
 pub fn run(args: Args) -> Result<()> {
     if args.check_readiness {
         let offset = clock_offset()?;
-        let limits = records(&http_agent())?;
+        let site_agents = [http_agent(), http_agent()];
+        let limits = records(&site_agents[0])?;
+        let round = daily_round(Some(&(Utc::now() + offset).date_naive().to_string()))?;
+        let beacon_agent = beacon_agent();
+        let warmed = warm_sessions(
+            session_requests(&site_agents, &beacon_agent, round),
+            Duration::from_millis(500),
+        );
+        let verified = fetch_beacon_racing_with_agent(round, &beacon_agent)?;
         println!(
             "{}",
             serde_json::json!({"ntp_remote_minus_local_ms": offset.num_microseconds().unwrap_or(0) as f64 / 1000.0,
-            "ecdlp_36_record_ms":limits[0], "ss_36_record_ms":limits[1]})
+            "ecdlp_36_record_ms":limits[0], "ss_36_record_ms":limits[1],
+            "warm_sessions_ready":warmed, "beacon_round_verified":verified.round})
         );
         return Ok(());
     }
@@ -321,12 +404,7 @@ pub fn run(args: Args) -> Result<()> {
     // Keep independent submission sessions: two simultaneous POSTs must not
     // contend for the same HTTP/1.1 connection after the beacon arrives.
     let site_agents = [http_agent(), http_agent()];
-    let beacon_agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(3))
-        .timeout_connect(Duration::from_secs(1))
-        .timeout_read(Duration::from_secs(2))
-        .redirects(0)
-        .build();
+    let beacon_agent = beacon_agent();
     wait_until(deadline - ChronoDuration::seconds(30));
     let adjustment = clock_offset()?;
     wait_until(deadline - ChronoDuration::seconds(5) - adjustment);
@@ -336,36 +414,16 @@ pub fn run(args: Args) -> Result<()> {
         limits[0], limits[1]
     );
     wait_until(deadline - ChronoDuration::seconds(2) - adjustment);
-    thread::scope(|scope| -> Result<()> {
-        let mut warming = Vec::new();
-        for agent in &site_agents {
-            warming.push(scope.spawn(move || warm(agent, &format!("{ORIGIN}/api/health"))));
-        }
-        for host in DRAND_HOSTS {
-            let agent = &beacon_agent;
-            warming.push(scope.spawn(move || {
-                warm(
-                    agent,
-                    &format!("https://{host}/{DRAND_CHAIN_HASH}/public/{}", round - 1),
-                )
-            }));
-        }
-        for task in warming {
-            task.join().map_err(|_| "connection warmup panicked")??;
-        }
-        Ok(())
-    })?;
+    let warmed = warm_sessions(
+        session_requests(&site_agents, &beacon_agent, round),
+        Duration::from_millis(500),
+    );
+    eprintln!("Session warmup complete: {warmed}/4 ready; proceeding to the anchor");
     wait_until(deadline - adjustment);
-    let beacon = loop {
-        match fetch_beacon_racing_with_agent(round, &beacon_agent) {
-            Ok(beacon) => break beacon,
-            Err(error) if Utc::now() + adjustment < deadline + ChronoDuration::seconds(5) => {
-                eprintln!("Waiting for signed midnight beacon: {error}");
-                thread::sleep(Duration::from_millis(20));
-            }
-            Err(error) => return Err(error),
-        }
-    };
+    let remaining = (deadline + ChronoDuration::seconds(4) - (Utc::now() + adjustment))
+        .to_std()
+        .unwrap_or_default();
+    let beacon = fetch_beacon_racing_with_agent_for(round, &beacon_agent, remaining)?;
     let results = thread::scope(|scope| {
         let jobs = CURVES
             .into_iter()
@@ -407,5 +465,40 @@ pub fn run(args: Args) -> Result<()> {
         Err("record sprint has an error; inspect saved outcomes".into())
     } else {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::protocol::test_network;
+
+    #[test]
+    fn warmup_failure_does_not_discard_a_healthy_session() {
+        let (bad, bad_server) = test_network::serve(vec![(503, "{}".into())]);
+        let (good, good_server) = test_network::serve(vec![(200, "{}".into())]);
+        let count = warm_sessions(
+            vec![(http_agent(), bad), (http_agent(), good)],
+            Duration::from_millis(500),
+        );
+        assert_eq!(count, 1);
+        bad_server.join().unwrap();
+        good_server.join().unwrap();
+    }
+
+    #[test]
+    fn warmup_deadline_does_not_wait_for_blocked_dns() {
+        let (agent, entered, release) = test_network::blocked_dns();
+        let started = Instant::now();
+        assert_eq!(
+            warm_sessions(
+                vec![(agent, "http://blocked.invalid/".into())],
+                Duration::from_millis(250),
+            ),
+            0
+        );
+        assert!(started.elapsed() < Duration::from_secs(2));
+        entered.recv_timeout(Duration::from_secs(1)).unwrap();
+        let _ = release.send(());
     }
 }
