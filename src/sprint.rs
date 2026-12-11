@@ -88,7 +88,8 @@ fn prepare(args: &Args, ids: &[CurveId]) -> Result<Vec<Solver>> {
         require_cuda()?;
     }
     prewarm_beacon_verification();
-    ids.iter()
+    let mut solvers = ids
+        .iter()
         .map(|&id| {
             if args.cuda_small_curves
                 || (args.cuda_52 && matches!(id, CurveId::Ecdlp52 | CurveId::Ss52))
@@ -109,7 +110,19 @@ fn prepare(args: &Args, ids: &[CurveId]) -> Result<Vec<Solver>> {
             }
             Ok(Solver::Cpu)
         })
-        .collect()
+        .collect::<Result<Vec<_>>>()?;
+    warm_solvers(&mut solvers)?;
+    Ok(solvers)
+}
+fn warm_solvers(solvers: &mut [Solver]) -> Result<()> {
+    for solver in solvers {
+        match solver {
+            Solver::Cpu => {}
+            #[cfg(feature = "cuda")]
+            Solver::Cuda(prepared) => prepared.prewarm()?,
+        }
+    }
+    Ok(())
 }
 
 fn midnight(date: NaiveDate) -> Result<DateTime<Utc>> {
@@ -605,6 +618,8 @@ pub fn run(args: Args) -> Result<()> {
     let beacon_agent = beacon_agent();
     wait_until(deadline - ChronoDuration::seconds(30));
     let adjustment = clock_offset()?;
+    wait_until(deadline - ChronoDuration::seconds(10) - adjustment);
+    warm_solvers(&mut solvers)?;
     wait_until(deadline - ChronoDuration::seconds(5) - adjustment);
     let limits = records(&site_agents[0], ids)?;
     for (id, limit) in ids.iter().zip(&limits) {
@@ -615,6 +630,8 @@ pub fn run(args: Args) -> Result<()> {
     let session_count = requests.len();
     let warmed = warm_sessions(requests, Duration::from_millis(500));
     eprintln!("Session warmup complete: {warmed}/{session_count} ready; proceeding to the anchor");
+    wait_until(deadline - ChronoDuration::milliseconds(250) - adjustment);
+    warm_solvers(&mut solvers)?;
     wait_until(deadline - adjustment);
     let online_started = Instant::now();
     let remaining = (deadline + ChronoDuration::seconds(4) - (Utc::now() + adjustment))

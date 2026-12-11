@@ -346,6 +346,13 @@ impl Prepared {
     pub(crate) fn threads(&self) -> usize {
         self.threads as usize
     }
+    pub(crate) fn prewarm(&mut self) -> Result<()> {
+        let generator = self.reference.group.generator();
+        if self.solve(&generator)? != BigUint::one() {
+            return Err("prepared BSGS generator check failed".into());
+        }
+        Ok(())
+    }
     pub(crate) fn last_operations(&self) -> u64 {
         if self.last_giants == 0 {
             return 0;
