@@ -18,6 +18,7 @@ BSGS_COLD = DOCS / 'benchmarks/bsgs-2026-12-11/cold/results.json'
 BSGS_PREPARED = DOCS / 'benchmarks/bsgs-2026-12-11/prepared/results.json'
 PRECOMP_64 = DOCS / 'benchmarks/precomp-64-2026-12-11/audited-results.json'
 PRECOMP_SMALL = DOCS / 'benchmarks/precomp-small-2026-12-11/audited-results.json'
+CUDA_L2 = DOCS / 'benchmarks/cuda-l2-2026-12-11/audited-results.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
            'ss-36': 4, 'ss-52': 12}
 CURVES = ('ecdlp-36', 'ecdlp-52', 'ecdlp-64', 'ecdlp-80', 'ss-36', 'ss-52')
@@ -129,6 +130,35 @@ def precomp_small_rows():
     return rows
 
 
+def cuda_l2_rows():
+    report = load(CUDA_L2)
+    expected_hash = '41f6f2a314504431f153e6cb3def890e200ba1103e47eb8e8b31c9080258451f'
+    source = load(CUDA_L2.parent / 'SOURCE.json')
+    if (report['schema'] != 'ecdlp-participant/cuda-l2-actual-solves/v1' or
+            report['expected_runs'] != 18 or not report['complete'] or report['submitted'] or
+            source['binary_sha256'] != expected_hash):
+        raise ValueError('wrong or incomplete CUDA L2 actual-solve evidence')
+    rows = report['runs']
+    if len(rows) != 18 or {(r['curve'], r['date']) for r in rows} != {(c, d) for c in CURVES for d in DATES}:
+        raise ValueError('CUDA L2 evidence must cover eighteen original targets')
+    for row in rows:
+        if (row['binary_sha256'] != expected_hash or row['gpu_threads'] != 32768 or
+                row['submitted'] or not all(row[key] for key in
+                ('native_verified', 'published_v0712_verified', 'independent_ecdsa_verified')) or
+                not math.isfinite(row['complete_wall_seconds']) or row['complete_wall_seconds'] <= 0):
+            raise ValueError('invalid CUDA L2 actual-solve report')
+        proof_path = (CUDA_L2.parent / row['proof']).resolve()
+        if not proof_path.is_relative_to(CUDA_L2.parent.resolve()):
+            raise ValueError('CUDA L2 proof escapes its evidence directory')
+        if hashlib.sha256(proof_path.read_bytes()).hexdigest() != row['proof_sha256']:
+            raise ValueError('CUDA L2 proof hash mismatch')
+        proof = load(proof_path)
+        if proof['curve_id'] != row['curve']:
+            raise ValueError('CUDA L2 proof curve mismatch')
+        audit(proof)
+    return rows
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
@@ -144,6 +174,9 @@ def main():
                             for curve in ('ecdlp-36', 'ss-36', 'ecdlp-52', 'ss-52')}
     precomp_small_setup = {curve: next(row['preparation_seconds'] for row in precomp_small if row['curve'] == curve)
                            for curve in precomp_small_online}
+    cuda_l2 = cuda_l2_rows()
+    cuda_l2_times = {curve: statistics.median(row['complete_wall_seconds'] for row in cuda_l2 if row['curve'] == curve)
+                     for curve in CURVES}
     bsgs_curves = {'ecdlp-36', 'ss-36', 'ecdlp-52', 'ss-52'}
     if len(bsgs_cold) != 4 or {row['curve'] for row in bsgs_cold} != bsgs_curves or len(bsgs_prepared) != 36:
         raise ValueError('incomplete BSGS comparison')
@@ -186,21 +219,22 @@ def main():
     site_by_id = {c['id']: c for c in site['curves']}
     intro = [
         '# Current actual-curve benchmarks', '',
-        '**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and CUDA rho baselines use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); CUDA BSGS and fixed-generator preprocessing use explicitly identified development binaries. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared online times are shown separately. No benchmark proof was submitted.', '',
+        '**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS and fixed-generator preprocessing use explicitly identified development binaries. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared online times are shown separately. No benchmark proof was submitted.', '',
         '## CPU algorithm versus CUDA comparison', '',
-        'CPU cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, with the per-curve worker counts below. Both CUDA columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. The BSGS column includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.', '',
-        '| Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA rho | CUDA BSGS (dev) | CPU threads |',
-        '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
+        'CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, with the per-curve CPU worker counts below. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.', '',
+        '| Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA rho v0.7.9 | CUDA rho L2 (dev) | CUDA BSGS (dev) | CPU threads |',
+        '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ]
     for curve in CURVES:
         values = [seconds(method_times[(curve, method)]) if (curve, method) in method_times else '—'
                   for method in ('auto', 'native', 'crandall', 'mov')]
         values.append(seconds(gpu_by_curve[curve]['solve_wall_seconds']))
+        values.append(seconds(cuda_l2_times[curve]))
         values.append(seconds(bsgs_fresh[curve]) if curve in bsgs_fresh else '—')
         intro.append(f'| `{curve}` | ' + ' | '.join(values) + f' | {THREADS.get(curve, "—")} |')
     intro += ['',
         '`auto` is the existing specialized CPU route on these small curves; `native` is batched fixed-width curve rho; `crandall` uses specialized small-prime arithmetic; `mov` maps the supersingular problem into an extension field and runs rho there. A dash means **no published full workstation solve for that method**, not zero work. `auto` has the lowest observed CPU median on four curves; `native` leads ECDLP-64 in this three-target sample. The CPU completed the 36- and 52-bit cases faster than the fresh CUDA processes in this sample. ECDLP-80 has a verified CUDA solve but no comparable three-day CPU method sample.', '',
-        'The [CPU thread sweep](benchmarks-2026-12-11-v0.7.9-workstation-cpu.md) retains 99 complete proofs and all worker counts. The [CPU method record](benchmarks-2026-12-11-v0.7.9-workstation-methods.md) retains 36 additional complete proofs. The [CUDA record](benchmarks-2026-12-11-v0.7.9-cuda.md) retains six complete proofs. Exact executable hashes, timings and individual signed proofs are in their linked raw records.', '',
+        'The [CPU thread sweep](benchmarks-2026-12-11-v0.7.9-workstation-cpu.md) retains 99 complete proofs and all worker counts. The [CPU method record](benchmarks-2026-12-11-v0.7.9-workstation-methods.md) retains 36 additional complete proofs. The [published CUDA record](benchmarks-2026-12-11-v0.7.9-cuda.md) retains six proofs. The [L2 CUDA record](benchmarks/cuda-l2-2026-12-11/audited-results.json) retains eighteen independently audited original signed proofs and exact executable/source hashes. All CUDA L2 cases were fresh processes with the waiting record client and its idle tables resident on the same workstation.', '',
         '## Prepared CUDA BSGS: complete online proofs', '',
         'These development measurements use 32,768 GPU threads and one curve per prepared client. Each cell is the median of three complete original signed daily targets, December 9–11. The contiguous online timer starts **after public table and fixed-point preparation, before reading the signed beacon file**, and ends after target derivation, solving, signing, full native verification and durable proof output. Setup is separate. These times exclude HTTP delivery and process startup and do not establish a prepared CPU/GPU ranking.', '',
         '| Curve | One-time preparation | Complete online proof | GPU threads |',
@@ -243,7 +277,7 @@ def main():
 
     headline = [
         '## Current benchmarks', '',
-        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU/rho use published v0.7.9; BSGS and fixed-generator preprocessing use development builds. CPU and prepared values are three-day medians; fresh CUDA values are single December 11 solves.', '',
+        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS and fixed-generator preprocessing use development builds. CPU, L2 rho and prepared values are three-day medians; baseline rho and fresh BSGS values are single December 11 solves.', '',
         '| Curve | Fastest measured CPU method | Fastest CUDA fresh process | CUDA prepared (dev)* | Site all-time record* |',
         '| --- | ---: | ---: | ---: | ---: |',
     ]
@@ -255,9 +289,12 @@ def main():
             cpu = seconds(method_times[(curve, best_method)]) + f' (`{best_method}`, {THREADS[curve]} threads)'
         else:
             cpu = '—'
-        cuda = seconds(gpu_by_curve[curve]['solve_wall_seconds'])
-        if curve in bsgs_fresh and bsgs_fresh[curve] < gpu_by_curve[curve]['solve_wall_seconds']:
-            cuda = seconds(bsgs_fresh[curve]) + ' (BSGS, dev)'
+        fresh = [(gpu_by_curve[curve]['solve_wall_seconds'], 'rho v0.7.9'),
+                 (cuda_l2_times[curve], 'rho L2, dev')]
+        if curve in bsgs_fresh:
+            fresh.append((bsgs_fresh[curve], 'BSGS, dev'))
+        best_fresh, fresh_method = min(fresh)
+        cuda = seconds(best_fresh) + f' ({fresh_method})'
         if curve in bsgs_online:
             if bsgs_online[curve] <= precomp_small_online[curve]:
                 prepared = f'{bsgs_online[curve] * 1000:.3f} ms (BSGS)'

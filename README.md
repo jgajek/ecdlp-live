@@ -8,15 +8,15 @@ This walkthrough explains the ideas and takes you through your first submission.
 
 ## Current benchmarks
 
-**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU/rho use published v0.7.9; BSGS and fixed-generator preprocessing use development builds. CPU and prepared values are three-day medians; fresh CUDA values are single December 11 solves.
+**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS and fixed-generator preprocessing use development builds. CPU, L2 rho and prepared values are three-day medians; baseline rho and fresh BSGS values are single December 11 solves.
 
 | Curve | Fastest measured CPU method | Fastest CUDA fresh process | CUDA prepared (dev)* | Site all-time record* |
 | --- | ---: | ---: | ---: | ---: |
-| `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 0.709 s (BSGS, dev) | 3.702 ms (BSGS) | [0.205 s](https://ecdlp.live/proof/3102) · gunnar |
+| `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 0.293 s (rho L2, dev) | 3.702 ms (BSGS) | [0.205 s](https://ecdlp.live/proof/3102) · gunnar |
 | `ecdlp-52` | 0.368 s (`auto`, 16 threads) | 0.451 s (BSGS, dev) | 7.311 ms (fixed generator) | [0.187 s](https://ecdlp.live/proof/3085) · gunnar |
-| `ecdlp-64` | 12.578 s (`native`, 12 threads) | 17.431 s | 93.686 ms (fixed generator) | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
-| `ecdlp-80` | — | 301.138 s | — | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
-| `ss-36` | 0.033 s (`auto`, 4 threads) | 0.256 s (BSGS, dev) | 2.853 ms (BSGS) | [0.225 s](https://ecdlp.live/proof/3095) · grittygrease |
+| `ecdlp-64` | 12.578 s (`native`, 12 threads) | 3.708 s (rho L2, dev) | 93.686 ms (fixed generator) | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
+| `ecdlp-80` | — | 250.569 s (rho L2, dev) | — | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
+| `ss-36` | 0.033 s (`auto`, 4 threads) | 0.254 s (rho L2, dev) | 2.853 ms (BSGS) | [0.225 s](https://ecdlp.live/proof/3095) · grittygrease |
 | `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.100 ms (fixed generator) | [0.230 s](https://ecdlp.live/proof/3109) · grittygrease |
 
 *Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The site clock includes beacon publication and network delivery. These clocks, builds and sample sizes differ; no benchmark proof was submitted. The [full algorithm comparison, setup costs and all 40 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.

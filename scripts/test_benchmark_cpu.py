@@ -34,6 +34,16 @@ class BenchmarkTests(unittest.TestCase):
                 result=subprocess.run([str(BINARY),'verify',str(proof)],capture_output=True,text=True,timeout=15)
                 self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
+    def test_cuda_l2_original_proofs_keep_exact_hashes_and_verify(self):
+        import render_workstation_benchmarks as render
+        rows=render.cuda_l2_rows()
+        self.assertEqual(len(rows),18)
+        for row in rows:
+            proof=render.CUDA_L2.parent/row['proof']
+            if BINARY is not None:
+                result=subprocess.run([str(BINARY),'verify',str(proof)],capture_output=True,text=True,timeout=15)
+                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
     def test_bsgs_actual_proofs_keep_hashes_and_pass_native_beacon_verification(self):
         import render_workstation_benchmarks as render
         reports=[(render.BSGS_COLD,'827d97f979fefe53cb30bb68786314111e2724811609b12411934afae931ddff','fresh_process_wall_seconds'),
