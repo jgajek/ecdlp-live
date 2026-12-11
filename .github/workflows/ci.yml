@@ -42,6 +42,7 @@ jobs:
           python scripts/test_sieve.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
           python scripts/test_log_extension_partial.py -v
       - run: python -m unittest discover -s scripts -p 'test_release.py'
+      - run: python scripts/test_merge_cuda96_checkpoints.py
       - name: Actual daily-solve benchmark evidence and independent proof checks
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: Windows CUDA collection script contract (no GPU performance test)
