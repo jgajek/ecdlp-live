@@ -1,0 +1,87 @@
+{
+  "schema": "ecdlp-participant/cuda-bsgs-actual-solves/v1",
+  "observed_date_utc": "2026-12-11",
+  "challenge_date_utc": "2026-12-11",
+  "machine": "Windows 11 x64, Intel Core i9-14900K, NVIDIA RTX 4090 24 GiB",
+  "source": {
+    "source_commit": "fffe381b0859af512d00b8b0452cdae44b42d935",
+    "version": "0.7.11 development, not published release",
+    "binary_sha256": "827d97f979fefe53cb30bb68786314111e2724811609b12411934afae931ddff",
+    "source_sha256_lf": {
+      "Cargo.toml": "3d4bc806a04e03d99ef1f68c81e94fcaf4c7f67e2627c2d02d681ce8c4455574",
+      "Cargo.lock": "903de08c72a37c792050630f707a1b8484d3cf062ff5ceb33be3ff309754775e",
+      "build.rs": "4f955cd0f4ec11484793a671b5f82a02d8c1d6d61a891ee135c98411be312d0a",
+      "src/main.rs": "90b418b75621b7acd0dc4e0010952baf3d52c91d0233b3f3fc4a37cfdf27abb2",
+      "src/cuda.rs": "ffc06bfd9837f711974d00682396a0a1e1214948b66132397054a782066225ec",
+      "src/cuda_host_test.cpp": "a8d4beb4836c561e3f6eafac51caf37d488eda9a0147d2d78f6c74b52b837c81",
+      "src/cuda/bsgs.rs": "bf9e47a65a6ae9a56a204f5bff76ced641d72b8daebe9c1eb69279f0ae0eb38e",
+      "src/cuda/bsgs_kernel.cu": "0994fafabb8235175b90fb4aa976098ef010ffc30c43015ec9d03ac840c40186",
+      "src/cuda_kernel.cu": "f9c3eed8999529034de647ba2e81768356b8527029aa692a51793fc209214bf1"
+    }
+  },
+  "cuda_tests": {
+    "full_debug_suite_passed": 313,
+    "ignored_hardware_only": 2,
+    "clippy_cuda_all_targets": "passed"
+  },
+  "configuration": {
+    "gpu_threads": 32768,
+    "baby_bits_36": 17,
+    "baby_bits_52": 27,
+    "table_load": 0.5,
+    "cuda_block_threads": 128
+  },
+  "conditions": "Complete original signed daily targets; fresh process per curve. Preparation is included in wall time. Search phase alone is not a complete online signed-solve time. Driver caches, CPU/GPU clocks, thermals and other activity were uncontrolled. Complete fresh-process times include setup and cleanup; the first process also paid different startup/cache costs. These are development binaries, not the published v0.7.11 package.",
+  "submitted": false,
+  "complete_original_signed_daily_solves": true,
+  "runs": [
+    {
+      "curve": "ecdlp-36",
+      "binary_sha256": "827d97f979fefe53cb30bb68786314111e2724811609b12411934afae931ddff",
+      "fresh_process_wall_seconds": 0.7089521,
+      "native_verified": true,
+      "published_v0710_verified": true,
+      "independent_ecdsa_verified": true,
+      "proof_sha256": "5e8eba2e5c2c7f434dade7f60d851c9f1beb7d24297d2b0844eb04d7b8174dfa",
+      "submitted": false,
+      "proof": "ecdlp-36/proof.json",
+      "phases": "ecdlp-36/phases.json"
+    },
+    {
+      "curve": "ss-36",
+      "binary_sha256": "827d97f979fefe53cb30bb68786314111e2724811609b12411934afae931ddff",
+      "fresh_process_wall_seconds": 0.25602579999999997,
+      "native_verified": true,
+      "published_v0710_verified": true,
+      "independent_ecdsa_verified": true,
+      "proof_sha256": "ddc2c5389444a8aa2785ef895b892e2e7420006efa547a208f14a11c22a179d2",
+      "submitted": false,
+      "proof": "ss-36/proof.json",
+      "phases": "ss-36/phases.json"
+    },
+    {
+      "curve": "ecdlp-52",
+      "binary_sha256": "827d97f979fefe53cb30bb68786314111e2724811609b12411934afae931ddff",
+      "fresh_process_wall_seconds": 0.45075529999999997,
+      "native_verified": true,
+      "published_v0710_verified": true,
+      "independent_ecdsa_verified": true,
+      "proof_sha256": "7e2133bdcadbad420689b0dd516dc5a920db2e83d22aa47449ec51a5718523be",
+      "submitted": false,
+      "proof": "ecdlp-52/proof.json",
+      "phases": "ecdlp-52/phases.json"
+    },
+    {
+      "curve": "ss-52",
+      "binary_sha256": "827d97f979fefe53cb30bb68786314111e2724811609b12411934afae931ddff",
+      "fresh_process_wall_seconds": 0.4435574,
+      "native_verified": true,
+      "published_v0710_verified": true,
+      "independent_ecdsa_verified": true,
+      "proof_sha256": "73a898f57f13123728264a19b4fdfe58654d65ebed8deeaac5c36a1e8c68d39c",
+      "submitted": false,
+      "proof": "ss-52/proof.json",
+      "phases": "ss-52/phases.json"
+    }
+  ]
+}
