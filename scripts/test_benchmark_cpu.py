@@ -17,6 +17,29 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_live_record_sprint_archives_original_proofs_without_record_claims(self):
+        directory=bench.ROOT/'docs/benchmarks/record-sprint-2026-12-12'
+        report=json.loads((directory/'audited-results.json').read_text(encoding='utf-8'))
+        self.assertEqual(report['round'],34743412)
+        self.assertEqual(report['site_receipts'],0)
+        self.assertEqual({row['curve'] for row in report['rows']},
+                         {'ecdlp-36','ss-36','ecdlp-52','ss-52','ecdlp-64'})
+        for row in report['rows']:
+            self.assertEqual(row['status'],'saved-after-record-deadline')
+            self.assertFalse(row['submitted'])
+            self.assertIsNone(row['site_submission_id'])
+            self.assertGreaterEqual(row['local_ready_ms'],row['prior_site_record_ms'])
+            proof_path=directory/row['proof']
+            self.assertTrue(proof_path.resolve().is_relative_to(directory.resolve()))
+            self.assertEqual(bench.sha(proof_path),row['proof_sha256'])
+            proof=json.loads(proof_path.read_text(encoding='utf-8-sig'))
+            self.assertEqual(proof['curve_id'],row['curve'])
+            self.assertEqual(proof['beacon']['round'],report['round'])
+            bench.audit(proof)
+            if BINARY is not None:
+                result=subprocess.run([str(BINARY),'verify',str(proof_path)],capture_output=True,text=True,timeout=15)
+                self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+
     def test_fixed_generator_original_proofs_are_independently_audited_and_native_verified(self):
         import render_workstation_benchmarks as render
         rows=render.precomp_rows()
@@ -76,7 +99,8 @@ class BenchmarkTests(unittest.TestCase):
                     self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
     def test_current_workstation_matrix_covers_entire_dated_leaderboard(self):
-        snapshot=json.loads((bench.ROOT/'docs/benchmarks/leaderboard-2026-12-11.json').read_text(encoding='utf-8'))
+        import render_workstation_benchmarks as render
+        snapshot=json.loads(render.SITE.read_text(encoding='utf-8'))
         self.assertEqual(len(snapshot['curves']),40)
         page=(bench.ROOT/'docs/benchmarks.md').read_text(encoding='utf-8')
         catalog=page.split('## All 40 daily curves and live-site records',1)[1]

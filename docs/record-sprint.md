@@ -19,6 +19,8 @@ On the RTX 4090, three-target simultaneous rehearsals measured full local proof-
 
 On the same RTX 4090, `ecdlp-64` fixed-generator preprocessing took about 61 seconds before the beacon and its three original signed targets took 94 ms median from beacon file to durable proof. The [audited original-proof evidence](benchmarks/precomp-64-2026-12-11/audited-results.json) includes all three runs, exact executable hash, setup cost and individual signed proofs. A separate rehearsal of the record-sprint command also completed three verified original proofs at 94 ms median. The last observed site record was 208 ms; only an official receipt can establish a new record.
 
+The first live five-curve attempt on December 12 completed and independently verified all five original signed proofs. Its clock-adjusted local ready times were **309–315 ms** for the 36/52-bit curves and **345 ms** for `ecdlp-64`, beyond the respective **187–230 ms** prior records. The deadline guard correctly saved the proofs without submitting them; there are no site receipts or record claims. The [dated evidence](benchmarks/record-sprint-2026-12-12/audited-results.json) includes exact executables, proofs, preparation and online timings. The gap from fast offline rehearsals shows that fresh-beacon delivery and verification need improvement for a competitive live attempt.
+
 ## Check, rehearse, then wait for midnight
 
 From an extracted CUDA release on Windows, after NVRTC is available on `PATH`:

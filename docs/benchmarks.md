@@ -46,11 +46,13 @@ The fixed-generator engine was measured on the same three original signed daily 
 
 The [twelve audited 36/52-bit proofs](benchmarks/precomp-small-2026-12-11/audited-results.json) and [three audited 64-bit proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) retain individual timings, exact source/binary and proof hashes. These local intervals exclude beacon download and submission delivery; millisecond differences in three samples are not guaranteed future speedups or site records.
 
+A separate [December 12 live sprint](benchmarks/record-sprint-2026-12-12/audited-results.json) completed five independently verified original daily proofs. All five missed the prior record deadline and were saved without submission. Its clock-adjusted ready times include fresh-beacon delivery, so they are not directly comparable to the prepared local intervals above.
+
 ## All 40 daily curves and live-site records
 
 This table includes the 34 main-ladder curves and six auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 11, 2026 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-11.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 12, 2026 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-12.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
@@ -84,12 +86,12 @@ The site column is the **all-time official leaderboard record**, as captured fro
 | `ss-36` | 18 | CPU + CUDA | [0.225 s](https://ecdlp.live/proof/3095) · grittygrease |
 | `ss-52` | 26 | CPU + CUDA | [0.230 s](https://ecdlp.live/proof/3109) · grittygrease |
 | `ss-128` | 34 | — | [0.319 s](https://ecdlp.live/proof/3092) · zkgbo |
-| `ss-192` | 42 | — | [0.422 s](https://ecdlp.live/proof/3069) · zkgbo |
+| `ss-192` | 42 | — | [0.386 s](https://ecdlp.live/proof/3158) · grittygrease |
 | `bn-96` | 47 | — | [217.744 s](https://ecdlp.live/proof/2996) · gunnar |
 | `ss-256` (aux) | 49 | — | [1.204 s](https://ecdlp.live/proof/3104) · zkgbo |
 | `mnt4-126` | 52 | — | [16.203 s](https://ecdlp.live/proof/3119) · DrWhax |
 | `mnt6-124` | 54 | — | — |
-| `ss-320` (aux) | 55 | — | [8,083.231 s](https://ecdlp.live/proof/3128) · lockbox |
+| `ss-320` (aux) | 55 | — | [4.627 s](https://ecdlp.live/proof/3192) · lockbox |
 | `cp3-240` | 57 | — | — |
 | `mnt6-159` | 58 | — | — |
 | `ss-384` (aux) | 60 | — | — |
