@@ -13,7 +13,7 @@ use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::{self, File},
     io::{BufReader, Write},
     path::Path,
@@ -807,6 +807,69 @@ struct Envelope {
     sha256: String,
 }
 type Points = HashMap<(U, U), Walk>;
+
+/// Preserve a capped search by moving to a stricter DP mask between attempts.
+/// This is checkpoint maintenance only; a fresh solve must still recover and
+/// verify the original daily scalar before any proof is produced.
+pub fn rebase_checkpoint(source: &Path, out: &Path, new_dp_bits: u32) -> Result<serde_json::Value> {
+    if out.exists() || source == out {
+        return Err("output must be a new path distinct from the source".into());
+    }
+    let _source_lock = crate::runtime::lock_checkpoint(Some(source))?;
+    let _output_lock = crate::runtime::lock_checkpoint(Some(out))?;
+    if fs::metadata(source)?.len() > 1024 * 1024 * 1024 {
+        return Err("CUDA checkpoint exceeds 1 GiB".into());
+    }
+    let mut envelope: Envelope = serde_json::from_reader(BufReader::new(File::open(source)?))?;
+    let old_sha256 = hex::encode(Sha256::digest(serde_json::to_vec(&envelope.snapshot)?));
+    if old_sha256 != envelope.sha256 {
+        return Err("CUDA checkpoint checksum mismatch".into());
+    }
+    let snapshot = &mut envelope.snapshot;
+    if snapshot.schema != SCHEMA || snapshot.curve != CurveId::Ecdlp96.as_str() {
+        return Err("CUDA rebase requires an ecdlp-96 checkpoint".into());
+    }
+    if !(snapshot.dp_bits < new_dp_bits && new_dp_bits <= 30) {
+        return Err("new dp-bits must exceed the source and be at most 30".into());
+    }
+    if snapshot.entries.len() > 4_000_000 {
+        return Err("CUDA checkpoint exceeds the native point limit".into());
+    }
+    let reference = Reference::new(CurveId::Ecdlp96)?;
+    let target = reference.group.decode(&hex::decode(&snapshot.target)?)?;
+    reference.group.validate(&target)?;
+    let source_count = snapshot.entries.len();
+    let old_dp_bits = snapshot.dp_bits;
+    let old_mask = (1u32 << old_dp_bits) - 1;
+    let new_mask = (1u32 << new_dp_bits) - 1;
+    let mut seen = HashSet::with_capacity(source_count);
+    for (index, entry) in snapshot.entries.iter().enumerate() {
+        if !reference.valid(*entry) || entry.x.0[0] & old_mask != 0 {
+            return Err(format!("invalid CUDA checkpoint record at index {index}").into());
+        }
+        if !seen.insert((entry.x, entry.y)) {
+            return Err(format!("duplicate CUDA checkpoint record at index {index}").into());
+        }
+    }
+    snapshot
+        .entries
+        .retain(|entry| entry.x.0[0] & new_mask == 0);
+    if snapshot.entries.is_empty() {
+        return Err("stronger distinguished-point mask retained no points".into());
+    }
+    snapshot.dp_bits = new_dp_bits;
+    let retained = snapshot.entries.len();
+    let ops = snapshot.ops;
+    let compute_ms = snapshot.compute_ms;
+    let new_sha256 = hex::encode(Sha256::digest(serde_json::to_vec(snapshot)?));
+    save(out, envelope.snapshot)?;
+    Ok(
+        serde_json::json!({"source":source,"out":out,"source_sha256":old_sha256,"sha256":new_sha256,
+        "old_dp_bits":old_dp_bits,"dp_bits":new_dp_bits,
+        "source_entries":source_count,"retained_entries":retained,
+        "ops":ops,"compute_ms":compute_ms}),
+    )
+}
 
 fn save(path: &Path, snapshot: Snapshot) -> Result<()> {
     let sha256 = hex::encode(Sha256::digest(serde_json::to_vec(&snapshot)?));

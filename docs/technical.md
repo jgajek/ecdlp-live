@@ -89,6 +89,26 @@ python scripts/merge_cuda96_checkpoints.py --out merged.json first-stopped.json 
 python scripts/audit_cuda96_checkpoint_sample.py first-stopped.json second-stopped.json merged.json
 ```
 
+An ECDLP-96 run that reaches its four-million-point cap can continue with a
+stronger distinguished-point mask. Stop the solver first, keep the source
+checkpoint unchanged, and write a new checkpoint with the CUDA executable:
+
+```powershell
+./ecdlp.exe cuda-rebase old-checkpoint.json --out dp30-checkpoint.json --dp-bits 30
+python scripts/rebase_cuda96_checkpoint.py old-checkpoint.json --out independent-dp30.json --dp-bits 30
+```
+
+The native command verifies the source checksum, target, curve membership,
+mask and uniqueness of every point. The independent Python command checks the
+same records with separate arithmetic; compare their retained records and
+checksums before using the new file. A stronger mask discards points that no
+longer qualify, but preserves the operation count and accumulated compute time
+as provenance. Resume with the new file and matching `--dp-bits 30`. The
+workstation runner can perform this handoff after a storage-cap stop when
+`-RebaseBinary` names a build containing `cuda-rebase`; it archives the old
+checkpoint before replacing the active one. Neither command is a solve or a
+benchmark result.
+
 Validation covers the shared C++ kernel on CPU against arbitrary-precision arithmetic for all eight source-build curves, a complete 36-bit known-answer recovery, actual NVIDIA NVRTC compilation, and the v0.7.10 RTX 4090 hardware self-test on the original seven CUDA curves. The published v0.7.9 CUDA build also completed six [independently audited original daily solves](benchmarks-2026-12-11-v0.7.9-cuda.md), including ECDLP-80. Version 0.7.11 adds full-point G1 search on `bn-96`; its CPU route offers the six-point quotient, and a complete GPU BN-96 daily solve remains unmeasured. To collect a fresh hardware run on a workstation, use:
 
 ```powershell

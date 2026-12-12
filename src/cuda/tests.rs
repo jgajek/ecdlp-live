@@ -358,6 +358,61 @@ fn check_checkpoint(id: CurveId) {
     fs::remove_file(path).unwrap();
 }
 #[test]
+fn rebased_checkpoint_loads_with_stronger_mask_and_preserves_counters() {
+    let id = CurveId::Ecdlp96;
+    let r = Reference::new(id).unwrap();
+    let target = r
+        .group
+        .scale(&r.group.generator(), &BigUint::from(1234567u32));
+    let candidates = r.states(&target, 42, 100);
+    let dropped = *candidates.iter().find(|w| w.x.0[0] & 3 == 2).unwrap();
+    let retained = *candidates.iter().find(|w| w.x.0[0] & 3 == 0).unwrap();
+    let directory = std::env::temp_dir();
+    let source = directory.join(format!(
+        "ecdlp-cuda-rebase-source-{}.json",
+        std::process::id()
+    ));
+    let out = directory.join(format!(
+        "ecdlp-cuda-rebase-output-{}.json",
+        std::process::id()
+    ));
+    save(
+        &source,
+        Snapshot {
+            schema: SCHEMA.into(),
+            curve: id.as_str().into(),
+            target: hex::encode(r.group.key(&target)),
+            seed: 42,
+            dp_bits: 1,
+            ops: 1234,
+            compute_ms: 56,
+            entries: vec![dropped, retained],
+        },
+    )
+    .unwrap();
+    let report = rebase_checkpoint(&source, &out, 2).unwrap();
+    assert_eq!(report["source_entries"], 2);
+    assert_eq!(report["retained_entries"], 1);
+    let o = Options {
+        device: 0,
+        gpu_threads: 128,
+        dp_bits: 2,
+        seed: 42,
+        seconds: 1,
+        max_points: 10,
+        checkpoint: None,
+    };
+    let (points, ops, ms) = load(&out, id, &r, &target, &o).unwrap();
+    assert_eq!((ops, ms), (1234, 56));
+    assert_eq!(points.len(), 1);
+    assert_eq!(points[&(retained.x, retained.y)], retained);
+    assert!(rebase_checkpoint(&source, &out, 2).is_err());
+    assert!(rebase_checkpoint(&source, &source, 2).is_err());
+    assert!(rebase_checkpoint(&source, &directory.join("no-output.json"), 1).is_err());
+    fs::remove_file(source).unwrap();
+    fs::remove_file(out).unwrap();
+}
+#[test]
 fn shared_kernel_recovers_a_nontrivial_36_bit_known_answer() {
     let r = Reference::new(CurveId::Ecdlp36).unwrap();
     let secret = BigUint::from(0x123456789u64);
