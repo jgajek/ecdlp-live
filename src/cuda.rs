@@ -15,7 +15,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, File},
-    io::{BufReader, BufWriter},
+    io::{BufReader, BufWriter, Write},
     path::Path,
     sync::{Arc, OnceLock},
     thread::{self, JoinHandle},
@@ -873,14 +873,43 @@ pub fn rebase_checkpoint(source: &Path, out: &Path, new_dp_bits: u32) -> Result<
 }
 
 fn save(path: &Path, snapshot: Snapshot) -> Result<()> {
-    let sha256 = hex::encode(Sha256::digest(serde_json::to_vec(&snapshot)?));
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }
     let tmp = crate::runtime::sidecar(path, ".cuda.tmp");
-    let mut writer = BufWriter::with_capacity(1 << 20, File::create(&tmp)?);
-    serde_json::to_writer(&mut writer, &Envelope { snapshot, sha256 })?;
-    let file = writer.into_inner()?;
+    let mut file = File::create(&tmp)?;
+    // Match Envelope's JSON field order exactly. Hash only the snapshot bytes
+    // while writing them, avoiding a second serialization and a large Vec.
+    struct Hashed<'a> {
+        output: &'a mut File,
+        digest: &'a mut Sha256,
+    }
+    impl Write for Hashed<'_> {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            let written = self.output.write(bytes)?;
+            self.digest.update(&bytes[..written]);
+            Ok(written)
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            self.output.flush()
+        }
+    }
+    file.write_all(b"{\"snapshot\":")?;
+    let mut digest = Sha256::new();
+    {
+        let mut writer = BufWriter::with_capacity(
+            1 << 20,
+            Hashed {
+                output: &mut file,
+                digest: &mut digest,
+            },
+        );
+        serde_json::to_writer(&mut writer, &snapshot)?;
+        writer.flush()?;
+    }
+    file.write_all(b",\"sha256\":\"")?;
+    file.write_all(hex::encode(digest.finalize()).as_bytes())?;
+    file.write_all(b"\"}")?;
     file.sync_all()?;
     drop(file);
     fs::rename(tmp, path)?;
