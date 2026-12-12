@@ -152,7 +152,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Fixed-width, batched curve rho (`--backend native`; default for many larger curves) | All 40 except FourQ | **Solved:** five small curves; larger curves are implemented but mostly lack complete proofs. Negation and verified six-point symmetry are optional where applicable. | — |
 | General-purpose curve rho (`--backend generic`) | All 40 | **Implemented:** correctness-tested fallback; no separate workstation solve series. | — |
 | Specialized-prime batched rho (`--backend crandall`) | ECDLP-36/52/64/80/96; SS-36/52 | **Solved:** five small curves; ECDLP-80/96 lack a complete proof with this route. | — |
-| Word-sized rho with point negation (`--backend word-negation`) | ECDLP-80/96 | **Solved:** ECDLP-80 once; ECDLP-96 unmeasured. | — |
+| Word-sized rho with point negation (`--backend word-negation`) | ECDLP-80/96 | **Solved:** two original ECDLP-80 targets, including a same-target comparison with `word-seeded-negation`; ECDLP-96 unmeasured. | — |
 | Seed replay instead of per-step coefficients (`--backend word-seeded`) | ECDLP-80/96 | **Solved:** ECDLP-80 once, with [accepted site proof #3215](https://ecdlp.live/proof/3215); ECDLP-96 unmeasured. | — |
 | Seed replay with point negation (`--backend word-seeded-negation`) | ECDLP-80/96 | **Solved (development):** ECDLP-80 once on the same signed target as `word-seeded`; ECDLP-96 unmeasured. | — |
 | Reduced Tate pairing, then rho in Fp² (`--backend mov`) | SS-36/52/128/192/256/320/384/512 | **Solved:** SS-36/52; larger SS curves are implemented but unproven on this workstation. | — |
@@ -199,7 +199,7 @@ For example, this attempts the 80-bit challenge with four CPU threads and a one-
 ./ecdlp.exe solve --curve ecdlp-80 --handle YOUR_HANDLE --threads 4 --max-seconds 3600
 ```
 
-For ECDLP-80 and ECDLP-96, `--backend word-negation` selects an experimental CPU search that treats a point and its negative as one search location. It keeps a separate checkpoint from the normal search. One original ECDLP-80 signed solve is documented in [Current benchmarks](#current-benchmarks); a matched multi-target comparison is still needed before changing the default. The [technical guide](docs/technical.md#ecdlp-80) explains the method.
+For ECDLP-80 and ECDLP-96, `--backend word-negation` selects an experimental CPU search that treats a point and its negative as one search location. It keeps a separate checkpoint from the normal search. Two original ECDLP-80 signed solves are documented in [Current benchmarks](#current-benchmarks), including [one on the same target](docs/benchmarks/cpu80-word-negation-matched-2026-12-12/audited-result.json) as `word-seeded-negation`; more matched targets are needed before changing the default. The [technical guide](docs/technical.md#ecdlp-80) explains the method.
 
 `--backend word-seeded` is another experimental 80/96-bit CPU option. It records each walk's starting point and reconstructs the arithmetic needed for a proof only when two walks meet. This avoids updating two large coefficients on every search step. It has its own checkpoint and [one verified, submitted ECDLP-80 solve](docs/benchmarks/cpu80-seeded-2026-12-12/audited-result.json); matched multi-target comparisons are still needed before it can replace the default.
 

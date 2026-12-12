@@ -24,6 +24,7 @@ CUDA96 = DOCS / 'benchmarks/cuda96-2026-12-11/audited-result.json'
 CPU80 = DOCS / 'benchmarks/cpu80-negation-2026-12-11/audited-result.json'
 CPU80_SEEDED = DOCS / 'benchmarks/cpu80-seeded-2026-12-12/audited-result.json'
 CPU80_SEEDED_NEGATION = DOCS / 'benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json'
+CPU80_WORD_NEGATION_MATCHED = DOCS / 'benchmarks/cpu80-word-negation-matched-2026-12-12/audited-result.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
            'ss-36': 4, 'ss-52': 12}
 CURVES = ('ecdlp-36', 'ecdlp-52', 'ecdlp-64', 'ecdlp-80', 'ss-36', 'ss-52')
@@ -305,6 +306,43 @@ def cpu80_seeded_negation_result():
     return report
 
 
+def cpu80_word_negation_matched_result():
+    report = load(CPU80_WORD_NEGATION_MATCHED)
+    combined = cpu80_seeded_negation_result()
+    status = load(CPU80_WORD_NEGATION_MATCHED.parent / 'status.json')
+    if (report['schema'] != 'ecdlp-participant/cpu80-original-solve/v1' or
+            report['binary_sha256'] != combined['binary_sha256'] or
+            report['curve'] != 'ecdlp-80' or report['date'] != '2026-12-12' or
+            report['round'] != 34743412 or report['effective_security_bits'] != 40 or
+            report['backend'] != 'word-negation' or report['threads'] != 20 or
+            report['submitted'] or not report['native_verified'] or
+            not report['independent_ecdsa_verified'] or
+            not math.isfinite(report['complete_wall_seconds']) or
+            report['complete_wall_seconds'] <= 0 or
+            status['schema'] != 'ecdlp-participant/cpu80-matched-solve/v1' or
+            status['phase'] != 'verified' or status['binary_sha256'] != report['binary_sha256'] or
+            status['source_proof_sha256'] != combined['proof_sha256'] or
+            report['source_proof_sha256'] != combined['proof_sha256']):
+        raise ValueError('wrong or incomplete matched CPU-80 word-negation evidence')
+    proof_path = (CPU80_WORD_NEGATION_MATCHED.parent / report['proof']).resolve()
+    if not proof_path.is_relative_to(CPU80_WORD_NEGATION_MATCHED.parent.resolve()):
+        raise ValueError('matched CPU-80 proof escapes its evidence directory')
+    if hashlib.sha256(proof_path.read_bytes()).hexdigest() != report['proof_sha256']:
+        raise ValueError('matched CPU-80 proof hash mismatch')
+    proof = load(proof_path)
+    source = load(CPU80_SEEDED_NEGATION.parent / combined['proof'])
+    for key in ('curve_id', 'handle', 'beacon', 'public_key_compressed', 'message', 'signature_hex'):
+        if proof[key] != source[key]:
+            raise ValueError(f'matched CPU-80 target mismatch: {key}')
+    if (proof['threads'] != report['threads'] or
+            proof['compute_ms'] != report['proof_compute_ms'] or
+            proof['total_ops'] != report['search_ops'] or
+            not proof['engine_revision'].endswith('+crandall-word-negation-v2')):
+        raise ValueError('matched CPU-80 proof/report mismatch')
+    audit(proof)
+    return report
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
@@ -325,6 +363,7 @@ def main():
     cpu80 = cpu80_result()
     cpu80_seeded = cpu80_seeded_result()
     cpu80_seeded_negation = cpu80_seeded_negation_result()
+    cpu80_word_negation_matched = cpu80_word_negation_matched_result()
     cuda_l2_times = {curve: statistics.median(row['complete_wall_seconds'] for row in cuda_l2 if row['curve'] == curve)
                      for curve in CURVES}
     bsgs_curves = {'ecdlp-36', 'ss-36', 'ecdlp-52', 'ss-52'}
@@ -412,13 +451,14 @@ def main():
         f'One original signed `ecdlp-96` target completed on the RTX 4090 with the tagged v0.7.13 CUDA executable: **{cuda96["cumulative_solver_elapsed_ms"] / 3_600_000:.3f} hours cumulative solver elapsed**, {cuda96["search_ops"]:,} group operations, 131,072 GPU threads and 28 distinguished-point bits. The [saved proof and audited result](benchmarks/cuda96-2026-12-11/audited-result.json) bind the target, exact executable hash, operation count and timing. The proof passed native verification on the workstation and again locally, plus an independent ECDSA/curve audit.', '',
         'The elapsed value comes from the proof’s `compute_ms` across resumed checkpoint sessions; it includes solver setup and checkpoint work. It is one observed target, not a median, a fresh-process wall time or the site’s midnight-to-submission time. The historical proof was not submitted: the site already had a December 11 solve and its all-time record was 32.084 seconds.', '',
         '## 40-bit CPU single-target solve', '',
-        'Three complete solves of two original signed `ecdlp-80` targets ran on the i9-14900K using 20 CPU threads. Each result has its own proof, exact executable hash and independent ECDSA/curve audit:', '',
+        'Four complete solves of two original signed `ecdlp-80` targets ran on the i9-14900K using 20 CPU threads. Each result has its own proof, exact executable hash and independent ECDSA/curve audit:', '',
         '| UTC target | CPU method | Solver elapsed | Group operations | Submission |',
         '| --- | --- | ---: | ---: | --- |',
         f'| December 11 | `word-negation` | {seconds(cpu80["proof_compute_ms"] / 1000)} | {cpu80["search_ops"]:,} | Saved locally |',
         f'| December 12 | `word-seeded` | {seconds(cpu80_seeded["proof_compute_ms"] / 1000)} | {cpu80_seeded["search_ops"]:,} | [Accepted #3215](https://ecdlp.live/proof/{cpu80_seeded["submission_id"]}); daily rank {cpu80_seeded["daily_rank_at_submission"]} at receipt |',
-        f'| December 12 | `word-seeded-negation` | {seconds(cpu80_seeded_negation["proof_compute_ms"] / 1000)} | {cpu80_seeded_negation["search_ops"]:,} | Saved locally; same handle and target as #3215 |', '',
-        'The [word-negation evidence](benchmarks/cpu80-negation-2026-12-11/audited-result.json), [word-seeded evidence and site receipt](benchmarks/cpu80-seeded-2026-12-12/audited-result.json), and [combined-method evidence](benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json) passed native verification. The two December 12 runs used the same original signed target, handle and signature; the combined method took 2.48× less monotonic solver time and 2.90× fewer operations in this one random-walk outcome. More matched targets are needed to establish expected performance. File timestamps for the combined run were affected by host-clock adjustment; the table uses each proof\'s solver timer. A BN-96 CUDA search was active during these CPU solves. The site\'s midnight-to-arrival clock for #3215 was 67,643.124 seconds and is a different metric.', '',
+        f'| December 12 | `word-seeded-negation` | {seconds(cpu80_seeded_negation["proof_compute_ms"] / 1000)} | {cpu80_seeded_negation["search_ops"]:,} | Saved locally; same handle and target as #3215 |',
+        f'| December 12 | `word-negation` | {seconds(cpu80_word_negation_matched["proof_compute_ms"] / 1000)} | {cpu80_word_negation_matched["search_ops"]:,} | Saved locally; same handle and target as #3215 |', '',
+        'The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/audited-result.json), [word-seeded evidence and site receipt](benchmarks/cpu80-seeded-2026-12-12/audited-result.json), [combined-method evidence](benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json), and [matched word-negation evidence](benchmarks/cpu80-word-negation-matched-2026-12-12/audited-result.json) passed native verification. The three December 12 runs used the same original signed target, handle and signature. Both negation methods finished in about 4,400 seconds, versus 10,927 seconds for `word-seeded` without negation. The combined method used 4.5% fewer operations than `word-negation` while their solver times differed by just 0.2%. These are single random-walk outcomes, so they do not establish expected method speed or rank. The table uses each proof\'s monotonic solver timer because host-clock adjustment affected some file timestamps. A BN-96 CUDA search was active during these CPU solves. The site\'s midnight-to-arrival clock for #3215 was 67,643.124 seconds and is a different metric.', '',
         '## All 40 daily curves and live-site records', '',
         'This table includes the 34 main-ladder curves and six auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.', '',
         f'The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **{site_date.strftime("%B")} {site_date.day}, {site_date.year} UTC** ([archived snapshot](benchmarks/{SITE.name})). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.', '',

@@ -1,0 +1,22 @@
+{
+  "schema": "ecdlp-participant/cpu80-original-solve/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB (CPU solve)",
+  "curve": "ecdlp-80",
+  "effective_security_bits": 40,
+  "date": "2026-12-12",
+  "round": 34743412,
+  "binary_sha256": "3b622315de74949fae8e3399a29b36492a6382907641efb009553274a8346b55",
+  "backend": "word-negation",
+  "threads": 20,
+  "complete_wall_seconds": 4407.984,
+  "wall_time_source": "Workstation stdout file creation 2026-12-12T20:20:29.3885546Z to durable proof write 2026-12-12T21:33:57.3729264Z; the proof's monotonic compute_ms is the more reliable comparison clock",
+  "proof_compute_ms": 4407713,
+  "search_ops": 640858860395,
+  "proof": "proof.json",
+  "proof_sha256": "a89c25c06b0c6567fa1ba34099dc413934d50cc8e81c8f1a7ad6205b319908a7",
+  "source_proof_sha256": "d60622253926dd79ff58c7ad2db9b20829b5d75ab3c857452ee1beef3e8c450c",
+  "native_verified": true,
+  "independent_ecdsa_verified": true,
+  "submitted": false,
+  "timing_note": "Original signed daily target, beacon, handle, public key, message and signature exactly match the December 12 word-seeded and word-seeded-negation proofs. This 20-thread CPU solve ran concurrently with a BN-96 CUDA search. Its monotonic 4,407.713 s and 640,858,860,395 operations were close to the combined method's 4,399.556 s and 613,230,023,374 operations. A single random-walk outcome cannot establish expected method speed or rank. The target had already been submitted as site proof #3215, so this proof was retained locally."
+}
