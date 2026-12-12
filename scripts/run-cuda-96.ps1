@@ -29,8 +29,9 @@ if (-not (Test-Path -LiteralPath (Join-Path $NvrtcBin 'nvrtc64_120_0.dll'))) {
 }
 if ($RebaseBinary) {
     $RebaseBinary = (Resolve-Path -LiteralPath $RebaseBinary).Path
-    if ((& $RebaseBinary --version) -notmatch '^ecdlp 0\.7\.14$' -or $LASTEXITCODE -ne 0) {
-        throw 'Checkpoint rebasing requires the v0.7.14 development executable'
+    & $RebaseBinary cuda-rebase --help | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Checkpoint rebasing requires an executable with cuda-rebase support'
     }
 }
 $BinaryHash = (Get-FileHash -LiteralPath $Binary -Algorithm SHA256).Hash.ToLowerInvariant()
