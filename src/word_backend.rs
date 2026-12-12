@@ -1525,8 +1525,9 @@ macro_rules! word_backend {
                 let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
                 let mut histories = [History::new(); BATCH];
                 let mut scratch = Vec::new();
-                for _ in 0..128 {
-                    batch_seeded_negating(
+                let mut escapes = 0;
+                for _ in 0..2048 {
+                    escapes += batch_seeded_negating(
                         &mut walks,
                         &steps,
                         q,
@@ -1535,6 +1536,7 @@ macro_rules! word_backend {
                         &mut scratch,
                     );
                 }
+                assert!(escapes > 0);
                 for w in walks.iter().take(8) {
                     assert_eq!(w.y & 1, 0);
                     let replay = retrace_seeded::<true>(
