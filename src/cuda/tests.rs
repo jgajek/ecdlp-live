@@ -293,6 +293,90 @@ fn checkpoint_round_trip_binding_corruption_and_storage_limit() {
         check_checkpoint(id);
     }
 }
+
+#[test]
+fn failed_periodic_checkpoint_retries_resets_and_preserves_final_snapshot() {
+    let id = CurveId::Ecdlp36;
+    let r = Reference::new(id).unwrap();
+    let target = r
+        .group
+        .scale(&r.group.generator(), &BigUint::from(1234567u32));
+    let w = r
+        .states(&target, 42, 100)
+        .into_iter()
+        .find(|w| w.x.0[0] & 1 == 0)
+        .unwrap();
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!(
+        "ecdlp-cuda-checkpoint-write-failure-{}-{nonce}.json",
+        std::process::id()
+    ));
+    let snapshot = || Snapshot {
+        schema: SCHEMA.into(),
+        curve: id.as_str().into(),
+        target: hex::encode(r.group.key(&target)),
+        seed: 42,
+        dp_bits: 1,
+        ops: 1234,
+        compute_ms: 56,
+        entries: vec![w],
+    };
+    let options = Options {
+        device: 0,
+        gpu_threads: 128,
+        legacy_kernel: false,
+        dp_bits: 1,
+        seed: 42,
+        seconds: 1,
+        max_points: 10,
+        checkpoint: None,
+    };
+    let mut failures = CheckpointFailures::default();
+
+    // A destination directory forces the same atomic rename to fail on both
+    // Windows and Unix, without relying on permissions or a GPU device.
+    fs::create_dir(&path).unwrap();
+    for expected in 1..=2 {
+        assert!(!failures.finish(start_checkpoint(&path, snapshot())));
+        assert_eq!(failures.consecutive, expected);
+    }
+    fs::remove_dir(&path).unwrap();
+    assert!(!failures.finish(start_checkpoint(&path, snapshot())));
+    assert_eq!(failures.consecutive, 0);
+    assert!(load(&path, id, &r, &target, &options).is_ok());
+
+    // A second failure before replacing a published checkpoint leaves that
+    // older checkpoint intact. Unblock the sidecar and verify the reset again.
+    let sidecar = crate::runtime::sidecar(&path, ".cuda.tmp");
+    fs::create_dir(&sidecar).unwrap();
+    assert!(!failures.finish(start_checkpoint(&path, snapshot())));
+    assert_eq!(failures.consecutive, 1);
+    assert!(load(&path, id, &r, &target, &options).is_ok());
+    fs::remove_dir(&sidecar).unwrap();
+    assert!(!failures.finish(start_checkpoint(&path, snapshot())));
+    assert_eq!(failures.consecutive, 0);
+
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(&path).unwrap();
+    for expected in 1..=MAX_CHECKPOINT_FAILURES {
+        assert_eq!(
+            failures.finish(start_checkpoint(&path, snapshot())),
+            expected == MAX_CHECKPOINT_FAILURES
+        );
+        assert_eq!(failures.consecutive, expected);
+    }
+    // The search's final synchronous save can recover after the third failed
+    // periodic write, and the resulting snapshot remains resumable.
+    fs::remove_dir(&path).unwrap();
+    save(&path, snapshot()).unwrap();
+    let (points, ops, ms) = load(&path, id, &r, &target, &options).unwrap();
+    assert_eq!(points[&(w.x, w.y)], w);
+    assert_eq!((ops, ms), (1234, 56));
+    fs::remove_file(path).unwrap();
+}
 #[test]
 fn opposite_point_collision_in_existing_checkpoint_is_recovered_before_device_work() {
     for id in [CurveId::Ecdlp36, CurveId::Bn96] {

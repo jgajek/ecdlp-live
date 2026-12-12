@@ -25,6 +25,8 @@ use std::{
 const SOURCE: &str = include_str!("cuda_kernel.cu");
 const BATCH: usize = 8;
 const CAPACITY: usize = 65536;
+/// Consecutive periodic checkpoint failures tolerated before a search stops.
+const MAX_CHECKPOINT_FAILURES: u32 = 3;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
 pub(crate) mod bsgs;
 pub(crate) mod precomp;
@@ -964,6 +966,32 @@ fn finish_checkpoint(mut writer: CheckpointWriter) -> Result<()> {
         .map_err(|_| "CUDA checkpoint writer panicked")?
         .map_err(Into::into)
 }
+
+#[derive(Default)]
+struct CheckpointFailures {
+    consecutive: u32,
+}
+
+impl CheckpointFailures {
+    // Join the writer before deciding whether to keep searching. A successful
+    // snapshot resets the consecutive-failure budget.
+    fn finish(&mut self, writer: CheckpointWriter) -> bool {
+        match finish_checkpoint(writer) {
+            Ok(()) => {
+                self.consecutive = 0;
+                false
+            }
+            Err(error) => {
+                self.consecutive = self.consecutive.saturating_add(1);
+                eprintln!(
+                    "CUDA checkpoint failed ({}/{MAX_CHECKPOINT_FAILURES}): {error}",
+                    self.consecutive
+                );
+                self.consecutive >= MAX_CHECKPOINT_FAILURES
+            }
+        }
+    }
+}
 fn load(
     path: &Path,
     id: CurveId,
@@ -1067,6 +1095,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let mut ops = previous_ops;
     let mut scalar = None;
     let mut reason = "time budget";
+    let mut checkpoint_failures = CheckpointFailures::default();
     let mut iterations = 1u32;
     // Bound expected output to a quarter of capacity, including small-curve
     // runs whose optimal DP spacing is much shorter than on CPU.
@@ -1095,7 +1124,17 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             .as_ref()
             .is_some_and(CheckpointWriter::is_finished)
         {
-            finish_checkpoint(checkpoint_writer.take().expect("finished writer exists"))?;
+            // A transient failure of a periodic snapshot (for example a rename
+            // blocked on Windows) must not end a healthy multi-hour search:
+            // keep the in-memory points, warn, and retry at the next interval.
+            // Persistent failures stop the search so the final synchronous
+            // save below runs (and reports its own error) while the points are
+            // still in memory, instead of searching on without resumability.
+            if checkpoint_failures.finish(checkpoint_writer.take().expect("finished writer exists"))
+            {
+                reason = "repeated checkpoint write failures";
+                break;
+            }
         }
         let launched = Instant::now();
         d.stream.memcpy_htod(&[0u32], &mut count)?;
@@ -1206,10 +1245,14 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     }
     if let Some(writer) = checkpoint_writer {
         if let Err(error) = finish_checkpoint(writer) {
-            if scalar.is_none() {
-                return Err(error);
+            if scalar.is_some() {
+                eprintln!("CUDA checkpoint failed; preserving recovered scalar for the verified proof: {error}");
+            } else {
+                // The synchronous save below rewrites the full snapshot.
+                eprintln!(
+                    "CUDA background checkpoint failed; writing the final checkpoint: {error}"
+                );
             }
-            eprintln!("CUDA checkpoint failed; preserving recovered scalar for the verified proof: {error}");
         }
     }
     if scalar.is_none() {
