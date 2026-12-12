@@ -13,6 +13,7 @@ param(
     [ValidateRange(1, 4000000)][int]$MaxPoints = 4000000,
     [ValidateRange(1, 86400)][int]$SecondsPerAttempt = 86400,
     [ValidateRange(1, 20)][int]$MaxAttempts = 5,
+    [ValidateSet('l2', 'legacy')][string]$GpuKernel = 'l2',
     [string]$RebaseBinary,
     [switch]$CheckOnly
 )
@@ -21,8 +22,11 @@ $null = [datetime]::ParseExact($Date, 'yyyy-MM-dd', [Globalization.CultureInfo]:
 $Binary = (Resolve-Path -LiteralPath $Binary).Path
 $NvrtcBin = (Resolve-Path -LiteralPath $NvrtcBin).Path
 $Version = & $Binary --version
-if ($LASTEXITCODE -ne 0 -or $Version -notmatch '^ecdlp 0\.7\.13$') {
-    throw "Expected the tagged v0.7.13 executable; got: $Version"
+if ($LASTEXITCODE -ne 0 -or $Version -notin @('ecdlp 0.7.13', 'ecdlp 0.7.16')) {
+    throw "Expected a tagged v0.7.13 or v0.7.16 executable; got: $Version"
+}
+if ($GpuKernel -eq 'legacy' -and $Version -ne 'ecdlp 0.7.16') {
+    throw 'The legacy CUDA kernel requires the tagged v0.7.16 executable'
 }
 if (-not (Test-Path -LiteralPath (Join-Path $NvrtcBin 'nvrtc64_120_0.dll'))) {
     throw "NVRTC runtime missing from $NvrtcBin"
@@ -36,7 +40,8 @@ if ($RebaseBinary) {
 }
 $BinaryHash = (Get-FileHash -LiteralPath $Binary -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($CheckOnly) {
-    [pscustomobject]@{ version = $Version; sha256 = $BinaryHash; date = $Date; output = $OutputDirectory; nvrtc = $NvrtcBin } | ConvertTo-Json
+    [pscustomobject]@{ version = $Version; sha256 = $BinaryHash; date = $Date;
+        output = $OutputDirectory; nvrtc = $NvrtcBin; gpu_kernel = $GpuKernel } | ConvertTo-Json
     return
 }
 
@@ -69,6 +74,7 @@ function Save-Status([string]$Phase, [int]$Attempt, [string]$Detail) {
         binary_version = $Version
         binary_sha256 = $BinaryHash
         gpu_threads = $GpuThreads
+        gpu_kernel = $GpuKernel
         dp_bits = $DpBits
         max_points = $MaxPoints
         seconds_per_attempt = $SecondsPerAttempt
@@ -113,6 +119,7 @@ try {
             '--gpu-threads', "$GpuThreads", '--dp-bits', "$DpBits",
             '--max-points', "$MaxPoints", '--max-seconds', "$SecondsPerAttempt",
             '--checkpoint', $Checkpoint, '--out', $Proof)
+        if ($GpuKernel -eq 'legacy') { $Arguments += @('--gpu-kernel', 'legacy') }
         $ExitCode = Invoke-Captured $Arguments $Stdout $Stderr
         if (Test-Path -LiteralPath $Proof) { break }
         if ($RebaseBinary -and $DpBits -lt 30 -and
