@@ -329,6 +329,14 @@ fn check_checkpoint(id: CurveId) {
         entries: vec![w],
     };
     save(&path, s()).unwrap();
+    let snapshot = s();
+    let checksum = hex::encode(Sha256::digest(serde_json::to_vec(&snapshot).unwrap()));
+    let standard = serde_json::to_vec(&Envelope {
+        snapshot,
+        sha256: checksum,
+    })
+    .unwrap();
+    assert_eq!(fs::read(&path).unwrap(), standard);
     let (map, ops, ms) = load(&path, id, &r, &target, &o).unwrap();
     assert_eq!(ops, 1234);
     assert_eq!(ms, 56);
