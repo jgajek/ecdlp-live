@@ -235,6 +235,9 @@ struct SolveArgs {
     /// Experimental CUDA walk kernel; legacy uses the same checkpoint and walk rule
     #[arg(long, value_enum, default_value = "l2")]
     gpu_kernel: GpuKernel,
+    /// Opt-in BN-96 cubic/negation orbit for CUDA distinguished-point collisions
+    #[arg(long)]
+    cuda_cubic_orbit: bool,
     /// Generic/CUDA backend's distinguished-point storage cap
     #[arg(long, default_value_t = 1000000, value_parser = clap::value_parser!(u32).range(1..=4000000))]
     max_points: u32,
@@ -372,10 +375,18 @@ fn solve(args: SolveArgs) -> Result<()> {
         device,
         gpu_threads,
         gpu_kernel,
+        cuda_cubic_orbit,
         orbit,
     } = args;
     if gpu_kernel != GpuKernel::L2 && !matches!(backend, Backend::Cuda) {
         return Err("--gpu-kernel legacy requires --backend cuda".into());
+    }
+    if cuda_cubic_orbit
+        && (!matches!(backend, Backend::Cuda) || curve != "bn-96" || gpu_kernel != GpuKernel::L2)
+    {
+        return Err(
+            "--cuda-cubic-orbit requires --curve bn-96 --backend cuda --gpu-kernel l2".into(),
+        );
     }
     if matches!(backend, Backend::Cuda) {
         require_cuda()?;
@@ -499,6 +510,7 @@ fn solve(args: SolveArgs) -> Result<()> {
                 device,
                 gpu_threads,
                 legacy_kernel: gpu_kernel == GpuKernel::Legacy,
+                cubic_orbit: cuda_cubic_orbit,
                 dp_bits,
                 seed: round,
                 seconds: max_seconds,
@@ -758,7 +770,9 @@ fn solve(args: SolveArgs) -> Result<()> {
         engine_revision: if use_sieve {
             format!("{ENGINE_REVISION}+tate-quartic-smooth-lift-v1")
         } else if use_cuda {
-            if gpu_kernel == GpuKernel::Legacy {
+            if cuda_cubic_orbit {
+                format!("{ENGINE_REVISION}+cuda-mont96-v2+cubic-orbit-v1")
+            } else if gpu_kernel == GpuKernel::Legacy {
                 format!("{ENGINE_REVISION}+cuda-mont96-v2+legacy")
             } else {
                 format!("{ENGINE_REVISION}+cuda-mont96-v2")
@@ -975,6 +989,7 @@ struct CudaSettings {
     device: usize,
     gpu_threads: u32,
     legacy_kernel: bool,
+    cubic_orbit: bool,
     dp_bits: Option<u32>,
     seed: u64,
     seconds: u64,
@@ -992,9 +1007,10 @@ fn solve_cuda(
         let target = r.target(pk)?;
         let path = settings.checkpoint.unwrap_or_else(|| {
             PathBuf::from(format!(
-                "checkpoints/{}-{}-cuda.json",
+                "checkpoints/{}-{}-cuda{}.json",
                 cid.as_str(),
-                settings.seed
+                settings.seed,
+                if settings.cubic_orbit { "-cubic" } else { "" }
             ))
         });
         let stats = cuda::solve(
@@ -1004,6 +1020,7 @@ fn solve_cuda(
                 device: settings.device,
                 gpu_threads: settings.gpu_threads,
                 legacy_kernel: settings.legacy_kernel,
+                cubic_orbit: settings.cubic_orbit,
                 dp_bits: settings.dp_bits.unwrap_or_else(|| cuda::default_dp(cid)),
                 seed: settings.seed,
                 seconds: settings.seconds,
@@ -1036,6 +1053,7 @@ fn solve_cuda(
             device,
             gpu_threads,
             legacy_kernel,
+            cubic_orbit,
             dp_bits,
             seed,
             seconds,
@@ -1048,6 +1066,7 @@ fn solve_cuda(
             device,
             gpu_threads,
             legacy_kernel,
+            cubic_orbit,
             dp_bits,
             seed,
             seconds,
@@ -1097,6 +1116,7 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
                 device,
                 gpu_threads,
                 legacy_kernel: false,
+                cubic_orbit: false,
                 dp_bits: cuda::default_dp(cid),
                 seed: 42,
                 seconds,

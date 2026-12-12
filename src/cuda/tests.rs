@@ -332,13 +332,14 @@ fn opposite_point_collision_in_existing_checkpoint_is_recovered_before_device_wo
             device: 0,
             gpu_threads: 128,
             legacy_kernel: false,
+            cubic_orbit: false,
             dp_bits: 1,
             seed: 42,
             seconds: 1,
             max_points: 10,
             checkpoint: Some(&path),
         };
-        let (points, ops, ms) = load(&path, id, &r, &target, &options).unwrap();
+        let (points, ops, ms) = load(&path, id, &r, &target, &options, None).unwrap();
         assert_eq!((ops, ms), (1234, 56));
         assert_eq!(
             checkpoint_opposite_collision(&points, &r, &target),
@@ -356,6 +357,7 @@ fn check_checkpoint(id: CurveId) {
         device: 0,
         gpu_threads: 128,
         legacy_kernel: false,
+        cubic_orbit: false,
         dp_bits: 1,
         seed: 42,
         seconds: 1,
@@ -391,7 +393,7 @@ fn check_checkpoint(id: CurveId) {
     })
     .unwrap();
     assert_eq!(fs::read(&path).unwrap(), standard);
-    let (map, ops, ms) = load(&path, id, &r, &target, &o).unwrap();
+    let (map, ops, ms) = load(&path, id, &r, &target, &o, None).unwrap();
     assert_eq!(ops, 1234);
     assert_eq!(ms, 56);
     assert_eq!(map[&(w.x, w.y)], w);
@@ -399,30 +401,88 @@ fn check_checkpoint(id: CurveId) {
         legacy_kernel: true,
         ..o
     };
-    assert_eq!(load(&path, id, &r, &target, &alternate).unwrap().1, ops);
+    assert_eq!(
+        load(&path, id, &r, &target, &alternate, None).unwrap().1,
+        ops
+    );
     // A background writer must atomically replace an existing checkpoint.
     finish_checkpoint(start_checkpoint(&path, s())).unwrap();
     // An early return still waits for its writer before releasing the lock.
     drop(start_checkpoint(&path, s()));
-    assert!(load(&path, id, &r, &target, &o).is_ok());
-    assert!(load(&path, CurveId::Bn128, &r, &target, &o).is_err());
+    assert!(load(&path, id, &r, &target, &o, None).is_ok());
+    assert!(load(&path, CurveId::Bn128, &r, &target, &o, None).is_err());
     let other = r.group.plus(&target, &r.group.generator());
-    assert!(load(&path, id, &r, &other, &o).is_err());
+    assert!(load(&path, id, &r, &other, &o, None).is_err());
     let limit = Options { max_points: 0, ..o };
-    assert!(load(&path, id, &r, &target, &limit).is_err());
+    assert!(load(&path, id, &r, &target, &limit, None).is_err());
     let mut bad = s();
     bad.entries[0].a = r.params.n;
     save(&path, bad).unwrap();
-    assert!(load(&path, id, &r, &target, &o).is_err());
+    assert!(load(&path, id, &r, &target, &o, None).is_err());
     let mut bad = s();
     bad.entries.push(w);
     save(&path, bad).unwrap();
-    assert!(load(&path, id, &r, &target, &o).is_err());
+    assert!(load(&path, id, &r, &target, &o, None).is_err());
     save(&path, s()).unwrap();
     let mut text = fs::read_to_string(&path).unwrap();
     text = text.replace("1234", "1235");
     fs::write(&path, text).unwrap();
-    assert!(load(&path, id, &r, &target, &o).is_err());
+    assert!(load(&path, id, &r, &target, &o, None).is_err());
+    fs::remove_file(path).unwrap();
+}
+#[test]
+fn bn96_cubic_checkpoint_requires_canonical_orbit_records() {
+    let id = CurveId::Bn96;
+    let r = Reference::new(id).unwrap();
+    let orbit = CubicOrbit::new(&r).unwrap();
+    let target = r
+        .group
+        .scale(&r.group.generator(), &BigUint::from(1234567u32));
+    let mask = 3;
+    let original = r
+        .states(&target, 42, 100)
+        .into_iter()
+        .find(|&w| orbit.distinguished(&r, w, mask) && orbit.canonical(&r, w) != w)
+        .unwrap();
+    let canonical = orbit.canonical(&r, original);
+    assert!(r.valid(canonical));
+    assert!(orbit.distinguished(&r, canonical, mask));
+    let path = std::env::temp_dir().join(format!(
+        "ecdlp-cuda-bn96-orbit-checkpoint-{}.json",
+        std::process::id()
+    ));
+    let o = Options {
+        device: 0,
+        gpu_threads: 128,
+        legacy_kernel: false,
+        cubic_orbit: true,
+        dp_bits: 2,
+        seed: 42,
+        seconds: 1,
+        max_points: 10,
+        checkpoint: Some(&path),
+    };
+    let mut snapshot = Snapshot {
+        schema: CUBIC_SCHEMA.into(),
+        curve: id.as_str().into(),
+        target: hex::encode(r.group.key(&target)),
+        seed: o.seed,
+        dp_bits: o.dp_bits,
+        ops: 1234,
+        compute_ms: 56,
+        entries: vec![canonical],
+    };
+    save(&path, snapshot.clone()).unwrap();
+    let (points, ops, ms) = load(&path, id, &r, &target, &o, Some(&orbit)).unwrap();
+    assert_eq!((ops, ms), (1234, 56));
+    assert_eq!(points[&(canonical.x, canonical.y)], canonical);
+    assert!(load(&path, id, &r, &target, &o, None).is_err());
+    snapshot.entries = vec![original];
+    save(&path, snapshot.clone()).unwrap();
+    assert!(load(&path, id, &r, &target, &o, Some(&orbit)).is_err());
+    snapshot.schema = SCHEMA.into();
+    save(&path, snapshot).unwrap();
+    assert!(load(&path, id, &r, &target, &o, Some(&orbit)).is_err());
     fs::remove_file(path).unwrap();
 }
 #[test]
@@ -465,13 +525,14 @@ fn rebased_checkpoint_loads_with_stronger_mask_and_preserves_counters() {
         device: 0,
         gpu_threads: 128,
         legacy_kernel: false,
+        cubic_orbit: false,
         dp_bits: 2,
         seed: 42,
         seconds: 1,
         max_points: 10,
         checkpoint: None,
     };
-    let (points, ops, ms) = load(&out, id, &r, &target, &o).unwrap();
+    let (points, ops, ms) = load(&out, id, &r, &target, &o, None).unwrap();
     assert_eq!((ops, ms), (1234, 56));
     assert_eq!(points.len(), 1);
     assert_eq!(points[&(retained.x, retained.y)], retained);
@@ -526,6 +587,7 @@ fn nvrtc_compiles_device_kernels() {
         "bsgs_search",
         "rho_sequence",
         "l2_walk",
+        "l2_walk_cubic_orbit",
         "precomp_clear",
         "precomp_build",
         "precomp_search",
@@ -554,6 +616,7 @@ fn hardware_self_test_and_small_known_answer() {
                 device: 0,
                 gpu_threads: 32768,
                 legacy_kernel,
+                cubic_orbit: false,
                 dp_bits: 10,
                 seed: 42,
                 seconds: 120,

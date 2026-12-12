@@ -123,6 +123,55 @@ pub(crate) struct Reference {
     rinv: BigUint,
     pub(crate) params: Params,
 }
+/// The verified six-point BN-96 orbit used by an opt-in CUDA DP search.
+/// Device coordinates are Montgomery encoded; coefficients remain ordinary.
+pub(crate) struct CubicOrbit {
+    beta: BigUint,
+    lambda: BigUint,
+    pub(crate) beta_mont: U,
+}
+impl CubicOrbit {
+    pub(crate) fn new(reference: &Reference) -> Result<Self> {
+        let model = crate::native_model::Model::new(CurveId::Bn96, &reference.group.generator())?;
+        if model.p != reference.c.p || model.n != reference.c.n {
+            return Err("BN-96 orbit model does not match CUDA reference".into());
+        }
+        let (beta, lambda) = model
+            .cubic_automorphism()?
+            .ok_or("BN-96 cubic automorphism unavailable")?;
+        Ok(Self {
+            beta_mont: reference.mont(&beta),
+            beta,
+            lambda,
+        })
+    }
+    fn x_orbit(&self, reference: &Reference, x: U) -> [U; 3] {
+        let x0 = reference.normal(x);
+        let x1 = &x0 * &self.beta % &reference.c.p;
+        let x2 = &x1 * &self.beta % &reference.c.p;
+        [x, reference.mont(&x1), reference.mont(&x2)]
+    }
+    pub(crate) fn distinguished(&self, reference: &Reference, w: Walk, mask: u32) -> bool {
+        self.x_orbit(reference, w.x)
+            .into_iter()
+            .any(|x| x.0[0] & mask == 0)
+    }
+    pub(crate) fn canonical(&self, reference: &Reference, mut w: Walk) -> Walk {
+        let xs = self.x_orbit(reference, w.x);
+        let turn = (1..3).fold(0, |best, i| if xs[i] < xs[best] { i } else { best });
+        w.x = xs[turn];
+        let factor = self.lambda.modpow(&BigUint::from(turn), &reference.c.n);
+        w.a = limbs(&(integer(w.a) * &factor % &reference.c.n));
+        w.b = limbs(&(integer(w.b) * &factor % &reference.c.n));
+        let neg_y = reference.negative_y(w.y);
+        if neg_y < w.y {
+            w.y = neg_y;
+            w.a = limbs(&((&reference.c.n - integer(w.a)) % &reference.c.n));
+            w.b = limbs(&((&reference.c.n - integer(w.b)) % &reference.c.n));
+        }
+        w
+    }
+}
 impl Reference {
     pub(crate) fn new(id: CurveId) -> Result<Self> {
         if !supported(id) {
@@ -306,6 +355,59 @@ mod tests {
         assert!(supported(CurveId::Bn96));
         assert!(!supported(CurveId::Bn128));
         assert!(Reference::new(CurveId::Bn128).is_err());
+    }
+    #[test]
+    fn bn96_cubic_orbit_is_invariant_and_recovers_original_scalar() {
+        let r = Reference::new(CurveId::Bn96).unwrap();
+        let orbit = CubicOrbit::new(&r).unwrap();
+        let d = BigUint::from(987654321u64);
+        let q = r.group.scale(&r.group.generator(), &d);
+        let (a, b) = (BigUint::from(13u32), BigUint::from(17u32));
+        let point = r.group.plus(
+            &r.group.scale(&r.group.generator(), &a),
+            &r.group.scale(&q, &b),
+        );
+        let base = r.encode(point, a.clone(), b.clone());
+        let transform = |mut w: Walk, turns: u32, negative: bool| {
+            let x = r.normal(w.x) * orbit.beta.modpow(&BigUint::from(turns), &r.c.p) % &r.c.p;
+            w.x = r.mont(&x);
+            let factor = orbit.lambda.modpow(&BigUint::from(turns), &r.c.n);
+            w.a = limbs(&(integer(w.a) * &factor % &r.c.n));
+            w.b = limbs(&(integer(w.b) * factor % &r.c.n));
+            if negative {
+                w.y = r.negative_y(w.y);
+                w.a = limbs(&((&r.c.n - integer(w.a)) % &r.c.n));
+                w.b = limbs(&((&r.c.n - integer(w.b)) % &r.c.n));
+            }
+            w
+        };
+        let canonical = orbit.canonical(&r, base);
+        assert_eq!(r.expected(canonical, &q), r.point(canonical));
+        for turns in 0..3 {
+            for negative in [false, true] {
+                let w = transform(base, turns, negative);
+                assert!(r.valid(w));
+                assert_eq!(r.expected(w, &q), r.point(w));
+                assert_eq!(orbit.canonical(&r, w), canonical);
+                for mask in [1, 3, 7, 15, 31] {
+                    assert_eq!(
+                        orbit.distinguished(&r, w, mask),
+                        orbit.distinguished(&r, base, mask)
+                    );
+                }
+            }
+        }
+        let b2 = BigUint::from(29u32);
+        let a2 = (&a + &b * &d + &r.c.n - (&b2 * &d % &r.c.n)) % &r.c.n;
+        let other_point = r.group.plus(
+            &r.group.scale(&r.group.generator(), &a2),
+            &r.group.scale(&q, &b2),
+        );
+        let other = transform(r.encode(other_point, a2, b2), 2, true);
+        assert_eq!(
+            r.recover(&q, canonical, orbit.canonical(&r, other)),
+            Some(d)
+        );
     }
     #[test]
     fn fixed_coordinator_validation_matches_independent_big_integer_arithmetic() {

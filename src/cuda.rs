@@ -26,6 +26,7 @@ const SOURCE: &str = include_str!("cuda_kernel.cu");
 const BATCH: usize = 8;
 const CAPACITY: usize = 65536;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
+const CUBIC_SCHEMA: &str = "ecdlp-participant/cuda-mont96-bn96-cubic-orbit/v1";
 pub(crate) mod bsgs;
 pub(crate) mod precomp;
 mod resident;
@@ -92,6 +93,7 @@ struct Device {
     context: Arc<CudaContext>,
     stream: Arc<CudaStream>,
     walk: CudaFunction,
+    cubic_walk: CudaFunction,
     legacy_walk: CudaFunction,
     arithmetic: CudaFunction,
     batch_test: CudaFunction,
@@ -351,6 +353,7 @@ impl Device {
             context,
             stream,
             walk: sequence_module.load_function("l2_walk")?,
+            cubic_walk: sequence_module.load_function("l2_walk_cubic_orbit")?,
             legacy_walk: module.load_function("walk")?,
             arithmetic: module.load_function("arithmetic")?,
             batch_test: module.load_function("batch_test")?,
@@ -523,6 +526,68 @@ impl Device {
         expected_records.sort_unstable();
         if actual_records != expected_records {
             return Err("CUDA distinguished-point buffer self-test failed".into());
+        }
+        Ok(())
+    }
+    fn check_cubic_orbit(&self, r: &Reference, target: &Point, orbit: &CubicOrbit) -> Result<()> {
+        let threads = 128u32;
+        let mask = 3u32;
+        let mut states = r.states(target, 44, threads as usize * BATCH);
+        let table = r.table(target, 45);
+        let mut expected = Vec::new();
+        for _ in 0..2 {
+            for w in &mut states {
+                let t = table[selector(*w)];
+                *w = r.encode(
+                    r.group.plus(&r.point(*w), &r.point(t)),
+                    (integer(w.a) + integer(t.a)) % &r.c.n,
+                    (integer(w.b) + integer(t.b)) % &r.c.n,
+                );
+                if (w.x != U::default() || w.y != U::default()) && orbit.distinguished(r, *w, mask)
+                {
+                    expected.push(*w);
+                }
+            }
+        }
+        let params = self.stream.clone_htod(&[r.params])?;
+        let table = self.stream.clone_htod(&table)?;
+        let mut device_states = self.initial_states(r, target, 44, threads, &params)?;
+        let mut prefix = self
+            .stream
+            .alloc_zeros::<u32>(threads as usize * BATCH * 3)?;
+        let mut output = self.stream.alloc_zeros::<Walk>(2048)?;
+        let mut count = self.stream.alloc_zeros::<u32>(1)?;
+        let mut overflow = self.stream.alloc_zeros::<u32>(1)?;
+        // SAFETY: two steps of 128*8 walks cannot exceed 2048 records.
+        unsafe {
+            self.stream
+                .launch_builder(&self.cubic_walk)
+                .arg(&mut device_states)
+                .arg(&mut prefix)
+                .arg(&table)
+                .arg(&params)
+                .arg(&mut output)
+                .arg(&mut count)
+                .arg(&mut overflow)
+                .arg(&2048u32)
+                .arg(&threads)
+                .arg(&2u32)
+                .arg(&mask)
+                .arg(&orbit.beta_mont)
+                .launch(LaunchConfig::for_num_elems(threads))?;
+        }
+        let n = self.stream.clone_dtoh(&count)?[0] as usize;
+        if n != expected.len()
+            || self.stream.clone_dtoh(&overflow)?[0] != 0
+            || self.stream.clone_dtoh(&device_states)? != soa(&states, threads as usize)
+        {
+            return Err("CUDA cubic-orbit DP/state self-test failed".into());
+        }
+        let mut actual = self.stream.clone_dtoh(&output.slice(..n))?;
+        actual.sort_unstable();
+        expected.sort_unstable();
+        if actual != expected {
+            return Err("CUDA cubic-orbit output differs from CPU replay".into());
         }
         Ok(())
     }
@@ -716,7 +781,7 @@ pub fn diagnose(device: usize) -> Result<()> {
     let d = Device::new(device)?;
     println!(
         "{}",
-        serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v2-l2","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"prefix_bytes_per_state":12,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
+        serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v2-l2","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"cubic_orbit_registers_per_thread":d.cubic_walk.num_regs()?,"cubic_orbit_local_bytes_per_thread":d.cubic_walk.local_size_bytes()?,"prefix_bytes_per_state":12,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
     );
     for id in CURVES {
         let r = Reference::new(id)?;
@@ -726,6 +791,9 @@ pub fn diagnose(device: usize) -> Result<()> {
         d.check(&r, &target)?;
         d.check_initial_dimensions(&r, &target)?;
         d.check_l2_equivalence(&r, &target)?;
+        if id == CurveId::Bn96 {
+            d.check_cubic_orbit(&r, &target, &CubicOrbit::new(&r)?)?;
+        }
         eprintln!(
             "{}: hardware arithmetic, initial-state dimensions and batch self-test passed",
             id.as_str()
@@ -775,6 +843,7 @@ pub struct Options<'a> {
     pub device: usize,
     pub gpu_threads: u32,
     pub legacy_kernel: bool,
+    pub cubic_orbit: bool,
     pub dp_bits: u32,
     pub seed: u64,
     pub seconds: u64,
@@ -791,7 +860,7 @@ pub struct Stats {
     pub search_ops: u64,
     pub reason: &'static str,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 struct Snapshot {
     schema: String,
     curve: String,
@@ -970,6 +1039,7 @@ fn load(
     r: &Reference,
     target: &Point,
     o: &Options<'_>,
+    orbit: Option<&CubicOrbit>,
 ) -> Result<(Points, u64, u64)> {
     if fs::metadata(path)?.len() > 1024 * 1024 * 1024 {
         return Err("CUDA checkpoint exceeds 1 GiB".into());
@@ -979,7 +1049,12 @@ fn load(
     if e.sha256 != hex::encode(Sha256::digest(serde_json::to_vec(&s)?)) {
         return Err("CUDA checkpoint checksum mismatch".into());
     }
-    if s.schema != SCHEMA
+    if s.schema
+        != if orbit.is_some() {
+            CUBIC_SCHEMA
+        } else {
+            SCHEMA
+        }
         || s.curve != id.as_str()
         || s.target != hex::encode(r.group.key(target))
         || s.seed != o.seed
@@ -993,7 +1068,13 @@ fn load(
     let mut map = Points::new();
     let mask = (1u32 << o.dp_bits) - 1;
     for w in s.entries {
-        if !r.valid(w) || w.x.0[0] & mask != 0 || map.insert((w.x, w.y), w).is_some() {
+        if !r.valid(w) {
+            return Err("invalid or duplicate CUDA checkpoint record".into());
+        }
+        let distinguished = orbit.map_or(w.x.0[0] & mask == 0, |orbit| {
+            orbit.distinguished(r, w, mask) && orbit.canonical(r, w) == w
+        });
+        if !distinguished || map.insert((w.x, w.y), w).is_some() {
             return Err("invalid or duplicate CUDA checkpoint record".into());
         }
     }
@@ -1021,16 +1102,24 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     {
         return Err("invalid CUDA solve limits".into());
     }
+    if o.cubic_orbit && (id != CurveId::Bn96 || o.legacy_kernel) {
+        return Err("cubic CUDA orbit requires BN-96 and the L2 kernel".into());
+    }
     let start = Instant::now();
     let r = Reference::new(id)?;
+    let orbit = o.cubic_orbit.then(|| CubicOrbit::new(&r)).transpose()?;
     // Strict target validation is performed by Group::target in solve and CPU
     // scalar multiplication here, before any untrusted device work.
     r.group.validate(target)?;
     let (mut points, previous_ops, previous_ms) = match o.checkpoint.filter(|p| p.exists()) {
-        Some(p) => load(p, id, &r, target, &o)?,
+        Some(p) => load(p, id, &r, target, &o, orbit.as_ref())?,
         None => (Points::new(), 0, 0),
     };
-    if let Some(secret) = checkpoint_opposite_collision(&points, &r, target) {
+    if let Some(secret) = orbit
+        .is_none()
+        .then(|| checkpoint_opposite_collision(&points, &r, target))
+        .flatten()
+    {
         let setup_ms = start.elapsed().as_millis() as u64;
         return Ok(Stats {
             scalar: Some(secret),
@@ -1045,6 +1134,9 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     }
     let d = Device::new(o.device)?;
     d.check(&r, target)?;
+    if let Some(orbit) = &orbit {
+        d.check_cubic_orbit(&r, target, orbit)?;
+    }
     if o.legacy_kernel {
         d.check_l2_equivalence(&r, target)?;
     }
@@ -1071,15 +1163,20 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     // Bound expected output to a quarter of capacity, including small-curve
     // runs whose optimal DP spacing is much shorter than on CPU.
     let iteration_cap = ((CAPACITY as u64 * (1u64 << o.dp_bits))
-        / (u64::from(o.gpu_threads) * BATCH as u64 * 4))
-        .clamp(1, 32) as u32;
+        / (u64::from(o.gpu_threads) * BATCH as u64 * 4 * if orbit.is_some() { 3 } else { 1 }))
+    .clamp(1, 32) as u32;
     let mut age = 0u64;
     let mut reseeds = 0u64;
     let mut reported = Instant::now();
     let mut checkpointed = Instant::now();
     let mut checkpoint_writer: Option<CheckpointWriter> = None;
     let header = |points: &Points, ops: u64| Snapshot {
-        schema: SCHEMA.into(),
+        schema: if orbit.is_some() {
+            CUBIC_SCHEMA
+        } else {
+            SCHEMA
+        }
+        .into(),
         curve: id.as_str().into(),
         target: hex::encode(r.group.key(target)),
         seed: o.seed,
@@ -1105,11 +1202,14 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             block_dim: (128, 1, 1),
             shared_mem_bytes: 0,
         };
+        let dp_mask = (1u32 << o.dp_bits) - 1;
         // SAFETY: SoA states contain threads*8*12 words; table has 64 Walks;
         // output is capacity Walks, atomic count/overflow each have one u32.
         unsafe {
             let kernel = if o.legacy_kernel {
                 &d.legacy_walk
+            } else if orbit.is_some() {
+                &d.cubic_walk
             } else {
                 &d.walk
             };
@@ -1127,8 +1227,11 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
                 .arg(&(CAPACITY as u32))
                 .arg(&o.gpu_threads)
                 .arg(&iterations)
-                .arg(&((1u32 << o.dp_bits) - 1))
-                .launch(cfg)?;
+                .arg(&dp_mask);
+            if let Some(orbit) = &orbit {
+                launch.arg(&orbit.beta_mont);
+            }
+            launch.launch(cfg)?;
         }
         let n = d.stream.clone_dtoh(&count)?[0] as usize;
         if d.stream.clone_dtoh(&overflow)?[0] != 0 || n > CAPACITY {
@@ -1142,16 +1245,27 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         if n > 0 {
             let records = d.stream.clone_dtoh(&output.slice(..n))?;
             for w in records {
-                if !r.valid(w) || w.x.0[0] & ((1u32 << o.dp_bits) - 1) != 0 {
+                if !r.valid(w) {
                     return Err("CUDA emitted invalid distinguished point; stopping".into());
                 }
+                let mask = (1u32 << o.dp_bits) - 1;
+                if !orbit.as_ref().map_or(w.x.0[0] & mask == 0, |orbit| {
+                    orbit.distinguished(&r, w, mask)
+                }) {
+                    return Err("CUDA emitted invalid distinguished point; stopping".into());
+                }
+                let w = orbit.as_ref().map_or(w, |orbit| orbit.canonical(&r, w));
                 if let Some(&old) = points.get(&(w.x, w.y)) {
                     if let Some(secret) = r.recover(target, w, old) {
                         scalar = Some(secret);
                         break;
                     }
                 } else {
-                    if let Some(&old) = points.get(&(w.x, r.negative_y(w.y))) {
+                    if let Some(old) = orbit
+                        .is_none()
+                        .then(|| points.get(&(w.x, r.negative_y(w.y))).copied())
+                        .flatten()
+                    {
                         if let Some(secret) = r.recover_opposite(target, w, old) {
                             scalar = Some(secret);
                             break;

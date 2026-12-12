@@ -159,7 +159,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | FourQ negation-aware batched GF(p²) rho (default) | FourQ | **Implemented:** correctness-tested; no complete signed solve. | — |
 | Native sieve and certified smooth-lift components (`sieve`; `solve --field-logs`) | SS-36/52/128/192/256 | **Partial:** small-field certificates and recovery checks; no complete large-field NFS solve. | — |
 | Tate/ate reduction to Fp⁴ (`sieve mnt4-pairing`) | MNT4-126 | **Partial:** certified reduction; field logarithm/TNFS search unfinished. | — |
-| Full-point Pollard rho (`--backend cuda`) | ECDLP-36/52/64/80/96; SS-36/52; BN-96 | — | **Solved:** first seven; BN-96 is hardware-validated but has no completed proof in this record. Opposite-point collision recovery runs on the host. |
+| Full-point Pollard rho (`--backend cuda`) | ECDLP-36/52/64/80/96; SS-36/52; BN-96 | — | **Solved:** first seven; BN-96 is hardware-validated but has no completed proof in this record. Host collision recovery covers opposite points; an opt-in six-point BN-96 cubic/negation orbit is hardware-validated in development, without a completed solve. |
 | Baby-step/giant-step (`cuda-bsgs`) | ECDLP-36/52; SS-36/52 | — | **Solved:** all four, including prepared-table runs. |
 | Fixed-generator distinguished-point search (`cuda-precomputed`) | ECDLP-36/52/64; SS-36/52 | — | **Solved:** all five with public precomputation. |
 
@@ -219,6 +219,8 @@ Only some search progress is saved; active paths restart when you resume. An abr
 A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The optional CUDA build can search `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, and `ss-52`.
 
 Version 0.7.11 also supports `bn-96` through the same GPU search engine, daily runner and cluster. It passed [RTX 4090 correctness checks](docs/validation-bn96-cuda.json). A complete BN-96 workstation solve remains unmeasured.
+
+Development builds offer `--cuda-cubic-orbit` for a BN-96 CUDA solve. It matches points across the curve's verified six-point symmetry, and keeps a separate checkpoint. The RTX 4090 kernel passed arithmetic and emitted-point checks; a complete signed solve and a speed comparison are still pending.
 
 You need a CUDA-enabled build of this program, a compatible NVIDIA GPU and driver, and CUDA 12.x NVRTC runtime libraries. CUDA Toolkit 12.x supplies them; the [NVIDIA setup guide](docs/technical.md#nvidia-cuda-development) also describes the smaller runtime-only option. An ordinary CPU download does not gain GPU support just because an NVIDIA card is installed.
 
