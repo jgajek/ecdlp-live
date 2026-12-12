@@ -809,6 +809,20 @@ struct Envelope {
 }
 type Points = HashMap<(U, U), Walk>;
 
+fn checkpoint_opposite_collision(
+    points: &Points,
+    reference: &Reference,
+    target: &Point,
+) -> Option<BigUint> {
+    points.iter().find_map(|(&(x, y), &walk)| {
+        let opposite_y = reference.negative_y(y);
+        (y < opposite_y)
+            .then(|| points.get(&(x, opposite_y)).copied())
+            .flatten()
+            .and_then(|other| reference.recover_opposite(target, walk, other))
+    })
+}
+
 /// Preserve a capped search by moving to a stricter DP mask between attempts.
 /// This is checkpoint maintenance only; a fresh solve must still recover and
 /// verify the original daily scalar before any proof is produced.
@@ -1016,6 +1030,19 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         Some(p) => load(p, id, &r, target, &o)?,
         None => (Points::new(), 0, 0),
     };
+    if let Some(secret) = checkpoint_opposite_collision(&points, &r, target) {
+        let setup_ms = start.elapsed().as_millis() as u64;
+        return Ok(Stats {
+            scalar: Some(secret),
+            ops: previous_ops,
+            dps: points.len(),
+            compute_ms: previous_ms + setup_ms,
+            setup_ms,
+            search_ms: 0,
+            search_ops: 0,
+            reason: "opposite-point checkpoint collision",
+        });
+    }
     let d = Device::new(o.device)?;
     d.check(&r, target)?;
     if o.legacy_kernel {
@@ -1123,8 +1150,15 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
                         scalar = Some(secret);
                         break;
                     }
-                } else if points.len() < o.max_points {
-                    points.insert((w.x, w.y), w);
+                } else {
+                    if let Some(&old) = points.get(&(w.x, r.negative_y(w.y))) {
+                        if let Some(secret) = r.recover_opposite(target, w, old) {
+                            scalar = Some(secret);
+                            break;
+                        }
+                    } else if points.len() < o.max_points {
+                        points.insert((w.x, w.y), w);
+                    }
                 }
             }
         }

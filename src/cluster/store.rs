@@ -235,12 +235,16 @@ impl Store {
             .ok_or("cluster operation count overflow")?;
         let mut added = HashSet::new();
         let mask = (1u32 << self.context.manifest.job.dp_bits) - 1;
+        let reference = &self.context.reference;
         for w in &batch.records {
             if !self.validator.valid(*w) || w.x.0[0] & mask != 0 {
                 return Err("invalid cluster distinguished point".into());
             }
-            if !self.points.contains_key(&(w.x, w.y)) {
-                added.insert((w.x, w.y));
+            let opposite_y = reference.negative_y(w.y);
+            if !self.points.contains_key(&(w.x, w.y))
+                && !self.points.contains_key(&(w.x, opposite_y))
+            {
+                added.insert((w.x, w.y.min(opposite_y)));
             }
         }
         if self.points.len() as u64 + added.len() as u64 > self.context.manifest.max_points {
@@ -254,6 +258,10 @@ impl Store {
             if let Some(old) = self.points.get(&(w.x, w.y)) {
                 if self.recovered.is_none() {
                     self.recovered = r.recover(&self.context.target, *old, w);
+                }
+            } else if let Some(old) = self.points.get(&(w.x, r.negative_y(w.y))) {
+                if self.recovered.is_none() {
+                    self.recovered = r.recover_opposite(&self.context.target, *old, w);
                 }
             } else {
                 self.points.insert((w.x, w.y), w);

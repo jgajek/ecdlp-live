@@ -76,7 +76,9 @@ cargo build --release --locked --features cuda
 
 Use a Turing-or-newer NVIDIA GPU (compute capability 7.5+), the NVIDIA driver, and CUDA 12.x NVRTC runtime libraries. [CUDA Toolkit 12.x](https://developer.nvidia.com/cuda-toolkit-archive) supplies NVRTC and its matching builtins DLL; on Windows put its `bin` directory on `PATH`, and on Linux expose its `lib64` directory through `LD_LIBRARY_PATH`. A smaller Windows option is NVIDIA's official [`nvidia-cuda-nvrtc-cu12` package](https://pypi.org/project/nvidia-cuda-nvrtc-cu12/): extract the Windows wheel, verify its SHA-256 against the package metadata, and prepend its `nvidia/cuda_nvrtc/bin` directory to `PATH` for the client process. The v0.7.9 RTX 4090 validation used version 12.9.86 this way, without installing the full toolkit. The driver must support the runtime's PTX version. No CUDA toolkit is needed to compile the Rust binary: it loads the driver/NVRTC dynamically and embeds its kernel source. NVRTC compiles that source at startup. The ordinary CPU build has no CUDA runtime dependency. `--backend auto` continues to select CPU; CUDA is an explicit choice and failures never silently fall back.
 
-The CUDA engine uses exact three-limb, 32-bit Montgomery arithmetic, 64 r-adding branches and eight affine walks per CUDA thread, sharing one inversion per batch. `--gpu-threads 32768` (the default) means 262,144 simultaneous walks and is independent of CPU `--threads`; the optional ceiling is 131,072 threads. State arrays are coalesced across neighboring CUDA threads. Launches start at one iteration and adapt to short batches, capped at 32 iterations to reduce Windows display-driver timeout risk. The host collects bounded distinguished-point buffers and retains a map capped by `--max-points` (one million by default, up to four million). Buffer overflow stops with a diagnostic and checkpoint; increase `--dp-bits` before starting a **new** checkpoint. Exceptionally long walks are periodically reseeded to escape cycles. This backend retains full points and does not use the upstream small engine's negation map; it may be slower than CPU on small challenges. Measure before choosing a backend.
+The CUDA engine uses exact three-limb, 32-bit Montgomery arithmetic, 64 r-adding branches and eight affine walks per CUDA thread, sharing one inversion per batch. `--gpu-threads 32768` (the default) means 262,144 simultaneous walks and is independent of CPU `--threads`; the optional ceiling is 131,072 threads. State arrays are coalesced across neighboring CUDA threads. Launches start at one iteration and adapt to short batches, capped at 32 iterations to reduce Windows display-driver timeout risk. The host collects bounded distinguished-point buffers and retains a map capped by `--max-points` (one million by default, up to four million). Buffer overflow stops with a diagnostic and checkpoint; increase `--dp-bits` before starting a **new** checkpoint. Exceptionally long walks are periodically reseeded to escape cycles. This backend retains full-point walks rather than canonicalizing each step; it may be slower than CPU on small challenges. Measure before choosing a backend.
+
+At each distinguished point, the host checks for either the same point or its negative at the same x-coordinate. Opposite-point recovery negates one walk's coefficients modulo the subgroup order and checks the resulting scalar against the original target before signing. The GPU walk and stored point format are unchanged, so old CUDA checkpoints and cluster journals remain compatible; a resumed standalone search also checks pairs already stored in its checkpoint. This adds no per-step device arithmetic or negation-map walk cycles. The larger collision search space is a mathematical opportunity, not a measured complete-solve speedup.
 
 Standalone CUDA solves can opt into `--gpu-kernel legacy` (the default is `l2`). Both kernels use the same walk coefficients, distinguished-point format and checkpoint binding; the alternate selection runs an additional device equivalence check before searching. Saved points remain usable if a stopped run resumes with the other kernel. Never open one checkpoint from two processes at once. A bounded original ECDLP-96 target diagnostic measured about 6.34 versus 6.24 billion sustained operations per second for legacy and L2 respectively on the RTX 4090. Neither run produced a proof, so this is a kernel diagnostic, not a solve-time benchmark or reason to change the default. The shared GPU cluster continues to use L2.
 
@@ -120,8 +122,9 @@ ECDLP-96 test saved a v0.7.13 checkpoint with 1,247 points and then resumed it
 with the published v0.7.16 legacy kernel to 2,413 points. Native and independent
 checkpoint rebasing agreed on all 1,166 points retained at a stronger mask
 ([validation record](validation-cuda96-kernel-handoff.json)). Neither test
-recovered the scalar. The live 96-bit campaign remains on its pinned v0.7.13
-binary; a short kernel-rate comparison does not establish a full-solve speedup.
+recovered the scalar. The 96-bit campaign used its pinned v0.7.13 binary for
+the [completed original signed solve](benchmarks.md#48-bit-cuda-checkpointed-solve).
+The short kernel-rate comparison does not establish a full-solve speedup.
 
 Validation covers the shared C++ kernel on CPU against arbitrary-precision arithmetic for all eight source-build curves, a complete 36-bit known-answer recovery, actual NVIDIA NVRTC compilation, and the v0.7.10 RTX 4090 hardware self-test on the original seven CUDA curves. The published v0.7.9 CUDA build also completed six [independently audited original daily solves](benchmarks-2026-12-11-v0.7.9-cuda.md), including ECDLP-80. Version 0.7.11 adds full-point G1 search on `bn-96`; its CPU route offers the six-point quotient, and a complete GPU BN-96 daily solve remains unmeasured. To collect a fresh hardware run on a workstation, use:
 
@@ -298,6 +301,11 @@ This is a separate participation tool built on [grittygrease/ecdlp.live](https:/
 - `src/pairing.rs` supplies the native supersingular Tate reduction; its logarithm search is rho, not NFS.
 - `src/cuda.rs` and `src/cuda_kernel.cu` supply the optional NVIDIA backend, with the shared C++ arithmetic tested through `src/cuda_host_test.cpp`.
 
-Release builds use optimization level 3, thin LTO, and one codegen unit. The upstream repository had no LICENSE file at the inspected revision; this repository does not assert a license grant for upstream code.
+Release builds use optimization level 3, thin LTO, and one codegen unit. Original
+work in this repository is licensed under [MIT](../LICENSE). The pinned upstream
+repository had no LICENSE file or `ecdlp-core` license declaration at the
+inspected revision. This repository's MIT grant does not cover that dependency
+or the upstream code adapted in `src/protocol.rs`. Redistribution of builds that
+include those portions depends on obtaining applicable upstream rights.
 
 Local proofs, logs, checkpoints, binaries, raw benchmark output, and the downloaded upstream checkout are excluded from Git.

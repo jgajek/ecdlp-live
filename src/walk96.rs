@@ -244,6 +244,41 @@ impl Reference {
         let d = num * den.modinv(n)? % n;
         (!d.is_zero() && self.group.scale(&self.group.generator(), &d) == *target).then_some(d)
     }
+    /// Negation in the device's Montgomery representation is still p-y.
+    /// This runs only for emitted distinguished points, outside the GPU walk.
+    pub(crate) fn negative_y(&self, y: U) -> U {
+        if y == U::default() {
+            return y;
+        }
+        let mut out = [0u32; 3];
+        let mut borrow = 0u64;
+        for (i, slot) in out.iter_mut().enumerate() {
+            let top = u64::from(self.params.p.0[i]);
+            let subtrahend = u64::from(y.0[i]) + borrow;
+            *slot = top.wrapping_sub(subtrahend) as u32;
+            borrow = u64::from(top < subtrahend);
+        }
+        debug_assert_eq!(borrow, 0);
+        U(out)
+    }
+    /// If two walks reach P and -P, negate the second relation before solving.
+    /// The final scalar is checked against the original target by recover().
+    pub(crate) fn recover_opposite(
+        &self,
+        target: &Point,
+        left: Walk,
+        right: Walk,
+    ) -> Option<BigUint> {
+        if left.x != right.x || left.y == right.y || left.y != self.negative_y(right.y) {
+            return None;
+        }
+        let n = &self.c.n;
+        let mut negated = right;
+        negated.y = left.y;
+        negated.a = limbs(&((n - integer(right.a)) % n));
+        negated.b = limbs(&((n - integer(right.b)) % n));
+        self.recover(target, left, negated)
+    }
 }
 pub(crate) fn random(rng: &mut SplitMix64) -> BigUint {
     (BigUint::from(rng.next_u64()) << 64) + rng.next_u64()
@@ -305,6 +340,26 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+    #[test]
+    fn opposite_point_collision_recovers_the_original_scalar_on_all_cuda_curves() {
+        for id in CURVES {
+            let r = Reference::new(id).unwrap();
+            let secret = BigUint::from(1234567u32);
+            let q = r.group.scale(&r.group.generator(), &secret);
+            let opposite = r.group.scale(&q, &(&r.c.n - BigUint::one()));
+            let left = r.encode(q.clone(), secret.clone(), BigUint::zero());
+            let right = r.encode(opposite, BigUint::zero(), &r.c.n - BigUint::one());
+            assert!(r.valid(left) && r.valid(right), "{}", id.as_str());
+            assert_eq!(left.x, right.x, "{}", id.as_str());
+            assert_eq!(r.negative_y(right.y), left.y, "{}", id.as_str());
+            assert_eq!(r.negative_y(left.y), right.y, "{}", id.as_str());
+            assert_eq!(r.negative_y(U::default()), U::default());
+            assert_eq!(r.recover_opposite(&q, left, right), Some(secret));
+            assert_eq!(r.recover_opposite(&q, left, left), None);
+            let wrong = r.group.plus(&q, &r.group.generator());
+            assert_eq!(r.recover_opposite(&wrong, left, right), None);
         }
     }
 }

@@ -293,6 +293,60 @@ fn checkpoint_round_trip_binding_corruption_and_storage_limit() {
         check_checkpoint(id);
     }
 }
+#[test]
+fn opposite_point_collision_in_existing_checkpoint_is_recovered_before_device_work() {
+    for id in [CurveId::Ecdlp36, CurveId::Bn96] {
+        let r = Reference::new(id).unwrap();
+        let secret = BigUint::from(1234567u32);
+        let target = r.group.scale(&r.group.generator(), &secret);
+        let first = r
+            .states(&target, 42, 100)
+            .into_iter()
+            .find(|w| w.x.0[0] & 1 == 0)
+            .unwrap();
+        let n = &r.c.n;
+        let b2 = BigUint::from(9u32);
+        let a2 = (n - (integer(first.a) + (integer(first.b) + &b2) * &secret) % n) % n;
+        let opposite = r.group.scale(&r.point(first), &(n - BigUint::from(1u32)));
+        let second = r.encode(opposite, a2, b2);
+        assert!(r.valid(second));
+        assert_eq!(first.x, second.x);
+        assert_eq!(first.y, r.negative_y(second.y));
+        let path = std::env::temp_dir().join(format!(
+            "ecdlp-cuda-opposite-checkpoint-{}-{}.json",
+            id.as_str(),
+            std::process::id()
+        ));
+        let snapshot = Snapshot {
+            schema: SCHEMA.into(),
+            curve: id.as_str().into(),
+            target: hex::encode(r.group.key(&target)),
+            seed: 42,
+            dp_bits: 1,
+            ops: 1234,
+            compute_ms: 56,
+            entries: vec![first, second],
+        };
+        save(&path, snapshot).unwrap();
+        let options = Options {
+            device: 0,
+            gpu_threads: 128,
+            legacy_kernel: false,
+            dp_bits: 1,
+            seed: 42,
+            seconds: 1,
+            max_points: 10,
+            checkpoint: Some(&path),
+        };
+        let (points, ops, ms) = load(&path, id, &r, &target, &options).unwrap();
+        assert_eq!((ops, ms), (1234, 56));
+        assert_eq!(
+            checkpoint_opposite_collision(&points, &r, &target),
+            Some(secret)
+        );
+        fs::remove_file(path).unwrap();
+    }
+}
 fn check_checkpoint(id: CurveId) {
     let r = Reference::new(id).unwrap();
     let target = r

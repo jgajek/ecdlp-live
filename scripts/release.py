@@ -85,6 +85,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
     files = {
         binary_name: binary.read_bytes(),
         "README.md": (root / "README.md").read_bytes(),
+        "LICENSE": (root / "LICENSE").read_bytes(),
         "docs/technical.md": (root / "docs/technical.md").read_bytes(),
         "docs/benchmarks.md": (root / "docs/benchmarks.md").read_bytes(),
         "docs/benchmarks-2026-12-09-v0.7.2.md": (root / "docs/benchmarks-2026-12-09-v0.7.2.md").read_bytes(),

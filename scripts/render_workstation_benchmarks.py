@@ -21,6 +21,7 @@ PRECOMP_64 = DOCS / 'benchmarks/precomp-64-2026-12-11/audited-results.json'
 PRECOMP_SMALL = DOCS / 'benchmarks/precomp-small-2026-12-11/audited-results.json'
 CUDA_L2 = DOCS / 'benchmarks/cuda-l2-2026-12-11/audited-results.json'
 CUDA96 = DOCS / 'benchmarks/cuda96-2026-12-11/audited-result.json'
+CPU80 = DOCS / 'benchmarks/cpu80-negation-2026-12-11/audited-result.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
            'ss-36': 4, 'ss-52': 12}
 CURVES = ('ecdlp-36', 'ecdlp-52', 'ecdlp-64', 'ecdlp-80', 'ss-36', 'ss-52')
@@ -190,6 +191,34 @@ def cuda96_result():
     return report
 
 
+def cpu80_result():
+    report = load(CPU80)
+    if (report['schema'] != 'ecdlp-participant/cpu80-original-solve/v1' or
+            report['binary_sha256'] != '8d68eb1dc8f22deb0b5808493337a8d23f25e69d7774ca74de8a7bf021c2b871' or
+            report['curve'] != 'ecdlp-80' or report['date'] != '2026-12-11' or
+            report['round'] != 34714612 or report['effective_security_bits'] != 40 or
+            report['backend'] != 'word-negation' or report['threads'] != 20 or
+            report['submitted'] or not report['native_verified'] or
+            not report['independent_ecdsa_verified'] or
+            not math.isfinite(report['complete_wall_seconds']) or
+            report['complete_wall_seconds'] <= 0):
+        raise ValueError('wrong or incomplete CPU-80 solve evidence')
+    proof_path = (CPU80.parent / report['proof']).resolve()
+    if not proof_path.is_relative_to(CPU80.parent.resolve()):
+        raise ValueError('CPU-80 proof escapes its evidence directory')
+    if hashlib.sha256(proof_path.read_bytes()).hexdigest() != report['proof_sha256']:
+        raise ValueError('CPU-80 proof hash mismatch')
+    proof = load(proof_path)
+    if (proof['curve_id'] != report['curve'] or proof['beacon']['round'] != report['round'] or
+            proof['handle'] != 'CPU_NEGATION' or proof['threads'] != report['threads'] or
+            proof['compute_ms'] != report['proof_compute_ms'] or
+            proof['total_ops'] != report['search_ops'] or
+            not proof['engine_revision'].endswith('+crandall-word-negation-v2')):
+        raise ValueError('CPU-80 proof/report mismatch')
+    audit(proof)
+    return report
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
@@ -207,6 +236,7 @@ def main():
                            for curve in precomp_small_online}
     cuda_l2 = cuda_l2_rows()
     cuda96 = cuda96_result()
+    cpu80 = cpu80_result()
     cuda_l2_times = {curve: statistics.median(row['complete_wall_seconds'] for row in cuda_l2 if row['curve'] == curve)
                      for curve in CURVES}
     bsgs_curves = {'ecdlp-36', 'ss-36', 'ecdlp-52', 'ss-52'}
@@ -252,21 +282,23 @@ def main():
     site_by_id = {c['id']: c for c in site['curves']}
     intro = [
         '# Current actual-curve benchmarks', '',
-        '**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS and fixed-generator preprocessing use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. No benchmark proof was submitted.', '',
+        '**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS, fixed-generator preprocessing and CPU word-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. No benchmark proof was submitted.', '',
         '## CPU algorithm versus CUDA comparison', '',
-        'CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, with the per-curve CPU worker counts below. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.', '',
+        'CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.', '',
         '| Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA rho v0.7.9 | CUDA rho L2 (dev) | CUDA BSGS (dev) | CPU threads |',
         '| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
     ]
     for curve in CURVES:
         values = [seconds(method_times[(curve, method)]) if (curve, method) in method_times else '—'
                   for method in ('auto', 'native', 'crandall', 'mov')]
+        if curve == 'ecdlp-80':
+            values[2] = seconds(cpu80['complete_wall_seconds']) + '†'
         values.append(seconds(gpu_by_curve[curve]['solve_wall_seconds']))
         values.append(seconds(cuda_l2_times[curve]))
         values.append(seconds(bsgs_fresh[curve]) if curve in bsgs_fresh else '—')
-        intro.append(f'| `{curve}` | ' + ' | '.join(values) + f' | {THREADS.get(curve, "—")} |')
+        intro.append(f'| `{curve}` | ' + ' | '.join(values) + f' | {20 if curve == "ecdlp-80" else THREADS.get(curve, "—")} |')
     intro += ['',
-        '`auto` is the existing specialized CPU route on these small curves; `native` is batched fixed-width curve rho; `crandall` uses specialized small-prime arithmetic; `mov` maps the supersingular problem into an extension field and runs rho there. A dash means **no published full workstation solve for that method**, not zero work. `auto` has the lowest observed CPU median on four curves; `native` leads ECDLP-64 in this three-target sample. The CPU completed the 36- and 52-bit cases faster than the fresh CUDA processes in this sample. ECDLP-80 has a verified CUDA solve but no comparable three-day CPU method sample.', '',
+        '`auto` is the existing specialized CPU route on these small curves; `native` is batched fixed-width curve rho; `crandall` uses specialized small-prime arithmetic; `mov` maps the supersingular problem into an extension field and runs rho there. †The ECDLP-80 CPU word-negation result is [one audited original signed solve](benchmarks/cpu80-negation-2026-12-11/audited-result.json), not a three-day median. A dash means **no published full workstation solve for that method**, not zero work. `auto` has the lowest observed CPU median on four curves; `native` leads ECDLP-64 in this three-target sample. The CPU completed the 36- and 52-bit cases faster than the fresh CUDA processes in this sample.', '',
         'The [CPU thread sweep](benchmarks-2026-12-11-v0.7.9-workstation-cpu.md) retains 99 complete proofs and all worker counts. The [CPU method record](benchmarks-2026-12-11-v0.7.9-workstation-methods.md) retains 36 additional complete proofs. The [published CUDA record](benchmarks-2026-12-11-v0.7.9-cuda.md) retains six proofs. The [L2 CUDA record](benchmarks/cuda-l2-2026-12-11/audited-results.json) retains eighteen independently audited original signed proofs and exact executable/source hashes. All CUDA L2 cases were fresh processes with the waiting record client and its idle tables resident on the same workstation.', '',
         '## Prepared CUDA BSGS: complete online proofs', '',
         'These development measurements use 32,768 GPU threads and one curve per prepared client. Each cell is the median of three complete original signed daily targets, December 9–11. The contiguous online timer starts **after public table and fixed-point preparation, before reading the signed beacon file**, and ends after target derivation, solving, signing, full native verification and durable proof output. Setup is separate. These times exclude HTTP delivery and process startup and do not establish a prepared CPU/GPU ranking.', '',
@@ -291,6 +323,8 @@ def main():
         '## 48-bit CUDA checkpointed solve', '',
         f'One original signed `ecdlp-96` target completed on the RTX 4090 with the tagged v0.7.13 CUDA executable: **{cuda96["cumulative_solver_elapsed_ms"] / 3_600_000:.3f} hours cumulative solver elapsed**, {cuda96["search_ops"]:,} group operations, 131,072 GPU threads and 28 distinguished-point bits. The [saved proof and audited result](benchmarks/cuda96-2026-12-11/audited-result.json) bind the target, exact executable hash, operation count and timing. The proof passed native verification on the workstation and again locally, plus an independent ECDSA/curve audit.', '',
         'The elapsed value comes from the proof’s `compute_ms` across resumed checkpoint sessions; it includes solver setup and checkpoint work. It is one observed target, not a median, a fresh-process wall time or the site’s midnight-to-submission time. The historical proof was not submitted: the site already had a December 11 solve and its all-time record was 32.084 seconds.', '',
+        '## 40-bit CPU single-target solve', '',
+        f'One original signed `ecdlp-80` target completed on the i9-14900K using the 20-thread word-negation backend in **{cpu80["complete_wall_seconds"]:,.3f} seconds** of complete wall time and {cpu80["search_ops"]:,} group operations. The [saved proof and audited result](benchmarks/cpu80-negation-2026-12-11/audited-result.json) bind the target, exact executable hash and timing; native verification and an independent ECDSA/curve audit passed. This is one observed target, not a median. A BN-96 CUDA search was also active on the workstation, so system contention may affect comparison. The CPU proof was not submitted.', '',
         '## All 40 daily curves and live-site records', '',
         'This table includes the 34 main-ladder curves and six auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.', '',
         f'The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **{site_date.strftime("%B")} {site_date.day}, {site_date.year} UTC** ([archived snapshot](benchmarks/{SITE.name})). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.', '',
@@ -302,7 +336,7 @@ def main():
                 continue
             curve = c['id']
             label = f'`{curve}`' + (' (aux)' if c['auxiliary'] else '')
-            local = 'CPU + CUDA' if curve in THREADS else 'CUDA' if curve in ('ecdlp-80', 'ecdlp-96') else '—'
+            local = 'CPU + CUDA' if curve in THREADS or curve == 'ecdlp-80' else 'CUDA' if curve == 'ecdlp-96' else '—'
             intro.append(f'| {label} | {c["effective_security_bits"]} | {local} | {site_record(c)} |')
         intro.append('')
     intro += [
@@ -316,7 +350,7 @@ def main():
 
     headline = [
         '## Current benchmarks', '',
-        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS and fixed-generator preprocessing use development builds; ECDLP-96 uses tagged v0.7.13. CPU, L2 rho and prepared values are three-day medians; baseline rho and fresh BSGS values are single December 11 solves. The 96-bit result is cumulative across resumed checkpoints.', '',
+        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS, fixed-generator preprocessing and CPU word-negation use development builds; ECDLP-96 uses tagged v0.7.13. CPU, L2 rho and prepared values are three-day medians except the single-target CPU-80 result; baseline rho and fresh BSGS values are single December 11 solves. The 96-bit result is cumulative across resumed checkpoints.', '',
         '| Curve | Fastest measured CPU method | CUDA complete solve | CUDA prepared (dev)* | Site all-time record* |',
         '| --- | ---: | ---: | ---: | ---: |',
     ]
@@ -327,7 +361,7 @@ def main():
                               key=lambda method: method_times[(curve, method)])
             cpu = seconds(method_times[(curve, best_method)]) + f' (`{best_method}`, {THREADS[curve]} threads)'
         else:
-            cpu = '—'
+            cpu = seconds(cpu80['complete_wall_seconds']) + ' (`word-negation`, 20 threads; single solve)' if curve == 'ecdlp-80' else '—'
         fresh = [(gpu_by_curve[curve]['solve_wall_seconds'], 'rho v0.7.9'),
                  (cuda_l2_times[curve], 'rho L2, dev')]
         if curve in bsgs_fresh:
