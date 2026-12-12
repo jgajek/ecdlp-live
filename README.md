@@ -12,19 +12,19 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 
 ## Current benchmarks
 
-**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS, fixed-generator preprocessing and CPU word-negation/word-seeded use development builds; ECDLP-96 uses tagged v0.7.13. CPU, L2 rho and prepared values are three-day medians except the individual CPU-80 solves; baseline rho and fresh BSGS values are single December 11 solves. The 96-bit result is cumulative across resumed checkpoints.
+**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS, fixed-generator preprocessing and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13. CPU, L2 rho and prepared values are three-day medians except the individual CPU-80 solves; baseline rho and fresh BSGS values are single December 11 solves. The 96-bit result is cumulative across resumed checkpoints.
 
 | Curve | Fastest measured CPU method | CUDA complete solve | CUDA prepared (dev)* | Site all-time record* |
 | --- | ---: | ---: | ---: | ---: |
 | `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 0.293 s (rho L2, dev) | 3.702 ms (BSGS) | [0.205 s](https://ecdlp.live/proof/3102) · gunnar |
 | `ecdlp-52` | 0.368 s (`auto`, 16 threads) | 0.451 s (BSGS, dev) | 7.311 ms (fixed generator) | [0.187 s](https://ecdlp.live/proof/3085) · gunnar |
 | `ecdlp-64` | 12.578 s (`native`, 12 threads) | 3.708 s (rho L2, dev) | 93.686 ms (fixed generator) | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
-| `ecdlp-80` | 4777.611 s (`word-negation`, 20 threads; single solve) | 250.569 s (rho L2, dev) | — | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
+| `ecdlp-80` | 4399.556 s (`word-seeded-negation`, 20 threads; single solve) | 250.569 s (rho L2, dev) | — | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
 | `ecdlp-96` | — | 15.038 h (rho, resumed) | — | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
 | `ss-36` | 0.033 s (`auto`, 4 threads) | 0.254 s (rho L2, dev) | 2.853 ms (BSGS) | [0.225 s](https://ecdlp.live/proof/3095) · grittygrease |
 | `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.100 ms (fixed generator) | [0.230 s](https://ecdlp.live/proof/3109) · grittygrease |
 
-*Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The site clock includes beacon publication and network delivery. These clocks, builds and sample sizes differ; the December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215). The [full algorithm comparison, setup costs and all 40 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
+*Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); the faster combined-method proof used the same target and was saved locally. The [full algorithm comparison, setup costs and all 40 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
 
 ## What are we trying to solve?
 
@@ -131,7 +131,7 @@ The current v0.7.16 build understands all 40 challenges listed by the live proje
 | `ecdlp-36`, `ss-36` | Small puzzles for learning the workflow. |
 | `ecdlp-52`, `ss-52` | Good next steps after your first successful submission. |
 | `ecdlp-64` | More work; measure performance on your machine. |
-| `ecdlp-80` | A workstation CPU solve took 79 m 38 s with word-negation; a CUDA rho solve took 250.569 s. These are individual targets, not guaranteed times. |
+| `ecdlp-80` | A workstation CPU solve took 4,399.556 s with word-seeded-negation; a CUDA rho solve took 250.569 s. These are individual targets, not guaranteed times. |
 | `ecdlp-96` and the larger challenges | ECDLP-96 has one complete CUDA solve after resumed checkpoint sessions; larger challenges remain experimental and may be far beyond a practical local run. |
 
 ### Which algorithms are ready?
@@ -154,6 +154,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Specialized-prime batched rho (`--backend crandall`) | ECDLP-36/52/64/80/96; SS-36/52 | **Solved:** five small curves; ECDLP-80/96 lack a complete proof with this route. | — |
 | Word-sized rho with point negation (`--backend word-negation`) | ECDLP-80/96 | **Solved:** ECDLP-80 once; ECDLP-96 unmeasured. | — |
 | Seed replay instead of per-step coefficients (`--backend word-seeded`) | ECDLP-80/96 | **Solved:** ECDLP-80 once, with [accepted site proof #3215](https://ecdlp.live/proof/3215); ECDLP-96 unmeasured. | — |
+| Seed replay with point negation (`--backend word-seeded-negation`) | ECDLP-80/96 | **Solved (development):** ECDLP-80 once on the same signed target as `word-seeded`; ECDLP-96 unmeasured. | — |
 | Reduced Tate pairing, then rho in Fp² (`--backend mov`) | SS-36/52/128/192/256/320/384/512 | **Solved:** SS-36/52; larger SS curves are implemented but unproven on this workstation. | — |
 | FourQ negation-aware batched GF(p²) rho (default) | FourQ | **Implemented:** correctness-tested; no complete signed solve. | — |
 | Native sieve and certified smooth-lift components (`sieve`; `solve --field-logs`) | SS-36/52/128/192/256 | **Partial:** small-field certificates and recovery checks; no complete large-field NFS solve. | — |
@@ -201,6 +202,8 @@ For example, this attempts the 80-bit challenge with four CPU threads and a one-
 For ECDLP-80 and ECDLP-96, `--backend word-negation` selects an experimental CPU search that treats a point and its negative as one search location. It keeps a separate checkpoint from the normal search. One original ECDLP-80 signed solve is documented in [Current benchmarks](#current-benchmarks); a matched multi-target comparison is still needed before changing the default. The [technical guide](docs/technical.md#ecdlp-80) explains the method.
 
 `--backend word-seeded` is another experimental 80/96-bit CPU option. It records each walk's starting point and reconstructs the arithmetic needed for a proof only when two walks meet. This avoids updating two large coefficients on every search step. It has its own checkpoint and [one verified, submitted ECDLP-80 solve](docs/benchmarks/cpu80-seeded-2026-12-12/audited-result.json); matched multi-target comparisons are still needed before it can replace the default.
+
+Development builds also offer `--backend word-seeded-negation`. It combines seed replay with the point-negation search space and deterministically escapes short cycles. It uses a separate checkpoint. [One complete, independently checked signed ECDLP-80 solve](docs/benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json) took 4,399.556 s on the same target as the 10,926.990 s `word-seeded` result. This is one random-walk outcome; more matched solves are needed before changing the default.
 
 Keep the computer awake while it searches. Heavy computation can keep its fans running and reduce its responsiveness.
 
