@@ -117,14 +117,18 @@ pub fn date_for_daily_round(round: u64) -> Result<NaiveDate> {
 /// Race independent beacon mirrors for midnight participation. Every result is
 /// still checked against the requested round and pinned quicknet public key.
 pub fn fetch_beacon_racing(round: u64) -> Result<Beacon> {
-    let agent = ureq::AgentBuilder::new()
+    fetch_beacon_racing_with_agent(round, &beacon_race_agent())
+}
+
+/// Agent for beacon races; reuse it across retries to keep TLS sessions warm.
+pub fn beacon_race_agent() -> ureq::Agent {
+    ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(4))
         .timeout_connect(Duration::from_secs(2))
         .timeout_read(Duration::from_secs(3))
         .redirects(0)
         .user_agent(concat!("ecdlp-participant/", env!("CARGO_PKG_VERSION")))
-        .build();
-    fetch_beacon_racing_with_agent(round, &agent)
+        .build()
 }
 
 /// The caller may keep this agent's TLS sessions warm before the daily anchor.
@@ -166,6 +170,7 @@ fn race_beacon_urls(
             .spawn(move || {
                 let _permit = permit;
                 let mut last_error = "no verified response".to_string();
+                let mut unpublished: bool;
                 // Retry a newly available round independently on each mirror:
                 // a fast mirror's first 404/503 must not wait for a slow peer.
                 // Keep polling for the caller's whole budget (at most 4 s):
@@ -201,6 +206,10 @@ fn race_beacon_urls(
                             return;
                         }
                         Err(error) => {
+                            unpublished = matches!(
+                                error.downcast_ref::<ureq::Error>(),
+                                Some(ureq::Error::Status(404 | 425, _))
+                            );
                             let retry = match error.downcast_ref::<ureq::Error>() {
                                 Some(ureq::Error::Status(status, _)) => {
                                     !(400..500).contains(status)
@@ -217,10 +226,15 @@ fn race_beacon_urls(
                     if cancelled.load(Ordering::Acquire) {
                         return;
                     }
+                    // Poll an unpublished round (404/425) quickly; back off
+                    // further on server or transport errors after the first
+                    // second so a failing mirror is not hammered.
                     let pause = if polling_started.elapsed() < Duration::from_secs(1) {
                         Duration::from_millis(20)
-                    } else {
+                    } else if unpublished {
                         Duration::from_millis(100)
+                    } else {
+                        Duration::from_millis(250)
                     };
                     thread::sleep(
                         deadline
@@ -236,13 +250,16 @@ fn race_beacon_urls(
     }
     drop(send);
     let mut errors = Vec::new();
+    // Mirrors that are still retrying report their last error when they reach
+    // the shared deadline; give them a brief grace period to do so.
+    let grace = deadline + Duration::from_millis(50);
     loop {
-        let remaining = deadline.saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
+        let now = Instant::now();
+        if now >= grace {
             errors.push("beacon deadline elapsed".into());
             break;
         }
-        match receive.recv_timeout(remaining) {
+        match receive.recv_timeout(grace - now) {
             Ok(Ok(beacon)) => return Ok(beacon),
             Ok(Err(error)) => errors.push(error),
             Err(mpsc::RecvTimeoutError::Timeout) => {
@@ -509,6 +526,21 @@ mod tests {
         let result =
             race_beacon_urls(beacon.round, &http_agent(), &[url], Duration::from_secs(3)).unwrap();
         assert_eq!(result.signature, beacon.signature);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn a_mirror_that_retries_until_the_deadline_reports_its_last_error() {
+        let (url, server) = test_network::serve(vec![(503, "{}".into()); 3]);
+        let error = race_beacon_urls(
+            34570612,
+            &http_agent(),
+            std::slice::from_ref(&url),
+            Duration::from_millis(400),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(error.contains(&url), "{error}");
         server.join().unwrap();
     }
 
