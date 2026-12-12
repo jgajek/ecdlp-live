@@ -53,6 +53,7 @@ Each curve gets a `*-outcome.json` containing its backend, setup and online timi
 
 - `under-prior-record`: the site's receipt reports a time below the record fetched before midnight. Check the live leaderboard to confirm the standing record.
 - `saved-after-record-deadline`: a verified proof was retained without submitting.
+- `saved-before-anchor`: the adjusted clock did not confirm midnight; the verified proof was retained without a POST, and the run reports an error for inspection.
 - `accepted-outside-record`: the site accepted the proof, but its arrival did not beat the previous record.
 - `submission-unconfirmed`: retain the proof and check the [daily leaderboard](https://ecdlp.live/api/leaderboard?scope=daily) before retrying the same proof. No re-signing occurs.
 

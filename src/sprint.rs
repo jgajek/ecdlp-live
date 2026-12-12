@@ -476,9 +476,9 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         }
         let anchor_confirmed = Utc::now() + clock_adjustment >= anchor;
         let submission_started = Instant::now();
-        let submission =
-            post_verified_receipt_at_checked(&verified, &agent, ORIGIN, anchor_confirmed);
-        outcome.submission_elapsed_seconds = Some(submission_started.elapsed().as_secs_f64());
+        let submission = post_after_anchor(&verified, &agent, ORIGIN, anchor_confirmed);
+        outcome.submission_elapsed_seconds =
+            anchor_confirmed.then(|| submission_started.elapsed().as_secs_f64());
         match submission {
             Ok(receipt) => {
                 outcome.status = if receipt["submission"]["solveMs"]
@@ -493,7 +493,12 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
                 outcome.receipt = Some(receipt);
             }
             Err(error) => {
-                outcome.status = "submission-unconfirmed".into();
+                outcome.status = if anchor_confirmed {
+                    "submission-unconfirmed"
+                } else {
+                    "saved-before-anchor"
+                }
+                .into();
                 outcome.error = Some(error.to_string());
             }
         }
@@ -503,6 +508,18 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         outcome.error = Some(error.to_string());
     }
     outcome
+}
+
+fn post_after_anchor(
+    verified: &VerifiedProof,
+    agent: &ureq::Agent,
+    origin: &str,
+    anchor_confirmed: bool,
+) -> Result<serde_json::Value> {
+    if !anchor_confirmed {
+        return Err("clock-adjusted anchor was not confirmed; verified proof remains saved".into());
+    }
+    post_verified_receipt_at_checked(verified, agent, origin, true)
 }
 
 struct BatchPlan<'a> {
@@ -578,7 +595,9 @@ fn run_batch(batch: BatchPlan<'_>, solvers: &mut [Solver]) -> Result<Vec<Outcome
 fn save_outcomes(args: &Args, directory: &Path, outcomes: &[Outcome]) -> Result<bool> {
     let mut failed = false;
     for outcome in outcomes {
-        failed |= outcome.status == "error" || outcome.status == "submission-unconfirmed";
+        failed |= outcome.status == "error"
+            || outcome.status == "submission-unconfirmed"
+            || outcome.status == "saved-before-anchor";
         println!("{}", serde_json::to_string(outcome)?);
         let file = directory.join(format!(
             "{}-{}-{}-outcome.json",
@@ -758,6 +777,13 @@ pub fn run(args: Args) -> Result<()> {
 mod tests {
     use super::*;
     use crate::protocol::test_network;
+    #[test]
+    fn unconfirmed_corrected_anchor_never_attempts_submission() {
+        let verified = VerifiedProof::new(crate::tests::fixture()).unwrap();
+        let error =
+            post_after_anchor(&verified, &http_agent(), "http://127.0.0.1:1", false).unwrap_err();
+        assert!(error.to_string().contains("anchor was not confirmed"));
+    }
     fn parse_args(extra: &[&str]) -> Args {
         use clap::Parser;
         let cli = crate::Cli::try_parse_from(
