@@ -8,14 +8,15 @@ This walkthrough explains the ideas and takes you through your first submission.
 
 ## Current benchmarks
 
-**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS and fixed-generator preprocessing use development builds. CPU, L2 rho and prepared values are three-day medians; baseline rho and fresh BSGS values are single December 11 solves.
+**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS and fixed-generator preprocessing use development builds; ECDLP-96 uses tagged v0.7.13. CPU, L2 rho and prepared values are three-day medians; baseline rho and fresh BSGS values are single December 11 solves. The 96-bit result is cumulative across resumed checkpoints.
 
-| Curve | Fastest measured CPU method | Fastest CUDA fresh process | CUDA prepared (dev)* | Site all-time record* |
+| Curve | Fastest measured CPU method | CUDA complete solve | CUDA prepared (dev)* | Site all-time record* |
 | --- | ---: | ---: | ---: | ---: |
 | `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 0.293 s (rho L2, dev) | 3.702 ms (BSGS) | [0.205 s](https://ecdlp.live/proof/3102) · gunnar |
 | `ecdlp-52` | 0.368 s (`auto`, 16 threads) | 0.451 s (BSGS, dev) | 7.311 ms (fixed generator) | [0.187 s](https://ecdlp.live/proof/3085) · gunnar |
 | `ecdlp-64` | 12.578 s (`native`, 12 threads) | 3.708 s (rho L2, dev) | 93.686 ms (fixed generator) | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
 | `ecdlp-80` | — | 250.569 s (rho L2, dev) | — | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
+| `ecdlp-96` | — | 15.038 h (rho, resumed) | — | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
 | `ss-36` | 0.033 s (`auto`, 4 threads) | 0.254 s (rho L2, dev) | 2.853 ms (BSGS) | [0.225 s](https://ecdlp.live/proof/3095) · grittygrease |
 | `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.100 ms (fixed generator) | [0.230 s](https://ecdlp.live/proof/3109) · grittygrease |
 
@@ -181,7 +182,7 @@ Version 0.7.11 also supports `bn-96` through the same GPU search engine, daily r
 
 You need a CUDA-enabled build of this program, a compatible NVIDIA GPU and driver, and CUDA 12.x NVRTC runtime libraries. CUDA Toolkit 12.x supplies them; the [NVIDIA setup guide](docs/technical.md#nvidia-cuda-development) also describes the smaller runtime-only option. An ordinary CPU download does not gain GPU support just because an NVIDIA card is installed.
 
-**CUDA support is still experimental.** The v0.7.10 build passed hardware checks and completed two independently verified original ECDLP-80 solves on an RTX 4090. The published v0.7.9 build produced six independently verified original daily proofs; development BSGS and fixed-generator builds add [audited prepared-table results](docs/benchmarks.md). Multi-GPU, cluster GPU throughput and ECDLP-96 complete solves remain unvalidated.
+**CUDA support is still experimental.** The v0.7.10 build passed hardware checks and completed two independently verified original ECDLP-80 solves on an RTX 4090. The tagged v0.7.13 build completed an independently audited original ECDLP-96 solve at 48 bits of effective security; the [benchmark record](docs/benchmarks.md#48-bit-cuda-checkpointed-solve) explains its checkpointed timing. Development BSGS and fixed-generator builds add audited prepared-table results. Multi-GPU and cluster GPU throughput remain unvalidated.
 
 With the CUDA build and runtime libraries available, start with its hardware check:
 

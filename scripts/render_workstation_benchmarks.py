@@ -20,6 +20,7 @@ BSGS_PREPARED = DOCS / 'benchmarks/bsgs-2026-12-11/prepared/results.json'
 PRECOMP_64 = DOCS / 'benchmarks/precomp-64-2026-12-11/audited-results.json'
 PRECOMP_SMALL = DOCS / 'benchmarks/precomp-small-2026-12-11/audited-results.json'
 CUDA_L2 = DOCS / 'benchmarks/cuda-l2-2026-12-11/audited-results.json'
+CUDA96 = DOCS / 'benchmarks/cuda96-2026-12-11/audited-result.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
            'ss-36': 4, 'ss-52': 12}
 CURVES = ('ecdlp-36', 'ecdlp-52', 'ecdlp-64', 'ecdlp-80', 'ss-36', 'ss-52')
@@ -160,6 +161,35 @@ def cuda_l2_rows():
     return rows
 
 
+def cuda96_result():
+    report = load(CUDA96)
+    if (report['schema'] != 'ecdlp-participant/cuda96-original-solve/v1' or
+            report['source_tag'] != 'v0.7.13' or
+            report['source_commit'] != 'eff4f59853f3f443bec8cd1750be2a7fa306e34f' or
+            report['binary_sha256'] != 'c9b0ca85ef40e4612483bdba3a9e7b153d0cba6a328104f4f1635f375d3e4373' or
+            report['curve'] != 'ecdlp-96' or report['effective_security_bits'] != 48 or
+            report['date'] != '2026-12-11' or report['round'] != 34714612 or
+            report['backend'] != 'cuda-mont96-v2' or report['gpu_threads'] != 131072 or
+            report['dp_bits'] != 28 or not report['checkpointed'] or report['submitted'] or
+            not report['native_verified'] or not report['independent_ecdsa_verified']):
+        raise ValueError('wrong or incomplete 48-bit CUDA solve evidence')
+    proof_path = (CUDA96.parent / report['proof']).resolve()
+    if not proof_path.is_relative_to(CUDA96.parent.resolve()):
+        raise ValueError('CUDA-96 proof escapes its evidence directory')
+    if hashlib.sha256(proof_path.read_bytes()).hexdigest() != report['proof_sha256']:
+        raise ValueError('CUDA-96 proof hash mismatch')
+    proof = load(proof_path)
+    if (proof['curve_id'] != report['curve'] or proof['beacon']['round'] != report['round'] or
+            proof['handle'] != 'jgajek' or proof['threads'] != report['gpu_threads'] or
+            proof['compute_ms'] != report['cumulative_solver_elapsed_ms'] or
+            proof['total_ops'] != report['search_ops'] or
+            not proof['engine_revision'].endswith('+' + report['backend']) or
+            report['cumulative_solver_elapsed_ms'] <= 0 or report['search_ops'] <= 0):
+        raise ValueError('CUDA-96 proof/report mismatch')
+    audit(proof)
+    return report
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
@@ -176,6 +206,7 @@ def main():
     precomp_small_setup = {curve: next(row['preparation_seconds'] for row in precomp_small if row['curve'] == curve)
                            for curve in precomp_small_online}
     cuda_l2 = cuda_l2_rows()
+    cuda96 = cuda96_result()
     cuda_l2_times = {curve: statistics.median(row['complete_wall_seconds'] for row in cuda_l2 if row['curve'] == curve)
                      for curve in CURVES}
     bsgs_curves = {'ecdlp-36', 'ss-36', 'ecdlp-52', 'ss-52'}
@@ -221,7 +252,7 @@ def main():
     site_by_id = {c['id']: c for c in site['curves']}
     intro = [
         '# Current actual-curve benchmarks', '',
-        '**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS and fixed-generator preprocessing use explicitly identified development binaries. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared online times are shown separately. No benchmark proof was submitted.', '',
+        '**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS and fixed-generator preprocessing use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. No benchmark proof was submitted.', '',
         '## CPU algorithm versus CUDA comparison', '',
         'CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, with the per-curve CPU worker counts below. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.', '',
         '| Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA rho v0.7.9 | CUDA rho L2 (dev) | CUDA BSGS (dev) | CPU threads |',
@@ -257,6 +288,9 @@ def main():
     intro += [f'| `ecdlp-64` | {seconds(precomp_setup)} | {precomp_online * 1000:.3f} ms | — |', '',
         'The [twelve audited 36/52-bit proofs](benchmarks/precomp-small-2026-12-11/audited-results.json) and [three audited 64-bit proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) retain individual timings, exact source/binary and proof hashes. These local intervals exclude beacon download and submission delivery; millisecond differences in three samples are not guaranteed future speedups or site records.', '',
         'A separate [December 12 live sprint](benchmarks/record-sprint-2026-12-12/audited-results.json) completed five independently verified original daily proofs. All five missed the prior record deadline and were saved without submission. Its clock-adjusted ready times include fresh-beacon delivery, so they are not directly comparable to the prepared local intervals above.', '',
+        '## 48-bit CUDA checkpointed solve', '',
+        f'One original signed `ecdlp-96` target completed on the RTX 4090 with the tagged v0.7.13 CUDA executable: **{cuda96["cumulative_solver_elapsed_ms"] / 3_600_000:.3f} hours cumulative solver elapsed**, {cuda96["search_ops"]:,} group operations, 131,072 GPU threads and 28 distinguished-point bits. The [saved proof and audited result](benchmarks/cuda96-2026-12-11/audited-result.json) bind the target, exact executable hash, operation count and timing. The proof passed native verification on the workstation and again locally, plus an independent ECDSA/curve audit.', '',
+        'The elapsed value comes from the proof’s `compute_ms` across resumed checkpoint sessions; it includes solver setup and checkpoint work. It is one observed target, not a median, a fresh-process wall time or the site’s midnight-to-submission time. The historical proof was not submitted: the site already had a December 11 solve and its all-time record was 32.084 seconds.', '',
         '## All 40 daily curves and live-site records', '',
         'This table includes the 34 main-ladder curves and six auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.', '',
         f'The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **{site_date.strftime("%B")} {site_date.day}, {site_date.year} UTC** ([archived snapshot](benchmarks/{SITE.name})). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.', '',
@@ -268,13 +302,13 @@ def main():
                 continue
             curve = c['id']
             label = f'`{curve}`' + (' (aux)' if c['auxiliary'] else '')
-            local = 'CPU + CUDA' if curve in THREADS else 'CUDA' if curve == 'ecdlp-80' else '—'
+            local = 'CPU + CUDA' if curve in THREADS else 'CUDA' if curve in ('ecdlp-80', 'ecdlp-96') else '—'
             intro.append(f'| {label} | {c["effective_security_bits"]} | {local} | {site_record(c)} |')
         intro.append('')
     intro += [
         '## Reading and updating this record', '',
         'Only full solves of original, signed daily targets earn a time. Kernel rates, known-key tests, timed-out searches and extrapolations stay out of these tables. A sample median describes these three targets and this machine; it is not a guaranteed future solve time. For large pairing-friendly curves, native rho support does not supply the NFS/TNFS machinery needed for competitive solves.', '',
-        'The 48-bit-effective ECDLP-96 CUDA campaign uses the tagged v0.7.13 Windows CUDA binary and [`scripts/run-cuda-96.ps1`](../scripts/run-cuda-96.ps1) on the RTX workstation. Give the runner a fixed UTC date, handle, binary, NVRTC directory and output directory. It waits for any active `record-sprint`, solves the original signed daily target with 28 distinguished-point bits, saves a checksummed checkpoint every five minutes, resumes after each 24-hour budget, and natively verifies a completed proof. If the four-million-point cap is reached, a separately validated checkpoint can retain the stronger 30-bit distinguished points for continued search. The runner does not submit; a result belongs in this table only after independent proof audit. `status.json` and per-attempt logs distinguish a live search from a completed solve.', '',
+        'The 48-bit-effective ECDLP-96 CUDA campaign used the tagged v0.7.13 Windows CUDA binary and [`scripts/run-cuda-96.ps1`](../scripts/run-cuda-96.ps1) on the RTX workstation. The runner kept a fixed UTC date and handle, checkpointed every five minutes, recovered across sessions, and natively verified the completed proof. `status.json`, per-attempt logs, the [audited result](benchmarks/cuda96-2026-12-11/audited-result.json) and the signed proof distinguish this completed solve from a timed-out search. The runner did not submit.', '',
         'Keep the dated signed-proof evidence and leaderboard snapshot, then run `python scripts/render_workstation_benchmarks.py` to regenerate this page and the README headline. Earlier [laptop method comparisons and solve history](benchmarks-laptop-history.md) are background information. The [technical guide](technical.md) explains the engines and validation in detail.', '',
         'For further actual CPU method comparisons, `scripts/benchmark_cpu.py` accepts the 28 Weierstrass curves with an independent Python ECDSA/group auditor, including SS-128. It skips methods that do not apply to a selected curve. The other 12 catalog curves remain in the all-curve table but require their own independent proof auditor before this collector can publish a result for them.', '',
     ]
@@ -282,8 +316,8 @@ def main():
 
     headline = [
         '## Current benchmarks', '',
-        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS and fixed-generator preprocessing use development builds. CPU, L2 rho and prepared values are three-day medians; baseline rho and fresh BSGS values are single December 11 solves.', '',
-        '| Curve | Fastest measured CPU method | Fastest CUDA fresh process | CUDA prepared (dev)* | Site all-time record* |',
+        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS and fixed-generator preprocessing use development builds; ECDLP-96 uses tagged v0.7.13. CPU, L2 rho and prepared values are three-day medians; baseline rho and fresh BSGS values are single December 11 solves. The 96-bit result is cumulative across resumed checkpoints.', '',
+        '| Curve | Fastest measured CPU method | CUDA complete solve | CUDA prepared (dev)* | Site all-time record* |',
         '| --- | ---: | ---: | ---: | ---: |',
     ]
     for curve in CURVES:
@@ -309,6 +343,8 @@ def main():
             prepared = f'{precomp_online * 1000:.3f} ms (fixed generator)' if curve == 'ecdlp-64' else '—'
         record = site_record(site_by_id[curve])
         headline.append(f'| `{curve}` | {cpu} | {cuda} | {prepared} | {record} |')
+        if curve == 'ecdlp-80':
+            headline.append(f'| `ecdlp-96` | — | {cuda96["cumulative_solver_elapsed_ms"] / 3_600_000:.3f} h (rho, resumed) | — | {site_record(site_by_id["ecdlp-96"])} |')
     headline += ['',
         '*Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The site clock includes beacon publication and network delivery. These clocks, builds and sample sizes differ; no benchmark proof was submitted. The [full algorithm comparison, setup costs and all 40 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.', '',
     ]

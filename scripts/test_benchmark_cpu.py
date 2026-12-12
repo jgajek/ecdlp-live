@@ -17,6 +17,18 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_48_bit_cuda_benchmark_is_a_complete_original_signed_solve(self):
+        import render_workstation_benchmarks as render
+        row = render.cuda96_result()
+        self.assertEqual(row['effective_security_bits'], 48)
+        self.assertTrue(row['checkpointed'])
+        self.assertGreater(row['search_ops'], 0)
+        proof = render.CUDA96.parent / row['proof']
+        if BINARY is not None:
+            result = subprocess.run([str(BINARY), 'verify', str(proof)],
+                                    capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_live_record_sprint_archives_original_proofs_without_record_claims(self):
         directory=bench.ROOT/'docs/benchmarks/record-sprint-2026-12-12'
         report=json.loads((directory/'audited-results.json').read_text(encoding='utf-8'))
