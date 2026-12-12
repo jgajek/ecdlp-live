@@ -173,6 +173,12 @@ enum Backend {
     Mov,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum GpuKernel {
+    L2,
+    Legacy,
+}
+
 #[derive(clap::Args)]
 struct SolveArgs {
     #[arg(long, default_value = "ecdlp-52", value_parser = parse_curve)]
@@ -224,6 +230,9 @@ struct SolveArgs {
     /// CUDA threads, each carrying eight walks (independent of CPU --threads)
     #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=131072))]
     gpu_threads: u32,
+    /// Experimental CUDA walk kernel; legacy uses the same checkpoint and walk rule
+    #[arg(long, value_enum, default_value = "l2")]
+    gpu_kernel: GpuKernel,
     /// Generic/CUDA backend's distinguished-point storage cap
     #[arg(long, default_value_t = 1000000, value_parser = clap::value_parser!(u32).range(1..=4000000))]
     max_points: u32,
@@ -360,8 +369,12 @@ fn solve(args: SolveArgs) -> Result<()> {
         max_points,
         device,
         gpu_threads,
+        gpu_kernel,
         orbit,
     } = args;
+    if gpu_kernel != GpuKernel::L2 && !matches!(backend, Backend::Cuda) {
+        return Err("--gpu-kernel legacy requires --backend cuda".into());
+    }
     if matches!(backend, Backend::Cuda) {
         require_cuda()?;
     }
@@ -481,6 +494,7 @@ fn solve(args: SolveArgs) -> Result<()> {
             CudaSettings {
                 device,
                 gpu_threads,
+                legacy_kernel: gpu_kernel == GpuKernel::Legacy,
                 dp_bits,
                 seed: round,
                 seconds: max_seconds,
@@ -732,7 +746,11 @@ fn solve(args: SolveArgs) -> Result<()> {
         engine_revision: if use_sieve {
             format!("{ENGINE_REVISION}+tate-quartic-smooth-lift-v1")
         } else if use_cuda {
-            format!("{ENGINE_REVISION}+cuda-mont96-v2")
+            if gpu_kernel == GpuKernel::Legacy {
+                format!("{ENGINE_REVISION}+cuda-mont96-v2+legacy")
+            } else {
+                format!("{ENGINE_REVISION}+cuda-mont96-v2")
+            }
         } else if use_native {
             let engine = if use_mov {
                 "native-mov-fp2-v1"
@@ -942,6 +960,7 @@ fn require_cuda() -> Result<()> {
 struct CudaSettings {
     device: usize,
     gpu_threads: u32,
+    legacy_kernel: bool,
     dp_bits: Option<u32>,
     seed: u64,
     seconds: u64,
@@ -970,6 +989,7 @@ fn solve_cuda(
             cuda::Options {
                 device: settings.device,
                 gpu_threads: settings.gpu_threads,
+                legacy_kernel: settings.legacy_kernel,
                 dp_bits: settings.dp_bits.unwrap_or_else(|| cuda::default_dp(cid)),
                 seed: settings.seed,
                 seconds: settings.seconds,
@@ -1001,6 +1021,7 @@ fn solve_cuda(
         let CudaSettings {
             device,
             gpu_threads,
+            legacy_kernel,
             dp_bits,
             seed,
             seconds,
@@ -1012,6 +1033,7 @@ fn solve_cuda(
             pk,
             device,
             gpu_threads,
+            legacy_kernel,
             dp_bits,
             seed,
             seconds,
@@ -1060,6 +1082,7 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
             cuda::Options {
                 device,
                 gpu_threads,
+                legacy_kernel: false,
                 dp_bits: cuda::default_dp(cid),
                 seed: 42,
                 seconds,
