@@ -55,9 +55,11 @@ extern "C" __global__ void l2_walk(W *states,u32 *prefix,const W *table,const Pa
 // the stored coefficient basis to this physical point. Jump coefficients are
 // precomputed in each inverse phase on the CPU, so no scalar multiplication
 // is needed in the GPU hot path.
-__device__ __forceinline__ u32 cubic_canonical(W &w,u32 phase,const Params &c,U beta,U beta2){
+__device__ __forceinline__ u32 cubic_canonical(W &w,u32 phase,const Params &c,U beta){
     if(inf(w))return phase;
-    U x1=mul(w.x,beta,c),x2=mul(w.x,beta2,c);
+    // beta^2 + beta + 1 = 0. Montgomery coordinates preserve addition, so
+    // the third orbit x-coordinate needs no second field multiplication.
+    U x1=mul(w.x,beta,c),x2=sub(sub(zero(),w.x,c.p),x1,c.p);
     u32 turn=0;
     if(!ge(x1,w.x)){w.x=x1;turn=1;}
     if(!ge(x2,w.x)){w.x=x2;turn=2;}
@@ -71,9 +73,9 @@ extern "C" __global__ void l2_canonicalize_initial(W *states,u32 *phases,const P
     u32 threads,U beta){
     u32 tid=blockIdx.x*blockDim.x+threadIdx.x;if(tid>=threads)return;
     CoalescedWalks walks={(u32*)states,tid,threads};
-    const Params c=*params;U beta2=mul(beta,beta,c);
+    const Params c=*params;
     for(int i=0;i<BATCH;++i){
-        W w=walks.get(i);u32 phase=cubic_canonical(w,0,c,beta,beta2);
+        W w=walks.get(i);u32 phase=cubic_canonical(w,0,c,beta);
         walks.set(i,w);phases[i*threads+tid]=phase;
     }
 }
@@ -82,7 +84,7 @@ extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,u32 *phases
     u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask,U beta){
     u32 tid=blockIdx.x*blockDim.x+threadIdx.x;if(tid>=threads)return;
     CoalescedWalks walks={(u32*)states,tid,threads};
-    const Params c=*params;U beta2=mul(beta,beta,c);
+    const Params c=*params;
     for(u32 step=0;step<iterations;++step){
         U product=c.one;
         #ifdef __CUDA_ARCH__
@@ -115,13 +117,13 @@ extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,u32 *phases
                 U x=sub(sub(mul(slope,slope,c),w.x,c.p),t.x,c.p);
                 w=W{x,sub(mul(slope,sub(w.x,x,c.p),c),w.y,c.p),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
             }
-            phase=cubic_canonical(w,phase,c,beta,beta2);
+            phase=cubic_canonical(w,phase,c,beta);
             // Bos-Kleinjung-Lenstra correction: a repeated branch under
             // negation can otherwise trap a lane in a short fruitless cycle.
             // Doubling the old canonical point is deterministic on the orbit.
             if(!inf(w)&&branch(w)==branch(old)){
                 w=pointadd(old,old,c);
-                phase=cubic_canonical(w,old_phase,c,beta,beta2);
+                phase=cubic_canonical(w,old_phase,c,beta);
             }
             walks.set(i,w);phases[i*threads+tid]=phase;
             if(!inf(w)&&(w.x.v[0]&mask)==0){
