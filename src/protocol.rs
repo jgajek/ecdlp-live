@@ -168,9 +168,16 @@ fn race_beacon_urls(
                 let mut last_error = "no verified response".to_string();
                 // Retry a newly available round independently on each mirror:
                 // a fast mirror's first 404/503 must not wait for a slow peer.
-                for _ in 0..8 {
-                    if cancelled.load(Ordering::Acquire) || Instant::now() >= deadline {
+                // Keep polling for the caller's whole budget (at most 4 s):
+                // a fixed attempt count can run out before publication on a
+                // warm low-latency connection. Back off after the first second.
+                let polling_started = Instant::now();
+                loop {
+                    if cancelled.load(Ordering::Acquire) {
                         return;
+                    }
+                    if Instant::now() >= deadline {
+                        break;
                     }
                     let attempt = || -> Result<Beacon> {
                         let response = agent
@@ -210,10 +217,15 @@ fn race_beacon_urls(
                     if cancelled.load(Ordering::Acquire) {
                         return;
                     }
+                    let pause = if polling_started.elapsed() < Duration::from_secs(1) {
+                        Duration::from_millis(20)
+                    } else {
+                        Duration::from_millis(100)
+                    };
                     thread::sleep(
                         deadline
                             .saturating_duration_since(Instant::now())
-                            .min(Duration::from_millis(20)),
+                            .min(pause),
                     );
                 }
                 let _ = worker_send.send(Err(format!("{url}: {last_error}")));
@@ -485,6 +497,18 @@ mod tests {
         assert_eq!(result.signature, beacon.signature);
         entered.recv_timeout(Duration::from_secs(1)).unwrap();
         let _ = release.send(());
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn a_mirror_keeps_polling_until_the_beacon_is_published() {
+        let beacon = crate::tests::fixture().beacon;
+        let mut replies = vec![(404, "{}".to_string()); 12];
+        replies.push((200, serde_json::to_string(&beacon).unwrap()));
+        let (url, server) = test_network::serve(replies);
+        let result =
+            race_beacon_urls(beacon.round, &http_agent(), &[url], Duration::from_secs(3)).unwrap();
+        assert_eq!(result.signature, beacon.signature);
         server.join().unwrap();
     }
 
