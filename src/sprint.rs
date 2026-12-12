@@ -247,6 +247,30 @@ fn records(agent: &ureq::Agent, ids: &[CurveId], timeout: Duration) -> Result<Ve
     Ok(output)
 }
 
+/// Fetch the records on a detached helper and wait at most `budget`. The
+/// per-request timeout alone does not bound DNS or TCP connect, which use the
+/// agent's own (much longer) limits.
+fn records_within(agent: &ureq::Agent, ids: &[CurveId], budget: Duration) -> Result<Vec<u64>> {
+    if budget.is_zero() {
+        return Err("no time left to fetch all-time records".into());
+    }
+    let Some(permit) = try_http_worker() else {
+        return Err("HTTP helper limit reached".into());
+    };
+    let (send, receive) = std::sync::mpsc::channel();
+    let (agent, ids) = (agent.clone(), ids.to_vec());
+    thread::Builder::new()
+        .name("record-refresh".into())
+        .spawn(move || {
+            let _permit = permit;
+            let _ = send.send(records(&agent, &ids, budget).map_err(|error| error.to_string()));
+        })?;
+    match receive.recv_timeout(budget) {
+        Ok(result) => result.map_err(Into::into),
+        Err(_) => Err(format!("no response within {} ms", budget.as_millis()).into()),
+    }
+}
+
 fn warm(agent: &ureq::Agent, url: &str) -> std::result::Result<(), String> {
     let response = agent
         .get(url)
@@ -687,22 +711,37 @@ pub fn run(args: Args) -> Result<()> {
         args.handle
     );
     let beacon_agent = beacon_agent();
-    // Fetch the records while there is time to fail loudly, then refresh them
-    // close to the anchor with a short bound so a slow response cannot delay
-    // the attempt.
-    let armed_limits = records(&site_agents[0], ids, Duration::from_secs(30))?;
+    // Fetch the records when armed, without eating into the T-30 s schedule,
+    // then refresh them close to the anchor under a hard 1.5 s bound so a slow
+    // response cannot delay the attempt. Records only change in the seconds
+    // after a daily anchor, so the armed values remain current as a fallback.
+    let armed_budget = (deadline - ChronoDuration::seconds(30) - Utc::now())
+        .to_std()
+        .unwrap_or_default()
+        .min(Duration::from_secs(10));
+    let armed_limits = records_within(&site_agents[0], ids, armed_budget)
+        .map_err(|error| {
+            eprintln!("All-time records unavailable when armed; retrying at T-5 s: {error}")
+        })
+        .ok();
     wait_until(deadline - ChronoDuration::seconds(30));
     let adjustment = clock_offset()?;
     wait_until(deadline - ChronoDuration::seconds(10) - adjustment);
     warm_solvers(&mut solvers)?;
     wait_until(deadline - ChronoDuration::seconds(5) - adjustment);
-    let limits =
-        records(&site_agents[0], ids, Duration::from_millis(1500)).unwrap_or_else(|error| {
+    let limits = match (
+        records_within(&site_agents[0], ids, Duration::from_millis(1500)),
+        armed_limits,
+    ) {
+        (Ok(limits), _) => limits,
+        (Err(error), Some(armed)) => {
             eprintln!(
                 "All-time record refresh failed; using the values fetched when armed: {error}"
             );
-            armed_limits
-        });
+            armed
+        }
+        (Err(error), None) => return Err(format!("all-time records unavailable: {error}").into()),
+    };
     for (id, limit) in ids.iter().zip(&limits) {
         eprintln!("All-time record {}: {limit} ms", id.as_str());
     }
@@ -849,6 +888,16 @@ mod tests {
             ),
             0
         );
+        assert!(started.elapsed() < Duration::from_secs(2));
+        entered.recv_timeout(Duration::from_secs(1)).unwrap();
+        let _ = release.send(());
+    }
+
+    #[test]
+    fn record_refresh_deadline_does_not_wait_for_blocked_dns() {
+        let (agent, entered, release) = test_network::blocked_dns();
+        let started = Instant::now();
+        assert!(records_within(&agent, &CURVES, Duration::from_millis(250)).is_err());
         assert!(started.elapsed() < Duration::from_secs(2));
         entered.recv_timeout(Duration::from_secs(1)).unwrap();
         let _ = release.send(());
