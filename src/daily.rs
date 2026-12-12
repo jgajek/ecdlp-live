@@ -122,8 +122,10 @@ impl Config {
             {
                 return Err(format!("Crandall CPU does not support {curve}").into());
             }
-            if matches!(self.backend, Backend::WordNegation | Backend::WordSeeded)
-                && !matches!(curve.as_str(), "ecdlp-80" | "ecdlp-96")
+            if matches!(
+                self.backend,
+                Backend::WordNegation | Backend::WordSeeded | Backend::WordSeededNegation
+            ) && !matches!(curve.as_str(), "ecdlp-80" | "ecdlp-96")
             {
                 return Err(format!("word CPU does not support {curve}").into());
             }
@@ -280,6 +282,7 @@ fn backend_name(backend: Backend) -> &'static str {
         Backend::Crandall => "crandall",
         Backend::WordNegation => "word-negation",
         Backend::WordSeeded => "word-seeded",
+        Backend::WordSeededNegation => "word-seeded-negation",
         Backend::Generic => "generic",
         Backend::Mov => "mov",
         Backend::Cuda => "cuda",
