@@ -223,8 +223,11 @@ fn clock_offset() -> Result<ChronoDuration> {
     ))
 }
 
-fn records(agent: &ureq::Agent, ids: &[CurveId]) -> Result<Vec<u64>> {
-    let response = agent.get(&format!("{ORIGIN}/api/overview")).call()?;
+fn records(agent: &ureq::Agent, ids: &[CurveId], timeout: Duration) -> Result<Vec<u64>> {
+    let response = agent
+        .get(&format!("{ORIGIN}/api/overview"))
+        .timeout(timeout)
+        .call()?;
     let data: serde_json::Value = serde_json::from_str(&read_response(response)?)?;
     let list = data["curves"]
         .as_array()
@@ -586,7 +589,7 @@ pub fn run(args: Args) -> Result<()> {
     if args.check_readiness {
         let offset = clock_offset()?;
         let site_agents = ids.iter().map(|_| http_agent()).collect::<Vec<_>>();
-        let limits = records(&site_agents[0], ids)?;
+        let limits = records(&site_agents[0], ids, Duration::from_secs(30))?;
         let round = daily_round(Some(&(Utc::now() + offset).date_naive().to_string()))?;
         let beacon_agent = beacon_agent();
         let warmed = warm_sessions(
@@ -684,12 +687,22 @@ pub fn run(args: Args) -> Result<()> {
         args.handle
     );
     let beacon_agent = beacon_agent();
+    // Fetch the records while there is time to fail loudly, then refresh them
+    // close to the anchor with a short bound so a slow response cannot delay
+    // the attempt.
+    let armed_limits = records(&site_agents[0], ids, Duration::from_secs(30))?;
     wait_until(deadline - ChronoDuration::seconds(30));
     let adjustment = clock_offset()?;
     wait_until(deadline - ChronoDuration::seconds(10) - adjustment);
     warm_solvers(&mut solvers)?;
     wait_until(deadline - ChronoDuration::seconds(5) - adjustment);
-    let limits = records(&site_agents[0], ids)?;
+    let limits =
+        records(&site_agents[0], ids, Duration::from_millis(1500)).unwrap_or_else(|error| {
+            eprintln!(
+                "All-time record refresh failed; using the values fetched when armed: {error}"
+            );
+            armed_limits
+        });
     for (id, limit) in ids.iter().zip(&limits) {
         eprintln!("All-time record {}: {limit} ms", id.as_str());
     }
