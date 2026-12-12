@@ -224,8 +224,11 @@ fn clock_offset() -> Result<ChronoDuration> {
     ))
 }
 
-fn records(agent: &ureq::Agent, ids: &[CurveId]) -> Result<Vec<u64>> {
-    let response = agent.get(&format!("{ORIGIN}/api/overview")).call()?;
+fn records(agent: &ureq::Agent, ids: &[CurveId], timeout: Duration) -> Result<Vec<u64>> {
+    let response = agent
+        .get(&format!("{ORIGIN}/api/overview"))
+        .timeout(timeout)
+        .call()?;
     let data: serde_json::Value = serde_json::from_str(&read_response(response)?)?;
     let list = data["curves"]
         .as_array()
@@ -243,6 +246,30 @@ fn records(agent: &ureq::Agent, ids: &[CurveId]) -> Result<Vec<u64>> {
         }
     }
     Ok(output)
+}
+
+/// Fetch the records on a detached helper and wait at most `budget`. The
+/// per-request timeout alone does not bound DNS or TCP connect, which use the
+/// agent's own (much longer) limits.
+fn records_within(agent: &ureq::Agent, ids: &[CurveId], budget: Duration) -> Result<Vec<u64>> {
+    if budget.is_zero() {
+        return Err("no time left to fetch all-time records".into());
+    }
+    let Some(permit) = try_http_worker() else {
+        return Err("HTTP helper limit reached".into());
+    };
+    let (send, receive) = std::sync::mpsc::channel();
+    let (agent, ids) = (agent.clone(), ids.to_vec());
+    thread::Builder::new()
+        .name("record-refresh".into())
+        .spawn(move || {
+            let _permit = permit;
+            let _ = send.send(records(&agent, &ids, budget).map_err(|error| error.to_string()));
+        })?;
+    match receive.recv_timeout(budget) {
+        Ok(result) => result.map_err(Into::into),
+        Err(_) => Err(format!("no response within {} ms", budget.as_millis()).into()),
+    }
 }
 
 fn warm(agent: &ureq::Agent, url: &str) -> std::result::Result<(), String> {
@@ -615,7 +642,7 @@ pub fn run(args: Args) -> Result<()> {
     if args.check_readiness {
         let offset = clock_offset()?;
         let site_agents = ids.iter().map(|_| http_agent()).collect::<Vec<_>>();
-        let limits = records(&site_agents[0], ids)?;
+        let limits = records(&site_agents[0], ids, Duration::from_secs(30))?;
         let round = daily_round(Some(&(Utc::now() + offset).date_naive().to_string()))?;
         let beacon_agent = beacon_agent();
         let warmed = warm_sessions(
@@ -713,12 +740,37 @@ pub fn run(args: Args) -> Result<()> {
         args.handle
     );
     let beacon_agent = beacon_agent();
+    // Fetch the records when armed, without eating into the T-30 s schedule,
+    // then refresh them close to the anchor under a hard 1.5 s bound so a slow
+    // response cannot delay the attempt. Records only change in the seconds
+    // after a daily anchor, so the armed values remain current as a fallback.
+    let armed_budget = (deadline - ChronoDuration::seconds(30) - Utc::now())
+        .to_std()
+        .unwrap_or_default()
+        .min(Duration::from_secs(10));
+    let armed_limits = records_within(&site_agents[0], ids, armed_budget)
+        .map_err(|error| {
+            eprintln!("All-time records unavailable when armed; retrying at T-5 s: {error}")
+        })
+        .ok();
     wait_until(deadline - ChronoDuration::seconds(30));
     let adjustment = clock_offset()?;
     wait_until(deadline - ChronoDuration::seconds(10) - adjustment);
     warm_solvers(&mut solvers)?;
     wait_until(deadline - ChronoDuration::seconds(5) - adjustment);
-    let limits = records(&site_agents[0], ids)?;
+    let limits = match (
+        records_within(&site_agents[0], ids, Duration::from_millis(1500)),
+        armed_limits,
+    ) {
+        (Ok(limits), _) => limits,
+        (Err(error), Some(armed)) => {
+            eprintln!(
+                "All-time record refresh failed; using the values fetched when armed: {error}"
+            );
+            armed
+        }
+        (Err(error), None) => return Err(format!("all-time records unavailable: {error}").into()),
+    };
     for (id, limit) in ids.iter().zip(&limits) {
         eprintln!("All-time record {}: {limit} ms", id.as_str());
     }
@@ -885,6 +937,24 @@ mod tests {
         );
         assert!(started.elapsed() < Duration::from_secs(2));
         entered.recv_timeout(Duration::from_secs(1)).unwrap();
+        let _ = release.send(());
+    }
+
+    #[test]
+    fn record_refresh_deadline_does_not_wait_for_blocked_dns() {
+        let (agent, entered, release) = test_network::blocked_dns();
+        let caller = thread::spawn(move || {
+            let started = Instant::now();
+            let result = records_within(&agent, &CURVES, Duration::from_millis(250))
+                .map_err(|error| error.to_string());
+            (started.elapsed(), result)
+        });
+        // Observe the blocked resolver before checking the caller's deadline;
+        // thread scheduling cannot race a post-timeout assertion.
+        entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        let (elapsed, result) = caller.join().unwrap();
+        assert!(result.is_err());
+        assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
         let _ = release.send(());
     }
 }
