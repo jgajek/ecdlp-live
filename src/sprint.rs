@@ -943,10 +943,18 @@ mod tests {
     #[test]
     fn record_refresh_deadline_does_not_wait_for_blocked_dns() {
         let (agent, entered, release) = test_network::blocked_dns();
-        let started = Instant::now();
-        assert!(records_within(&agent, &CURVES, Duration::from_millis(250)).is_err());
-        assert!(started.elapsed() < Duration::from_secs(2));
-        entered.recv_timeout(Duration::from_secs(1)).unwrap();
+        let caller = thread::spawn(move || {
+            let started = Instant::now();
+            let result = records_within(&agent, &CURVES, Duration::from_millis(250))
+                .map_err(|error| error.to_string());
+            (started.elapsed(), result)
+        });
+        // Observe the blocked resolver before checking the caller's deadline;
+        // thread scheduling cannot race a post-timeout assertion.
+        entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        let (elapsed, result) = caller.join().unwrap();
+        assert!(result.is_err());
+        assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
         let _ = release.send(());
     }
 }
