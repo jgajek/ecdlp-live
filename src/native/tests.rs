@@ -237,6 +237,37 @@ fn native_rho_completes_nontrivial_36_bit_solves_with_and_without_negation() {
     }
 }
 #[test]
+fn native_rho_recovers_from_long_cycles_without_distinguished_points() {
+    // With 2^-30 distinguished points on a 36-bit curve, walks fall into their
+    // own long rho cycles before reaching one; only the growing Brent anchor
+    // finds those cycles and the self-collision that solves the instance.
+    let group = general::Group::for_curve(CurveId::Ecdlp36);
+    let secret = BigUint::from(0x123456789u64);
+    let target = group.scale(&group.generator(), &secret);
+    for orbit in [Orbit::None, Orbit::Negation] {
+        let stats = solve(
+            CurveId::Ecdlp36,
+            &target,
+            Options {
+                threads: 1,
+                dp_bits: 30,
+                seed: 42,
+                seconds: 20,
+                max_points: 1000,
+                checkpoint: None,
+                orbit,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            stats.scalar,
+            Some(secret.clone()),
+            "{orbit:?}: {}",
+            stats.reason
+        );
+    }
+}
+#[test]
 fn native_mov_fields_batches_and_coefficients_match_pairing_reference() {
     for id in [
         CurveId::Ss36,
