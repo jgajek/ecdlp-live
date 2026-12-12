@@ -1,0 +1,16 @@
+﻿{
+    "schema":  "ecdlp-participant/cpu80-matched-solve/v1",
+    "utc":  "2026-12-12T21:33:57.4109683Z",
+    "phase":  "verified",
+    "detail":  "Complete original signed proof; independent audit pending",
+    "date":  "2026-12-12",
+    "curve":  "ecdlp-80",
+    "backend":  "word-negation",
+    "threads":  20,
+    "handle":  "jgajek",
+    "binary_sha256":  "3b622315de74949fae8e3399a29b36492a6382907641efb009553274a8346b55",
+    "source_proof_sha256":  "d60622253926dd79ff58c7ad2db9b20829b5d75ab3c857452ee1beef3e8c450c",
+    "cutoff_utc":  "2026-12-12T23:25:00.0000000Z",
+    "checkpoint":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\cpu80-word-negation-matched-2026-12-12\\checkpoint.bin",
+    "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\cpu80-word-negation-matched-2026-12-12\\proof.json"
+}
