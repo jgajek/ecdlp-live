@@ -165,13 +165,14 @@ fn race_beacon_urls(
             .name("beacon-mirror".into())
             .spawn(move || {
                 let _permit = permit;
-                let mut last_error = "no verified response".to_string();
                 // Retry a newly available round independently on each mirror:
                 // a fast mirror's first 404/503 must not wait for a slow peer.
-                for _ in 0..8 {
+                let mut attempts = 0u32;
+                loop {
                     if cancelled.load(Ordering::Acquire) || Instant::now() >= deadline {
                         return;
                     }
+                    attempts += 1;
                     let attempt = || -> Result<Beacon> {
                         let response = agent
                             .get(&url)
@@ -201,9 +202,9 @@ fn race_beacon_urls(
                                 }
                                 _ => true,
                             };
-                            last_error = error.to_string();
                             if !retry {
-                                break;
+                                let _ = worker_send.send(Err(format!("{url}: {error}")));
+                                return;
                             }
                         }
                     }
@@ -213,10 +214,9 @@ fn race_beacon_urls(
                     thread::sleep(
                         deadline
                             .saturating_duration_since(Instant::now())
-                            .min(Duration::from_millis(20)),
+                            .min(Duration::from_millis(if attempts <= 16 { 20 } else { 100 })),
                     );
                 }
-                let _ = worker_send.send(Err(format!("{url}: {last_error}")));
             })
         {
             let _ = send.send(Err(format!("cannot start beacon helper: {error}")));
@@ -388,11 +388,20 @@ pub(super) mod test_network {
     };
 
     pub fn serve(replies: Vec<(u16, String)>) -> (String, thread::JoinHandle<()>) {
+        serve_after(replies, None)
+    }
+
+    pub fn serve_after(
+        replies: Vec<(u16, String)>,
+        first_response_gate: Option<mpsc::Receiver<()>>,
+    ) -> (String, thread::JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/beacon", listener.local_addr().unwrap());
         listener.set_nonblocking(true).unwrap();
         let task = thread::spawn(move || {
-            let deadline = Instant::now() + Duration::from_secs(3);
+            let mut first_response_gate = first_response_gate;
+            let deadline = Instant::now()
+                + Duration::from_secs(if first_response_gate.is_some() { 6 } else { 3 });
             for (status, body) in replies {
                 let mut stream = loop {
                     match listener.accept() {
@@ -417,6 +426,10 @@ pub(super) mod test_network {
                     let read = stream.read(&mut buffer).unwrap();
                     assert!(read > 0 && request.len() + read <= 8192);
                     request.extend_from_slice(&buffer[..read]);
+                }
+                if let Some(gate) = first_response_gate.take() {
+                    gate.recv_timeout(Duration::from_secs(3))
+                        .expect("slow mirror did not enter controlled DNS before fast response");
                 }
                 write!(stream,"HTTP/1.1 {status} Test\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
             }
@@ -450,11 +463,14 @@ mod tests {
     #[test]
     fn a_fast_mirror_retries_without_waiting_for_its_blocked_peer() {
         let beacon = crate::tests::fixture().beacon;
-        let (url, server) = test_network::serve(vec![
-            (503, "{}".into()),
-            (200, serde_json::to_string(&beacon).unwrap()),
-        ]);
         let (blocked, entered, release) = test_network::blocked_dns();
+        let (url, server) = test_network::serve_after(
+            vec![
+                (503, "{}".into()),
+                (200, serde_json::to_string(&beacon).unwrap()),
+            ],
+            Some(entered),
+        );
         // Use one resolver: loopback requests bypass resolution, whereas the
         // other name blocks. Both mirrors share the same production agent.
         let agent = ureq::AgentBuilder::new()
@@ -479,12 +495,23 @@ mod tests {
             beacon.round,
             &agent,
             &[url, "http://slow.invalid/".into()],
-            Duration::from_secs(2),
+            Duration::from_secs(4),
         )
         .unwrap();
         assert_eq!(result.signature, beacon.signature);
-        entered.recv_timeout(Duration::from_secs(1)).unwrap();
         let _ = release.send(());
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn future_round_can_arrive_after_sixteen_early_retry_responses() {
+        let beacon = crate::tests::fixture().beacon;
+        let mut replies = vec![(425, "{}".into()); 16];
+        replies.push((200, serde_json::to_string(&beacon).unwrap()));
+        let (url, server) = test_network::serve(replies);
+        let result =
+            race_beacon_urls(beacon.round, &http_agent(), &[url], Duration::from_secs(2)).unwrap();
+        assert_eq!(result.signature, beacon.signature);
         server.join().unwrap();
     }
 

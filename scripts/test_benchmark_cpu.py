@@ -29,6 +29,31 @@ class BenchmarkTests(unittest.TestCase):
                                     capture_output=True, text=True, timeout=15)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_submitted_40_bit_cpu_solve_matches_site_receipt(self):
+        import render_workstation_benchmarks as render
+        row = render.cpu80_seeded_result()
+        self.assertEqual(row['backend'], 'word-seeded')
+        self.assertEqual(row['submission_id'], 3215)
+        proof = render.CPU80_SEEDED.parent / row['proof']
+        if BINARY is not None:
+            result = subprocess.run([str(BINARY), 'verify', str(proof)],
+                                    capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_combined_40_bit_cpu_solve_matches_same_signed_target(self):
+        import render_workstation_benchmarks as render
+        row = render.cpu80_seeded_negation_result()
+        seeded = render.cpu80_seeded_result()
+        self.assertEqual(row['backend'], 'word-seeded-negation')
+        self.assertEqual(row['date'], seeded['date'])
+        self.assertEqual(row['round'], seeded['round'])
+        self.assertLess(row['proof_compute_ms'], seeded['proof_compute_ms'])
+        proof = render.CPU80_SEEDED_NEGATION.parent / row['proof']
+        if BINARY is not None:
+            result = subprocess.run([str(BINARY), 'verify', str(proof)],
+                                    capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_48_bit_cuda_benchmark_is_a_complete_original_signed_solve(self):
         import render_workstation_benchmarks as render
         row = render.cuda96_result()

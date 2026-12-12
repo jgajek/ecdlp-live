@@ -1,0 +1,21 @@
+{
+  "schema": "ecdlp-participant/cpu80-original-solve/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB (CPU solve)",
+  "curve": "ecdlp-80",
+  "effective_security_bits": 40,
+  "date": "2026-12-12",
+  "round": 34743412,
+  "binary_sha256": "3b622315de74949fae8e3399a29b36492a6382907641efb009553274a8346b55",
+  "backend": "word-seeded-negation",
+  "threads": 20,
+  "complete_wall_seconds": 4396.225,
+  "wall_time_source": "Approximate workstation stdout file creation 2026-12-12T18:47:50.1608493Z to durable proof write 2026-12-12T20:01:06.3854820Z; host wall-clock adjustment makes this less reliable than monotonic proof compute_ms",
+  "proof_compute_ms": 4399556,
+  "search_ops": 613230023374,
+  "proof": "proof.json",
+  "proof_sha256": "d60622253926dd79ff58c7ad2db9b20829b5d75ab3c857452ee1beef3e8c450c",
+  "native_verified": true,
+  "independent_ecdsa_verified": true,
+  "submitted": false,
+  "timing_note": "One original signed daily target with 20 CPU threads and the same beacon, target and handle as the December 12 word-seeded proof. The executable's monotonic compute_ms is the comparison clock; file-timestamp wall time is approximate because the host clock was adjusted. A BN-96 CUDA search ran concurrently. The same handle and target were already submitted as proof #3215, so this proof was retained locally. Single random-walk outcomes do not establish an expected method speedup."
+}
