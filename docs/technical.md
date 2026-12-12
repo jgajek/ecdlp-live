@@ -111,6 +111,18 @@ workstation runner can perform this handoff after a storage-cap stop when
 checkpoint before replacing the active one. Neither command is a solve or a
 benchmark result.
 
+For a **stopped** ECDLP-96 search, `scripts/run-cuda-96.ps1` accepts a tagged
+v0.7.16 CUDA binary and `-GpuKernel legacy`. Its default `l2` setting also
+accepts the original tagged v0.7.13 binary; it never adds an unsupported kernel
+flag to that release. The new option keeps the same target, seed, DP mask and
+checkpoint format. On the RTX 4090, a bounded original signed December 11
+ECDLP-96 test saved a v0.7.13 checkpoint with 1,247 points and then resumed it
+with the published v0.7.16 legacy kernel to 2,413 points. Native and independent
+checkpoint rebasing agreed on all 1,166 points retained at a stronger mask
+([validation record](validation-cuda96-kernel-handoff.json)). Neither test
+recovered the scalar. The live 96-bit campaign remains on its pinned v0.7.13
+binary; a short kernel-rate comparison does not establish a full-solve speedup.
+
 Validation covers the shared C++ kernel on CPU against arbitrary-precision arithmetic for all eight source-build curves, a complete 36-bit known-answer recovery, actual NVIDIA NVRTC compilation, and the v0.7.10 RTX 4090 hardware self-test on the original seven CUDA curves. The published v0.7.9 CUDA build also completed six [independently audited original daily solves](benchmarks-2026-12-11-v0.7.9-cuda.md), including ECDLP-80. Version 0.7.11 adds full-point G1 search on `bn-96`; its CPU route offers the six-point quotient, and a complete GPU BN-96 daily solve remains unmeasured. To collect a fresh hardware run on a workstation, use:
 
 ```powershell

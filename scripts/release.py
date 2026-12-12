@@ -167,6 +167,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-80.json": (root / "docs/validation-80.json").read_bytes(),
         "docs/validation-all-curves.json": (root / "docs/validation-all-curves.json").read_bytes(),
         "docs/validation-cuda.json": (root / "docs/validation-cuda.json").read_bytes(),
+        "docs/validation-cuda96-kernel-handoff.json": (root / "docs/validation-cuda96-kernel-handoff.json").read_bytes(),
         "scripts/audit_curve_vectors.py": (root / "scripts/audit_curve_vectors.py").read_bytes(),
         "fixtures/new-curves.json": (root / "fixtures/new-curves.json").read_bytes(),
         "fixtures/v416-curves.json": (root / "fixtures/v416-curves.json").read_bytes(),

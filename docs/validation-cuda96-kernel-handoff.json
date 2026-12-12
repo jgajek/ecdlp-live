@@ -1,0 +1,40 @@
+{
+  "schema": "ecdlp-participant/cuda96-cross-version-validation/v1",
+  "machine": "Windows 11 x64; NVIDIA RTX 4090",
+  "curve": "ecdlp-96",
+  "signed_daily_date": "2026-12-11",
+  "round": 34714612,
+  "signed_beacon_sha256": "8747142626f35b2dd83320b7977a58d7c3009f5c0646ece138ab44e028e8faa4",
+  "old_release": "v0.7.13",
+  "old_binary_sha256": "c9b0ca85ef40e4612483bdba3a9e7b153d0cba6a328104f4f1635f375d3e4373",
+  "new_release": "v0.7.16",
+  "new_release_source_commit": "6cfe7a4859fab79ebee1c63aa748ea31b286bee0",
+  "new_binary_sha256": "06a665812804a5acc485a84419a5be79fcf1458b436e3378b4a76f2cd4c09923",
+  "new_kernel": "legacy",
+  "gpu_threads": 128,
+  "dp_bits": 16,
+  "max_points": 100000,
+  "seconds_per_invocation": 12,
+  "old_checkpoint": {
+    "operations": 82770944,
+    "distinguished_points": 1247,
+    "file_sha256": "9dc0913d56ee065fcbf192e5a54548359d3baf6fc33a0e61b1add60db1d4e567"
+  },
+  "resumed_checkpoint": {
+    "operations": 163313664,
+    "distinguished_points": 2413,
+    "file_sha256": "3e1707c7038ea9fe179a85f5ed53b3cd7b472327219627f9d75ddc6f0a1b87c4",
+    "snapshot_sha256": "750a738fe1a3aad391454adfc47b9e6068a8b4df0d4c5b869af0ff89b4f43855"
+  },
+  "independent_dp17_rebase": {
+    "retained_points": 1166,
+    "operations": 163313664,
+    "compute_ms": 24001,
+    "snapshot_sha256": "82c678d02792de6da02d0ad5434dcc802bcf014ec7725062d24f7df51c5d82a1",
+    "matches_native_rebase": true
+  },
+  "complete_proof": false,
+  "benchmark_time": null,
+  "site_submission": false,
+  "live_96_bit_campaign_changed": false
+}
