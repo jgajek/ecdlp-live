@@ -50,18 +50,18 @@ extern "C" __global__ void l2_walk(W *states,u32 *prefix,const W *table,const Pa
 }
 #endif
 
-// The BN-96 cubic map changes x, so the ordinary low-bit DP test is not
-// invariant under its six-point orbit. Test all three x representatives; a
-// point and its negative share the same x values. Host code canonicalizes
-// only emitted points and adjusts their coefficients before collision lookup.
-__device__ __forceinline__ bool cubic_orbit_dp(W w,const Params &c,U beta,u32 mask){
+// BN-96's cubic map keeps y fixed, and point negation changes only its sign.
+// Squared y is invariant under the full six-point orbit, so one field square
+// suffices for the distinguished-point predicate. Host code canonicalizes
+// emitted points and adjusts coefficients before collision lookup.
+__device__ __forceinline__ bool cubic_orbit_dp(W w,const Params &c,u32 mask){
     if(inf(w))return false;
-    U x1=mul(w.x,beta,c),x2=mul(x1,beta,c);
-    return (w.x.v[0]&mask)==0||(x1.v[0]&mask)==0||(x2.v[0]&mask)==0;
+    U y2=mul(w.y,w.y,c);
+    return (y2.v[0]&mask)==0;
 }
 #ifdef __CUDACC__
 extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,const W *table,const Params *params,
-    W *output,u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask,U beta){
+    W *output,u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask){
     u32 tid=blockIdx.x*blockDim.x+threadIdx.x;if(tid>=threads)return;
     CoalescedWalks walks={(u32*)states,tid,threads};
     const Params c=*params;
@@ -93,7 +93,7 @@ extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,const W *ta
                 w=W{x,sub(mul(slope,sub(w.x,x,c.p),c),w.y,c.p),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
             }
             walks.set(i,w);
-            if(cubic_orbit_dp(w,c,beta,mask)){
+            if(cubic_orbit_dp(w,c,mask)){
                 u32 slot=atomicAdd(count,1u);
                 if(slot<capacity)output[slot]=w;else atomicExch(overflow,1u);
             }

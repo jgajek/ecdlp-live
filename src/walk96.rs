@@ -125,11 +125,12 @@ pub(crate) struct Reference {
 }
 /// The verified six-point BN-96 orbit used by an opt-in CUDA DP search.
 /// Device coordinates are Montgomery encoded; coefficients remain ordinary.
+#[cfg(feature = "cuda")]
 pub(crate) struct CubicOrbit {
     beta: BigUint,
     lambda: BigUint,
-    pub(crate) beta_mont: U,
 }
+#[cfg(feature = "cuda")]
 impl CubicOrbit {
     pub(crate) fn new(reference: &Reference) -> Result<Self> {
         let model = crate::native_model::Model::new(CurveId::Bn96, &reference.group.generator())?;
@@ -139,11 +140,7 @@ impl CubicOrbit {
         let (beta, lambda) = model
             .cubic_automorphism()?
             .ok_or("BN-96 cubic automorphism unavailable")?;
-        Ok(Self {
-            beta_mont: reference.mont(&beta),
-            beta,
-            lambda,
-        })
+        Ok(Self { beta, lambda })
     }
     fn x_orbit(&self, reference: &Reference, x: U) -> [U; 3] {
         let x0 = reference.normal(x);
@@ -152,9 +149,8 @@ impl CubicOrbit {
         [x, reference.mont(&x1), reference.mont(&x2)]
     }
     pub(crate) fn distinguished(&self, reference: &Reference, w: Walk, mask: u32) -> bool {
-        self.x_orbit(reference, w.x)
-            .into_iter()
-            .any(|x| x.0[0] & mask == 0)
+        let y = reference.normal(w.y);
+        reference.mont(&(&y * &y % &reference.c.p)).0[0] & mask == 0
     }
     pub(crate) fn canonical(&self, reference: &Reference, mut w: Walk) -> Walk {
         let xs = self.x_orbit(reference, w.x);
@@ -356,6 +352,7 @@ mod tests {
         assert!(!supported(CurveId::Bn128));
         assert!(Reference::new(CurveId::Bn128).is_err());
     }
+    #[cfg(feature = "cuda")]
     #[test]
     fn bn96_cubic_orbit_is_invariant_and_recovers_original_scalar() {
         let r = Reference::new(CurveId::Bn96).unwrap();

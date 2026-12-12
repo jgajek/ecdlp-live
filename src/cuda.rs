@@ -26,7 +26,7 @@ const SOURCE: &str = include_str!("cuda_kernel.cu");
 const BATCH: usize = 8;
 const CAPACITY: usize = 65536;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
-const CUBIC_SCHEMA: &str = "ecdlp-participant/cuda-mont96-bn96-cubic-orbit/v1";
+const CUBIC_SCHEMA: &str = "ecdlp-participant/cuda-mont96-bn96-cubic-orbit/v2";
 pub(crate) mod bsgs;
 pub(crate) mod precomp;
 mod resident;
@@ -573,7 +573,6 @@ impl Device {
                 .arg(&threads)
                 .arg(&2u32)
                 .arg(&mask)
-                .arg(&orbit.beta_mont)
                 .launch(LaunchConfig::for_num_elems(threads))?;
         }
         let n = self.stream.clone_dtoh(&count)?[0] as usize;
@@ -1163,8 +1162,8 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     // Bound expected output to a quarter of capacity, including small-curve
     // runs whose optimal DP spacing is much shorter than on CPU.
     let iteration_cap = ((CAPACITY as u64 * (1u64 << o.dp_bits))
-        / (u64::from(o.gpu_threads) * BATCH as u64 * 4 * if orbit.is_some() { 3 } else { 1 }))
-    .clamp(1, 32) as u32;
+        / (u64::from(o.gpu_threads) * BATCH as u64 * 4))
+        .clamp(1, 32) as u32;
     let mut age = 0u64;
     let mut reseeds = 0u64;
     let mut reported = Instant::now();
@@ -1228,9 +1227,6 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
                 .arg(&o.gpu_threads)
                 .arg(&iterations)
                 .arg(&dp_mask);
-            if let Some(orbit) = &orbit {
-                launch.arg(&orbit.beta_mont);
-            }
             launch.launch(cfg)?;
         }
         let n = d.stream.clone_dtoh(&count)?[0] as usize;
