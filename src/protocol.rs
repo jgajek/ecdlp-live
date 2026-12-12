@@ -388,11 +388,20 @@ pub(super) mod test_network {
     };
 
     pub fn serve(replies: Vec<(u16, String)>) -> (String, thread::JoinHandle<()>) {
+        serve_after(replies, None)
+    }
+
+    pub fn serve_after(
+        replies: Vec<(u16, String)>,
+        first_response_gate: Option<mpsc::Receiver<()>>,
+    ) -> (String, thread::JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/beacon", listener.local_addr().unwrap());
         listener.set_nonblocking(true).unwrap();
         let task = thread::spawn(move || {
-            let deadline = Instant::now() + Duration::from_secs(3);
+            let mut first_response_gate = first_response_gate;
+            let deadline = Instant::now()
+                + Duration::from_secs(if first_response_gate.is_some() { 6 } else { 3 });
             for (status, body) in replies {
                 let mut stream = loop {
                     match listener.accept() {
@@ -417,6 +426,10 @@ pub(super) mod test_network {
                     let read = stream.read(&mut buffer).unwrap();
                     assert!(read > 0 && request.len() + read <= 8192);
                     request.extend_from_slice(&buffer[..read]);
+                }
+                if let Some(gate) = first_response_gate.take() {
+                    gate.recv_timeout(Duration::from_secs(3))
+                        .expect("slow mirror did not enter controlled DNS before fast response");
                 }
                 write!(stream,"HTTP/1.1 {status} Test\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
             }
@@ -450,11 +463,14 @@ mod tests {
     #[test]
     fn a_fast_mirror_retries_without_waiting_for_its_blocked_peer() {
         let beacon = crate::tests::fixture().beacon;
-        let (url, server) = test_network::serve(vec![
-            (503, "{}".into()),
-            (200, serde_json::to_string(&beacon).unwrap()),
-        ]);
         let (blocked, entered, release) = test_network::blocked_dns();
+        let (url, server) = test_network::serve_after(
+            vec![
+                (503, "{}".into()),
+                (200, serde_json::to_string(&beacon).unwrap()),
+            ],
+            Some(entered),
+        );
         // Use one resolver: loopback requests bypass resolution, whereas the
         // other name blocks. Both mirrors share the same production agent.
         let agent = ureq::AgentBuilder::new()
@@ -479,11 +495,10 @@ mod tests {
             beacon.round,
             &agent,
             &[url, "http://slow.invalid/".into()],
-            Duration::from_secs(2),
+            Duration::from_secs(4),
         )
         .unwrap();
         assert_eq!(result.signature, beacon.signature);
-        entered.recv_timeout(Duration::from_secs(1)).unwrap();
         let _ = release.send(());
         server.join().unwrap();
     }
