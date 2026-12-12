@@ -165,13 +165,14 @@ fn race_beacon_urls(
             .name("beacon-mirror".into())
             .spawn(move || {
                 let _permit = permit;
-                let mut last_error = "no verified response".to_string();
                 // Retry a newly available round independently on each mirror:
                 // a fast mirror's first 404/503 must not wait for a slow peer.
-                for _ in 0..8 {
+                let mut attempts = 0u32;
+                loop {
                     if cancelled.load(Ordering::Acquire) || Instant::now() >= deadline {
                         return;
                     }
+                    attempts += 1;
                     let attempt = || -> Result<Beacon> {
                         let response = agent
                             .get(&url)
@@ -201,9 +202,9 @@ fn race_beacon_urls(
                                 }
                                 _ => true,
                             };
-                            last_error = error.to_string();
                             if !retry {
-                                break;
+                                let _ = worker_send.send(Err(format!("{url}: {error}")));
+                                return;
                             }
                         }
                     }
@@ -213,10 +214,9 @@ fn race_beacon_urls(
                     thread::sleep(
                         deadline
                             .saturating_duration_since(Instant::now())
-                            .min(Duration::from_millis(20)),
+                            .min(Duration::from_millis(if attempts <= 16 { 20 } else { 100 })),
                     );
                 }
-                let _ = worker_send.send(Err(format!("{url}: {last_error}")));
             })
         {
             let _ = send.send(Err(format!("cannot start beacon helper: {error}")));
@@ -485,6 +485,18 @@ mod tests {
         assert_eq!(result.signature, beacon.signature);
         entered.recv_timeout(Duration::from_secs(1)).unwrap();
         let _ = release.send(());
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn future_round_can_arrive_after_sixteen_early_retry_responses() {
+        let beacon = crate::tests::fixture().beacon;
+        let mut replies = vec![(425, "{}".into()); 16];
+        replies.push((200, serde_json::to_string(&beacon).unwrap()));
+        let (url, server) = test_network::serve(replies);
+        let result =
+            race_beacon_urls(beacon.round, &http_agent(), &[url], Duration::from_secs(2)).unwrap();
+        assert_eq!(result.signature, beacon.signature);
         server.join().unwrap();
     }
 
