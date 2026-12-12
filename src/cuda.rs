@@ -1095,7 +1095,14 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             .as_ref()
             .is_some_and(CheckpointWriter::is_finished)
         {
-            finish_checkpoint(checkpoint_writer.take().expect("finished writer exists"))?;
+            // A failed periodic snapshot (for example a transient rename or
+            // disk-full error) must not end a healthy multi-hour search: keep
+            // the in-memory points, warn, and retry at the next interval.
+            if let Err(error) =
+                finish_checkpoint(checkpoint_writer.take().expect("finished writer exists"))
+            {
+                eprintln!("CUDA checkpoint failed; continuing and retrying later: {error}");
+            }
         }
         let launched = Instant::now();
         d.stream.memcpy_htod(&[0u32], &mut count)?;
@@ -1206,10 +1213,14 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     }
     if let Some(writer) = checkpoint_writer {
         if let Err(error) = finish_checkpoint(writer) {
-            if scalar.is_none() {
-                return Err(error);
+            if scalar.is_some() {
+                eprintln!("CUDA checkpoint failed; preserving recovered scalar for the verified proof: {error}");
+            } else {
+                // The synchronous save below rewrites the full snapshot.
+                eprintln!(
+                    "CUDA background checkpoint failed; writing the final checkpoint: {error}"
+                );
             }
-            eprintln!("CUDA checkpoint failed; preserving recovered scalar for the verified proof: {error}");
         }
     }
     if scalar.is_none() {
