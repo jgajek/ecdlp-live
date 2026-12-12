@@ -1,21 +1,21 @@
 # Current actual-curve benchmarks
 
-**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS and fixed-generator preprocessing use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. No benchmark proof was submitted.
+**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS, fixed-generator preprocessing and CPU word-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. No benchmark proof was submitted.
 
 ## CPU algorithm versus CUDA comparison
 
-CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, with the per-curve CPU worker counts below. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.
+CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.
 
 | Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA rho v0.7.9 | CUDA rho L2 (dev) | CUDA BSGS (dev) | CPU threads |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `ecdlp-36` | 0.033 s | 0.289 s | 0.351 s | — | 7.283 s | 0.293 s | 0.709 s | 4 |
 | `ecdlp-52` | 0.368 s | 1.392 s | 2.234 s | — | 19.235 s | 0.621 s | 0.451 s | 16 |
 | `ecdlp-64` | 15.802 s | 12.578 s | 86.372 s | — | 17.431 s | 3.708 s | — | 12 |
-| `ecdlp-80` | — | — | — | — | 301.138 s | 250.569 s | — | — |
+| `ecdlp-80` | — | — | 4777.611 s† | — | 301.138 s | 250.569 s | — | 20 |
 | `ss-36` | 0.033 s | 0.468 s | 0.335 s | 0.293 s | 7.095 s | 0.254 s | 0.256 s | 4 |
 | `ss-52` | 0.357 s | 1.549 s | 3.952 s | 2.505 s | 9.585 s | 0.495 s | 0.444 s | 12 |
 
-`auto` is the existing specialized CPU route on these small curves; `native` is batched fixed-width curve rho; `crandall` uses specialized small-prime arithmetic; `mov` maps the supersingular problem into an extension field and runs rho there. A dash means **no published full workstation solve for that method**, not zero work. `auto` has the lowest observed CPU median on four curves; `native` leads ECDLP-64 in this three-target sample. The CPU completed the 36- and 52-bit cases faster than the fresh CUDA processes in this sample. ECDLP-80 has a verified CUDA solve but no comparable three-day CPU method sample.
+`auto` is the existing specialized CPU route on these small curves; `native` is batched fixed-width curve rho; `crandall` uses specialized small-prime arithmetic; `mov` maps the supersingular problem into an extension field and runs rho there. †The ECDLP-80 CPU word-negation result is [one audited original signed solve](benchmarks/cpu80-negation-2026-12-11/audited-result.json), not a three-day median. A dash means **no published full workstation solve for that method**, not zero work. `auto` has the lowest observed CPU median on four curves; `native` leads ECDLP-64 in this three-target sample. The CPU completed the 36- and 52-bit cases faster than the fresh CUDA processes in this sample.
 
 The [CPU thread sweep](benchmarks-2026-12-11-v0.7.9-workstation-cpu.md) retains 99 complete proofs and all worker counts. The [CPU method record](benchmarks-2026-12-11-v0.7.9-workstation-methods.md) retains 36 additional complete proofs. The [published CUDA record](benchmarks-2026-12-11-v0.7.9-cuda.md) retains six proofs. The [L2 CUDA record](benchmarks/cuda-l2-2026-12-11/audited-results.json) retains eighteen independently audited original signed proofs and exact executable/source hashes. All CUDA L2 cases were fresh processes with the waiting record client and its idle tables resident on the same workstation.
 
@@ -54,6 +54,10 @@ One original signed `ecdlp-96` target completed on the RTX 4090 with the tagged 
 
 The elapsed value comes from the proof’s `compute_ms` across resumed checkpoint sessions; it includes solver setup and checkpoint work. It is one observed target, not a median, a fresh-process wall time or the site’s midnight-to-submission time. The historical proof was not submitted: the site already had a December 11 solve and its all-time record was 32.084 seconds.
 
+## 40-bit CPU single-target solve
+
+One original signed `ecdlp-80` target completed on the i9-14900K using the 20-thread word-negation backend in **4,777.611 seconds** of complete wall time and 694,233,157,387 group operations. The [saved proof and audited result](benchmarks/cpu80-negation-2026-12-11/audited-result.json) bind the target, exact executable hash and timing; native verification and an independent ECDSA/curve audit passed. This is one observed target, not a median. A BN-96 CUDA search was also active on the workstation, so system contention may affect comparison. The CPU proof was not submitted.
+
 ## All 40 daily curves and live-site records
 
 This table includes the 34 main-ladder curves and six auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
@@ -67,7 +71,7 @@ The site column is the **all-time official leaderboard record**, as captured fro
 | `ecdlp-36` | 18 | CPU + CUDA | [0.205 s](https://ecdlp.live/proof/3102) · gunnar |
 | `ecdlp-52` | 26 | CPU + CUDA | [0.187 s](https://ecdlp.live/proof/3085) · gunnar |
 | `ecdlp-64` | 32 | CPU + CUDA | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
-| `ecdlp-80` | 40 | CUDA | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
+| `ecdlp-80` | 40 | CPU + CUDA | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
 | `ecdlp-96` | 48 | CUDA | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
 | `eccp-109` | 54 | — | [44,012.637 s](https://ecdlp.live/proof/2590) · Hatted_Magi |
 | `secp112r1` | 56 | — | [104,581.055 s](https://ecdlp.live/proof/2556) · MAXSIM |

@@ -6,16 +6,20 @@ This program runs on your computer. It can use your CPU, and an optional CUDA bu
 
 This walkthrough explains the ideas and takes you through your first submission. The [technical guide](docs/technical.md) contains the algorithms, tuning options, checkpoint formats, test results, and release instructions.
 
+The original work in this repository is [MIT licensed](LICENSE). The upstream
+`ecdlp-core` dependency and code adapted from the upstream project have separate,
+currently unspecified licensing; see [upstream and provenance](docs/technical.md#upstream-and-provenance).
+
 ## Current benchmarks
 
-**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS and fixed-generator preprocessing use development builds; ECDLP-96 uses tagged v0.7.13. CPU, L2 rho and prepared values are three-day medians; baseline rho and fresh BSGS values are single December 11 solves. The 96-bit result is cumulative across resumed checkpoints.
+**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS, fixed-generator preprocessing and CPU word-negation use development builds; ECDLP-96 uses tagged v0.7.13. CPU, L2 rho and prepared values are three-day medians except the single-target CPU-80 result; baseline rho and fresh BSGS values are single December 11 solves. The 96-bit result is cumulative across resumed checkpoints.
 
 | Curve | Fastest measured CPU method | CUDA complete solve | CUDA prepared (dev)* | Site all-time record* |
 | --- | ---: | ---: | ---: | ---: |
 | `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 0.293 s (rho L2, dev) | 3.702 ms (BSGS) | [0.205 s](https://ecdlp.live/proof/3102) · gunnar |
 | `ecdlp-52` | 0.368 s (`auto`, 16 threads) | 0.451 s (BSGS, dev) | 7.311 ms (fixed generator) | [0.187 s](https://ecdlp.live/proof/3085) · gunnar |
 | `ecdlp-64` | 12.578 s (`native`, 12 threads) | 3.708 s (rho L2, dev) | 93.686 ms (fixed generator) | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
-| `ecdlp-80` | — | 250.569 s (rho L2, dev) | — | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
+| `ecdlp-80` | 4777.611 s (`word-negation`, 20 threads; single solve) | 250.569 s (rho L2, dev) | — | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
 | `ecdlp-96` | — | 15.038 h (rho, resumed) | — | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
 | `ss-36` | 0.033 s (`auto`, 4 threads) | 0.254 s (rho L2, dev) | 2.853 ms (BSGS) | [0.225 s](https://ecdlp.live/proof/3095) · grittygrease |
 | `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.100 ms (fixed generator) | [0.230 s](https://ecdlp.live/proof/3109) · grittygrease |
@@ -120,15 +124,48 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The v0.7.10 build understands all 40 challenges listed by the live project on December 10, 2026. The v0.7.3 release understands 34; version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The current v0.7.16 build understands all 40 challenges listed by the live project on December 10, 2026. The v0.7.3 release understands 34; version 0.7.0 understands the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
 | `ecdlp-36`, `ss-36` | Small puzzles for learning the workflow. |
 | `ecdlp-52`, `ss-52` | Good next steps after your first successful submission. |
 | `ecdlp-64` | More work; measure performance on your machine. |
-| `ecdlp-80` | Verified daily solves took 31 m 14 s and 43 m 8 s on this laptop; other one-hour attempts did not finish. Allow for wide variation between targets and runs. |
+| `ecdlp-80` | A workstation CPU solve took 79 m 38 s with word-negation; a CUDA rho solve took 250.569 s. These are individual targets, not guaranteed times. |
 | `ecdlp-96` and the larger challenges | Supported for experiments, but a full solve may be far beyond a practical local run. |
+
+### Which algorithms are ready?
+
+The same challenge can have several search methods. **Solved** below means at least
+one original signed daily target produced a saved proof that passed native and
+independent checks on the RTX workstation. It does not mean every curve in that
+row has been solved. **Implemented** means the method runs and has correctness
+tests, but it has no complete workstation solve record for some or all listed
+curves. **Partial** means building blocks exist, but the end-to-end attack is
+unfinished. `—` means that method is not available on that processor. `ECDLP`
+and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
+
+| Algorithm (command) | Applicable curves | CPU state | CUDA state |
+| --- | --- | --- | --- |
+| Small-curve Pollard rho (`solve`, default) | ECDLP-36/52/64; SS-36/52 | **Solved:** all five. | — |
+| Specialized word Pollard rho (`solve`, default) | ECDLP-80/96 | **Implemented:** historical ECDLP-80 solves; no workstation ECDLP-96 CPU proof. | — |
+| Fixed-width, batched curve rho (`--backend native`; default for many larger curves) | All 40 except FourQ | **Solved:** five small curves; larger curves are implemented but mostly lack complete proofs. Negation and verified six-point symmetry are optional where applicable. | — |
+| General-purpose curve rho (`--backend generic`) | All 40 | **Implemented:** correctness-tested fallback; no separate workstation solve series. | — |
+| Specialized-prime batched rho (`--backend crandall`) | ECDLP-36/52/64/80/96; SS-36/52 | **Solved:** five small curves; ECDLP-80/96 lack a complete proof with this route. | — |
+| Word-sized rho with point negation (`--backend word-negation`) | ECDLP-80/96 | **Solved:** ECDLP-80 once; ECDLP-96 unmeasured. | — |
+| Seed replay instead of per-step coefficients (`--backend word-seeded`) | ECDLP-80/96 | **Implemented:** no complete signed solve yet. | — |
+| Reduced Tate pairing, then rho in Fp² (`--backend mov`) | SS-36/52/128/192/256/320/384/512 | **Solved:** SS-36/52; larger SS curves are implemented but unproven on this workstation. | — |
+| FourQ negation-aware batched GF(p²) rho (default) | FourQ | **Implemented:** correctness-tested; no complete signed solve. | — |
+| Native sieve and certified smooth-lift components (`sieve`; `solve --field-logs`) | SS-36/52/128/192/256 | **Partial:** small-field certificates and recovery checks; no complete large-field NFS solve. | — |
+| Tate/ate reduction to Fp⁴ (`sieve mnt4-pairing`) | MNT4-126 | **Partial:** certified reduction; field logarithm/TNFS search unfinished. | — |
+| Full-point Pollard rho (`--backend cuda`) | ECDLP-36/52/64/80/96; SS-36/52; BN-96 | — | **Solved:** first seven; BN-96 is hardware-validated but has no completed proof in this record. Opposite-point collision recovery runs on the host. |
+| Baby-step/giant-step (`cuda-bsgs`) | ECDLP-36/52; SS-36/52 | — | **Solved:** all four, including prepared-table runs. |
+| Fixed-generator distinguished-point search (`cuda-precomputed`) | ECDLP-36/52/64; SS-36/52 | — | **Solved:** all five with public precomputation. |
+
+The [complete solve evidence and timings](docs/benchmarks.md) show which method
+finished each target. The [algorithm guide](docs/solvers.md) explains the curve
+arithmetic, checkpoints, and unfinished NFS/TNFS work. Recognition of all 40
+curves does not imply that the largest ones are practical to solve here.
 
 The numbers in the small challenge names describe their approximate size in **bits**. More bits mean many more possibilities. With this kind of search, adding two bits roughly doubles the expected work, even before differences between curves and implementations are considered.
 
@@ -160,7 +197,7 @@ For example, this attempts the 80-bit challenge with four CPU threads and a one-
 ./ecdlp.exe solve --curve ecdlp-80 --handle YOUR_HANDLE --threads 4 --max-seconds 3600
 ```
 
-For ECDLP-80 and ECDLP-96, `--backend word-negation` selects an experimental CPU search that treats a point and its negative as one search location. It keeps a separate checkpoint from the normal search. The [technical guide](docs/technical.md#ecdlp-80) explains the method; completed daily solves are required before making a speed claim.
+For ECDLP-80 and ECDLP-96, `--backend word-negation` selects an experimental CPU search that treats a point and its negative as one search location. It keeps a separate checkpoint from the normal search. One original ECDLP-80 signed solve is documented in [Current benchmarks](#current-benchmarks); a matched multi-target comparison is still needed before changing the default. The [technical guide](docs/technical.md#ecdlp-80) explains the method.
 
 `--backend word-seeded` is another experimental 80/96-bit CPU option. It records each walk's starting point and reconstructs the arithmetic needed for a proof only when two walks meet. This avoids updating two large coefficients on every search step. It has its own checkpoint and needs verified full solves before it can replace the default.
 

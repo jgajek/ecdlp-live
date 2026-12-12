@@ -126,6 +126,47 @@ fn check_cross_worker_collision(id: CurveId) {
     drop(reopened);
     fs::remove_file(path).unwrap();
 }
+
+#[test]
+fn opposite_point_collision_survives_cluster_journal_replay() {
+    for id in [CurveId::Ecdlp36, CurveId::Bn96] {
+        let mut c = context_for(id);
+        let secret = BigUint::from(1234567u32);
+        c.target = c
+            .reference
+            .group
+            .scale(&c.reference.group.generator(), &secret);
+        c.manifest.max_points = 1;
+        let first = endpoint(&c, 1234, 5);
+        let n = &c.reference.c.n;
+        let b2 = BigUint::from(9u32);
+        let a2 = (n - (integer(first.a) + (integer(first.b) + &b2) * &secret) % n) % n;
+        let opposite = c
+            .reference
+            .group
+            .scale(&c.reference.point(first), &(n - BigUint::from(1u32)));
+        let second = c.reference.encode(opposite, a2, b2);
+        assert!(c.reference.valid(second));
+        assert_eq!(first.x, second.x);
+        assert_eq!(first.y, c.reference.negative_y(second.y));
+        let path = temp("opposite-worker");
+        let one = batch(&c, 1, vec![first]).encode();
+        let two = batch(&c, 2, vec![second]).encode();
+        {
+            let mut store = Store::open(&path, &c).unwrap();
+            store.ingest(&one).unwrap();
+            assert!(store.recovered.is_none());
+            store.ingest(&two).unwrap();
+            assert_eq!(store.recovered, Some(secret.clone()));
+            assert_eq!(store.points.len(), 1);
+        }
+        let reopened = Store::open(&path, &c).unwrap();
+        assert_eq!(reopened.recovered, Some(secret));
+        assert_eq!(reopened.ops, 2000);
+        drop(reopened);
+        fs::remove_file(path).unwrap();
+    }
+}
 #[test]
 fn journal_repairs_only_incomplete_unacknowledged_tail_and_rejects_corruption() {
     let c = context();

@@ -1,0 +1,20 @@
+{
+  "schema": "ecdlp-participant/cpu80-original-solve/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB (CPU solve)",
+  "curve": "ecdlp-80",
+  "effective_security_bits": 40,
+  "date": "2026-12-11",
+  "round": 34714612,
+  "binary_sha256": "8d68eb1dc8f22deb0b5808493337a8d23f25e69d7774ca74de8a7bf021c2b871",
+  "backend": "word-negation",
+  "threads": 20,
+  "complete_wall_seconds": 4777.6111241,
+  "proof_compute_ms": 4777523,
+  "search_ops": 694233157387,
+  "proof": "proof.json",
+  "proof_sha256": "5edc6893a7d032b0e3af271e15defa69c136e2bf1c9919ae6094a4a65f8da42f",
+  "native_verified": true,
+  "independent_ecdsa_verified": true,
+  "submitted": false,
+  "timing_note": "One original signed daily target on 20 CPU threads. Complete wall time includes process launch, beacon/target verification, search, signing and durable proof output. This is a single solve, not a three-day median."
+}
