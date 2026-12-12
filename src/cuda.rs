@@ -15,7 +15,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, File},
-    io::{BufReader, Write},
+    io::{BufReader, BufWriter},
     path::Path,
     sync::{Arc, OnceLock},
     thread::{self, JoinHandle},
@@ -878,9 +878,9 @@ fn save(path: &Path, snapshot: Snapshot) -> Result<()> {
         fs::create_dir_all(parent)?;
     }
     let tmp = crate::runtime::sidecar(path, ".cuda.tmp");
-    let mut file = File::create(&tmp)?;
-    serde_json::to_writer(&mut file, &Envelope { snapshot, sha256 })?;
-    file.flush()?;
+    let mut writer = BufWriter::with_capacity(1 << 20, File::create(&tmp)?);
+    serde_json::to_writer(&mut writer, &Envelope { snapshot, sha256 })?;
+    let file = writer.into_inner()?;
     file.sync_all()?;
     drop(file);
     fs::rename(tmp, path)?;
