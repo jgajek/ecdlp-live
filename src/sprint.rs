@@ -66,7 +66,10 @@ struct Outcome {
     error: Option<String>,
     backend: String,
     preparation_seconds: f64,
+    beacon_elapsed_seconds: Option<f64>,
+    post_beacon_proof_seconds: Option<f64>,
     online_elapsed_seconds: Option<f64>,
+    submission_elapsed_seconds: Option<f64>,
 }
 
 enum Solver {
@@ -400,6 +403,8 @@ struct AttemptPlan {
     out_dir: PathBuf,
     agent: ureq::Agent,
     online_started: Instant,
+    post_beacon_started: Instant,
+    beacon_elapsed_seconds: f64,
     preparation_seconds: f64,
 }
 
@@ -415,6 +420,8 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         out_dir,
         agent,
         online_started,
+        post_beacon_started,
+        beacon_elapsed_seconds,
         preparation_seconds,
     } = plan;
     let mut outcome = Outcome {
@@ -428,7 +435,10 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         error: None,
         backend: solver.name().into(),
         preparation_seconds,
+        beacon_elapsed_seconds: Some(beacon_elapsed_seconds),
+        post_beacon_proof_seconds: None,
         online_elapsed_seconds: None,
+        submission_elapsed_seconds: None,
     };
     let result = (|| -> Result<()> {
         let verified = make_proof(id, &beacon, &handle, threads, solver)?;
@@ -437,6 +447,7 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         let _lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
         save_new(&path, proof)?;
         outcome.proof = Some(path.display().to_string());
+        outcome.post_beacon_proof_seconds = Some(post_beacon_started.elapsed().as_secs_f64());
         outcome.online_elapsed_seconds = Some(online_started.elapsed().as_secs_f64());
         outcome.local_ready_ms = Some(
             (Utc::now() + clock_adjustment).timestamp_millis()
@@ -454,7 +465,11 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         // and any ambiguous response for recovery; never re-sign on retry.
         let anchor_confirmed =
             Utc::now() + clock_adjustment >= midnight(date_for_daily_round(beacon.round)?)?;
-        match post_verified_receipt_at_checked(&verified, &agent, ORIGIN, anchor_confirmed) {
+        let submission_started = Instant::now();
+        let submission =
+            post_verified_receipt_at_checked(&verified, &agent, ORIGIN, anchor_confirmed);
+        outcome.submission_elapsed_seconds = Some(submission_started.elapsed().as_secs_f64());
+        match submission {
             Ok(receipt) => {
                 outcome.status = if receipt["submission"]["solveMs"]
                     .as_u64()
@@ -489,6 +504,8 @@ struct BatchPlan<'a> {
     limits: Option<&'a [u64]>,
     adjustment: ChronoDuration,
     online_started: Instant,
+    post_beacon_started: Instant,
+    beacon_elapsed_seconds: f64,
     preparation_seconds: f64,
 }
 fn run_batch(batch: BatchPlan<'_>, solvers: &mut [Solver]) -> Result<Vec<Outcome>> {
@@ -535,6 +552,8 @@ fn run_batch(batch: BatchPlan<'_>, solvers: &mut [Solver]) -> Result<Vec<Outcome
                     out_dir: batch.directory.to_path_buf(),
                     agent: batch.agents[i].clone(),
                     online_started: batch.online_started,
+                    post_beacon_started: batch.post_beacon_started,
+                    beacon_elapsed_seconds: batch.beacon_elapsed_seconds,
                     preparation_seconds: batch.preparation_seconds,
                 };
                 scope.spawn(move || attempt(plan, solver))
@@ -628,6 +647,7 @@ pub fn run(args: Args) -> Result<()> {
             let beacon: Beacon = serde_json::from_str(&read_bounded(path)?)?;
             verify_beacon(&beacon)?;
             validate_daily_round(beacon.round)?;
+            let post_beacon_started = Instant::now();
             let outcomes = run_batch(
                 BatchPlan {
                     args: &args,
@@ -638,6 +658,10 @@ pub fn run(args: Args) -> Result<()> {
                     limits: None,
                     adjustment: ChronoDuration::zero(),
                     online_started,
+                    post_beacon_started,
+                    beacon_elapsed_seconds: post_beacon_started
+                        .duration_since(online_started)
+                        .as_secs_f64(),
                     preparation_seconds,
                 },
                 &mut solvers,
@@ -683,6 +707,7 @@ pub fn run(args: Args) -> Result<()> {
         .to_std()
         .unwrap_or_default();
     let beacon = fetch_beacon_racing_with_agent_for(round, &beacon_agent, remaining)?;
+    let post_beacon_started = Instant::now();
     let outcomes = run_batch(
         BatchPlan {
             args: &args,
@@ -693,6 +718,10 @@ pub fn run(args: Args) -> Result<()> {
             limits: Some(&limits),
             adjustment,
             online_started,
+            post_beacon_started,
+            beacon_elapsed_seconds: post_beacon_started
+                .duration_since(online_started)
+                .as_secs_f64(),
             preparation_seconds,
         },
         &mut solvers,
@@ -774,6 +803,8 @@ mod tests {
                 limits: None,
                 adjustment: ChronoDuration::zero(),
                 online_started: Instant::now(),
+                post_beacon_started: Instant::now(),
+                beacon_elapsed_seconds: 0.0,
                 preparation_seconds: 0.0
             },
             &mut solvers

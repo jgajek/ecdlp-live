@@ -47,7 +47,7 @@ Connection warming has a 500 ms caller budget and is optional. Each beacon mirro
 
 ## Read the result
 
-Each curve gets a `*-outcome.json` containing its backend, setup and online timings, proof path and receipt or error. A proof is saved before any submission.
+Each curve gets a `*-outcome.json` containing its backend, setup and online timings, proof path and receipt or error. `beacon_elapsed_seconds` runs from the midnight anchor (or offline beacon-file read) through signature verification. `post_beacon_proof_seconds` runs from that verified beacon to the durable proof; concurrent curve workers share its start time. Their sum is approximately `online_elapsed_seconds`, which stops at proof readiness. `submission_elapsed_seconds` measures the direct HTTPS request and receipt check on this workstation when a POST was attempted; it is `null` when the deadline guard saved the proof without submitting. These phase timings identify where a live attempt spent time, but only the site's receipt establishes its official time. A proof is saved before any submission.
 
 - `under-prior-record`: the site's receipt reports a time below the record fetched before midnight. Check the live leaderboard to confirm the standing record.
 - `saved-after-record-deadline`: a verified proof was retained without submitting.
