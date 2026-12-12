@@ -56,15 +56,16 @@ The elapsed value comes from the proof’s `compute_ms` across resumed checkpoin
 
 ## 40-bit CPU single-target solve
 
-Three complete solves of two original signed `ecdlp-80` targets ran on the i9-14900K using 20 CPU threads. Each result has its own proof, exact executable hash and independent ECDSA/curve audit:
+Four complete solves of two original signed `ecdlp-80` targets ran on the i9-14900K using 20 CPU threads. Each result has its own proof, exact executable hash and independent ECDSA/curve audit:
 
 | UTC target | CPU method | Solver elapsed | Group operations | Submission |
 | --- | --- | ---: | ---: | --- |
 | December 11 | `word-negation` | 4777.523 s | 694,233,157,387 | Saved locally |
 | December 12 | `word-seeded` | 10926.990 s | 1,777,735,032,832 | [Accepted #3215](https://ecdlp.live/proof/3215); daily rank 8 at receipt |
 | December 12 | `word-seeded-negation` | 4399.556 s | 613,230,023,374 | Saved locally; same handle and target as #3215 |
+| December 12 | `word-negation` | 4407.713 s | 640,858,860,395 | Saved locally; same handle and target as #3215 |
 
-The [word-negation evidence](benchmarks/cpu80-negation-2026-12-11/audited-result.json), [word-seeded evidence and site receipt](benchmarks/cpu80-seeded-2026-12-12/audited-result.json), and [combined-method evidence](benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json) passed native verification. The two December 12 runs used the same original signed target, handle and signature; the combined method took 2.48× less monotonic solver time and 2.90× fewer operations in this one random-walk outcome. More matched targets are needed to establish expected performance. File timestamps for the combined run were affected by host-clock adjustment; the table uses each proof's solver timer. A BN-96 CUDA search was active during these CPU solves. The site's midnight-to-arrival clock for #3215 was 67,643.124 seconds and is a different metric.
+The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/audited-result.json), [word-seeded evidence and site receipt](benchmarks/cpu80-seeded-2026-12-12/audited-result.json), [combined-method evidence](benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json), and [matched word-negation evidence](benchmarks/cpu80-word-negation-matched-2026-12-12/audited-result.json) passed native verification. The three December 12 runs used the same original signed target, handle and signature. Both negation methods finished in about 4,400 seconds, versus 10,927 seconds for `word-seeded` without negation. The combined method used 4.5% fewer operations than `word-negation` while their solver times differed by just 0.2%. These are single random-walk outcomes, so they do not establish expected method speed or rank. The table uses each proof's monotonic solver timer because host-clock adjustment affected some file timestamps. A BN-96 CUDA search was active during these CPU solves. The site's midnight-to-arrival clock for #3215 was 67,643.124 seconds and is a different metric.
 
 ## All 40 daily curves and live-site records
 

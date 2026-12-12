@@ -54,6 +54,21 @@ class BenchmarkTests(unittest.TestCase):
                                     capture_output=True, text=True, timeout=15)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_matched_word_negation_40_bit_solve_uses_same_signed_target(self):
+        import render_workstation_benchmarks as render
+        row = render.cpu80_word_negation_matched_result()
+        combined = render.cpu80_seeded_negation_result()
+        self.assertEqual(row['backend'], 'word-negation')
+        self.assertEqual(row['date'], combined['date'])
+        self.assertEqual(row['round'], combined['round'])
+        self.assertEqual(row['binary_sha256'], combined['binary_sha256'])
+        self.assertGreater(row['proof_compute_ms'], 0)
+        proof = render.CPU80_WORD_NEGATION_MATCHED.parent / row['proof']
+        if BINARY is not None:
+            result = subprocess.run([str(BINARY), 'verify', str(proof)],
+                                    capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_48_bit_cuda_benchmark_is_a_complete_original_signed_solve(self):
         import render_workstation_benchmarks as render
         row = render.cuda96_result()
