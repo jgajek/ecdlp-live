@@ -214,7 +214,7 @@ fn race_beacon_urls(
                     thread::sleep(
                         deadline
                             .saturating_duration_since(Instant::now())
-                            .min(Duration::from_millis(if attempts <= 8 { 20 } else { 100 })),
+                            .min(Duration::from_millis(if attempts <= 16 { 20 } else { 100 })),
                     );
                 }
             })
@@ -489,9 +489,9 @@ mod tests {
     }
 
     #[test]
-    fn future_round_can_arrive_after_eight_early_retry_responses() {
+    fn future_round_can_arrive_after_sixteen_early_retry_responses() {
         let beacon = crate::tests::fixture().beacon;
-        let mut replies = vec![(425, "{}".into()); 8];
+        let mut replies = vec![(425, "{}".into()); 16];
         replies.push((200, serde_json::to_string(&beacon).unwrap()));
         let (url, server) = test_network::serve(replies);
         let result =
