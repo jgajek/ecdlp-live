@@ -771,7 +771,7 @@ fn solve(args: SolveArgs) -> Result<()> {
             format!("{ENGINE_REVISION}+tate-quartic-smooth-lift-v1")
         } else if use_cuda {
             if cuda_cubic_orbit {
-                format!("{ENGINE_REVISION}+cuda-mont96-v2+cubic-orbit-v2")
+                format!("{ENGINE_REVISION}+cuda-mont96-v2+cubic-orbit-v3")
             } else if gpu_kernel == GpuKernel::Legacy {
                 format!("{ENGINE_REVISION}+cuda-mont96-v2+legacy")
             } else {

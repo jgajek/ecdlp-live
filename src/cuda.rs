@@ -26,7 +26,7 @@ const SOURCE: &str = include_str!("cuda_kernel.cu");
 const BATCH: usize = 8;
 const CAPACITY: usize = 65536;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
-const CUBIC_SCHEMA: &str = "ecdlp-participant/cuda-mont96-bn96-cubic-orbit/v2";
+const CUBIC_SCHEMA: &str = "ecdlp-participant/cuda-mont96-bn96-cubic-orbit/v3";
 pub(crate) mod bsgs;
 pub(crate) mod precomp;
 mod resident;
@@ -94,6 +94,7 @@ struct Device {
     stream: Arc<CudaStream>,
     walk: CudaFunction,
     cubic_walk: CudaFunction,
+    cubic_initial: CudaFunction,
     legacy_walk: CudaFunction,
     arithmetic: CudaFunction,
     batch_test: CudaFunction,
@@ -354,6 +355,7 @@ impl Device {
             stream,
             walk: sequence_module.load_function("l2_walk")?,
             cubic_walk: sequence_module.load_function("l2_walk_cubic_orbit")?,
+            cubic_initial: sequence_module.load_function("l2_canonicalize_initial")?,
             legacy_walk: module.load_function("walk")?,
             arithmetic: module.load_function("arithmetic")?,
             batch_test: module.load_function("batch_test")?,
@@ -397,6 +399,33 @@ impl Device {
         // search; surface asynchronous launch failures at this boundary too.
         self.stream.synchronize()?;
         Ok(states)
+    }
+    fn canonicalize_initial(
+        &self,
+        states: &mut CudaSlice<u32>,
+        phases: &mut CudaSlice<u32>,
+        params: &CudaSlice<Params>,
+        threads: u32,
+        orbit: &CubicOrbit,
+    ) -> Result<()> {
+        // SAFETY: states and phases each contain eight complete SoA lanes per
+        // thread; the kernel owns one thread's lanes and writes valid phases.
+        unsafe {
+            self.stream
+                .launch_builder(&self.cubic_initial)
+                .arg(states)
+                .arg(phases)
+                .arg(params)
+                .arg(&threads)
+                .arg(&orbit.beta_mont)
+                .launch(LaunchConfig {
+                    grid_dim: (threads.div_ceil(128), 1, 1),
+                    block_dim: (128, 1, 1),
+                    shared_mem_bytes: 0,
+                })?;
+        }
+        self.stream.synchronize()?;
+        Ok(())
     }
     fn check_initial_dimensions(&self, r: &Reference, target: &Point) -> Result<()> {
         let params = self.stream.clone_htod(&[r.params])?;
@@ -533,29 +562,81 @@ impl Device {
         let threads = 128u32;
         let mask = 3u32;
         let mut states = r.states(target, 44, threads as usize * BATCH);
-        let table = r.table(target, 45);
-        let mut expected = Vec::new();
+        let mut phases = Vec::with_capacity(states.len());
+        for w in &mut states {
+            let (canonical, phase) = orbit.canonical_position(r, *w);
+            *w = canonical;
+            phases.push(phase);
+        }
+        let table = orbit.phase_table(r, &r.table(target, 45))?;
+        let mut expected = Vec::<(Walk, u32)>::new();
+        let mut corrections = 0usize;
         for _ in 0..2 {
-            for w in &mut states {
-                let t = table[selector(*w)];
-                *w = r.encode(
+            for (w, phase) in states.iter_mut().zip(&mut phases) {
+                let old = *w;
+                let old_phase = *phase;
+                let t = table[*phase as usize * 64 + selector(*w)];
+                let next = r.encode(
                     r.group.plus(&r.point(*w), &r.point(t)),
                     (integer(w.a) + integer(t.a)) % &r.c.n,
                     (integer(w.b) + integer(t.b)) % &r.c.n,
                 );
-                if (w.x != U::default() || w.y != U::default()) && orbit.distinguished(r, *w, mask)
+                let (mut canonical, delta) = orbit.canonical_position(r, next);
+                *phase = CubicOrbit::compose_phase(*phase, delta);
+                if (canonical.x != U::default() || canonical.y != U::default())
+                    && selector(canonical) == selector(old)
                 {
-                    expected.push(*w);
+                    let doubled = r.encode(
+                        r.group.plus(&r.point(old), &r.point(old)),
+                        (integer(old.a) * 2u32) % &r.c.n,
+                        (integer(old.b) * 2u32) % &r.c.n,
+                    );
+                    let (corrected, delta) = orbit.canonical_position(r, doubled);
+                    canonical = corrected;
+                    *phase = CubicOrbit::compose_phase(old_phase, delta);
+                    corrections += 1;
+                }
+                *w = canonical;
+                if (w.x != U::default() || w.y != U::default()) && w.x.0[0] & mask == 0 {
+                    let normalized = orbit.normalize(r, *w, *phase);
+                    if r.expected(normalized, target) != r.point(normalized) {
+                        return Err("CPU cubic quotient relation self-test failed".into());
+                    }
+                    expected.push((*w, *phase));
                 }
             }
+        }
+        if corrections == 0 {
+            return Err("CPU cubic quotient self-test did not exercise cycle correction".into());
         }
         let params = self.stream.clone_htod(&[r.params])?;
         let table = self.stream.clone_htod(&table)?;
         let mut device_states = self.initial_states(r, target, 44, threads, &params)?;
+        let mut device_phases = self.stream.alloc_zeros::<u32>(threads as usize * BATCH)?;
+        self.canonicalize_initial(
+            &mut device_states,
+            &mut device_phases,
+            &params,
+            threads,
+            orbit,
+        )?;
+        let mut expected_initial = r.states(target, 44, threads as usize * BATCH);
+        let mut phases_initial = Vec::with_capacity(expected_initial.len());
+        for w in &mut expected_initial {
+            let (canonical, phase) = orbit.canonical_position(r, *w);
+            *w = canonical;
+            phases_initial.push(phase);
+        }
+        if self.stream.clone_dtoh(&device_states)? != soa(&expected_initial, threads as usize)
+            || self.stream.clone_dtoh(&device_phases)? != phases_initial
+        {
+            return Err("CUDA cubic quotient initial canonicalization failed".into());
+        }
         let mut prefix = self
             .stream
             .alloc_zeros::<u32>(threads as usize * BATCH * 3)?;
         let mut output = self.stream.alloc_zeros::<Walk>(2048)?;
+        let mut output_phases = self.stream.alloc_zeros::<u32>(2048)?;
         let mut count = self.stream.alloc_zeros::<u32>(1)?;
         let mut overflow = self.stream.alloc_zeros::<u32>(1)?;
         // SAFETY: two steps of 128*8 walks cannot exceed 2048 records.
@@ -564,25 +645,31 @@ impl Device {
                 .launch_builder(&self.cubic_walk)
                 .arg(&mut device_states)
                 .arg(&mut prefix)
+                .arg(&mut device_phases)
                 .arg(&table)
                 .arg(&params)
                 .arg(&mut output)
+                .arg(&mut output_phases)
                 .arg(&mut count)
                 .arg(&mut overflow)
                 .arg(&2048u32)
                 .arg(&threads)
                 .arg(&2u32)
                 .arg(&mask)
+                .arg(&orbit.beta_mont)
                 .launch(LaunchConfig::for_num_elems(threads))?;
         }
         let n = self.stream.clone_dtoh(&count)?[0] as usize;
         if n != expected.len()
             || self.stream.clone_dtoh(&overflow)?[0] != 0
             || self.stream.clone_dtoh(&device_states)? != soa(&states, threads as usize)
+            || self.stream.clone_dtoh(&device_phases)? != phases
         {
             return Err("CUDA cubic-orbit DP/state self-test failed".into());
         }
-        let mut actual = self.stream.clone_dtoh(&output.slice(..n))?;
+        let raw = self.stream.clone_dtoh(&output.slice(..n))?;
+        let phase = self.stream.clone_dtoh(&output_phases.slice(..n))?;
+        let mut actual: Vec<_> = raw.into_iter().zip(phase).collect();
         actual.sort_unstable();
         expected.sort_unstable();
         if actual != expected {
@@ -729,7 +816,7 @@ fn arithmetic_vectors(r: &Reference, n: usize) -> (Vec<U>, Vec<U>, Vec<U>) {
     }
     (a, b, expected)
 }
-fn selector(w: Walk) -> usize {
+pub(crate) fn selector(w: Walk) -> usize {
     let x = u64::from(w.x.0[0]) | (u64::from(w.x.0[1]) << 32);
     let y = u64::from(w.y.0[0]) | (u64::from(w.y.0[1]) << 32);
     ((x ^ (u64::from(w.x.0[2]) << 17) ^ y.rotate_left(31)).wrapping_mul(0x9e3779b97f4a7c15) >> 58)
@@ -1145,14 +1232,26 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         d.context.name()?,
         if o.legacy_kernel { "legacy" } else { "L2" }
     );
-    let table = d.stream.clone_htod(&r.table(target, o.seed))?;
+    let base_table = r.table(target, o.seed);
+    let table_data = match &orbit {
+        Some(orbit) => orbit.phase_table(&r, &base_table)?,
+        None => base_table,
+    };
+    let table = d.stream.clone_htod(&table_data)?;
     let params = d.stream.clone_htod(&[r.params])?;
     let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos() as u64;
     let mut states = d.initial_states(&r, target, nonce, o.gpu_threads, &params)?;
+    let mut phases = d
+        .stream
+        .alloc_zeros::<u32>(o.gpu_threads as usize * BATCH)?;
+    if let Some(orbit) = &orbit {
+        d.canonicalize_initial(&mut states, &mut phases, &params, o.gpu_threads, orbit)?;
+    }
     let mut prefix = d
         .stream
         .alloc_zeros::<u32>(o.gpu_threads as usize * BATCH * 3)?;
     let mut output = d.stream.alloc_zeros::<Walk>(CAPACITY)?;
+    let mut output_phases = d.stream.alloc_zeros::<u32>(CAPACITY)?;
     let mut count = d.stream.alloc_zeros::<u32>(1)?;
     let mut overflow = d.stream.alloc_zeros::<u32>(1)?;
     let mut ops = previous_ops;
@@ -1202,8 +1301,9 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             shared_mem_bytes: 0,
         };
         let dp_mask = (1u32 << o.dp_bits) - 1;
-        // SAFETY: SoA states contain threads*8*12 words; table has 64 Walks;
-        // output is capacity Walks, atomic count/overflow each have one u32.
+        // SAFETY: SoA states contain threads*8*12 words; the quotient table
+        // has six 64-entry phases; outputs and their phase tags have capacity
+        // slots, and atomic count/overflow each have one u32.
         unsafe {
             let kernel = if o.legacy_kernel {
                 &d.legacy_walk
@@ -1217,16 +1317,23 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             if !o.legacy_kernel {
                 launch.arg(&mut prefix);
             }
+            if orbit.is_some() {
+                launch.arg(&mut phases);
+            }
+            launch.arg(&table).arg(&params).arg(&mut output);
+            if orbit.is_some() {
+                launch.arg(&mut output_phases);
+            }
             launch
-                .arg(&table)
-                .arg(&params)
-                .arg(&mut output)
                 .arg(&mut count)
                 .arg(&mut overflow)
                 .arg(&(CAPACITY as u32))
                 .arg(&o.gpu_threads)
                 .arg(&iterations)
                 .arg(&dp_mask);
+            if let Some(orbit) = &orbit {
+                launch.arg(&orbit.beta_mont);
+            }
             launch.launch(cfg)?;
         }
         let n = d.stream.clone_dtoh(&count)?[0] as usize;
@@ -1240,17 +1347,26 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         age += u64::from(iterations);
         if n > 0 {
             let records = d.stream.clone_dtoh(&output.slice(..n))?;
-            for w in records {
-                if !r.valid(w) {
+            let phase_tags = if orbit.is_some() {
+                d.stream.clone_dtoh(&output_phases.slice(..n))?
+            } else {
+                vec![0; n]
+            };
+            for (w, phase) in records.into_iter().zip(phase_tags) {
+                if !r.valid(w) || phase >= 6 {
                     return Err("CUDA emitted invalid distinguished point; stopping".into());
                 }
                 let mask = (1u32 << o.dp_bits) - 1;
-                if !orbit.as_ref().map_or(w.x.0[0] & mask == 0, |orbit| {
-                    orbit.distinguished(&r, w, mask)
-                }) {
+                if w.x.0[0] & mask != 0
+                    || orbit
+                        .as_ref()
+                        .is_some_and(|orbit| orbit.canonical_position(&r, w).0 != w)
+                {
                     return Err("CUDA emitted invalid distinguished point; stopping".into());
                 }
-                let w = orbit.as_ref().map_or(w, |orbit| orbit.canonical(&r, w));
+                let w = orbit
+                    .as_ref()
+                    .map_or(w, |orbit| orbit.normalize(&r, w, phase));
                 if let Some(&old) = points.get(&(w.x, w.y)) {
                     if let Some(secret) = r.recover(target, w, old) {
                         scalar = Some(secret);
@@ -1293,6 +1409,9 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
                 o.gpu_threads,
                 &params,
             )?;
+            if let Some(orbit) = &orbit {
+                d.canonicalize_initial(&mut states, &mut phases, &params, o.gpu_threads, orbit)?;
+            }
         }
         if reported.elapsed() >= Duration::from_secs(10) {
             eprintln!(

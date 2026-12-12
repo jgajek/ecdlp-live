@@ -50,28 +50,48 @@ extern "C" __global__ void l2_walk(W *states,u32 *prefix,const W *table,const Pa
 }
 #endif
 
-// BN-96's cubic map keeps y fixed, and point negation changes only its sign.
-// Squared y is invariant under the full six-point orbit, so one field square
-// suffices for the distinguished-point predicate. Host code canonicalizes
-// emitted points and adjusts coefficients before collision lookup.
-__device__ __forceinline__ bool cubic_orbit_dp(W w,const Params &c,u32 mask){
-    if(inf(w))return false;
-    U y2=mul(w.y,w.y,c);
-    return (y2.v[0]&mask)==0;
+// Canonicalize every physical point so the next branch and jump are identical
+// for all six orbit representatives. The phase tracks the automorphism from
+// the stored coefficient basis to this physical point. Jump coefficients are
+// precomputed in each inverse phase on the CPU, so no scalar multiplication
+// is needed in the GPU hot path.
+__device__ __forceinline__ u32 cubic_canonical(W &w,u32 phase,const Params &c,U beta,U beta2){
+    if(inf(w))return phase;
+    U x1=mul(w.x,beta,c),x2=mul(w.x,beta2,c);
+    u32 turn=0;
+    if(!ge(x1,w.x)){w.x=x1;turn=1;}
+    if(!ge(x2,w.x)){w.x=x2;turn=2;}
+    U ny=sub(zero(),w.y,c.p);
+    u32 sign=phase/3;
+    if(!ge(ny,w.y)){w.y=ny;sign^=1;}
+    return ((phase%3+turn)%3)+3*sign;
 }
 #ifdef __CUDACC__
-extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,const W *table,const Params *params,
-    W *output,u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask){
+extern "C" __global__ void l2_canonicalize_initial(W *states,u32 *phases,const Params *params,
+    u32 threads,U beta){
     u32 tid=blockIdx.x*blockDim.x+threadIdx.x;if(tid>=threads)return;
     CoalescedWalks walks={(u32*)states,tid,threads};
-    const Params c=*params;
+    const Params c=*params;U beta2=mul(beta,beta,c);
+    for(int i=0;i<BATCH;++i){
+        W w=walks.get(i);u32 phase=cubic_canonical(w,0,c,beta,beta2);
+        walks.set(i,w);phases[i*threads+tid]=phase;
+    }
+}
+extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,u32 *phases,
+    const W *table,const Params *params,W *output,u32 *output_phases,
+    u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask,U beta){
+    u32 tid=blockIdx.x*blockDim.x+threadIdx.x;if(tid>=threads)return;
+    CoalescedWalks walks={(u32*)states,tid,threads};
+    const Params c=*params;U beta2=mul(beta,beta,c);
     for(u32 step=0;step<iterations;++step){
         U product=c.one;
         #ifdef __CUDA_ARCH__
         #pragma unroll 1
         #endif
         for(int i=0;i<BATCH;++i){
-            W w=walks.get(i),t=table[branch(w)];
+            W w=walks.get(i);
+            u32 phase=phases[i*threads+tid];
+            W t=table[phase*64+branch(w)];
             U diff=sub(t.x,w.x,c.p);
             if(!inf(w)&&!inf(t)&&!eq(diff,zero()))product=mul(product,diff,c);
             l2_prefix_set(prefix,tid,threads,i,product);
@@ -81,7 +101,10 @@ extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,const W *ta
         #pragma unroll 1
         #endif
         for(int i=BATCH-1;i>=0;--i){
-            W w=walks.get(i),t=table[branch(w)];
+            W w=walks.get(i);
+            u32 phase=phases[i*threads+tid];
+            W old=w;u32 old_phase=phase;
+            W t=table[phase*64+branch(w)];
             U diff=sub(t.x,w.x,c.p);
             if(inf(w)||inf(t)||eq(diff,zero())){
                 w=pointadd(w,t,c);
@@ -92,10 +115,19 @@ extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,const W *ta
                 U x=sub(sub(mul(slope,slope,c),w.x,c.p),t.x,c.p);
                 w=W{x,sub(mul(slope,sub(w.x,x,c.p),c),w.y,c.p),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
             }
-            walks.set(i,w);
-            if(cubic_orbit_dp(w,c,mask)){
+            phase=cubic_canonical(w,phase,c,beta,beta2);
+            // Bos-Kleinjung-Lenstra correction: a repeated branch under
+            // negation can otherwise trap a lane in a short fruitless cycle.
+            // Doubling the old canonical point is deterministic on the orbit.
+            if(!inf(w)&&branch(w)==branch(old)){
+                w=pointadd(old,old,c);
+                phase=cubic_canonical(w,old_phase,c,beta,beta2);
+            }
+            walks.set(i,w);phases[i*threads+tid]=phase;
+            if(!inf(w)&&(w.x.v[0]&mask)==0){
                 u32 slot=atomicAdd(count,1u);
-                if(slot<capacity)output[slot]=w;else atomicExch(overflow,1u);
+                if(slot<capacity){output[slot]=w;output_phases[slot]=phase;}
+                else atomicExch(overflow,1u);
             }
         }
     }

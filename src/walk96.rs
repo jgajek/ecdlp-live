@@ -129,9 +129,13 @@ pub(crate) struct Reference {
 pub(crate) struct CubicOrbit {
     beta: BigUint,
     lambda: BigUint,
+    pub(crate) beta_mont: U,
 }
 #[cfg(feature = "cuda")]
 impl CubicOrbit {
+    fn less_numeric(a: U, b: U) -> bool {
+        (a.0[2], a.0[1], a.0[0]) < (b.0[2], b.0[1], b.0[0])
+    }
     pub(crate) fn new(reference: &Reference) -> Result<Self> {
         let model = crate::native_model::Model::new(CurveId::Bn96, &reference.group.generator())?;
         if model.p != reference.c.p || model.n != reference.c.n {
@@ -140,7 +144,11 @@ impl CubicOrbit {
         let (beta, lambda) = model
             .cubic_automorphism()?
             .ok_or("BN-96 cubic automorphism unavailable")?;
-        Ok(Self { beta, lambda })
+        Ok(Self {
+            beta_mont: reference.mont(&beta),
+            beta,
+            lambda,
+        })
     }
     fn x_orbit(&self, reference: &Reference, x: U) -> [U; 3] {
         let x0 = reference.normal(x);
@@ -149,23 +157,73 @@ impl CubicOrbit {
         [x, reference.mont(&x1), reference.mont(&x2)]
     }
     pub(crate) fn distinguished(&self, reference: &Reference, w: Walk, mask: u32) -> bool {
-        let y = reference.normal(w.y);
-        reference.mont(&(&y * &y % &reference.c.p)).0[0] & mask == 0
+        self.canonical_position(reference, w).0.x.0[0] & mask == 0
     }
-    pub(crate) fn canonical(&self, reference: &Reference, mut w: Walk) -> Walk {
+    /// Transform the physical point only. `phase` records the automorphism
+    /// applied to its original coefficient relation, without doing scalar
+    /// multiplication in the GPU hot path.
+    pub(crate) fn canonical_position(&self, reference: &Reference, mut w: Walk) -> (Walk, u32) {
+        if w.x == U::default() && w.y == U::default() {
+            return (w, 0);
+        }
         let xs = self.x_orbit(reference, w.x);
-        let turn = (1..3).fold(0, |best, i| if xs[i] < xs[best] { i } else { best });
+        let turn = (1..3).fold(0, |best, i| {
+            if Self::less_numeric(xs[i], xs[best]) {
+                i
+            } else {
+                best
+            }
+        });
         w.x = xs[turn];
-        let factor = self.lambda.modpow(&BigUint::from(turn), &reference.c.n);
+        let neg_y = reference.negative_y(w.y);
+        let mut phase = turn as u32;
+        if Self::less_numeric(neg_y, w.y) {
+            w.y = neg_y;
+            phase += 3;
+        }
+        (w, phase)
+    }
+    pub(crate) fn compose_phase(base: u32, delta: u32) -> u32 {
+        debug_assert!(base < 6 && delta < 6);
+        ((base % 3 + delta % 3) % 3) + 3 * ((base / 3) ^ (delta / 3))
+    }
+    fn factor(&self, reference: &Reference, phase: u32) -> BigUint {
+        let mut factor = self
+            .lambda
+            .modpow(&BigUint::from(phase % 3), &reference.c.n);
+        if phase >= 3 {
+            factor = (&reference.c.n - factor) % &reference.c.n;
+        }
+        factor
+    }
+    /// Convert a canonical physical endpoint back to ordinary coefficients.
+    pub(crate) fn normalize(&self, reference: &Reference, mut w: Walk, phase: u32) -> Walk {
+        let factor = self.factor(reference, phase);
         w.a = limbs(&(integer(w.a) * &factor % &reference.c.n));
         w.b = limbs(&(integer(w.b) * &factor % &reference.c.n));
-        let neg_y = reference.negative_y(w.y);
-        if neg_y < w.y {
-            w.y = neg_y;
-            w.a = limbs(&((&reference.c.n - integer(w.a)) % &reference.c.n));
-            w.b = limbs(&((&reference.c.n - integer(w.b)) % &reference.c.n));
-        }
         w
+    }
+    pub(crate) fn canonical(&self, reference: &Reference, w: Walk) -> Walk {
+        let (physical, phase) = self.canonical_position(reference, w);
+        self.normalize(reference, physical, phase)
+    }
+    /// Jump coordinates stay fixed; coefficient pairs are expressed in each
+    /// phase's inverse basis so adding a physical jump keeps exact relations.
+    pub(crate) fn phase_table(&self, reference: &Reference, table: &[Walk]) -> Result<Vec<Walk>> {
+        let mut out = Vec::with_capacity(6 * table.len());
+        for phase in 0..6 {
+            let inverse = self
+                .factor(reference, phase)
+                .modinv(&reference.c.n)
+                .ok_or("BN-96 orbit scalar is not invertible")?;
+            for &base in table {
+                let mut t = base;
+                t.a = limbs(&(integer(t.a) * &inverse % &reference.c.n));
+                t.b = limbs(&(integer(t.b) * &inverse % &reference.c.n));
+                out.push(t);
+            }
+        }
+        Ok(out)
     }
 }
 impl Reference {
@@ -380,20 +438,56 @@ mod tests {
         };
         let canonical = orbit.canonical(&r, base);
         assert_eq!(r.expected(canonical, &q), r.point(canonical));
+        let table = r.table(&q, 42);
+        let phase_table = orbit.phase_table(&r, &table).unwrap();
+        let mut converged_paths = Vec::new();
         for turns in 0..3 {
             for negative in [false, true] {
                 let w = transform(base, turns, negative);
                 assert!(r.valid(w));
                 assert_eq!(r.expected(w, &q), r.point(w));
                 assert_eq!(orbit.canonical(&r, w), canonical);
+                let (mut physical, mut phase) = orbit.canonical_position(&r, w);
+                assert_eq!(orbit.normalize(&r, physical, phase), canonical);
                 for mask in [1, 3, 7, 15, 31] {
                     assert_eq!(
                         orbit.distinguished(&r, w, mask),
                         orbit.distinguished(&r, base, mask)
                     );
                 }
+                for _ in 0..10 {
+                    let old = physical;
+                    let old_phase = phase;
+                    let t = phase_table[phase as usize * 64 + crate::cuda::selector(physical)];
+                    let next = r.encode(
+                        r.group.plus(&r.point(physical), &r.point(t)),
+                        (integer(physical.a) + integer(t.a)) % &r.c.n,
+                        (integer(physical.b) + integer(t.b)) % &r.c.n,
+                    );
+                    let (mut canonical_next, delta) = orbit.canonical_position(&r, next);
+                    phase = CubicOrbit::compose_phase(phase, delta);
+                    if (canonical_next.x != U::default() || canonical_next.y != U::default())
+                        && crate::cuda::selector(canonical_next) == crate::cuda::selector(old)
+                    {
+                        let doubled = r.encode(
+                            r.group.plus(&r.point(old), &r.point(old)),
+                            (integer(old.a) * 2u32) % &r.c.n,
+                            (integer(old.b) * 2u32) % &r.c.n,
+                        );
+                        let (corrected, delta) = orbit.canonical_position(&r, doubled);
+                        canonical_next = corrected;
+                        phase = CubicOrbit::compose_phase(old_phase, delta);
+                    }
+                    physical = canonical_next;
+                    let normalized = orbit.normalize(&r, physical, phase);
+                    assert_eq!(r.expected(normalized, &q), r.point(normalized));
+                }
+                converged_paths.push(physical);
             }
         }
+        assert!(converged_paths
+            .iter()
+            .all(|&p| p.x == converged_paths[0].x && p.y == converged_paths[0].y));
         let b2 = BigUint::from(29u32);
         let a2 = (&a + &b * &d + &r.c.n - (&b2 * &d % &r.c.n)) % &r.c.n;
         let other_point = r.group.plus(

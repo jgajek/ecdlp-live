@@ -588,6 +588,7 @@ fn nvrtc_compiles_device_kernels() {
         "rho_sequence",
         "l2_walk",
         "l2_walk_cubic_orbit",
+        "l2_canonicalize_initial",
         "precomp_clear",
         "precomp_build",
         "precomp_search",
