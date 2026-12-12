@@ -774,6 +774,7 @@ pub fn diagnose(device: usize) -> Result<()> {
 pub struct Options<'a> {
     pub device: usize,
     pub gpu_threads: u32,
+    pub legacy_kernel: bool,
     pub dp_bits: u32,
     pub seed: u64,
     pub seconds: u64,
@@ -988,10 +989,14 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     };
     let d = Device::new(o.device)?;
     d.check(&r, target)?;
+    if o.legacy_kernel {
+        d.check_l2_equivalence(&r, target)?;
+    }
     eprintln!(
-        "CUDA device {}: {}; CPU/device self-test passed",
+        "CUDA device {}: {}; {} kernel; CPU/device self-test passed",
         o.device,
-        d.context.name()?
+        d.context.name()?,
+        if o.legacy_kernel { "legacy" } else { "L2" }
     );
     let table = d.stream.clone_htod(&r.table(target, o.seed))?;
     let params = d.stream.clone_htod(&[r.params])?;
@@ -1047,10 +1052,17 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         // SAFETY: SoA states contain threads*8*12 words; table has 64 Walks;
         // output is capacity Walks, atomic count/overflow each have one u32.
         unsafe {
-            d.stream
-                .launch_builder(&d.walk)
-                .arg(&mut states)
-                .arg(&mut prefix)
+            let kernel = if o.legacy_kernel {
+                &d.legacy_walk
+            } else {
+                &d.walk
+            };
+            let mut launch = d.stream.launch_builder(kernel);
+            launch.arg(&mut states);
+            if !o.legacy_kernel {
+                launch.arg(&mut prefix);
+            }
+            launch
                 .arg(&table)
                 .arg(&params)
                 .arg(&mut output)

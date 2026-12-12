@@ -301,6 +301,7 @@ fn check_checkpoint(id: CurveId) {
     let o = Options {
         device: 0,
         gpu_threads: 128,
+        legacy_kernel: false,
         dp_bits: 1,
         seed: 42,
         seconds: 1,
@@ -332,6 +333,11 @@ fn check_checkpoint(id: CurveId) {
     assert_eq!(ops, 1234);
     assert_eq!(ms, 56);
     assert_eq!(map[&(w.x, w.y)], w);
+    let alternate = Options {
+        legacy_kernel: true,
+        ..o
+    };
+    assert_eq!(load(&path, id, &r, &target, &alternate).unwrap().1, ops);
     // A background writer must atomically replace an existing checkpoint.
     finish_checkpoint(start_checkpoint(&path, s())).unwrap();
     // An early return still waits for its writer before releasing the lock.
@@ -396,6 +402,7 @@ fn rebased_checkpoint_loads_with_stronger_mask_and_preserves_counters() {
     let o = Options {
         device: 0,
         gpu_threads: 128,
+        legacy_kernel: false,
         dp_bits: 2,
         seed: 42,
         seconds: 1,
@@ -477,19 +484,22 @@ fn hardware_self_test_and_small_known_answer() {
     let r = Reference::new(CurveId::Ecdlp36).unwrap();
     let secret = BigUint::from(0x123456789u64);
     let target = r.group.scale(&r.group.generator(), &secret);
-    let s = solve(
-        CurveId::Ecdlp36,
-        &target,
-        Options {
-            device: 0,
-            gpu_threads: 32768,
-            dp_bits: 10,
-            seed: 42,
-            seconds: 120,
-            max_points: 1000000,
-            checkpoint: None,
-        },
-    )
-    .unwrap();
-    assert_eq!(s.scalar, Some(secret));
+    for legacy_kernel in [false, true] {
+        let s = solve(
+            CurveId::Ecdlp36,
+            &target,
+            Options {
+                device: 0,
+                gpu_threads: 32768,
+                legacy_kernel,
+                dp_bits: 10,
+                seed: 42,
+                seconds: 120,
+                max_points: 1000000,
+                checkpoint: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(s.scalar, Some(secret.clone()));
+    }
 }
