@@ -1,6 +1,6 @@
 # Current actual-curve benchmarks
 
-**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS, fixed-generator preprocessing and CPU word-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. No benchmark proof was submitted.
+**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS, fixed-generator preprocessing and CPU word-negation/word-seeded use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. The December 12 ECDLP-80 word-seeded proof was submitted as [site proof #3215](https://ecdlp.live/proof/3215); the other benchmark proofs were not submitted.
 
 ## CPU algorithm versus CUDA comparison
 
@@ -56,7 +56,14 @@ The elapsed value comes from the proof’s `compute_ms` across resumed checkpoin
 
 ## 40-bit CPU single-target solve
 
-One original signed `ecdlp-80` target completed on the i9-14900K using the 20-thread word-negation backend in **4,777.611 seconds** of complete wall time and 694,233,157,387 group operations. The [saved proof and audited result](benchmarks/cpu80-negation-2026-12-11/audited-result.json) bind the target, exact executable hash and timing; native verification and an independent ECDSA/curve audit passed. This is one observed target, not a median. A BN-96 CUDA search was also active on the workstation, so system contention may affect comparison. The CPU proof was not submitted.
+Two original signed `ecdlp-80` targets completed on the i9-14900K using 20 CPU threads. Each result has its own proof, exact executable hash and independent ECDSA/curve audit:
+
+| UTC target | CPU method | Complete wall time | Group operations | Submission |
+| --- | --- | ---: | ---: | --- |
+| December 11 | `word-negation` | 4777.611 s | 694,233,157,387 | Saved locally |
+| December 12 | `word-seeded` | 10927.339 s | 1,777,735,032,832 | [Accepted #3215](https://ecdlp.live/proof/3215); daily rank 8 at receipt |
+
+The [word-negation evidence](benchmarks/cpu80-negation-2026-12-11/audited-result.json) and [word-seeded evidence and site receipt](benchmarks/cpu80-seeded-2026-12-12/audited-result.json) passed native verification. These are different targets and single observed times, so the table does not establish a method ranking. A BN-96 CUDA search was active during both CPU solves. The site's midnight-to-arrival clock for #3215 was 67,643.124 seconds and is not the local compute or wall time.
 
 ## All 40 daily curves and live-site records
 
