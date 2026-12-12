@@ -13,6 +13,7 @@ param(
     [ValidateRange(1, 4000000)][int]$MaxPoints = 4000000,
     [ValidateRange(1, 86400)][int]$SecondsPerAttempt = 86400,
     [ValidateRange(1, 20)][int]$MaxAttempts = 5,
+    [string]$RebaseBinary,
     [switch]$CheckOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -26,6 +27,13 @@ if ($LASTEXITCODE -ne 0 -or $Version -notmatch '^ecdlp 0\.7\.13$') {
 if (-not (Test-Path -LiteralPath (Join-Path $NvrtcBin 'nvrtc64_120_0.dll'))) {
     throw "NVRTC runtime missing from $NvrtcBin"
 }
+if ($RebaseBinary) {
+    $RebaseBinary = (Resolve-Path -LiteralPath $RebaseBinary).Path
+    & $RebaseBinary cuda-rebase --help | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Checkpoint rebasing requires an executable with cuda-rebase support'
+    }
+}
 $BinaryHash = (Get-FileHash -LiteralPath $Binary -Algorithm SHA256).Hash.ToLowerInvariant()
 if ($CheckOnly) {
     [pscustomobject]@{ version = $Version; sha256 = $BinaryHash; date = $Date; output = $OutputDirectory; nvrtc = $NvrtcBin } | ConvertTo-Json
@@ -37,6 +45,15 @@ $OutputDirectory = (Resolve-Path -LiteralPath $OutputDirectory).Path
 $Proof = Join-Path $OutputDirectory "ecdlp-96-$Date-proof.json"
 $Checkpoint = Join-Path $OutputDirectory "ecdlp-96-$Date-checkpoint.json"
 $Status = Join-Path $OutputDirectory 'status.json'
+$RebaseReport = Join-Path $OutputDirectory 'rebase-result.json'
+if (Test-Path -LiteralPath $RebaseReport) {
+    if (-not (Test-Path -LiteralPath $Checkpoint)) {
+        throw 'Rebase report exists but active checkpoint is missing; restore the archived checkpoint first'
+    }
+    $PriorRebase = Get-Content -LiteralPath $RebaseReport -Raw | ConvertFrom-Json
+    if ($PriorRebase.dp_bits -ne 30) { throw 'Invalid prior checkpoint rebase report' }
+    $DpBits = 30
+}
 $env:PATH = "$NvrtcBin;$env:PATH"
 
 function Save-Status([string]$Phase, [int]$Attempt, [string]$Detail) {
@@ -98,6 +115,27 @@ try {
             '--checkpoint', $Checkpoint, '--out', $Proof)
         $ExitCode = Invoke-Captured $Arguments $Stdout $Stderr
         if (Test-Path -LiteralPath $Proof) { break }
+        if ($RebaseBinary -and $DpBits -lt 30 -and
+            (Select-String -LiteralPath $Stderr -SimpleMatch 'distinguished-point storage cap' -Quiet)) {
+            Save-Status 'rebasing' $Attempt 'Checkpoint reached point cap; retaining points with 30 distinguished bits'
+            $Archive = Join-Path $OutputDirectory "ecdlp-96-$Date-dp$DpBits-archive.json"
+            $Rebased = Join-Path $OutputDirectory "ecdlp-96-$Date-dp30-rebased.json"
+            if (Test-Path -LiteralPath $Archive) { throw "Checkpoint archive already exists: $Archive" }
+            if (Test-Path -LiteralPath $Rebased) { throw "Rebase destination already exists: $Rebased" }
+            $RebaseJson = & $RebaseBinary cuda-rebase $Checkpoint --out $Rebased --dp-bits 30
+            if ($LASTEXITCODE -ne 0) { throw "Native checkpoint rebase failed with exit $LASTEXITCODE" }
+            $RebaseResult = $RebaseJson | ConvertFrom-Json
+            if ($RebaseResult.dp_bits -ne 30 -or $RebaseResult.retained_entries -le 0 -or
+                $RebaseResult.source_entries -le $RebaseResult.retained_entries) {
+                throw 'Native checkpoint rebase reported invalid retention'
+            }
+            $RebaseJson | Set-Content -LiteralPath $RebaseReport -Encoding UTF8
+            Move-Item -LiteralPath $Checkpoint -Destination $Archive
+            Move-Item -LiteralPath $Rebased -Destination $Checkpoint
+            $DpBits = 30
+            Save-Status 'resuming' $Attempt "Rebased checkpoint to 30 DP bits; archived original at $Archive"
+            continue
+        }
         if ($Attempt -eq $MaxAttempts) { throw "No proof after $MaxAttempts attempts (last exit $ExitCode)" }
         $After = if (Test-Path -LiteralPath $Checkpoint) {
             (Get-Item -LiteralPath $Checkpoint).LastWriteTimeUtc

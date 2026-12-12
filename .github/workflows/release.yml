@@ -52,6 +52,11 @@ jobs:
       - run: cargo test --release --locked ${{ matrix.flags }}
       - run: cargo clippy --release --locked ${{ matrix.flags }} --all-targets -- -D warnings
       - run: cargo build --release --locked ${{ matrix.flags }}
+      - name: Compare native and independent CUDA checkpoint rebasing
+        if: matrix.variant == 'cuda'
+        env:
+          ECDLP_CUDA_BINARY: target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+        run: python scripts/test_rebase_cuda96_checkpoint.py -v
       - name: Check packaged executable's daily workflow without submissions
         run: python scripts/test_daily.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: Check native TLS cluster and durable retry workflow

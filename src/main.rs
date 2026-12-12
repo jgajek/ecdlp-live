@@ -100,6 +100,15 @@ enum Command {
     /// Experimental signed solves with reusable fixed-generator GPU walk preprocessing
     #[cfg(feature = "cuda")]
     CudaPrecomputed(cuda::precomp::Args),
+    /// Retain stronger distinguished points in a new, validated CUDA-96 checkpoint
+    #[cfg(feature = "cuda")]
+    CudaRebase {
+        source: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+        #[arg(long, value_parser = clap::value_parser!(u32).range(2..=30))]
+        dp_bits: u32,
+    },
     /// Bounded CUDA known-answer benchmark; includes CPU/device self-tests
     BenchCuda {
         #[arg(long, default_value = "ecdlp-80", value_parser = parse_curve)]
@@ -1102,6 +1111,15 @@ fn run() -> Result<()> {
         Command::CudaBsgs(args) => cuda::bsgs::run(args),
         #[cfg(feature = "cuda")]
         Command::CudaPrecomputed(args) => cuda::precomp::run(args),
+        #[cfg(feature = "cuda")]
+        Command::CudaRebase {
+            source,
+            out,
+            dp_bits,
+        } => {
+            println!("{}", cuda::rebase_checkpoint(&source, &out, dp_bits)?);
+            Ok(())
+        }
         Command::BenchCuda {
             curve,
             seconds,

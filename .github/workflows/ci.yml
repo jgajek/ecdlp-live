@@ -43,6 +43,7 @@ jobs:
           python scripts/test_log_extension_partial.py -v
       - run: python -m unittest discover -s scripts -p 'test_release.py'
       - run: python scripts/test_merge_cuda96_checkpoints.py
+      - run: python scripts/test_rebase_cuda96_checkpoint.py
       - name: Actual daily-solve benchmark evidence and independent proof checks
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: Windows CUDA collection script contract (no GPU performance test)
@@ -89,6 +90,9 @@ jobs:
       - name: Build trusted Windows CUDA pull-request candidate
         if: runner.os == 'Windows' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         run: cargo build --release --locked --features cuda
+      - name: Compare native and independent CUDA checkpoint rebasing
+        if: runner.os == 'Windows' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: ECDLP_CUDA_BINARY=target/release/ecdlp.exe python scripts/test_rebase_cuda96_checkpoint.py -v
       - name: Package Windows CUDA candidate with source identity and checksums
         if: runner.os == 'Windows' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         run: |

@@ -224,6 +224,12 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/beacon-2026-12-10.json": (root / "fixtures/beacon-2026-12-10.json").read_bytes(),
         "fixtures/beacon-2026-12-11.json": (root / "fixtures/beacon-2026-12-11.json").read_bytes(),
         "scripts/test-cuda.ps1": (root / "scripts/test-cuda.ps1").read_bytes(),
+        "scripts/run-cuda-96.ps1": (root / "scripts/run-cuda-96.ps1").read_bytes(),
+        "scripts/merge_cuda96_checkpoints.py": (root / "scripts/merge_cuda96_checkpoints.py").read_bytes(),
+        "scripts/audit_cuda96_checkpoint_sample.py": (root / "scripts/audit_cuda96_checkpoint_sample.py").read_bytes(),
+        "scripts/rebase_cuda96_checkpoint.py": (root / "scripts/rebase_cuda96_checkpoint.py").read_bytes(),
+        "scripts/test_merge_cuda96_checkpoints.py": (root / "scripts/test_merge_cuda96_checkpoints.py").read_bytes(),
+        "scripts/test_rebase_cuda96_checkpoint.py": (root / "scripts/test_rebase_cuda96_checkpoint.py").read_bytes(),
         "scripts/benchmark-workstation-cpu.ps1": (root / "scripts/benchmark-workstation-cpu.ps1").read_bytes(),
         "SOURCE.txt": f"Tag: {tag}\nCommit: {commit}\nTarget: {target}\nVariant: {variant}\nSource: https://github.com/jgajek/ecdlp-live/tree/{commit}\n".encode(),
     }
