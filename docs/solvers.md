@@ -126,7 +126,7 @@ The optional small-curve engine stores full Montgomery x coordinates for baby po
 
 GPU seeds use Jacobian formulas; the affine search shares one inversion across eight independent points. Explicit 128-thread blocks respect measured register limits, and bounded launches retain scratch state between chunks. CPU differential tests execute the exact seed, table and search code, including identities, both signs, wrapped scalars and continuation. CI compiles both CUDA modules through NVRTC. This engine currently supports four 36/52-bit curves; the eight-curve rho engine and its job format remain separate.
 
-The [actual BSGS record](benchmarks-2026-12-11-cuda-bsgs.md) includes cold solves, prepared signed-target reuse, thread comparisons and simultaneous CPU/CUDA sprint rehearsals. Public-table setup and complete online proof timings are reported separately. These results do not establish competitive NFS/TNFS or completed 48-bit-effective GPU coverage.
+The [actual BSGS record](benchmarks-2026-12-11-cuda-bsgs.md) includes cold solves, prepared signed-target reuse, thread comparisons and simultaneous CPU/CUDA sprint rehearsals. Public-table setup and complete online proof timings are reported separately. BSGS does not establish competitive NFS/TNFS coverage. The separate [ECDLP-96 CUDA rho solve](benchmarks.md#48-bit-cuda-checkpointed-solve) supplies one complete original signed result at 48 bits of effective security.
 
 ## External comparison
 

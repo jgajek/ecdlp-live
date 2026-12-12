@@ -1,6 +1,6 @@
 # Current actual-curve benchmarks
 
-**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS and fixed-generator preprocessing use explicitly identified development binaries. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared online times are shown separately. No benchmark proof was submitted.
+**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS and fixed-generator preprocessing use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. No benchmark proof was submitted.
 
 ## CPU algorithm versus CUDA comparison
 
@@ -48,6 +48,12 @@ The [twelve audited 36/52-bit proofs](benchmarks/precomp-small-2026-12-11/audite
 
 A separate [December 12 live sprint](benchmarks/record-sprint-2026-12-12/audited-results.json) completed five independently verified original daily proofs. All five missed the prior record deadline and were saved without submission. Its clock-adjusted ready times include fresh-beacon delivery, so they are not directly comparable to the prepared local intervals above.
 
+## 48-bit CUDA checkpointed solve
+
+One original signed `ecdlp-96` target completed on the RTX 4090 with the tagged v0.7.13 CUDA executable: **15.038 hours cumulative solver elapsed**, 309,221,703,548,928 group operations, 131,072 GPU threads and 28 distinguished-point bits. The [saved proof and audited result](benchmarks/cuda96-2026-12-11/audited-result.json) bind the target, exact executable hash, operation count and timing. The proof passed native verification on the workstation and again locally, plus an independent ECDSA/curve audit.
+
+The elapsed value comes from the proof’s `compute_ms` across resumed checkpoint sessions; it includes solver setup and checkpoint work. It is one observed target, not a median, a fresh-process wall time or the site’s midnight-to-submission time. The historical proof was not submitted: the site already had a December 11 solve and its all-time record was 32.084 seconds.
+
 ## All 40 daily curves and live-site records
 
 This table includes the 34 main-ladder curves and six auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
@@ -62,7 +68,7 @@ The site column is the **all-time official leaderboard record**, as captured fro
 | `ecdlp-52` | 26 | CPU + CUDA | [0.187 s](https://ecdlp.live/proof/3085) · gunnar |
 | `ecdlp-64` | 32 | CPU + CUDA | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
 | `ecdlp-80` | 40 | CUDA | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
-| `ecdlp-96` | 48 | — | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
+| `ecdlp-96` | 48 | CUDA | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
 | `eccp-109` | 54 | — | [44,012.637 s](https://ecdlp.live/proof/2590) · Hatted_Magi |
 | `secp112r1` | 56 | — | [104,581.055 s](https://ecdlp.live/proof/2556) · MAXSIM |
 | `curve125` | 61 | — | — |
@@ -108,7 +114,7 @@ The site column is the **all-time official leaderboard record**, as captured fro
 
 Only full solves of original, signed daily targets earn a time. Kernel rates, known-key tests, timed-out searches and extrapolations stay out of these tables. A sample median describes these three targets and this machine; it is not a guaranteed future solve time. For large pairing-friendly curves, native rho support does not supply the NFS/TNFS machinery needed for competitive solves.
 
-The 48-bit-effective ECDLP-96 CUDA campaign uses the tagged v0.7.13 Windows CUDA binary and [`scripts/run-cuda-96.ps1`](../scripts/run-cuda-96.ps1) on the RTX workstation. Give the runner a fixed UTC date, handle, binary, NVRTC directory and output directory. It waits for any active `record-sprint`, solves the original signed daily target with 28 distinguished-point bits, saves a checksummed checkpoint every five minutes, resumes after each 24-hour budget, and natively verifies a completed proof. If the four-million-point cap is reached, a separately validated checkpoint can retain the stronger 30-bit distinguished points for continued search. The runner does not submit; a result belongs in this table only after independent proof audit. `status.json` and per-attempt logs distinguish a live search from a completed solve.
+The 48-bit-effective ECDLP-96 CUDA campaign used the tagged v0.7.13 Windows CUDA binary and [`scripts/run-cuda-96.ps1`](../scripts/run-cuda-96.ps1) on the RTX workstation. The runner kept a fixed UTC date and handle, checkpointed every five minutes, recovered across sessions, and natively verified the completed proof. `status.json`, per-attempt logs, the [audited result](benchmarks/cuda96-2026-12-11/audited-result.json) and the signed proof distinguish this completed solve from a timed-out search. The runner did not submit.
 
 Keep the dated signed-proof evidence and leaderboard snapshot, then run `python scripts/render_workstation_benchmarks.py` to regenerate this page and the README headline. Earlier [laptop method comparisons and solve history](benchmarks-laptop-history.md) are background information. The [technical guide](technical.md) explains the engines and validation in detail.
 
