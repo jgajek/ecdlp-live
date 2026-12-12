@@ -5,6 +5,7 @@ import hashlib
 import math
 from pathlib import Path
 import statistics
+from datetime import date
 from audit_ecdsa import audit
 
 
@@ -13,7 +14,7 @@ DOCS = ROOT / 'docs'
 AUTO = DOCS / 'benchmarks/cpu-workstation-2026-12-11-v0.7.9-release/results.json'
 METHODS = DOCS / 'benchmarks/cpu-methods-2026-12-11-v0.7.9-release/results.json'
 GPU = DOCS / 'benchmarks/gpu-2026-12-11-v0.7.9-release/results.json'
-SITE = DOCS / 'benchmarks/leaderboard-2026-12-11.json'
+SITE = max((DOCS / 'benchmarks').glob('leaderboard-20??-??-??.json'))
 BSGS_COLD = DOCS / 'benchmarks/bsgs-2026-12-11/cold/results.json'
 BSGS_PREPARED = DOCS / 'benchmarks/bsgs-2026-12-11/prepared/results.json'
 PRECOMP_64 = DOCS / 'benchmarks/precomp-64-2026-12-11/audited-results.json'
@@ -191,7 +192,8 @@ def main():
             if threads == 32768:
                 bsgs_online[curve] = statistics.median(r['online_complete_seconds'] for r in rows)
                 bsgs_setup[curve] = rows[0]['preparation_seconds']
-    if site['snapshot_utc_date'] != '2026-12-11' or len(site['curves']) != 40:
+    site_date = date.fromisoformat(site['snapshot_utc_date'])
+    if SITE.name != f'leaderboard-{site_date.isoformat()}.json' or len(site['curves']) != 40:
         raise ValueError('expected a 40-curve dated leaderboard snapshot')
     if len({c['id'] for c in site['curves']}) != 40:
         raise ValueError('duplicate site curve')
@@ -254,9 +256,10 @@ def main():
         intro.append(f'| `{curve}` | {seconds(precomp_small_setup[curve])} | {precomp_small_online[curve] * 1000:.3f} ms | {bsgs_online[curve] * 1000:.3f} ms |')
     intro += [f'| `ecdlp-64` | {seconds(precomp_setup)} | {precomp_online * 1000:.3f} ms | — |', '',
         'The [twelve audited 36/52-bit proofs](benchmarks/precomp-small-2026-12-11/audited-results.json) and [three audited 64-bit proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) retain individual timings, exact source/binary and proof hashes. These local intervals exclude beacon download and submission delivery; millisecond differences in three samples are not guaranteed future speedups or site records.', '',
+        'A separate [December 12 live sprint](benchmarks/record-sprint-2026-12-12/audited-results.json) completed five independently verified original daily proofs. All five missed the prior record deadline and were saved without submission. Its clock-adjusted ready times include fresh-beacon delivery, so they are not directly comparable to the prepared local intervals above.', '',
         '## All 40 daily curves and live-site records', '',
         'This table includes the 34 main-ladder curves and six auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.', '',
-        'The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 11, 2026 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-11.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.', '',
+        f'The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **{site_date.strftime("%B")} {site_date.day}, {site_date.year} UTC** ([archived snapshot](benchmarks/{SITE.name})). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.', '',
     ]
     for track, title in (('prime', 'Prime-field curves'), ('pairing', 'Pairing-friendly curves')):
         intro += [f'### {title}', '', '| Curve | Effective work bits | Workstation proof | Site all-time record |', '| --- | ---: | --- | --- |']
@@ -271,7 +274,9 @@ def main():
     intro += [
         '## Reading and updating this record', '',
         'Only full solves of original, signed daily targets earn a time. Kernel rates, known-key tests, timed-out searches and extrapolations stay out of these tables. A sample median describes these three targets and this machine; it is not a guaranteed future solve time. For large pairing-friendly curves, native rho support does not supply the NFS/TNFS machinery needed for competitive solves.', '',
+        'The 48-bit-effective ECDLP-96 CUDA campaign uses the tagged v0.7.13 Windows CUDA binary and [`scripts/run-cuda-96.ps1`](../scripts/run-cuda-96.ps1) on the RTX workstation. Give the runner a fixed UTC date, handle, binary, NVRTC directory and output directory. It waits for any active `record-sprint`, solves the original signed daily target with 30 distinguished-point bits, saves a checksummed checkpoint every five minutes, resumes after each 24-hour budget, and natively verifies a completed proof. The runner does not submit; a result belongs in this table only after independent proof audit. `status.json` and per-attempt logs distinguish a live search from a completed solve.', '',
         'Keep the dated signed-proof evidence and leaderboard snapshot, then run `python scripts/render_workstation_benchmarks.py` to regenerate this page and the README headline. Earlier [laptop method comparisons and solve history](benchmarks-laptop-history.md) are background information. The [technical guide](technical.md) explains the engines and validation in detail.', '',
+        'For further actual CPU method comparisons, `scripts/benchmark_cpu.py` accepts the 28 Weierstrass curves with an independent Python ECDSA/group auditor, including SS-128. It skips methods that do not apply to a selected curve. The other 12 catalog curves remain in the all-curve table but require their own independent proof auditor before this collector can publish a result for them.', '',
     ]
     (DOCS / 'benchmarks.md').write_text('\n'.join(intro), encoding='utf-8')
 
