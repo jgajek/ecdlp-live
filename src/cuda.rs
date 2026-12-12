@@ -25,6 +25,8 @@ use std::{
 const SOURCE: &str = include_str!("cuda_kernel.cu");
 const BATCH: usize = 8;
 const CAPACITY: usize = 65536;
+/// Consecutive periodic checkpoint failures tolerated before a search stops.
+const MAX_CHECKPOINT_FAILURES: u32 = 3;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
 pub(crate) mod bsgs;
 pub(crate) mod precomp;
@@ -1067,6 +1069,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let mut ops = previous_ops;
     let mut scalar = None;
     let mut reason = "time budget";
+    let mut checkpoint_failures = 0u32;
     let mut iterations = 1u32;
     // Bound expected output to a quarter of capacity, including small-curve
     // runs whose optimal DP spacing is much shorter than on CPU.
@@ -1095,13 +1098,24 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             .as_ref()
             .is_some_and(CheckpointWriter::is_finished)
         {
-            // A failed periodic snapshot (for example a transient rename or
-            // disk-full error) must not end a healthy multi-hour search: keep
-            // the in-memory points, warn, and retry at the next interval.
-            if let Err(error) =
-                finish_checkpoint(checkpoint_writer.take().expect("finished writer exists"))
-            {
-                eprintln!("CUDA checkpoint failed; continuing and retrying later: {error}");
+            // A transient failure of a periodic snapshot (for example a rename
+            // blocked on Windows) must not end a healthy multi-hour search:
+            // keep the in-memory points, warn, and retry at the next interval.
+            // Persistent failures stop the search so the final synchronous
+            // save below runs (and reports its own error) while the points are
+            // still in memory, instead of searching on without resumability.
+            match finish_checkpoint(checkpoint_writer.take().expect("finished writer exists")) {
+                Ok(()) => checkpoint_failures = 0,
+                Err(error) => {
+                    checkpoint_failures += 1;
+                    eprintln!(
+                        "CUDA checkpoint failed ({checkpoint_failures}/{MAX_CHECKPOINT_FAILURES}): {error}"
+                    );
+                    if checkpoint_failures >= MAX_CHECKPOINT_FAILURES {
+                        reason = "repeated checkpoint write failures";
+                        break;
+                    }
+                }
             }
         }
         let launched = Instant::now();
