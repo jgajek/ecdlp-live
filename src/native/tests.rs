@@ -100,8 +100,12 @@ fn check_engine<const L: usize, const C: u32>(model: Model) {
         let d = BigUint::from(1234567u32);
         let left = engine.encode(Some(model.q.clone()), &d, &0u32.into());
         let right = engine.encode(Some(model.q.clone()), &0u32.into(), &1u32.into());
-        assert_eq!(engine.recover(right, left), Some(d));
+        assert_eq!(engine.recover(right, left), Some(d.clone()));
         assert_eq!(engine.recover(right, right), None);
+        assert_eq!(
+            recover_from_anchors(&engine, right, Some(right), Some(left)),
+            Some(d)
+        );
     }
 }
 #[test]

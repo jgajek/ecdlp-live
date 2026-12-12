@@ -415,6 +415,18 @@ impl<const L: usize, const C: u32> Engine<L, C> {
             && self.canonical(w) == w
     }
 }
+// Both Brent anchors can match the same point. A short-cycle pair may have
+// identical coefficients while the older long anchor still recovers the log.
+fn recover_from_anchors<const L: usize, const C: u32>(
+    engine: &Engine<L, C>,
+    w: Walk<L>,
+    short: Option<Walk<L>>,
+    long: Option<Walk<L>>,
+) -> Option<BigUint> {
+    short
+        .and_then(|anchor| engine.recover(w, anchor))
+        .or_else(|| long.and_then(|anchor| engine.recover(w, anchor)))
+}
 struct Scratch<const L: usize> {
     old: Vec<Walk<L>>,
     next: Vec<Walk<L>>,
@@ -775,15 +787,22 @@ fn solve_inner<const L: usize, const C: u32>(
                         tracker.steps += 1;
                         tracker.lam += 1;
                         tracker.short_lam += 1;
-                        let cycle = if w.key() == tracker.short_anchor.key() {
-                            Some((tracker.short_anchor, tracker.short_lam))
-                        } else if w.key() == tracker.anchor.key() {
-                            Some((tracker.anchor, tracker.lam))
+                        let short_hit = w.key() == tracker.short_anchor.key();
+                        let long_hit = w.key() == tracker.anchor.key();
+                        let cycle_lam = if short_hit {
+                            Some(tracker.short_lam)
+                        } else if long_hit {
+                            Some(tracker.lam)
                         } else {
                             None
                         };
-                        if let Some((anchor, lam)) = cycle {
-                            if let Some(d) = engine.recover(w, anchor) {
+                        if let Some(lam) = cycle_lam {
+                            if let Some(d) = recover_from_anchors(
+                                engine,
+                                w,
+                                short_hit.then_some(tracker.short_anchor),
+                                long_hit.then_some(tracker.anchor),
+                            ) {
                                 *result.lock().unwrap() = Some(d);
                                 done.store(true, Ordering::Release);
                                 break;
