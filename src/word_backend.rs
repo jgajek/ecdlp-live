@@ -352,7 +352,7 @@ macro_rules! word_backend {
                 0
             }
         }
-        fn batch_seeded(
+        fn batch_seeded<const NEG: bool>(
             walks: &mut [Walk; BATCH],
             table: &[Walk; BRANCHES],
             q: Point,
@@ -387,16 +387,83 @@ macro_rules! word_backend {
                     Point::Affine(xx, sub(mul(slope, sub(w.x, xx, P)), w.y, P))
                 };
                 match next {
-                    Point::Infinity => *w = seed::<false>(q, rng),
+                    Point::Infinity => *w = seed::<NEG>(q, rng),
                     Point::Affine(x, y) => {
                         w.x = x;
-                        w.y = y;
+                        // Seeded walks retain their starting coefficients. A
+                        // sign change is reconstructed only on collision.
+                        w.y = if NEG && y & 1 != 0 { P - y } else { y };
                         w.steps += 1;
                     }
                 }
             }
         }
-        fn retrace_seeded(
+        fn seeded_cycle_candidate(w: Walk, history: &History) -> Option<Walk> {
+            let max_length = cycle_check_length(w.steps);
+            for length in (2..=max_length.min(history.len)).step_by(2) {
+                if w.x != history.ago(length).x {
+                    continue;
+                }
+                let mut least = w;
+                for back in 1..length {
+                    let candidate = history.ago(back);
+                    if (candidate.x, candidate.y) < (least.x, least.y) {
+                        least = candidate;
+                    }
+                }
+                return Some(least);
+            }
+            None
+        }
+        fn batch_seeded_negating(
+            walks: &mut [Walk; BATCH],
+            table: &[Walk; BRANCHES],
+            q: Point,
+            rng: &mut SplitMix64,
+            histories: &mut [History; BATCH],
+            pending: &mut Vec<(usize, Walk)>,
+        ) -> u64 {
+            let old = *walks;
+            batch_seeded::<true>(walks, table, q, rng);
+            pending.clear();
+            for i in 0..BATCH {
+                if walks[i].steps == 0 {
+                    histories[i].clear();
+                    continue;
+                }
+                histories[i].push(old[i]);
+                if let Some(least) = seeded_cycle_candidate(walks[i], &histories[i]) {
+                    pending.push((i, least));
+                }
+            }
+            if pending.is_empty() {
+                return 0;
+            }
+            let mut prefixes = [0u128; BATCH];
+            let mut denominators = [0u128; BATCH];
+            let mut product = 1;
+            for (j, (_, least)) in pending.iter().enumerate() {
+                prefixes[j] = product;
+                denominators[j] = add(least.y, least.y, P);
+                product = mul(product, denominators[j]);
+            }
+            let mut inverse_product = inverse(product, P).expect("nonzero cycle doubling product");
+            for j in (0..pending.len()).rev() {
+                let (i, least) = pending[j];
+                let inverse_denominator = mul(inverse_product, prefixes[j]);
+                inverse_product = mul(inverse_product, denominators[j]);
+                let numerator = sub(mul(3, mul(least.x, least.x)), 3, P);
+                let slope = mul(numerator, inverse_denominator);
+                let x = sub(mul(slope, slope), add(least.x, least.x, P), P);
+                let y = sub(mul(slope, sub(least.x, x, P)), least.y, P);
+                walks[i].x = x;
+                walks[i].y = if y & 1 != 0 { P - y } else { y };
+                walks[i].steps += 1;
+                histories[i].clear();
+            }
+            pending.len() as u64
+        }
+        fn retrace_seeded<const NEG: bool>(
             q: Point,
             table: &[Walk; BRANCHES],
             endpoint: Point,
@@ -406,14 +473,65 @@ macro_rules! word_backend {
         ) -> Option<Walk> {
             let mut point = point_add(point_mul(G, seed_a), point_mul(q, seed_b));
             let (mut a, mut b) = (seed_a, seed_b);
-            for _ in 0..steps {
+            let mut history = History::new();
+            let mut progressed = 0u64;
+            while progressed < steps {
                 let Point::Affine(x, y) = point else {
                     return None;
+                };
+                let old = Walk {
+                    x,
+                    y,
+                    a,
+                    b,
+                    steps: progressed,
                 };
                 let t = table[branch(x, y)];
                 point = point_add(point, Point::Affine(t.x, t.y));
                 a = add(a, t.a, N);
                 b = add(b, t.b, N);
+                progressed += 1;
+                if NEG {
+                    let Point::Affine(nx, ny) = point else {
+                        return None;
+                    };
+                    let mut current = Walk {
+                        x: nx,
+                        y: ny,
+                        a,
+                        b,
+                        steps: progressed,
+                    };
+                    canonicalize::<true>(&mut current);
+                    history.push(old);
+                    if let Some(least) = seeded_cycle_candidate(current, &history) {
+                        point = point_add(
+                            Point::Affine(least.x, least.y),
+                            Point::Affine(least.x, least.y),
+                        );
+                        a = add(least.a, least.a, N);
+                        b = add(least.b, least.b, N);
+                        progressed += 1;
+                        let Point::Affine(ex, ey) = point else {
+                            return None;
+                        };
+                        current = Walk {
+                            x: ex,
+                            y: ey,
+                            a,
+                            b,
+                            steps: progressed,
+                        };
+                        canonicalize::<true>(&mut current);
+                        history.clear();
+                    }
+                    point = Point::Affine(current.x, current.y);
+                    a = current.a;
+                    b = current.b;
+                }
+            }
+            if progressed != steps {
+                return None;
             }
             if point != endpoint {
                 return None;
@@ -546,14 +664,15 @@ macro_rules! word_backend {
             Ok((u64::try_from(value(72))?, u64::try_from(value(88))?))
         }
 
-        fn seeded_magic() -> &'static [u8; 8] {
-            if $bits == 80 {
-                b"ECDLS80\x01"
-            } else {
-                b"ECDLS96\x01"
+        fn seeded_magic<const NEG: bool>() -> &'static [u8; 8] {
+            match ($bits, NEG) {
+                (80, false) => b"ECDLS80\x01",
+                (80, true) => b"ECDLS80\x02",
+                (_, false) => b"ECDLS96\x01",
+                (_, true) => b"ECDLS96\x02",
             }
         }
-        fn write_seeded_checkpoint(
+        fn write_seeded_checkpoint<const NEG: bool>(
             path: &Path,
             q: Point,
             options: &Options<'_>,
@@ -571,8 +690,8 @@ macro_rules! word_backend {
             let tmp = crate::runtime::sidecar(path, ".checkpoint.tmp");
             let mut file = std::io::BufWriter::new(File::create(&tmp)?);
             let mut digest = sha2::Sha256::new();
-            file.write_all(seeded_magic())?;
-            digest.update(seeded_magic());
+            file.write_all(seeded_magic::<NEG>())?;
+            digest.update(seeded_magic::<NEG>());
             for value in [
                 x,
                 y,
@@ -607,7 +726,7 @@ macro_rules! word_backend {
             fs::rename(tmp, path)?;
             Ok(())
         }
-        fn load_seeded_checkpoint(
+        fn load_seeded_checkpoint<const NEG: bool>(
             path: &Path,
             q: Point,
             options: &Options<'_>,
@@ -615,7 +734,10 @@ macro_rules! word_backend {
         ) -> crate::Result<(u64, u64)> {
             use sha2::Digest;
             let bytes = fs::read(path)?;
-            if bytes.len() < 136 || &bytes[..8] != seeded_magic() || (bytes.len() - 136) % 80 != 0 {
+            if bytes.len() < 136
+                || &bytes[..8] != seeded_magic::<NEG>()
+                || (bytes.len() - 136) % 80 != 0
+            {
                 return Err("invalid seeded checkpoint format".into());
             }
             let records_end = bytes.len() - 32;
@@ -642,6 +764,7 @@ macro_rules! word_backend {
                     value(offset + 64),
                 );
                 if !on_curve(Point::Affine(x, y))
+                    || (NEG && y & 1 != 0)
                     || a >= N
                     || b >= N
                     || x & mask != 0
@@ -665,6 +788,15 @@ macro_rules! word_backend {
             solve_inner::<true>(q, options)
         }
         pub fn solve_seeded(q: Point, options: Options<'_>) -> crate::Result<Stats> {
+            solve_seeded_inner::<false>(q, options)
+        }
+        pub fn solve_seeded_negating(q: Point, options: Options<'_>) -> crate::Result<Stats> {
+            solve_seeded_inner::<true>(q, options)
+        }
+        fn solve_seeded_inner<const NEG: bool>(
+            q: Point,
+            options: Options<'_>,
+        ) -> crate::Result<Stats> {
             let _checkpoint_lock = crate::runtime::lock_checkpoint(options.checkpoint)?;
             if !on_curve(q) || point_mul(q, N) != Point::Infinity {
                 return Err("invalid seeded Crandall subgroup target".into());
@@ -672,12 +804,12 @@ macro_rules! word_backend {
             if !(1..=30).contains(&options.dp_bits) || options.threads == 0 {
                 return Err("invalid seeded wide solver options".into());
             }
-            let table = table::<false>(q, options.seed);
+            let table = table::<NEG>(q, options.seed);
             let shards: Vec<SeededShard> =
                 (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
             let (previous_ops, previous_ms) =
                 if let Some(path) = options.checkpoint.filter(|p| p.exists()) {
-                    load_seeded_checkpoint(path, q, &options, &shards)?
+                    load_seeded_checkpoint::<NEG>(path, q, &options, &shards)?
                 } else {
                     (0, 0)
                 };
@@ -699,27 +831,47 @@ macro_rules! word_backend {
                         let mut rng = SplitMix64::new(
                             fresh_seed ^ (tid as u64).wrapping_mul(0x9e3779b97f4a7c15),
                         );
-                        let mut walks = std::array::from_fn(|_| seed::<false>(q, &mut rng));
+                        let mut walks = std::array::from_fn(|_| seed::<NEG>(q, &mut rng));
+                        let mut histories = [History::new(); BATCH];
+                        let mut cycle_scratch = Vec::new();
                         while !done.load(Ordering::Relaxed) {
                             let mut points = Vec::new();
+                            let mut extra_ops = 0;
                             for _ in 0..64 {
-                                batch_seeded(&mut walks, table, q, &mut rng);
-                                for w in &mut walks {
+                                if NEG {
+                                    extra_ops += batch_seeded_negating(
+                                        &mut walks,
+                                        table,
+                                        q,
+                                        &mut rng,
+                                        &mut histories,
+                                        &mut cycle_scratch,
+                                    );
+                                } else {
+                                    batch_seeded::<false>(&mut walks, table, q, &mut rng);
+                                }
+                                for (i, w) in walks.iter_mut().enumerate() {
                                     if w.x & mask == 0 {
                                         points.push(*w);
-                                        *w = seed::<false>(q, &mut rng);
+                                        *w = seed::<NEG>(q, &mut rng);
+                                        if NEG {
+                                            histories[i].clear();
+                                        }
                                     } else if w.steps >= max_steps {
-                                        *w = seed::<false>(q, &mut rng);
+                                        *w = seed::<NEG>(q, &mut rng);
+                                        if NEG {
+                                            histories[i].clear();
+                                        }
                                     }
                                 }
                             }
-                            ops.fetch_add((64 * BATCH) as u64, Ordering::Relaxed);
+                            ops.fetch_add((64 * BATCH) as u64 + extra_ops, Ordering::Relaxed);
                             for w in points {
                                 let shard = ((w.x >> options.dp_bits) as usize) & (SHARDS - 1);
                                 let mut map = shards[shard].lock().unwrap();
                                 if let Some(&(y, a, b, steps)) = map.get(&w.x) {
                                     drop(map);
-                                    let left = retrace_seeded(
+                                    let left = retrace_seeded::<NEG>(
                                         q,
                                         table,
                                         Point::Affine(w.x, w.y),
@@ -727,7 +879,7 @@ macro_rules! word_backend {
                                         w.b,
                                         w.steps,
                                     );
-                                    let right = retrace_seeded(
+                                    let right = retrace_seeded::<NEG>(
                                         q,
                                         table,
                                         Point::Affine(w.x, y),
@@ -775,7 +927,7 @@ macro_rules! word_backend {
                     }
                     if last_checkpoint.elapsed() >= Duration::from_secs(300) {
                         if let Some(path) = options.checkpoint {
-                            if let Err(e) = write_seeded_checkpoint(
+                            if let Err(e) = write_seeded_checkpoint::<NEG>(
                                 path,
                                 q,
                                 &options,
@@ -794,7 +946,7 @@ macro_rules! word_backend {
                 return Err(message.into());
             }
             if let Some(path) = options.checkpoint {
-                if let Err(e) = write_seeded_checkpoint(
+                if let Err(e) = write_seeded_checkpoint::<NEG>(
                     path,
                     q,
                     &options,
@@ -1281,7 +1433,7 @@ macro_rules! word_backend {
                 let mut histories = [History::new(); BATCH];
                 let mut scratch = Vec::new();
                 for _ in 0..16 {
-                    batch_seeded(&mut seeded, &table, q, &mut rng_seeded);
+                    batch_seeded::<false>(&mut seeded, &table, q, &mut rng_seeded);
                     batch::<false>(
                         &mut tracked,
                         &table,
@@ -1295,7 +1447,7 @@ macro_rules! word_backend {
                 let endpoint = Point::Affine(seeded[0].x, seeded[0].y);
                 assert_eq!(endpoint, Point::Affine(tracked[0].x, tracked[0].y));
                 assert_eq!((seeded[0].a, seeded[0].b), (a, b));
-                let replay = retrace_seeded(q, &table, endpoint, a, b, 16).unwrap();
+                let replay = retrace_seeded::<false>(q, &table, endpoint, a, b, 16).unwrap();
                 assert_eq!((replay.a, replay.b), (tracked[0].a, tracked[0].b));
                 let other_b = 29;
                 let other_a = sub(
@@ -1303,9 +1455,162 @@ macro_rules! word_backend {
                     scalar_mul_mod(other_b, d),
                     N,
                 );
-                let other = retrace_seeded(q, &table, endpoint, other_a, other_b, 16).unwrap();
+                let other =
+                    retrace_seeded::<false>(q, &table, endpoint, other_a, other_b, 16).unwrap();
                 assert_eq!(collision(q, replay, other), Some(d));
-                assert!(retrace_seeded(q, &table, G, a, b, 16).is_none());
+                assert!(retrace_seeded::<false>(q, &table, G, a, b, 16).is_none());
+            }
+
+            #[test]
+            fn seeded_negation_replays_cycle_escapes_and_coefficients() {
+                let d = 987654321;
+                let q = point_mul(G, d);
+                let step = table::<true>(q, 42)[0];
+                let constant = [step; BRANCHES];
+                let mut rng = SplitMix64::new(123);
+                let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
+                let mut histories = [History::new(); BATCH];
+                let mut scratch = Vec::new();
+                let mut escapes = 0;
+                for _ in 0..16 {
+                    escapes += batch_seeded_negating(
+                        &mut walks,
+                        &constant,
+                        q,
+                        &mut rng,
+                        &mut histories,
+                        &mut scratch,
+                    );
+                }
+                assert!(escapes > 0, "constant step should expose fruitless cycles");
+                let mut checked_escaped = false;
+                for w in walks {
+                    assert_eq!(w.y & 1, 0);
+                    if w.steps <= 16 {
+                        continue;
+                    }
+                    let replay = retrace_seeded::<true>(
+                        q,
+                        &constant,
+                        Point::Affine(w.x, w.y),
+                        w.a,
+                        w.b,
+                        w.steps,
+                    )
+                    .expect("seeded negation path did not replay");
+                    assert_eq!(
+                        Point::Affine(w.x, w.y),
+                        point_add(point_mul(G, replay.a), point_mul(q, replay.b))
+                    );
+                    let other = retrace_seeded::<true>(
+                        q,
+                        &constant,
+                        Point::Affine(w.x, w.y),
+                        sub(w.a, d, N),
+                        add(w.b, 1, N),
+                        w.steps,
+                    )
+                    .expect("equivalent seed did not replay");
+                    assert_eq!(collision(q, replay, other), Some(d));
+                    checked_escaped = true;
+                }
+                assert!(checked_escaped, "no escaped path survived to replay");
+            }
+
+            #[test]
+            fn seeded_negation_random_table_replays_canonical_paths() {
+                let q = point_mul(G, 987654321);
+                let steps = table::<true>(q, 91);
+                let mut rng = SplitMix64::new(1234);
+                let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
+                let mut histories = [History::new(); BATCH];
+                let mut scratch = Vec::new();
+                for _ in 0..128 {
+                    batch_seeded_negating(
+                        &mut walks,
+                        &steps,
+                        q,
+                        &mut rng,
+                        &mut histories,
+                        &mut scratch,
+                    );
+                }
+                for w in walks.iter().take(8) {
+                    assert_eq!(w.y & 1, 0);
+                    let replay = retrace_seeded::<true>(
+                        q,
+                        &steps,
+                        Point::Affine(w.x, w.y),
+                        w.a,
+                        w.b,
+                        w.steps,
+                    )
+                    .expect("random seeded negation path did not replay");
+                    assert_eq!(
+                        Point::Affine(w.x, w.y),
+                        point_add(point_mul(G, replay.a), point_mul(q, replay.b))
+                    );
+                }
+            }
+
+            #[test]
+            fn seeded_negation_checkpoint_has_separate_checked_identity() {
+                let path = std::env::temp_dir().join(format!(
+                    "{}-seeded-neg-checkpoint-{}.bin",
+                    $curve_id.as_str(),
+                    std::process::id()
+                ));
+                let q = point_mul(G, 12345);
+                let options = Options {
+                    threads: 1,
+                    dp_bits: 1,
+                    seed: 42,
+                    seconds: 1,
+                    checkpoint: None,
+                };
+                let mut rng = SplitMix64::new(7);
+                let table = table::<true>(q, options.seed);
+                let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
+                let mut histories = [History::new(); BATCH];
+                let mut scratch = Vec::new();
+                for _ in 0..16 {
+                    batch_seeded_negating(
+                        &mut walks,
+                        &table,
+                        q,
+                        &mut rng,
+                        &mut histories,
+                        &mut scratch,
+                    );
+                }
+                let w = *walks.iter().find(|w| w.x & 1 == 0 && w.steps > 0).unwrap();
+                let shards: Vec<SeededShard> =
+                    (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
+                let index = ((w.x >> 1) as usize) & (SHARDS - 1);
+                shards[index]
+                    .lock()
+                    .unwrap()
+                    .insert(w.x, (w.y, w.a, w.b, w.steps));
+                write_seeded_checkpoint::<true>(&path, q, &options, &shards, 123, 456).unwrap();
+                let restored: Vec<SeededShard> =
+                    (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
+                assert_eq!(
+                    load_seeded_checkpoint::<true>(&path, q, &options, &restored).unwrap(),
+                    (123, 456)
+                );
+                assert_eq!(
+                    restored[index].lock().unwrap().get(&w.x),
+                    Some(&(w.y, w.a, w.b, w.steps))
+                );
+                let replay =
+                    retrace_seeded::<true>(q, &table, Point::Affine(w.x, w.y), w.a, w.b, w.steps)
+                        .expect("restored seeded negation endpoint did not replay");
+                assert_eq!(
+                    Point::Affine(w.x, w.y),
+                    point_add(point_mul(G, replay.a), point_mul(q, replay.b))
+                );
+                assert!(load_seeded_checkpoint::<false>(&path, q, &options, &restored).is_err());
+                fs::remove_file(path).unwrap();
             }
 
             #[test]
@@ -1357,11 +1662,11 @@ macro_rules! word_backend {
                     .lock()
                     .unwrap()
                     .insert(zero_step.x, (zero_step.y, zero_step.a, zero_step.b, 0));
-                write_seeded_checkpoint(&path, q, &options, &shards, 123456, 789).unwrap();
+                write_seeded_checkpoint::<false>(&path, q, &options, &shards, 123456, 789).unwrap();
                 let restored: Vec<SeededShard> =
                     (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
                 assert_eq!(
-                    load_seeded_checkpoint(&path, q, &options, &restored).unwrap(),
+                    load_seeded_checkpoint::<false>(&path, q, &options, &restored).unwrap(),
                     (123456, 789)
                 );
                 assert_eq!(
@@ -1372,7 +1677,7 @@ macro_rules! word_backend {
                     restored[zero_index].lock().unwrap().get(&zero_step.x),
                     Some(&(zero_step.y, zero_step.a, zero_step.b, 0))
                 );
-                assert!(load_seeded_checkpoint(&path, G, &options, &restored).is_err());
+                assert!(load_seeded_checkpoint::<false>(&path, G, &options, &restored).is_err());
                 let ordinary: Vec<Shard> =
                     (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
                 assert!(load_checkpoint::<false>(&path, q, &options, &ordinary).is_err());
@@ -1382,16 +1687,16 @@ macro_rules! word_backend {
                 fs::write(&path, &bytes).unwrap();
                 let empty: Vec<SeededShard> =
                     (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
-                assert!(load_seeded_checkpoint(&path, q, &options, &empty).is_err());
+                assert!(load_seeded_checkpoint::<false>(&path, q, &options, &empty).is_err());
                 let end = bytes.len() - 32;
                 let digest = sha2::Sha256::digest(&bytes[..end]);
                 bytes[end..].copy_from_slice(&digest);
                 fs::write(&path, &bytes).unwrap();
-                assert!(load_seeded_checkpoint(&path, q, &options, &empty).is_err());
+                assert!(load_seeded_checkpoint::<false>(&path, q, &options, &empty).is_err());
                 bytes = original;
                 bytes.pop();
                 fs::write(&path, bytes).unwrap();
-                assert!(load_seeded_checkpoint(&path, q, &options, &empty).is_err());
+                assert!(load_seeded_checkpoint::<false>(&path, q, &options, &empty).is_err());
                 fs::remove_file(path).unwrap();
             }
 

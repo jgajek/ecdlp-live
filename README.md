@@ -154,6 +154,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Specialized-prime batched rho (`--backend crandall`) | ECDLP-36/52/64/80/96; SS-36/52 | **Solved:** five small curves; ECDLP-80/96 lack a complete proof with this route. | — |
 | Word-sized rho with point negation (`--backend word-negation`) | ECDLP-80/96 | **Solved:** ECDLP-80 once; ECDLP-96 unmeasured. | — |
 | Seed replay instead of per-step coefficients (`--backend word-seeded`) | ECDLP-80/96 | **Implemented:** no complete signed solve yet. | — |
+| Seed replay with point negation (`--backend word-seeded-negation`) | ECDLP-80/96 | **Implemented (development):** exact cycle and coefficient replay tests; no complete signed solve yet. | — |
 | Reduced Tate pairing, then rho in Fp² (`--backend mov`) | SS-36/52/128/192/256/320/384/512 | **Solved:** SS-36/52; larger SS curves are implemented but unproven on this workstation. | — |
 | FourQ negation-aware batched GF(p²) rho (default) | FourQ | **Implemented:** correctness-tested; no complete signed solve. | — |
 | Native sieve and certified smooth-lift components (`sieve`; `solve --field-logs`) | SS-36/52/128/192/256 | **Partial:** small-field certificates and recovery checks; no complete large-field NFS solve. | — |
@@ -200,6 +201,8 @@ For example, this attempts the 80-bit challenge with four CPU threads and a one-
 For ECDLP-80 and ECDLP-96, `--backend word-negation` selects an experimental CPU search that treats a point and its negative as one search location. It keeps a separate checkpoint from the normal search. One original ECDLP-80 signed solve is documented in [Current benchmarks](#current-benchmarks); a matched multi-target comparison is still needed before changing the default. The [technical guide](docs/technical.md#ecdlp-80) explains the method.
 
 `--backend word-seeded` is another experimental 80/96-bit CPU option. It records each walk's starting point and reconstructs the arithmetic needed for a proof only when two walks meet. This avoids updating two large coefficients on every search step. It has its own checkpoint and needs verified full solves before it can replace the default.
+
+Development builds also offer `--backend word-seeded-negation`. It combines seed replay with the point-negation search space and deterministically escapes short cycles. It uses a separate checkpoint and needs complete, independently checked daily solves before any speed claim or change to the default.
 
 Keep the computer awake while it searches. Heavy computation can keep its fans running and reduce its responsiveness.
 

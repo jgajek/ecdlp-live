@@ -39,7 +39,7 @@ Pollard rho needs roughly the square root of the subgroup size in group operatio
 | Curve family | Automatic CPU route | Additional native method | Remaining algorithm gap |
 | --- | --- | --- | --- |
 | ECDLP-36/52/64, SS-36/52 | Existing small-curve engine | Fixed-width rho on all five; MOV/Fp2 rho on SS; prepared CUDA BSGS on 36/52 and fixed-generator CUDA search on all five | No claim of optimal performance on every CPU |
-| ECDLP-80/96 | Existing specialized Crandall rho | Experimental word-sized negation walk; general fixed-width rho with optional negation | Completed daily-curve comparison and SIMD/GPU tuning |
+| ECDLP-80/96 | Existing specialized Crandall rho | Experimental word-sized negation, seed replay, combined seeded negation; general fixed-width rho with optional negation | Completed daily-curve comparison and SIMD/GPU tuning |
 | ECCp-109, secp112r1, P-160/192/256/384 | Fixed-width batched rho | Optional negation quotient | Architecture-specific arithmetic tuning |
 | Ed25519 | Fixed-width batched rho | Exact birational curve conversion, optional negation | Compare against a tuned projective Edwards implementation |
 | secp256k1 | Fixed-width batched rho | Verified six-point automorphism quotient | GPU/SIMD tuning |
@@ -72,6 +72,8 @@ This method has its own checkpoint representation and default filename. Montgome
 v0.7.3 also offers `solve --backend word-negation` for ECDLP-80/96. It applies the sign quotient directly to the specialized word-sized walk, checks for short even cycles and escapes them by doubling a cycle representative. Its checkpoint format and default path are separate from the automatic word walk. The method remains opt-in pending complete daily-curve solve evidence; the [technical guide](technical.md#ecdlp-80) gives a command and the cycle reference.
 
 The experimental `word-seeded` route for ECDLP-80/96 removes per-step scalar-coefficient updates from the specialized additive walk. Distinguished points retain each walk's seed and length; a collision triggers exact path replay, coefficient reconstruction and original-curve scalar verification. Its checkpoint and engine identity are separate. Full daily solves and a matched wall-time comparison remain necessary before changing automatic routing.
+
+The development `word-seeded-negation` route combines this coefficient replay with a canonical point-negation walk. Short even cycles choose a deterministic representative and escape by doubling; replay repeats the same choices and reconstructs the signs of both coefficients before solving the collision equation. It has a distinct checksummed checkpoint, including the parity rule for saved points. The per-step geometry and replay have correctness tests, but a complete signed solve and matched workstation comparison are still required to establish whether the combined route is faster.
 
 Negation identifies P and -P, reducing the effective search space by two. For secp256k1, BN-128, BN254 and BLS12-381, the native engine derives a cube root beta in the coordinate field and its matching scalar lambda. It checks lambda G = (beta Gx, Gy) before enabling the six-point quotient. Coefficients are multiplied by lambda or negated whenever the point representative changes.
 
