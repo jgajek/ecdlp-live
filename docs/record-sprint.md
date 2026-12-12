@@ -43,6 +43,8 @@ The rehearsal makes **no network requests or submissions**. One prepared client 
 
 Start the live command early enough for GPU preparation to finish before the final clock check, preferably before 23:58 UTC for the larger 64-bit table. Keep the workstation awake and online. The client checks two independent NTP servers 30 seconds before midnight, refreshes the record limits, and warms separate submission and beacon connections. It rechecks GPU tables against the public generator ten seconds and 250 ms before the anchor for BSGS, or one second before the anchor for the 64-bit table. It never prepares against an undisclosed daily target.
 
+The live client starts its signed-beacon request up to 100 ms before the anchor. A relay can hold that request until the new round exists, avoiding another network trip after midnight. The client still verifies the exact round and BLS signature, saves a verified proof first, and waits until the clock-adjusted anchor before any submission. Phase timings remain measured from the anchor rather than from the early request.
+
 Connection warming has a 500 ms caller budget and is optional. Each beacon mirror retries independently; the first correctly signed response for the exact round wins. The caller waits at most four seconds, including DNS delays. Outstanding helpers are capped at sixteen per process, and authentication/rate-limit responses stop retries on that mirror for the acquisition. Submission connections are independent per curve.
 
 ## Read the result

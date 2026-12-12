@@ -14,6 +14,7 @@ const CUDA_CURVES: [CurveId; 4] = [
 const CUDA_PRECOMP_CURVES: [CurveId; 1] = [CurveId::Ecdlp64];
 const ORIGIN: &str = "https://ecdlp.live";
 const DRAND_HOSTS: [&str; 2] = ["drand.cloudflare.com", "api.drand.sh"];
+const BEACON_PREFETCH_MS: i64 = 100;
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -448,7 +449,11 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         save_new(&path, proof)?;
         outcome.proof = Some(path.display().to_string());
         outcome.post_beacon_proof_seconds = Some(post_beacon_started.elapsed().as_secs_f64());
-        outcome.online_elapsed_seconds = Some(online_started.elapsed().as_secs_f64());
+        outcome.online_elapsed_seconds = Some(
+            Instant::now()
+                .saturating_duration_since(online_started)
+                .as_secs_f64(),
+        );
         outcome.local_ready_ms = Some(
             (Utc::now() + clock_adjustment).timestamp_millis()
                 - midnight(date_for_daily_round(beacon.round)?)?.timestamp_millis(),
@@ -463,8 +468,13 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         }
         // The request arrival is the official clock. Keep the verified proof
         // and any ambiguous response for recovery; never re-sign on retry.
-        let anchor_confirmed =
-            Utc::now() + clock_adjustment >= midnight(date_for_daily_round(beacon.round)?)?;
+        let anchor = midnight(date_for_daily_round(beacon.round)?)?;
+        wait_until(anchor - clock_adjustment);
+        let wait_limit = Instant::now() + Duration::from_secs(2);
+        while Utc::now() + clock_adjustment < anchor && Instant::now() < wait_limit {
+            thread::yield_now();
+        }
+        let anchor_confirmed = Utc::now() + clock_adjustment >= anchor;
         let submission_started = Instant::now();
         let submission =
             post_verified_receipt_at_checked(&verified, &agent, ORIGIN, anchor_confirmed);
@@ -701,8 +711,19 @@ pub fn run(args: Args) -> Result<()> {
     let final_warmup_lead_ms = if args.cuda_precomputed_64 { 1000 } else { 250 };
     wait_until(deadline - ChronoDuration::milliseconds(final_warmup_lead_ms) - adjustment);
     warm_solvers(&mut solvers)?;
-    wait_until(deadline - adjustment);
-    let online_started = Instant::now();
+    // A future-round GET may remain open at the relay until its signed beacon
+    // is published. Start the bounded fetch just before the anchor to avoid
+    // paying one more network round trip after midnight.
+    wait_until(deadline - ChronoDuration::milliseconds(BEACON_PREFETCH_MS) - adjustment);
+    let capture = Instant::now();
+    let until_anchor = (deadline - (Utc::now() + adjustment))
+        .num_microseconds()
+        .ok_or("anchor interval overflow")?;
+    let online_started = if until_anchor >= 0 {
+        capture + Duration::from_micros(until_anchor as u64)
+    } else {
+        capture - Duration::from_micros(until_anchor.unsigned_abs())
+    };
     let remaining = (deadline + ChronoDuration::seconds(4) - (Utc::now() + adjustment))
         .to_std()
         .unwrap_or_default();
@@ -720,7 +741,7 @@ pub fn run(args: Args) -> Result<()> {
             online_started,
             post_beacon_started,
             beacon_elapsed_seconds: post_beacon_started
-                .duration_since(online_started)
+                .saturating_duration_since(online_started)
                 .as_secs_f64(),
             preparation_seconds,
         },
