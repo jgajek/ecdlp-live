@@ -175,6 +175,8 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Baby-step/giant-step (`cuda-bsgs`) | ECDLP-36/52; SS-36/52 | — | **Solved:** all four, including prepared-table runs. |
 | Fixed-generator distinguished-point search (`cuda-precomputed`) | ECDLP-36/52/64/80; SS-36/52/68 | — | **Solved:** the six curves through 68 bits. **Development:** ECDLP-80 has wide coefficients and RTX 4090 kernel validation; a complete solve is pending. |
 
+Development `cuda-precomputed` builds can save and reload the public generator table with `--table-cache PATH`. A [two-process RTX 4090 check](docs/validation-precomp-cache.json) verified signed ECDLP-36 solves before and after reload and rejected an altered cache. See the [technical guide](docs/technical.md#prepared-cuda-small-curve-tables) for limits and setup; an ECDLP-80 cached solve is still pending.
+
 The [complete solve evidence and timings](docs/benchmarks.md) show which method
 finished each target. The [algorithm guide](docs/solvers.md) explains the curve
 arithmetic, checkpoints, and unfinished NFS/TNFS work. Recognition of all 42

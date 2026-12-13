@@ -1,5 +1,6 @@
 //! Experimental fixed-generator DP preprocessing; every hit is CPU-verified.
 use super::*;
+mod cache;
 
 const SEED: u64 = 0xecd1_6400;
 
@@ -34,6 +35,9 @@ pub(crate) struct Args {
     /// Per-target online search budget (ECDLP-80 default 1800 s; other curves 5 s)
     #[arg(long,value_parser=clap::value_parser!(u64).range(1..=86400))]
     max_seconds: Option<u64>,
+    /// Reuse a verified public generator table, or build and save one if absent
+    #[arg(long)]
+    table_cache: Option<std::path::PathBuf>,
 }
 
 pub(crate) fn supported(id: CurveId) -> bool {
@@ -192,6 +196,7 @@ fn recover_chain(
 pub(crate) struct Prepared {
     device: Arc<Device>,
     reference: Reference,
+    cache_loaded: bool,
     threads: u32,
     goal: u32,
     slots: u32,
@@ -219,10 +224,24 @@ impl Prepared {
         threads: u32,
         budget: Duration,
     ) -> Result<Self> {
+        Self::new_with_cache(id, index, bits, dp, threads, budget, None)
+    }
+    pub(crate) fn new_with_cache(
+        id: CurveId,
+        index: usize,
+        bits: Option<u32>,
+        dp: Option<u32>,
+        threads: u32,
+        budget: Duration,
+        cache_path: Option<&Path>,
+    ) -> Result<Self> {
         let (goal, slots, dp) = limits(id, bits, dp)?;
         if !(128..=131072).contains(&threads) || budget.is_zero() {
             return Err("invalid preprocessing execution limits".into());
         }
+        let _cache_lock = cache_path
+            .map(|path| crate::runtime::JobLock::acquire(&crate::runtime::sidecar(path, ".lock")))
+            .transpose()?;
         let reference = Reference::new(id)?;
         let device = Device::new(index)?;
         device.check(&reference, &reference.group.generator())?;
@@ -283,6 +302,7 @@ impl Prepared {
         let mut engine = Self {
             device,
             reference,
+            cache_loaded: false,
             threads,
             goal,
             slots,
@@ -301,6 +321,19 @@ impl Prepared {
             search,
             target,
         };
+        if let Some(path) = cache_path {
+            if path.exists() {
+                cache::load(&mut engine, path, id, &entries)?;
+                eprintln!(
+                    "Verified and loaded public generator table from {}",
+                    path.display()
+                );
+                engine.check_samples()?;
+                engine.prewarm()?;
+                engine.cache_loaded = true;
+                return Ok(engine);
+            }
+        }
         let started = Instant::now();
         let mut reported = Instant::now();
         loop {
@@ -320,6 +353,14 @@ impl Prepared {
         }
         engine.check_samples()?;
         engine.prewarm()?;
+        if let Some(path) = cache_path {
+            if let Err(error) = cache::save(&engine, path, id, &entries) {
+                eprintln!(
+                    "Public table cache was not saved to {}: {error}; continuing with verified GPU table",
+                    path.display()
+                );
+            }
+        }
         Ok(engine)
     }
     fn advance(&mut self, building: bool, iterations: u32) -> Result<u32> {
@@ -528,7 +569,7 @@ pub(crate) fn run(args: Args) -> Result<()> {
         return Err("proof already exists".into());
     }
     let started = Instant::now();
-    let mut engine = Prepared::new(
+    let mut engine = Prepared::new_with_cache(
         id,
         args.device,
         args.table_bits,
@@ -539,6 +580,7 @@ pub(crate) fn run(args: Args) -> Result<()> {
         } else {
             300
         })),
+        args.table_cache.as_deref(),
     )?;
     crate::prewarm_beacon_verification();
     let preparation_seconds = started.elapsed().as_secs_f64();
@@ -615,7 +657,8 @@ pub(crate) fn run(args: Args) -> Result<()> {
             "{}",
             serde_json::json!({"curve":id.as_str(),"round":round,"proof":path,"preparation_seconds":preparation_seconds,
             "search_seconds":search_seconds,"online_complete_seconds":online.elapsed().as_secs_f64(),"session_elapsed_seconds":started.elapsed().as_secs_f64(),
-            "submitted":false,"experimental":true,"prepared_before_beacon":true,"table_reused":i>0})
+            "submitted":false,"experimental":true,"prepared_before_beacon":true,
+            "cache_loaded":engine.cache_loaded,"table_reused":i>0 || engine.cache_loaded})
         );
     }
     Ok(())

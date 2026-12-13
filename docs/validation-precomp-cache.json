@@ -1,0 +1,47 @@
+{
+  "schema": "ecdlp-participant/precomp-cache-hardware-validation/v1",
+  "date_utc": "2026-12-13",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "candidate_binary_sha256": "999ff85d2d690139bd77dfca5ff36efcefbedfab9429ae0794946abd80d4268e",
+  "final_binary_sha256": "98f38ba00c7cdfa090a9d508577541d66891f795a529cc4badd4735f8cd529f1",
+  "curve": "ecdlp-36",
+  "beacon_date_utc": "2026-12-09",
+  "table_bits": 8,
+  "dp_bits": 4,
+  "cache_bytes": 8276,
+  "cache_sha256": "b50d4185d7c87573cad31a8fa1c7a614fb4b753c60c76d7c88228aaa72b68a17",
+  "first_process": {
+    "proof": "validation-precomp-cache-built-proof.json",
+    "proof_sha256": "19a47fad5a27872c40f3426985ce8e1e22b0874d6b9c4f13adc2bd93de00e0d8",
+    "public_preparation_seconds": 11.7801869,
+    "complete_signed_proof": true,
+    "native_verifier": "passed",
+    "independent_ecdsa_audit": "passed"
+  },
+  "second_fresh_process": {
+    "proof": "validation-precomp-cache-reloaded-proof.json",
+    "proof_sha256": "b8fd6d37f1f4016c35ed95080c9afffbad5b47142fad622c4e78fbd5d2979f2c",
+    "public_preparation_seconds": 0.1948075,
+    "complete_signed_proof": true,
+    "native_verifier": "passed",
+    "independent_ecdsa_audit": "passed",
+    "verified_cache_reload_log": "Verified and loaded public generator table"
+  },
+  "final_reporting_check": {
+    "proof": "validation-precomp-cache-final-proof.json",
+    "proof_sha256": "36570c4d9b33a257ca36e8b6b095952d8b3733722b1c5a5ca59a9a9cdac01eee",
+    "public_preparation_seconds": 0.2182888,
+    "cache_loaded": true,
+    "table_reused": true,
+    "complete_signed_proof": true,
+    "native_verifier": "passed",
+    "independent_ecdsa_audit": "passed"
+  },
+  "corrupt_copy": {
+    "mutation": "one byte flipped in the first table row",
+    "result": "precomputed cache checksum mismatch",
+    "proof_written": false
+  },
+  "submitted": false,
+  "claim_limit": "This small historical ECDLP-36 control validates save, reload and corruption handling. It is not a current-round benchmark or an ECDLP-80 speed claim."
+}
