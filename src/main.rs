@@ -118,6 +118,19 @@ enum Command {
     },
     /// List NVIDIA GPU indices and capabilities without creating search contexts
     CudaDevices,
+    /// Differential test of the Montgomery mul/sqr kernels (GPU PTX and CPU) against the reference
+    #[cfg(feature = "cuda")]
+    CudaMontDiff {
+        /// GPU index; omit with --cpu-only to test only the portable CPU path
+        #[arg(long, default_value_t = 0)]
+        device: usize,
+        #[arg(long)]
+        cpu_only: bool,
+        #[arg(long, default_value_t = 2_000_000)]
+        pairs: usize,
+        #[arg(long, default_value_t = 0x96)]
+        seed: u64,
+    },
     /// Experimental complete signed small-curve solve with a process-local GPU baby table
     #[cfg(feature = "cuda")]
     CudaBsgs(cuda::bsgs::Args),
@@ -1753,6 +1766,11 @@ fn run() -> Result<()> {
         }
         Command::CudaCheck { device } => cuda_check(device),
         Command::CudaDevices => cuda_devices(),
+        #[cfg(feature = "cuda")]
+        Command::CudaMontDiff { device, cpu_only, pairs, seed } => {
+            println!("{}", cuda::mont_diff_check((!cpu_only).then_some(device), pairs, seed)?);
+            Ok(())
+        }
         #[cfg(feature = "cuda")]
         Command::CudaBsgs(args) => cuda::bsgs::run(args),
         #[cfg(feature = "cuda")]

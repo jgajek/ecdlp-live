@@ -1051,6 +1051,143 @@ fn batch_vectors(r: &Reference, target: &Point) -> (Vec<Walk>, Vec<Walk>, Vec<Wa
     (w, table, expected)
 }
 
+
+extern "C" {
+    fn host_mont_diff(a: *const U, b: *const U, out: *mut U, params: *const Params, n: u32);
+}
+const MONT_DIFF_STRIDE: usize = 12;
+fn u128_of(n: &BigUint) -> u128 {
+    n.to_u64_digits().iter().rev().fold(0u128, |acc, &d| (acc << 64) | d as u128)
+}
+fn u_of(v: u128) -> U {
+    U([v as u32, (v >> 32) as u32, (v >> 64) as u32])
+}
+fn v_of(u: U) -> u128 {
+    u.0[0] as u128 | (u.0[1] as u128) << 32 | (u.0[2] as u128) << 64
+}
+/// Edge cases (0, 1, p-1, R mod p, R^2 mod p, limb-boundary and near-2^96
+/// values) crossed with each other, then uniformly random and high-bit-dense
+/// random operands below p.
+pub(crate) fn mont_diff_vectors(r: &Reference, pairs: usize, seed: u64) -> (Vec<U>, Vec<U>) {
+    let p = u128_of(&r.c.p);
+    let rm = (1u128 << 96) % p;
+    let r2 = u128_of(&(BigUint::from(rm) * BigUint::from(rm) % &r.c.p));
+    let mut edge: Vec<u128> = vec![0, 1, 2, 3, p - 1, p - 2, p / 2, p / 2 + 1, rm, r2, p - rm, v_of(r.params.one), v_of(r.params.r2)];
+    for k in [31u32, 32, 33, 63, 64, 65, 94, 95] {
+        edge.push((1u128 << k) % p);
+        edge.push(((1u128 << k) - 1) % p);
+    }
+    edge.push(((1u128 << 96) - 1) % p);
+    edge.push(0xffff_ffff_0000_0000_ffff_ffffu128 % p);
+    edge.push(0x0000_0000_ffff_ffff_0000_0000u128 % p);
+    let mut a = Vec::with_capacity(pairs + edge.len() * edge.len());
+    let mut b = Vec::with_capacity(a.capacity());
+    for &x in &edge {
+        for &y in &edge {
+            a.push(u_of(x));
+            b.push(u_of(y));
+        }
+    }
+    let mut rng = SplitMix64::new(seed);
+    let next = |rng: &mut SplitMix64, i: usize| -> u128 {
+        let v = ((rng.next_u64() as u128) << 64) | rng.next_u64() as u128;
+        match i % 4 {
+            // top limbs forced to all-ones before reduction: near p / 2^96
+            1 => (v | (0xffff_ffffu128 << 64) | (0xffff_ff00u128 << 32)) % p,
+            2 => p - 1 - (v & 0xffff) % p.min(1 << 16),
+            _ => v % p,
+        }
+    };
+    for i in 0..pairs {
+        let x = next(&mut rng, i);
+        // every eighth pair has a == b (x+x, x-x paths)
+        let y = if i % 8 == 7 { x } else { next(&mut rng, i / 3 + 1) };
+        a.push(u_of(x));
+        b.push(u_of(y));
+    }
+    (a, b)
+}
+/// Differential test of the production Montgomery mul()/sqr() (PTX on the
+/// device, portable squaring on the CPU) against the original reference
+/// multiply, for every 96-bit kernel curve; a prefix is also checked against
+/// big integers. Returns per-curve counts; Err on any mismatch.
+pub fn mont_diff_check(device: Option<usize>, pairs: usize, seed: u64) -> Result<serde_json::Value> {
+    let mut report = Vec::new();
+    let gpu = match device {
+        Some(d) => {
+            let context = CudaContext::new(d)?;
+            let module = context.load_module((*compiled_kernels()?).clone())?;
+            let f = module.load_function("mont_diff")?;
+            Some((context.default_stream(), f, context))
+        }
+        None => None,
+    };
+    let mut failures = 0usize;
+    for id in CURVES {
+        let r = Reference::new(id)?;
+        let (a, b) = mont_diff_vectors(&r, pairs, seed ^ id as u64);
+        let n = a.len();
+        let mut host = vec![U::default(); MONT_DIFF_STRIDE * n];
+        // SAFETY: n inputs each, 4*n outputs, repr(C) ABI shared with the kernel.
+        unsafe { host_mont_diff(a.as_ptr(), b.as_ptr(), host.as_mut_ptr(), &r.params, n as u32) };
+        let mut cpu_bad = 0usize;
+        for h in host.chunks_exact(MONT_DIFF_STRIDE) {
+            if (0..MONT_DIFF_STRIDE).step_by(2).any(|k| h[k] != h[k + 1]) {
+                cpu_bad += 1;
+            }
+        }
+        let mut big_bad = 0usize;
+        let big = n.min(20000);
+        for i in 0..big {
+            let x = r.normal(a[i]);
+            let y = r.normal(b[i]);
+            let h = &host[MONT_DIFF_STRIDE * i..];
+            let (xi, yi) = (integer(a[i]), integer(b[i]));
+            if h[1] != r.mont(&(&x * &y % &r.c.p))
+                || h[3] != r.mont(&(&x * &x % &r.c.p))
+                || h[5] != limbs(&((&xi + &yi) % &r.c.p))
+                || h[7] != limbs(&((&xi + &r.c.p - &yi) % &r.c.p))
+            {
+                big_bad += 1;
+            }
+        }
+        let mut gpu_bad: Option<usize> = None;
+        if let Some((stream, f, _)) = &gpu {
+            let da = stream.clone_htod(&a)?;
+            let db = stream.clone_htod(&b)?;
+            let params = stream.clone_htod(&[r.params])?;
+            let mut out = stream.alloc_zeros::<U>(MONT_DIFF_STRIDE * n)?;
+            // SAFETY: buffers/types match mont_diff's ABI; output is 4*n elements.
+            unsafe {
+                stream
+                    .launch_builder(f)
+                    .arg(&da)
+                    .arg(&db)
+                    .arg(&mut out)
+                    .arg(&params)
+                    .arg(&(n as u32))
+                    .launch(LaunchConfig { grid_dim: ((n as u32).div_ceil(128), 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 })?;
+            }
+            let dev = stream.clone_dtoh(&out)?;
+            // GPU mul (PTX) and sqr (PTX) must equal the host reference; the
+            // GPU-compiled reference must too.
+            // (all twelve slots must equal the host reference of their pair).
+            gpu_bad = Some(
+                dev.chunks_exact(MONT_DIFF_STRIDE)
+                    .zip(host.chunks_exact(MONT_DIFF_STRIDE))
+                    .filter(|(d, h)| (0..MONT_DIFF_STRIDE).any(|k| d[k] != h[k | 1]))
+                    .count(),
+            );
+        }
+        failures += cpu_bad + big_bad + gpu_bad.unwrap_or(0);
+        report.push(serde_json::json!({"curve":id.as_str(),"p_bits":r.c.p.bits(),"pairs":n,"cpu_mismatches":cpu_bad,"bigint_checked":big,"bigint_mismatches":big_bad,"gpu_mismatches":gpu_bad}));
+    }
+    let v = serde_json::json!({"seed":seed,"failures":failures,"curves":report});
+    if failures != 0 {
+        return Err(format!("Montgomery differential test failed: {v}").into());
+    }
+    Ok(v)
+}
 pub fn diagnose(device: usize) -> Result<()> {
     prewarm(&[device])?;
     let d = Device::new(device)?;

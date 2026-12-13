@@ -22,14 +22,16 @@ __device__ __forceinline__ U rawsub(U a,U b) {
     for(int i=0;i<3;++i) { u64 t=(u64)b.v[i]+borrow; u32 x=a.v[i]; a.v[i]=x-(u32)t; borrow=((u64)x<t); }
     return a;
 }
-__device__ __forceinline__ U add(U a,U b,U m) {
+__device__ __forceinline__ U add_ref(U a,U b,U m) {
     U r; u64 c=0;
     for(int i=0;i<3;++i) { c+=(u64)a.v[i]+b.v[i]; r.v[i]=(u32)c; c>>=32; }
     return c || ge(r,m) ? rawsub(r,m) : r;
 }
-__device__ __forceinline__ U sub(U a,U b,U m) {
+__device__ __forceinline__ U sub_ref(U a,U b,U m) {
     return ge(a,b) ? rawsub(a,b) : rawsub(m,rawsub(b,a));
 }
+__device__ __forceinline__ U add(U a,U b,U m) { return add_ref(a,b,m); }
+__device__ __forceinline__ U sub(U a,U b,U m) { return sub_ref(a,b,m); }
 __device__ __forceinline__ U subp(U a,U b,const Params &c) {
 #ifdef ECDLP96_SPECIAL
     // For p=2^96-17, the wrapped difference is at least 18 when a<b.
@@ -47,7 +49,9 @@ __device__ __forceinline__ U subp(U a,U b,const Params &c) {
     return sub(a,b,c.p);
 #endif
 }
-__device__ __forceinline__ U mul(U a,U b,const Params &c) {
+__device__ __forceinline__ U mul_ref(U a,U b,const Params &c) {
+    // Reference Montgomery multiply (the original portable kernel). Kept
+    // verbatim: it is the oracle for the differential tests of mul()/sqr().
     u32 t[7]={0,0,0,0,0,0,0};
     // Schoolbook product; each sum is bounded by 2^64-1.
     for(int i=0;i<3;++i) {
@@ -72,6 +76,11 @@ __device__ __forceinline__ U mul(U a,U b,const Params &c) {
     U r={{t[3],t[4],t[5]}};
     return t[6] || ge(r,c.p) ? rawsub(r,c.p) : r;
 }
+// Squaring entry point for the differential harness (plain multiply until the
+// dedicated squaring commit).
+__device__ __forceinline__ U sqr_portable(U a,const Params &c) { return mul_ref(a,a,c); }
+__device__ __forceinline__ U mul(U a,U b,const Params &c) { return mul_ref(a,b,c); }
+__device__ __forceinline__ U sqr(U a,const Params &c) { return sqr_portable(a,c); }
 __device__ __forceinline__ U shift(U a,u32 top=0) {
     for(int i=2;i>=0;--i) {u32 next=a.v[i]&1;a.v[i]=(a.v[i]>>1)|(top<<31);top=next;}return a;
 }
@@ -180,6 +189,16 @@ extern "C" __global__ void arithmetic(const U *a,const U *b,U *out,const Params 
     u32 i=blockIdx.x*blockDim.x+threadIdx.x; if(i>=n) return;
     Params c=*params; out[4*i]=mul(a[i],b[i],c); out[4*i+1]=add(a[i],b[i],c.p);
     out[4*i+2]=subp(a[i],b[i],c); out[4*i+3]=inv(a[i],c);
+}
+// Differential test: production mul/sqr/add/sub (PTX on device) vs references.
+#define MONT_DIFF_STRIDE 12
+extern "C" __global__ void mont_diff(const U *a,const U *b,U *out,const Params *params,u32 n) {
+    u32 i=blockIdx.x*blockDim.x+threadIdx.x; if(i>=n) return;
+    Params c=*params; U x=a[i],y=b[i];
+    U *o=out+MONT_DIFF_STRIDE*i;
+    o[0]=mul(x,y,c); o[1]=mul_ref(x,y,c); o[2]=sqr(x,c); o[3]=mul_ref(x,x,c);
+    o[4]=add(x,y,c.p); o[5]=add_ref(x,y,c.p); o[6]=sub(x,y,c.p); o[7]=sub_ref(x,y,c.p);
+    o[8]=add(x,y,c.n); o[9]=add_ref(x,y,c.n); o[10]=sub(x,y,c.n); o[11]=sub_ref(x,y,c.n);
 }
 extern "C" __global__ void batch_test(W *w,const W *table,const Params *params) {
     if(blockIdx.x==0 && threadIdx.x==0) batch(w,table,*params);
