@@ -1,0 +1,14 @@
+65536 2026-12-06 ss-68-34570612-precomputed-jgajek.json: native and independent ECDSA checks passed
+65536 2026-12-07 ss-68-34599412-precomputed-jgajek.json: native and independent ECDSA checks passed
+65536 2026-12-08 ss-68-34628212-precomputed-jgajek.json: native and independent ECDSA checks passed
+65536 2026-12-09 ss-68-34657012-precomputed-jgajek.json: native and independent ECDSA checks passed
+65536 2026-12-10 ss-68-34685812-precomputed-jgajek.json: native and independent ECDSA checks passed
+65536 2026-12-11 ss-68-34714612-precomputed-jgajek.json: native and independent ECDSA checks passed
+65536 2026-12-13 ss-68-34772212-precomputed-jgajek.json: native and independent ECDSA checks passed
+131072 2026-12-06 ss-68-34570612-precomputed-jgajek.json: native and independent ECDSA checks passed
+131072 2026-12-07 ss-68-34599412-precomputed-jgajek.json: native and independent ECDSA checks passed
+131072 2026-12-08 ss-68-34628212-precomputed-jgajek.json: native and independent ECDSA checks passed
+131072 2026-12-09 ss-68-34657012-precomputed-jgajek.json: native and independent ECDSA checks passed
+131072 2026-12-10 ss-68-34685812-precomputed-jgajek.json: native and independent ECDSA checks passed
+131072 2026-12-11 ss-68-34714612-precomputed-jgajek.json: native and independent ECDSA checks passed
+131072 2026-12-13 ss-68-34772212-precomputed-jgajek.json: native and independent ECDSA checks passed

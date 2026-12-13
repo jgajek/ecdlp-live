@@ -20,6 +20,62 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_ss68_thread_sweep_uses_complete_signed_proofs(self):
+        root = bench.ROOT / 'docs/benchmarks/ss68-thread-sweep-2026-12-13'
+        report = json.loads((root / 'results.json').read_text(encoding='utf-8'))
+        self.assertEqual(report['schema'], 'ecdlp-participant/ss68-precomp-thread-sweep/v1')
+        self.assertEqual({v['gpu_threads'] for v in report['variants']}, {65536, 131072})
+        self.assertEqual(report['baseline_32768']['source'], '../ss68-precomp-tuning-2026-12-13/tuning.json')
+        dates = {'2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09',
+                 '2026-12-10', '2026-12-11', '2026-12-13'}
+        signatures = {}
+        for variant in report['variants']:
+            self.assertEqual(variant['table_bits'], 28)
+            self.assertEqual(variant['dp_bits'], 8)
+            self.assertEqual({row['date'] for row in variant['solves']}, dates)
+            run_path = (root / variant['process_record']).resolve(strict=True)
+            stdout_path = (root / variant['stdout']).resolve(strict=True)
+            self.assertTrue(run_path.is_relative_to(root.resolve()))
+            self.assertTrue(stdout_path.is_relative_to(root.resolve()))
+            run = json.loads(run_path.read_text(encoding='utf-8-sig'))
+            self.assertEqual(run['exit_code'], 0)
+            self.assertEqual(run['gpu_threads'], variant['gpu_threads'])
+            self.assertEqual(run['executable_sha256'], report['binary_sha256'])
+            process_rows = [json.loads(line) for line in stdout_path.read_text(encoding='utf-8').splitlines()]
+            self.assertEqual(len(process_rows), 7)
+            online_ms = [row['online_complete_seconds'] * 1000 for row in variant['solves']]
+            self.assertAlmostEqual(variant['median_online_ms'], statistics.median(online_ms), places=4)
+            self.assertAlmostEqual(variant['slowest_online_ms'], max(online_ms), places=4)
+            for row, process_row in zip(variant['solves'], process_rows):
+                with self.subTest(threads=variant['gpu_threads'], round=row['round']):
+                    self.assertEqual(process_row['round'], row['round'])
+                    self.assertEqual(process_row['online_complete_seconds'], row['online_complete_seconds'])
+                    self.assertEqual(process_row['search_seconds'], row['search_seconds'])
+                    self.assertEqual(process_row['preparation_seconds'], variant['public_setup_seconds'])
+                    self.assertFalse(process_row['submitted'])
+                    path = (root / row['proof']).resolve(strict=True)
+                    self.assertTrue(path.is_relative_to(root.resolve()))
+                    self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), row['proof_sha256'])
+                    proof = json.loads(path.read_text(encoding='utf-8'))
+                    self.assertEqual(proof['curve_id'], 'ss-68')
+                    self.assertEqual(proof['beacon']['round'], row['round'])
+                    self.assertEqual(proof['handle'], 'jgajek')
+                    self.assertEqual(proof['threads'], variant['gpu_threads'])
+                    self.assertFalse(row['submitted'])
+                    midnight = datetime.fromisoformat(row['date'] + 'T00:00:00+00:00')
+                    self.assertEqual(row['round'], (int(midnight.timestamp()) - 1692803367 + 2) // 3 + 1)
+                    self.assertGreaterEqual(row['online_complete_seconds'] * 1000, proof['compute_ms'])
+                    identity = (proof['public_key_compressed'], proof['message'], proof['signature_hex'])
+                    self.assertEqual(signatures.setdefault(row['round'], identity), identity)
+                    independent = subprocess.run(
+                        [sys.executable, str(bench.ROOT / 'scripts/audit_ecdsa.py'), str(path)],
+                        capture_output=True, text=True, timeout=15)
+                    self.assertEqual(independent.returncode, 0, independent.stdout + independent.stderr)
+                    if BINARY is not None:
+                        native = subprocess.run([str(BINARY), 'verify', str(path)],
+                                                capture_output=True, text=True, timeout=15)
+                        self.assertEqual(native.returncode, 0, native.stdout + native.stderr)
+
     def test_precomputed_table_tuning_uses_real_signed_proofs(self):
         roots = [
             bench.ROOT / 'docs/benchmarks/ss68-precomp-tuning-2026-12-13',
@@ -328,6 +384,8 @@ class BenchmarkTests(unittest.TestCase):
         self.assertTrue(reports,'the public benchmark evidence must be packaged')
         for report_path in reports:
             report=json.loads(report_path.read_text(encoding='utf-8'))
+            if report.get('schema') == 'ecdlp-participant/ss68-precomp-thread-sweep/v1':
+                continue  # Audited by the dedicated seven-target thread-sweep test above.
             for item in report['runs']:
                 if item.get('status','verified') not in ('verified', 'verified-native'):continue
                 with self.subTest(report=report_path.parent.name,proof=item['proof']):

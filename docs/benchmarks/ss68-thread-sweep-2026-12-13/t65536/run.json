@@ -1,0 +1,19 @@
+﻿{
+    "schema":  "ecdlp-participant/ss68-thread-sweep-run/v1",
+    "executable_sha256":  "9d35bc8bf8443bae39512862ccc41905ffd4e6b7b8fb5917b0aa16523b87209f",
+    "gpu_threads":  65536,
+    "table_bits":  28,
+    "dp_bits":  8,
+    "started_utc":  "2026-12-13T12:35:43.6633773Z",
+    "finished_utc":  "2026-12-13T12:36:15.9038362Z",
+    "exit_code":  0,
+    "fixture_dates":  [
+                          "06",
+                          "07",
+                          "08",
+                          "09",
+                          "10",
+                          "11",
+                          "13"
+                      ]
+}
