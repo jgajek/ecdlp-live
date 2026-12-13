@@ -20,6 +20,29 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_ss68_table29_uses_complete_signed_proofs(self):
+        import render_workstation_benchmarks as render
+
+        baseline = json.loads((bench.ROOT / 'docs/benchmarks/ss68-thread-sweep-2026-12-13/results.json').read_text(encoding='utf-8'))
+        variant = next(v for v in baseline['variants'] if v['gpu_threads'] == 65536)
+        report = render.ss68_table29(variant, baseline['binary_sha256'])
+        self.assertEqual(report['gpu_threads'], 65536)
+        self.assertEqual(report['table_bits'], 29)
+        self.assertEqual({row['date'] for row in report['solves']},
+                         {'2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09',
+                          '2026-12-10', '2026-12-11', '2026-12-13'})
+        self.assertEqual(report['median_online_ms'], 31.812)
+        self.assertEqual(report['slowest_online_ms'], 50.0009)
+        for row in report['solves']:
+            path = render.SS68_TABLE29.parent / row['proof']
+            proof = json.loads(path.read_text(encoding='utf-8'))
+            self.assertEqual(proof['beacon']['round'], row['round'])
+            self.assertFalse(row['submitted'])
+            if BINARY is not None:
+                native = subprocess.run([str(BINARY), 'verify', str(path)],
+                                        capture_output=True, text=True, timeout=15)
+                self.assertEqual(native.returncode, 0, native.stdout + native.stderr)
+
     def test_ss68_thread_sweep_uses_complete_signed_proofs(self):
         root = bench.ROOT / 'docs/benchmarks/ss68-thread-sweep-2026-12-13'
         report = json.loads((root / 'results.json').read_text(encoding='utf-8'))
@@ -384,8 +407,9 @@ class BenchmarkTests(unittest.TestCase):
         self.assertTrue(reports,'the public benchmark evidence must be packaged')
         for report_path in reports:
             report=json.loads(report_path.read_text(encoding='utf-8'))
-            if report.get('schema') == 'ecdlp-participant/ss68-precomp-thread-sweep/v1':
-                continue  # Audited by the dedicated seven-target thread-sweep test above.
+            if report.get('schema') in ('ecdlp-participant/ss68-precomp-thread-sweep/v1',
+                                        'ecdlp-participant/ss68-table29-actual-solves/v1'):
+                continue  # Audited by dedicated seven-target tests above.
             for item in report['runs']:
                 if item.get('status','verified') not in ('verified', 'verified-native'):continue
                 with self.subTest(report=report_path.parent.name,proof=item['proof']):

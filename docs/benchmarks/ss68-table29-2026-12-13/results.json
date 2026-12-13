@@ -1,0 +1,98 @@
+{
+  "schema": "ecdlp-participant/ss68-table29-actual-solves/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "binary": "published v0.7.19 Windows CUDA release",
+  "binary_sha256": "9d35bc8bf8443bae39512862ccc41905ffd4e6b7b8fb5917b0aa16523b87209f",
+  "method": "cuda-precomputed --beacon-series; one public 2^29-endpoint table; seven original signed daily targets",
+  "scope": "Online includes signed beacon read and verification, target derivation, GPU search, native proof verification and durable proof save; excludes public setup, beacon network delivery and site POST.",
+  "background_load": "BN-96 CUDA quotient search ran concurrently.",
+  "interpretation": "This small sample mixes throughput with deterministic random-walk luck. The larger table cannot fit alongside all the other scheduled precomputed sprint processes.",
+  "gpu_threads": 65536,
+  "table_bits": 29,
+  "dp_bits": 8,
+  "public_setup_seconds": 62.6328394,
+  "median_online_ms": 31.812,
+  "slowest_online_ms": 50.0009,
+  "solves": [
+    {
+      "date": "2026-12-06",
+      "round": 34570612,
+      "online_complete_seconds": 0.036437,
+      "search_seconds": 0.0210679,
+      "proof": "ss-68-34570612-precomputed-jgajek.json",
+      "proof_sha256": "8ede63bf1b4c56074499db44dfbf4c800d34f5b2ad60aea8c6b790ed65544f60",
+      "native_verified": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-07",
+      "round": 34599412,
+      "online_complete_seconds": 0.0269741,
+      "search_seconds": 0.013233,
+      "proof": "ss-68-34599412-precomputed-jgajek.json",
+      "proof_sha256": "8180137d5d0a7669bde67bef3d479e41b26f7850f9c4ebba110d9cc5ab011a5a",
+      "native_verified": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-08",
+      "round": 34628212,
+      "online_complete_seconds": 0.031812,
+      "search_seconds": 0.0170103,
+      "proof": "ss-68-34628212-precomputed-jgajek.json",
+      "proof_sha256": "b6b41add3acaae9fd8bbf923408579e5476f13b15f704866be06316234e49bcd",
+      "native_verified": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-09",
+      "round": 34657012,
+      "online_complete_seconds": 0.0281232,
+      "search_seconds": 0.0158914,
+      "proof": "ss-68-34657012-precomputed-jgajek.json",
+      "proof_sha256": "bb239649bce729654b5189f41a86905585d6ba937d39c9bdb8c58e9580d3d8e6",
+      "native_verified": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-10",
+      "round": 34685812,
+      "online_complete_seconds": 0.0349996,
+      "search_seconds": 0.0225856,
+      "proof": "ss-68-34685812-precomputed-jgajek.json",
+      "proof_sha256": "ca72801b79c348418f69950186bf50fb8e638bbcf3944d4e29deeedbb110681d",
+      "native_verified": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-11",
+      "round": 34714612,
+      "online_complete_seconds": 0.026267,
+      "search_seconds": 0.0138979,
+      "proof": "ss-68-34714612-precomputed-jgajek.json",
+      "proof_sha256": "32f4ffbb73e2a137c56e88379a988eba939e7f508f1b2f7e6272f7693979c62c",
+      "native_verified": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-13",
+      "round": 34772212,
+      "online_complete_seconds": 0.0500009,
+      "search_seconds": 0.0370241,
+      "proof": "ss-68-34772212-precomputed-jgajek.json",
+      "proof_sha256": "9eb15e53b53330f7ec6823d410c3d7f18c4c47dc071ac0646ec25b914f0c0b96",
+      "native_verified": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    }
+  ],
+  "process_record": "run.json",
+  "stdout": "stdout.log",
+  "stderr": "stderr.log"
+}
