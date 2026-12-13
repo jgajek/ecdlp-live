@@ -1,0 +1,232 @@
+﻿{
+    "schema":  "ecdlp-participant/record-sprint-audit/v1",
+    "machine":  "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+    "date":  "2026-12-13",
+    "round":  34772212,
+    "handle":  "jgajek",
+    "original_signed_daily_targets":  true,
+    "site_receipts":  5,
+    "result":  "five verified original signed proofs accepted by the site after the sprint, regardless of prior record",
+    "rows":  [
+                 {
+                     "curve":  "ecdlp-36",
+                     "backend":  "cuda-bsgs",
+                     "source_binary_sha256":  "0f3151e208b2f6f8470f618db9114c57daec7b4f17b14a1db8723f55d35a09d6",
+                     "proof":  "proofs/ecdlp-36-34772212-jgajek.json",
+                     "proof_sha256":  "9db90f9e20e6d43217f7348e786087bcfba2e1af2fe01df1805d34a2204c8222",
+                     "native_v0716_verified":  true,
+                     "independent_ecdsa_verified":  true,
+                     "prior_site_record_ms":  205,
+                     "local_ready_ms":  274,
+                     "online_elapsed_seconds":  0.2741624,
+                     "preparation_seconds":  8.4866223,
+                     "sprint_status":  "saved-after-record-deadline",
+                     "submitted_after_sprint":  true,
+                     "site_submission_id":  3238,
+                     "site_solve_ms":  184504,
+                     "site_daily_rank_at_submission":  3,
+                     "site_is_all_time_record":  false,
+                     "site_receipt":  {
+                                          "dailyRank":  3,
+                                          "isAllTimeRecord":  false,
+                                          "isFirstBlood":  false,
+                                          "ok":  true,
+                                          "submission":  {
+                                                             "computeMs":  7,
+                                                             "curveId":  "ecdlp-36",
+                                                             "handle":  "jgajek",
+                                                             "id":  3238,
+                                                             "publicKeyHex":  "02046601418d",
+                                                             "receivedAtMs":  1797120184504,
+                                                             "round":  34772212,
+                                                             "signatureHex":  "066f2bbc0504f859319a",
+                                                             "solveMs":  184504,
+                                                             "utcDate":  "2026-12-13",
+                                                             "verifiedAtMs":  1797120184581,
+                                                             "verifiedBy":  "bigint-weierstrass"
+                                                         },
+                                          "transparencyLog":  {
+                                                                  "bucketKey":  "curve:2026-12-13:ecdlp-36",
+                                                                  "contentHashHex":  "09d9397306cb01a0ac3facbf67d43e84240f00f2d6b940a8ced29ca333028582",
+                                                                  "leafIndex":  2
+                                                              }
+                                      }
+                 },
+                 {
+                     "curve":  "ecdlp-52",
+                     "backend":  "cuda-bsgs",
+                     "source_binary_sha256":  "0f3151e208b2f6f8470f618db9114c57daec7b4f17b14a1db8723f55d35a09d6",
+                     "proof":  "proofs/ecdlp-52-34772212-jgajek.json",
+                     "proof_sha256":  "05d42ea1806cb8de399614c3ef342bd7bc60408f377b6fcea3106799526d940b",
+                     "native_v0716_verified":  true,
+                     "independent_ecdsa_verified":  true,
+                     "prior_site_record_ms":  187,
+                     "local_ready_ms":  277,
+                     "online_elapsed_seconds":  0.2777708,
+                     "preparation_seconds":  8.4866223,
+                     "sprint_status":  "saved-after-record-deadline",
+                     "submitted_after_sprint":  true,
+                     "site_submission_id":  3239,
+                     "site_solve_ms":  200428,
+                     "site_daily_rank_at_submission":  3,
+                     "site_is_all_time_record":  false,
+                     "site_receipt":  {
+                                          "dailyRank":  3,
+                                          "isAllTimeRecord":  false,
+                                          "isFirstBlood":  false,
+                                          "ok":  true,
+                                          "submission":  {
+                                                             "computeMs":  12,
+                                                             "curveId":  "ecdlp-52",
+                                                             "handle":  "jgajek",
+                                                             "id":  3239,
+                                                             "publicKeyHex":  "0205fa3b1c43e84e",
+                                                             "receivedAtMs":  1797120200428,
+                                                             "round":  34772212,
+                                                             "signatureHex":  "0241c944a8295d066c9ea56f756a",
+                                                             "solveMs":  200428,
+                                                             "utcDate":  "2026-12-13",
+                                                             "verifiedAtMs":  1797120200503,
+                                                             "verifiedBy":  "bigint-weierstrass"
+                                                         },
+                                          "transparencyLog":  {
+                                                                  "bucketKey":  "curve:2026-12-13:ecdlp-52",
+                                                                  "contentHashHex":  "87df4e8cfab20f051a3e12276eb3f44616d2ecddfa900a1a4a3139363867789e",
+                                                                  "leafIndex":  2
+                                                              }
+                                      }
+                 },
+                 {
+                     "curve":  "ss-36",
+                     "backend":  "cuda-bsgs",
+                     "source_binary_sha256":  "0f3151e208b2f6f8470f618db9114c57daec7b4f17b14a1db8723f55d35a09d6",
+                     "proof":  "proofs/ss-36-34772212-jgajek.json",
+                     "proof_sha256":  "f97580172d924fe8d88af63689f63bb191baf4af551d83ee017b735a11e981c4",
+                     "native_v0716_verified":  true,
+                     "independent_ecdsa_verified":  true,
+                     "prior_site_record_ms":  225,
+                     "local_ready_ms":  269,
+                     "online_elapsed_seconds":  0.2698171,
+                     "preparation_seconds":  8.4866223,
+                     "sprint_status":  "saved-after-record-deadline",
+                     "submitted_after_sprint":  true,
+                     "site_submission_id":  3240,
+                     "site_solve_ms":  201212,
+                     "site_daily_rank_at_submission":  4,
+                     "site_is_all_time_record":  false,
+                     "site_receipt":  {
+                                          "dailyRank":  4,
+                                          "isAllTimeRecord":  false,
+                                          "isFirstBlood":  false,
+                                          "ok":  true,
+                                          "submission":  {
+                                                             "computeMs":  4,
+                                                             "curveId":  "ss-36",
+                                                             "handle":  "jgajek",
+                                                             "id":  3240,
+                                                             "publicKeyHex":  "0321ad2ccb68",
+                                                             "receivedAtMs":  1797120201212,
+                                                             "round":  34772212,
+                                                             "signatureHex":  "04518b171b07146c7755",
+                                                             "solveMs":  201212,
+                                                             "utcDate":  "2026-12-13",
+                                                             "verifiedAtMs":  1797120201289,
+                                                             "verifiedBy":  "bigint-weierstrass"
+                                                         },
+                                          "transparencyLog":  {
+                                                                  "bucketKey":  "curve:2026-12-13:ss-36",
+                                                                  "contentHashHex":  "b9d2fd7fc6294de0863a6ef4444a43fe3d05a59ad211affc6be9dcb168af6237",
+                                                                  "leafIndex":  3
+                                                              }
+                                      }
+                 },
+                 {
+                     "curve":  "ss-52",
+                     "backend":  "cuda-bsgs",
+                     "source_binary_sha256":  "0f3151e208b2f6f8470f618db9114c57daec7b4f17b14a1db8723f55d35a09d6",
+                     "proof":  "proofs/ss-52-34772212-jgajek.json",
+                     "proof_sha256":  "6f1075b33f890de517fe1ffd9b09152d174b1162fa5fe7726105fd29286478bf",
+                     "native_v0716_verified":  true,
+                     "independent_ecdsa_verified":  true,
+                     "prior_site_record_ms":  230,
+                     "local_ready_ms":  286,
+                     "online_elapsed_seconds":  0.2869582,
+                     "preparation_seconds":  8.4866223,
+                     "sprint_status":  "saved-after-record-deadline",
+                     "submitted_after_sprint":  true,
+                     "site_submission_id":  3241,
+                     "site_solve_ms":  201734,
+                     "site_daily_rank_at_submission":  4,
+                     "site_is_all_time_record":  false,
+                     "site_receipt":  {
+                                          "dailyRank":  4,
+                                          "isAllTimeRecord":  false,
+                                          "isFirstBlood":  false,
+                                          "ok":  true,
+                                          "submission":  {
+                                                             "computeMs":  20,
+                                                             "curveId":  "ss-52",
+                                                             "handle":  "jgajek",
+                                                             "id":  3241,
+                                                             "publicKeyHex":  "033cd9d7a1c8f621",
+                                                             "receivedAtMs":  1797120201734,
+                                                             "round":  34772212,
+                                                             "signatureHex":  "0e39d613ca22cf054224d79150ad",
+                                                             "solveMs":  201734,
+                                                             "utcDate":  "2026-12-13",
+                                                             "verifiedAtMs":  1797120201821,
+                                                             "verifiedBy":  "bigint-weierstrass"
+                                                         },
+                                          "transparencyLog":  {
+                                                                  "bucketKey":  "curve:2026-12-13:ss-52",
+                                                                  "contentHashHex":  "59b0e13c12b5fad3dd517bbe1845533e5d20c60654ccf344fc5483595bae9284",
+                                                                  "leafIndex":  3
+                                                              }
+                                      }
+                 },
+                 {
+                     "curve":  "ecdlp-64",
+                     "backend":  "cuda-precomputed",
+                     "source_binary_sha256":  "0f3151e208b2f6f8470f618db9114c57daec7b4f17b14a1db8723f55d35a09d6",
+                     "proof":  "proofs/ecdlp-64-34772212-jgajek.json",
+                     "proof_sha256":  "e59eebe804ced3d7b6dcdb58701c330ed6e1f2032247f600e1b9ad75e837edde",
+                     "native_v0716_verified":  true,
+                     "independent_ecdsa_verified":  true,
+                     "prior_site_record_ms":  208,
+                     "local_ready_ms":  299,
+                     "online_elapsed_seconds":  0.2997337,
+                     "preparation_seconds":  67.7202209,
+                     "sprint_status":  "saved-after-record-deadline",
+                     "submitted_after_sprint":  true,
+                     "site_submission_id":  3242,
+                     "site_solve_ms":  202292,
+                     "site_daily_rank_at_submission":  5,
+                     "site_is_all_time_record":  false,
+                     "site_receipt":  {
+                                          "dailyRank":  5,
+                                          "isAllTimeRecord":  false,
+                                          "isFirstBlood":  false,
+                                          "ok":  true,
+                                          "submission":  {
+                                                             "computeMs":  35,
+                                                             "curveId":  "ecdlp-64",
+                                                             "handle":  "jgajek",
+                                                             "id":  3242,
+                                                             "publicKeyHex":  "03d8c82451a4497ecf",
+                                                             "receivedAtMs":  1797120202292,
+                                                             "round":  34772212,
+                                                             "signatureHex":  "fa99a65866408a516786d117a08ea62d",
+                                                             "solveMs":  202292,
+                                                             "utcDate":  "2026-12-13",
+                                                             "verifiedAtMs":  1797120202380,
+                                                             "verifiedBy":  "bigint-weierstrass"
+                                                         },
+                                          "transparencyLog":  {
+                                                                  "bucketKey":  "curve:2026-12-13:ecdlp-64",
+                                                                  "contentHashHex":  "7935cde606bdf2c1d525612877a514cd1e7a461df8f59cc38928614cb63d3e94",
+                                                                  "leafIndex":  4
+                                                              }
+                                      }
+                 }
+             ]
+}

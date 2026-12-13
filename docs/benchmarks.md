@@ -46,7 +46,7 @@ The fixed-generator engine was measured on the same three original signed daily 
 
 The [twelve audited 36/52-bit proofs](benchmarks/precomp-small-2026-12-11/audited-results.json) and [three audited 64-bit proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) retain individual timings, exact source/binary and proof hashes. These local intervals exclude beacon download and submission delivery; millisecond differences in three samples are not guaranteed future speedups or site records.
 
-A separate [December 12 live sprint](benchmarks/record-sprint-2026-12-12/audited-results.json) completed five independently verified original daily proofs. All five missed the prior record deadline and were saved without submission. Its clock-adjusted ready times include fresh-beacon delivery, so they are not directly comparable to the prepared local intervals above.
+The [December 12 live sprint](benchmarks/record-sprint-2026-12-12/audited-results.json) completed five independently verified original daily proofs, saved without submission under the previous deadline policy. The [December 13 live sprint](benchmarks/record-sprint-2026-12-13/audited-results.json) completed five more at 269–299 ms local proof-ready time; all were independently verified and accepted by the site as #3238–#3242 after the sprint, with no all-time records. These clock-adjusted ready times include fresh-beacon delivery and are not directly comparable to the prepared local intervals above. The later site receipt times include manual submission delay.
 
 ## 48-bit CUDA checkpointed solve
 
