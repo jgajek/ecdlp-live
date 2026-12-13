@@ -30,8 +30,53 @@ __device__ __forceinline__ U add_ref(U a,U b,U m) {
 __device__ __forceinline__ U sub_ref(U a,U b,U m) {
     return ge(a,b) ? rawsub(a,b) : rawsub(m,rawsub(b,a));
 }
+#if defined(__CUDA_ARCH__) && !defined(MONT96_PORTABLE)
+// Branch-free PTX add/sub (device only). Both are bit-identical to the
+// reference for every input, not just reduced ones:
+// add: r=a+b (carry k); s=r-m (borrow w); keep r only if k-w underflows.
+// sub: d=a-b; mask=0-borrow; d+(m&mask) == m-(b-a) mod 2^96 when a<b.
+__device__ __forceinline__ U add(U a,U b,U m) {
+    U r;
+    asm("{\n\t.reg .u32 r0,r1,r2,k,s0,s1,s2,w,z;\n\t.reg .pred ok;\n\tmov.u32 z,0;\n\t"
+        "add.cc.u32  r0, %3, %6;\n\t"
+        "addc.cc.u32 r1, %4, %7;\n\t"
+        "addc.cc.u32 r2, %5, %8;\n\t"
+        "addc.u32    k, z, z;\n\t"
+        "sub.cc.u32  s0, r0, %9;\n\t"
+        "subc.cc.u32 s1, r1, %10;\n\t"
+        "subc.cc.u32 s2, r2, %11;\n\t"
+        "subc.u32    w, k, z;\n\t"
+        "setp.ne.u32 ok, w, 0xffffffff;\n\t"
+        "selp.u32 %0, s0, r0, ok;\n\t"
+        "selp.u32 %1, s1, r1, ok;\n\t"
+        "selp.u32 %2, s2, r2, ok;\n\t}"
+        : "=r"(r.v[0]),"=r"(r.v[1]),"=r"(r.v[2])
+        : "r"(a.v[0]),"r"(a.v[1]),"r"(a.v[2]),"r"(b.v[0]),"r"(b.v[1]),"r"(b.v[2]),
+          "r"(m.v[0]),"r"(m.v[1]),"r"(m.v[2]));
+    return r;
+}
+__device__ __forceinline__ U sub(U a,U b,U m) {
+    U r;
+    asm("{\n\t.reg .u32 mk,m0,m1,m2,z;\n\tmov.u32 z,0;\n\t"
+        "sub.cc.u32  %0, %3, %6;\n\t"
+        "subc.cc.u32 %1, %4, %7;\n\t"
+        "subc.cc.u32 %2, %5, %8;\n\t"
+        "subc.u32    mk, z, z;\n\t"
+        "and.b32 m0, %9, mk;\n\t"
+        "and.b32 m1, %10, mk;\n\t"
+        "and.b32 m2, %11, mk;\n\t"
+        "add.cc.u32  %0, %0, m0;\n\t"
+        "addc.cc.u32 %1, %1, m1;\n\t"
+        "addc.u32    %2, %2, m2;\n\t}"
+        : "=&r"(r.v[0]),"=&r"(r.v[1]),"=&r"(r.v[2])
+        : "r"(a.v[0]),"r"(a.v[1]),"r"(a.v[2]),"r"(b.v[0]),"r"(b.v[1]),"r"(b.v[2]),
+          "r"(m.v[0]),"r"(m.v[1]),"r"(m.v[2]));
+    return r;
+}
+#else
 __device__ __forceinline__ U add(U a,U b,U m) { return add_ref(a,b,m); }
 __device__ __forceinline__ U sub(U a,U b,U m) { return sub_ref(a,b,m); }
+#endif
 __device__ __forceinline__ U subp(U a,U b,const Params &c) {
 #ifdef ECDLP96_SPECIAL
     // For p=2^96-17, the wrapped difference is at least 18 when a<b.
