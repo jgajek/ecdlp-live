@@ -11,7 +11,7 @@ use std::{
     path::Path,
     sync::{
         atomic::{AtomicBool, AtomicUsize, Ordering},
-        mpsc, Arc, OnceLock,
+        mpsc, Arc, Mutex, OnceLock,
     },
     thread,
     time::{Duration, Instant},
@@ -158,13 +158,20 @@ fn race_beacon_urls(
     let deadline = Instant::now() + budget;
     let stop = StopBeaconWorkers(Arc::new(AtomicBool::new(false)));
     let (send, receive) = mpsc::channel();
-    for url in urls {
+    // Keep each mirror's most recent error visible even if its request is
+    // still unwinding when the caller's deadline expires.
+    let last_errors: Vec<_> = urls
+        .iter()
+        .map(|_| Arc::new(Mutex::new(None::<String>)))
+        .collect();
+    for (url, last_error_slot) in urls.iter().zip(&last_errors) {
         let Some(permit) = try_http_worker() else {
             let _ = send.send(Err(format!("{url}: HTTP helper limit reached")));
             continue;
         };
         let (agent, worker_send, cancelled, url) =
             (agent.clone(), send.clone(), stop.0.clone(), url.clone());
+        let last_error_slot = Arc::clone(last_error_slot);
         if let Err(error) = thread::Builder::new()
             .name("beacon-mirror".into())
             .spawn(move || {
@@ -207,6 +214,7 @@ fn race_beacon_urls(
                         }
                         Err(error) => {
                             last_error = error.to_string();
+                            *last_error_slot.lock().unwrap() = Some(format!("{url}: {error}"));
                             unpublished = matches!(
                                 error.downcast_ref::<ureq::Error>(),
                                 Some(ureq::Error::Status(404 | 425, _))
@@ -251,16 +259,13 @@ fn race_beacon_urls(
     }
     drop(send);
     let mut errors = Vec::new();
-    // Mirrors that are still retrying report their last error when they reach
-    // the shared deadline; give them a brief grace period to do so.
-    let grace = deadline + Duration::from_millis(50);
     loop {
-        let now = Instant::now();
-        if now >= grace {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
             errors.push("beacon deadline elapsed".into());
             break;
         }
-        match receive.recv_timeout(grace - now) {
+        match receive.recv_timeout(remaining) {
             Ok(Ok(beacon)) => return Ok(beacon),
             Ok(Err(error)) => errors.push(error),
             Err(mpsc::RecvTimeoutError::Timeout) => {
@@ -268,6 +273,15 @@ fn race_beacon_urls(
                 break;
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+    }
+    for slot in &last_errors {
+        if let Ok(last) = slot.lock() {
+            if let Some(error) = last.as_ref() {
+                if !errors.contains(error) {
+                    errors.push(error.clone());
+                }
+            }
         }
     }
     Err(format!("no verified beacon: {}", errors.join("; ")).into())
