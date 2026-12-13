@@ -157,6 +157,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Word-sized rho with point negation (`--backend word-negation`) | ECDLP-80/96 | **Solved:** two original ECDLP-80 targets, including a same-target comparison with `word-seeded-negation`; ECDLP-96 unmeasured. | — |
 | Seed replay instead of per-step coefficients (`--backend word-seeded`) | ECDLP-80/96 | **Solved:** ECDLP-80 once, with [accepted site proof #3215](https://ecdlp.live/proof/3215); ECDLP-96 unmeasured. | — |
 | Seed replay with point negation (`--backend word-seeded-negation`) | ECDLP-80/96 | **Solved (development):** ECDLP-80 once on the same signed target as `word-seeded`; ECDLP-96 unmeasured. | — |
+| Six-point cubic/negation quotient rho (`--backend native --orbit endomorphism`; experimental `--backend cuda --cuda-cubic-orbit`) | secp256k1, secp144k1, BN-96/128/254, BLS12-184/256/381, BLS24-509 on CPU; BN-96 on CUDA | **Implemented:** verified quotient arithmetic and collision recovery; no BN-96 CPU solve. | **Under repair:** the earlier GPU walk stalled; a changing-branch cycle escape is being validated. No complete signed solve. |
 | Reduced Tate pairing, then rho in Fp² (`--backend mov`) | SS-36/52/128/192/256/320/384/512 | **Solved:** SS-36/52; larger SS curves are implemented but unproven on this workstation. | — |
 | FourQ negation-aware batched GF(p²) rho (default) | FourQ | **Implemented:** correctness-tested; no complete signed solve. | — |
 | Native sieve and certified smooth-lift components (`sieve`; `solve --field-logs`) | SS-36/52/128/192/256 | **Partial:** small-field certificates and recovery checks; no complete large-field NFS solve. | — |
@@ -222,6 +223,8 @@ Only some search progress is saved; active paths restart when you resume. An abr
 A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The optional CUDA build can search `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, and `ss-52`.
 
 Version 0.7.11 also supports `bn-96` through the same GPU search engine, daily runner and cluster. It passed [RTX 4090 correctness checks](docs/validation-bn96-cuda.json). A complete BN-96 workstation solve remains unmeasured.
+
+The experimental `--cuda-cubic-orbit` BN-96 walk canonicalizes every step across the curve's verified six-point symmetry and keeps a separate checkpoint. An earlier version stopped producing distinguished points in a full-size run despite continuing to count GPU operations. The current repair adds cycle detection; sustained search productivity, a complete signed solve and a speed comparison remain unverified.
 
 You need a CUDA-enabled build of this program, a compatible NVIDIA GPU and driver, and CUDA 12.x NVRTC runtime libraries. CUDA Toolkit 12.x supplies them; the [NVIDIA setup guide](docs/technical.md#nvidia-cuda-development) also describes the smaller runtime-only option. An ordinary CPU download does not gain GPU support just because an NVIDIA card is installed.
 
