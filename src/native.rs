@@ -24,6 +24,13 @@ use std::{
 };
 
 const BRANCHES: usize = 64;
+/// Each walk runs two Brent detectors. The short one stops doubling here:
+/// fruitless orbit cycles are short but frequent (about once per 16k steps
+/// for negation at 64 branches), and a single unbounded window let a
+/// long-lived walk circle one for a large fraction of its age. The long one
+/// keeps doubling so long rho cycles without a distinguished point are still
+/// found (and usually solve the instance).
+const SHORT_BRENT_WINDOW: u64 = 64;
 const SHARDS: usize = 64;
 const SCHEMA: &str = "ecdlp-participant/native-montgomery-rho/v1";
 
@@ -408,6 +415,18 @@ impl<const L: usize, const C: u32> Engine<L, C> {
             && self.canonical(w) == w
     }
 }
+// Both Brent anchors can match the same point. A short-cycle pair may have
+// identical coefficients while the older long anchor still recovers the log.
+fn recover_from_anchors<const L: usize, const C: u32>(
+    engine: &Engine<L, C>,
+    w: Walk<L>,
+    short: Option<Walk<L>>,
+    long: Option<Walk<L>>,
+) -> Option<BigUint> {
+    short
+        .and_then(|anchor| engine.recover(w, anchor))
+        .or_else(|| long.and_then(|anchor| engine.recover(w, anchor)))
+}
 struct Scratch<const L: usize> {
     old: Vec<Walk<L>>,
     next: Vec<Walk<L>>,
@@ -432,6 +451,9 @@ struct Tracker<const L: usize> {
     anchor: Walk<L>,
     power: u64,
     lam: u64,
+    short_anchor: Walk<L>,
+    short_power: u64,
+    short_lam: u64,
     steps: u64,
     force: bool,
 }
@@ -441,6 +463,9 @@ impl<const L: usize> Tracker<L> {
             anchor: w,
             power: 1,
             lam: 0,
+            short_anchor: w,
+            short_power: 1,
+            short_lam: 0,
             steps: 0,
             force: false,
         }
@@ -761,23 +786,38 @@ fn solve_inner<const L: usize, const C: u32>(
                         }
                         tracker.steps += 1;
                         tracker.lam += 1;
-                        if w.key() == tracker.anchor.key() {
-                            if let Some(d) = engine.recover(w, tracker.anchor) {
+                        tracker.short_lam += 1;
+                        let short_hit = w.key() == tracker.short_anchor.key();
+                        let long_hit = w.key() == tracker.anchor.key();
+                        let cycle_lam = if short_hit {
+                            Some(tracker.short_lam)
+                        } else if long_hit {
+                            Some(tracker.lam)
+                        } else {
+                            None
+                        };
+                        if let Some(lam) = cycle_lam {
+                            if let Some(d) = recover_from_anchors(
+                                engine,
+                                w,
+                                short_hit.then_some(tracker.short_anchor),
+                                long_hit.then_some(tracker.anchor),
+                            ) {
                                 *result.lock().unwrap() = Some(d);
                                 done.store(true, Ordering::Release);
                                 break;
                             }
-                            if tracker.lam <= 256 {
+                            if lam <= 256 {
                                 // Pick the same cycle representative regardless of entry phase.
                                 let mut representative = w;
                                 let mut next = w;
-                                for _ in 1..tracker.lam {
+                                for _ in 1..lam {
                                     next = engine.step(next, table);
                                     if next.key() < representative.key() {
                                         representative = next;
                                     }
                                 }
-                                ops.fetch_add(tracker.lam.saturating_sub(1), Ordering::Relaxed);
+                                ops.fetch_add(lam.saturating_sub(1), Ordering::Relaxed);
                                 w = representative;
                                 if w.is_infinity() {
                                     w = engine.seed(&mut rng);
@@ -789,10 +829,18 @@ fn solve_inner<const L: usize, const C: u32>(
                                 *tracker = Tracker::new(w);
                             }
                             escapes.fetch_add(1, Ordering::Relaxed);
-                        } else if tracker.lam == tracker.power {
-                            tracker.anchor = w;
-                            tracker.power = tracker.power.saturating_mul(2);
-                            tracker.lam = 0;
+                        } else {
+                            if tracker.lam == tracker.power {
+                                tracker.anchor = w;
+                                tracker.power = tracker.power.saturating_mul(2);
+                                tracker.lam = 0;
+                            }
+                            if tracker.short_lam == tracker.short_power {
+                                tracker.short_anchor = w;
+                                tracker.short_power =
+                                    (tracker.short_power * 2).min(SHORT_BRENT_WINDOW);
+                                tracker.short_lam = 0;
+                            }
                         }
                         if w.selector() & mask == 0 {
                             tracker.steps = 0;

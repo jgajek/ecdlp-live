@@ -1,0 +1,161 @@
+{
+  "schema": "ecdlp-participant/native-brent-signed-comparison/v1",
+  "utc": "2026-12-13T00:40:55.6568815Z",
+  "machine": "Windows 11 x64, i9-14900K, RTX 4090 workstation; CPU backend, 12 threads",
+  "curve": "ecdlp-64",
+  "handle": "METHOD_BENCH",
+  "conditions": "Serial original signed daily solves, 2 per variant per date, alternating order; no submissions",
+  "baseline_binary_sha256": "3b622315de74949fae8e3399a29b36492a6382907641efb009553274a8346b55",
+  "candidate_binary_sha256": "1d2c1c0c3d876042924c86087b2df3eed53fa0909d5eeb28e30b8b6e09dce8f6",
+  "beacon_sha256": {
+    "2026-12-09": "1782151613b22bc2edc41f9e9d6835901607fe49dc1d6d53d9fbe43384deec84",
+    "2026-12-10": "51f07b700de91fa10bfdfd0178146f1d26145c5e24d585d9de2a2e92558ff38f",
+    "2026-12-11": "8747142626f35b2dd83320b7977a58d7c3009f5c0646ece138ab44e028e8faa4"
+  },
+  "runs": [
+    {
+      "date": "2026-12-09",
+      "round": 34657012,
+      "repeat": 1,
+      "variant": "baseline",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 26.1766668,
+      "compute_ms": 25673,
+      "total_ops": 3965940601,
+      "proof_sha256": "a9aee008ce5da2365478c5621f30a6bc5915fb1f292456eca1aa8c71879d7df6",
+      "proof": "cases/2026-12-09-r1-baseline/proof.json"
+    },
+    {
+      "date": "2026-12-09",
+      "round": 34657012,
+      "repeat": 1,
+      "variant": "candidate",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 25.6490005,
+      "compute_ms": 25155,
+      "total_ops": 3357921771,
+      "proof_sha256": "e613d5481671b4c7186d77e3bed164e67a424375ce08e7da477b11966c9534ee",
+      "proof": "cases/2026-12-09-r1-candidate/proof.json"
+    },
+    {
+      "date": "2026-12-09",
+      "round": 34657012,
+      "repeat": 2,
+      "variant": "candidate",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 12.8358863,
+      "compute_ms": 12812,
+      "total_ops": 1753100058,
+      "proof_sha256": "db77ef097cd5d01efa721d2087ead1dcc693463b4e2cb142a7106733e1ec2586",
+      "proof": "cases/2026-12-09-r2-candidate/proof.json"
+    },
+    {
+      "date": "2026-12-09",
+      "round": 34657012,
+      "repeat": 2,
+      "variant": "baseline",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 65.10926669999999,
+      "compute_ms": 65083,
+      "total_ops": 9908198769,
+      "proof_sha256": "5cfdee34a8f1fa9a7c7f0b06a3f908a3ba84eb5c6717e9935828a4e0a38e66aa",
+      "proof": "cases/2026-12-09-r2-baseline/proof.json"
+    },
+    {
+      "date": "2026-12-10",
+      "round": 34685812,
+      "repeat": 1,
+      "variant": "baseline",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 30.5126562,
+      "compute_ms": 30487,
+      "total_ops": 4628047607,
+      "proof_sha256": "e47ff617f3bdfd25cc0237c6876387035855533985a51d09604c979c75350877",
+      "proof": "cases/2026-12-10-r1-baseline/proof.json"
+    },
+    {
+      "date": "2026-12-10",
+      "round": 34685812,
+      "repeat": 1,
+      "variant": "candidate",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 2.726715,
+      "compute_ms": 2703,
+      "total_ops": 354285641,
+      "proof_sha256": "af799a77264ca39820225f8addb9e54c4cc89e30838d9200fe7dcf3d0b9c6f76",
+      "proof": "cases/2026-12-10-r1-candidate/proof.json"
+    },
+    {
+      "date": "2026-12-10",
+      "round": 34685812,
+      "repeat": 2,
+      "variant": "candidate",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 24.5888205,
+      "compute_ms": 24564,
+      "total_ops": 3284013900,
+      "proof_sha256": "e685be72acf0d8c063b69ed36eb5a117a61479606a89ad65e5140feb64191932",
+      "proof": "cases/2026-12-10-r2-candidate/proof.json"
+    },
+    {
+      "date": "2026-12-10",
+      "round": 34685812,
+      "repeat": 2,
+      "variant": "baseline",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 16.0873351,
+      "compute_ms": 16063,
+      "total_ops": 2448018007,
+      "proof_sha256": "d48014fa7e0346a43c40cf5ab61aa75aa70462c636a85467ddf9e84ff2aa4c67",
+      "proof": "cases/2026-12-10-r2-baseline/proof.json"
+    },
+    {
+      "date": "2026-12-11",
+      "round": 34714612,
+      "repeat": 1,
+      "variant": "baseline",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 6.4044775,
+      "compute_ms": 6354,
+      "total_ops": 982422931,
+      "proof_sha256": "e47a4948e868adfc22a3775d02ccb24a6da9f9d504ae6bc4b7b0702621718dbf",
+      "proof": "cases/2026-12-11-r1-baseline/proof.json"
+    },
+    {
+      "date": "2026-12-11",
+      "round": 34714612,
+      "repeat": 1,
+      "variant": "candidate",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 29.649273599999997,
+      "compute_ms": 29623,
+      "total_ops": 4124920717,
+      "proof_sha256": "d863cc26e3a0edefa430c6eb4b89d427518e3c307261594e9c01f0709884a11a",
+      "proof": "cases/2026-12-11-r1-candidate/proof.json"
+    },
+    {
+      "date": "2026-12-11",
+      "round": 34714612,
+      "repeat": 2,
+      "variant": "candidate",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 45.581015199999996,
+      "compute_ms": 45546,
+      "total_ops": 6277751360,
+      "proof_sha256": "ffd98a549d1c6ef16a3ef72bc3013e95459f3a2d1dda0a7392b04928cc4b0105",
+      "proof": "cases/2026-12-11-r2-candidate/proof.json"
+    },
+    {
+      "date": "2026-12-11",
+      "round": 34714612,
+      "repeat": 2,
+      "variant": "baseline",
+      "status": "native-and-independent-ecdsa-audit-passed",
+      "solve_wall_seconds": 46.0846394,
+      "compute_ms": 46060,
+      "total_ops": 7102995775,
+      "proof_sha256": "38072746baa07dc1601e329db00fe8e5e7bbe6401891a83e240a0a2c43b3bece",
+      "proof": "cases/2026-12-11-r2-baseline/proof.json"
+    }
+  ]
+}

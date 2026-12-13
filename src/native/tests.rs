@@ -100,8 +100,12 @@ fn check_engine<const L: usize, const C: u32>(model: Model) {
         let d = BigUint::from(1234567u32);
         let left = engine.encode(Some(model.q.clone()), &d, &0u32.into());
         let right = engine.encode(Some(model.q.clone()), &0u32.into(), &1u32.into());
-        assert_eq!(engine.recover(right, left), Some(d));
+        assert_eq!(engine.recover(right, left), Some(d.clone()));
         assert_eq!(engine.recover(right, right), None);
+        assert_eq!(
+            recover_from_anchors(&engine, right, Some(right), Some(left)),
+            Some(d)
+        );
     }
 }
 #[test]
@@ -223,6 +227,37 @@ fn native_rho_completes_nontrivial_36_bit_solves_with_and_without_negation() {
                 seed: 42,
                 seconds: 30,
                 max_points: 100000,
+                checkpoint: None,
+                orbit,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            stats.scalar,
+            Some(secret.clone()),
+            "{orbit:?}: {}",
+            stats.reason
+        );
+    }
+}
+#[test]
+fn native_rho_recovers_from_long_cycles_without_distinguished_points() {
+    // With 2^-30 distinguished points on a 36-bit curve, walks fall into their
+    // own long rho cycles before reaching one; only the growing Brent anchor
+    // finds those cycles and the self-collision that solves the instance.
+    let group = general::Group::for_curve(CurveId::Ecdlp36);
+    let secret = BigUint::from(0x123456789u64);
+    let target = group.scale(&group.generator(), &secret);
+    for orbit in [Orbit::None, Orbit::Negation] {
+        let stats = solve(
+            CurveId::Ecdlp36,
+            &target,
+            Options {
+                threads: 1,
+                dp_bits: 30,
+                seed: 42,
+                seconds: 20,
+                max_points: 1000,
                 checkpoint: None,
                 orbit,
             },
