@@ -146,6 +146,9 @@ enum Command {
         device: usize,
         #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=131072))]
         gpu_threads: u32,
+        /// Benchmark the ECDLP-80/96 negation-orbit kernel (the one daily ECDLP-96 solves use)
+        #[arg(long)]
+        negation_orbit: bool,
     },
     /// Solve and save a proof locally. Does not submit.
     Solve(SolveArgs),
@@ -1685,7 +1688,7 @@ fn cuda_devices() -> Result<()> {
         unreachable!()
     }
 }
-fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Result<()> {
+fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32, negation_orbit: bool) -> Result<()> {
     require_cuda()?;
     #[cfg(feature = "cuda")]
     {
@@ -1701,7 +1704,7 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
                 gpu_threads,
                 legacy_kernel: false,
                 cubic_orbit: false,
-                negation_orbit: false,
+                negation_orbit,
                 walk_nonce: None,
                 dp_bits: cuda::default_dp(cid),
                 seed: 42,
@@ -1717,13 +1720,13 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
         }
         println!(
             "{}",
-            serde_json::json!({"curve":curve,"backend":"cuda-mont96-v2","device":device,"gpu_threads":gpu_threads,"walks":gpu_threads*8,"ops":stats.ops,"compute_ms":stats.compute_ms,"setup_ms":stats.setup_ms,"search_ms":stats.search_ms,"search_ops":stats.search_ops,"ops_per_second":stats.search_ops as f64/(stats.search_ms as f64/1000.).max(1e-6),"end_to_end_ops_per_second":stats.ops as f64/(stats.compute_ms as f64/1000.).max(1e-6),"rate_scope":"search loop including transfers and DP processing; excludes setup and final checkpoint","dps":stats.dps,"recovered":stats.scalar.is_some(),"reason":stats.reason,"kernel_only":true})
+            serde_json::json!({"curve":curve,"backend":"cuda-mont96-v2","negation_orbit":negation_orbit,"device":device,"gpu_threads":gpu_threads,"walks":gpu_threads*8,"ops":stats.ops,"compute_ms":stats.compute_ms,"setup_ms":stats.setup_ms,"search_ms":stats.search_ms,"search_ops":stats.search_ops,"ops_per_second":stats.search_ops as f64/(stats.search_ms as f64/1000.).max(1e-6),"end_to_end_ops_per_second":stats.ops as f64/(stats.compute_ms as f64/1000.).max(1e-6),"rate_scope":"search loop including transfers and DP processing; excludes setup and final checkpoint","dps":stats.dps,"recovered":stats.scalar.is_some(),"reason":stats.reason,"kernel_only":true})
         );
         Ok(())
     }
     #[cfg(not(feature = "cuda"))]
     {
-        let _ = (curve, seconds, device, gpu_threads);
+        let _ = (curve, seconds, device, gpu_threads, negation_orbit);
         unreachable!()
     }
 }
@@ -1770,7 +1773,8 @@ fn run() -> Result<()> {
             seconds,
             device,
             gpu_threads,
-        } => bench_cuda(&curve, seconds, device, gpu_threads),
+            negation_orbit,
+        } => bench_cuda(&curve, seconds, device, gpu_threads, negation_orbit),
         #[cfg(feature = "char3-qpa")]
         Command::Char3Preload {
             curve,
