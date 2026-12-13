@@ -124,8 +124,110 @@ __device__ __forceinline__ U mul_ref(U a,U b,const Params &c) {
 // Squaring entry point for the differential harness (plain multiply until the
 // dedicated squaring commit).
 __device__ __forceinline__ U sqr_portable(U a,const Params &c) { return mul_ref(a,a,c); }
+#if defined(__CUDA_ARCH__) && !defined(MONT96_PORTABLE)
+// PTX carry-chain Montgomery arithmetic (device only). Operand layout shared
+// by mul and sqr: %0-%2 result, %3-%5 p, %6 n0, %7-%9 a, %10-%12 b.
+// The product is formed in t0..t5 with even/odd mad.lo/madc.hi chains; each
+// reduction row adds q*p (q=t_i*n0) so t_i becomes 0; t6 holds the final
+// carry (sum < 2^192+2^96*p < 2^193). The final subtract is branch-free:
+// s=t-p, keep t only if the 97-bit difference borrowed.
+#define MONT96_REDC_ROW(I,I1,I2,I3,PROP1,PROP2) \
+    "mul.lo.u32 q, t" #I ", %6;\n\t" \
+    "mad.lo.cc.u32  t" #I  ", q, %3, t" #I  ";\n\t" \
+    "madc.hi.cc.u32 t" #I1 ", q, %3, t" #I1 ";\n\t" \
+    "madc.lo.cc.u32 t" #I2 ", q, %5, t" #I2 ";\n\t" \
+    "madc.hi.cc.u32 t" #I3 ", q, %5, t" #I3 ";\n\t" PROP1 \
+    "mad.lo.cc.u32  t" #I1 ", q, %4, t" #I1 ";\n\t" \
+    "madc.hi.cc.u32 t" #I2 ", q, %4, t" #I2 ";\n\t" PROP2
+#define MONT96_REDC_FINAL \
+    MONT96_REDC_ROW(0,1,2,3, \
+        "addc.cc.u32 t4,t4,z;\n\taddc.cc.u32 t5,t5,z;\n\taddc.u32 t6,t6,z;\n\t", \
+        "addc.cc.u32 t3,t3,z;\n\taddc.cc.u32 t4,t4,z;\n\taddc.cc.u32 t5,t5,z;\n\taddc.u32 t6,t6,z;\n\t") \
+    MONT96_REDC_ROW(1,2,3,4, \
+        "addc.cc.u32 t5,t5,z;\n\taddc.u32 t6,t6,z;\n\t", \
+        "addc.cc.u32 t4,t4,z;\n\taddc.cc.u32 t5,t5,z;\n\taddc.u32 t6,t6,z;\n\t") \
+    MONT96_REDC_ROW(2,3,4,5, \
+        "addc.u32 t6,t6,z;\n\t", \
+        "addc.cc.u32 t5,t5,z;\n\taddc.u32 t6,t6,z;\n\t") \
+    "sub.cc.u32  s0, t3, %3;\n\t" \
+    "subc.cc.u32 s1, t4, %4;\n\t" \
+    "subc.cc.u32 s2, t5, %5;\n\t" \
+    "subc.u32    bw, t6, z;\n\t" \
+    "setp.ne.u32 ok, bw, 0xffffffff;\n\t" \
+    "selp.u32 %0, s0, t3, ok;\n\t" \
+    "selp.u32 %1, s1, t4, ok;\n\t" \
+    "selp.u32 %2, s2, t5, ok;\n\t"
+#define MONT96_REGS "{\n\t.reg .u32 t0,t1,t2,t3,t4,t5,t6,q,s0,s1,s2,bw,z;\n\t.reg .pred ok;\n\tmov.u32 z,0;\n\tmov.u32 t6,0;\n\t"
+__device__ __forceinline__ U mul_ptx(U a,U b,const Params &c) {
+    U r;
+    asm(MONT96_REGS
+        // row a0
+        "mul.lo.u32 t0, %7, %10;\n\t"
+        "mul.hi.u32 t1, %7, %10;\n\t"
+        "mul.lo.u32 t2, %7, %12;\n\t"
+        "mul.hi.u32 t3, %7, %12;\n\t"
+        "mad.lo.cc.u32  t1, %7, %11, t1;\n\t"
+        "madc.hi.cc.u32 t2, %7, %11, t2;\n\t"
+        "addc.u32       t3, t3, z;\n\t"
+        // row a1
+        "mad.lo.cc.u32  t1, %8, %10, t1;\n\t"
+        "madc.hi.cc.u32 t2, %8, %10, t2;\n\t"
+        "madc.lo.cc.u32 t3, %8, %12, t3;\n\t"
+        "madc.hi.u32    t4, %8, %12, z;\n\t"
+        "mad.lo.cc.u32  t2, %8, %11, t2;\n\t"
+        "madc.hi.cc.u32 t3, %8, %11, t3;\n\t"
+        "addc.u32       t4, t4, z;\n\t"
+        // row a2
+        "mad.lo.cc.u32  t2, %9, %10, t2;\n\t"
+        "madc.hi.cc.u32 t3, %9, %10, t3;\n\t"
+        "madc.lo.cc.u32 t4, %9, %12, t4;\n\t"
+        "madc.hi.u32    t5, %9, %12, z;\n\t"
+        "mad.lo.cc.u32  t3, %9, %11, t3;\n\t"
+        "madc.hi.cc.u32 t4, %9, %11, t4;\n\t"
+        "addc.u32       t5, t5, z;\n\t"
+        MONT96_REDC_FINAL
+        "}"
+        : "=r"(r.v[0]),"=r"(r.v[1]),"=r"(r.v[2])
+        : "r"(c.p.v[0]),"r"(c.p.v[1]),"r"(c.p.v[2]),"r"(c.n0),
+          "r"(a.v[0]),"r"(a.v[1]),"r"(a.v[2]),"r"(b.v[0]),"r"(b.v[1]),"r"(b.v[2]));
+    return r;
+}
+__device__ __forceinline__ U sqr_ptx(U a,const Params &c) {
+    U r;
+    asm(MONT96_REGS
+        // cross products a0a1, a0a2, a1a2 into t1..t4 (sum < 2^160)
+        "mul.lo.u32 t1, %7, %8;\n\t"
+        "mul.hi.u32 t2, %7, %8;\n\t"
+        "mad.lo.cc.u32 t2, %7, %9, t2;\n\t"
+        "madc.hi.u32   t3, %7, %9, z;\n\t"
+        "mad.lo.cc.u32 t3, %8, %9, t3;\n\t"
+        "madc.hi.u32   t4, %8, %9, z;\n\t"
+        // double
+        "add.cc.u32  t1, t1, t1;\n\t"
+        "addc.cc.u32 t2, t2, t2;\n\t"
+        "addc.cc.u32 t3, t3, t3;\n\t"
+        "addc.cc.u32 t4, t4, t4;\n\t"
+        "addc.u32    t5, z, z;\n\t"
+        // diagonal squares
+        "mul.lo.u32     t0, %7, %7;\n\t"
+        "mad.hi.cc.u32  t1, %7, %7, t1;\n\t"
+        "madc.lo.cc.u32 t2, %8, %8, t2;\n\t"
+        "madc.hi.cc.u32 t3, %8, %8, t3;\n\t"
+        "madc.lo.cc.u32 t4, %9, %9, t4;\n\t"
+        "madc.hi.u32    t5, %9, %9, t5;\n\t"
+        MONT96_REDC_FINAL
+        "}"
+        : "=r"(r.v[0]),"=r"(r.v[1]),"=r"(r.v[2])
+        : "r"(c.p.v[0]),"r"(c.p.v[1]),"r"(c.p.v[2]),"r"(c.n0),
+          "r"(a.v[0]),"r"(a.v[1]),"r"(a.v[2]));
+    return r;
+}
+__device__ __forceinline__ U mul(U a,U b,const Params &c) { return mul_ptx(a,b,c); }
+__device__ __forceinline__ U sqr(U a,const Params &c) { return sqr_ptx(a,c); }
+#else
 __device__ __forceinline__ U mul(U a,U b,const Params &c) { return mul_ref(a,b,c); }
 __device__ __forceinline__ U sqr(U a,const Params &c) { return sqr_portable(a,c); }
+#endif
 __device__ __forceinline__ U shift(U a,u32 top=0) {
     for(int i=2;i>=0;--i) {u32 next=a.v[i]&1;a.v[i]=(a.v[i]>>1)|(top<<31);top=next;}return a;
 }
