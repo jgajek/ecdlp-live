@@ -1,0 +1,16 @@
+[
+  {
+    "curve": "ss-68",
+    "scalar": "11",
+    "public_key_compressed": "020c02ac5c46f2ef983b",
+    "message": "ecdlp.live|v1|ss-68|34570612|curve_test",
+    "signature_hex": "0e1d0fbcb8b7230504db8ea4cc3f30a2"
+  },
+  {
+    "curve": "ss-224",
+    "scalar": "11",
+    "public_key_compressed": "0207deb6399ee05640d3e476e83dda20b99baa23f790e9d78ca2efe54b",
+    "message": "ecdlp.live|v1|ss-224|34570612|curve_test",
+    "signature_hex": "21fa68d6fe842bd56e2027e25b890df9f6f8bd095ca198ff4daeee7803707a3147981f22b91ff75eafb8985f405afa00baad4f483c56986a"
+  }
+]

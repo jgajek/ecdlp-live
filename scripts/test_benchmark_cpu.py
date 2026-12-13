@@ -17,6 +17,17 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_submitted_ss68_cuda_solve_matches_exact_process_and_site_receipt(self):
+        import render_workstation_benchmarks as render
+        row = render.ss68_result()
+        self.assertEqual(row['submission_id'], 3251)
+        self.assertGreater(row['fresh_process_wall_seconds'], row['solver_elapsed_ms'] / 1000)
+        proof = render.SS68.parent / row['proof']
+        if BINARY is not None:
+            result = subprocess.run([str(BINARY), 'verify', str(proof)],
+                                    capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_40_bit_cpu_benchmark_is_a_complete_original_signed_solve(self):
         import render_workstation_benchmarks as render
         row = render.cpu80_result()
@@ -194,9 +205,9 @@ class BenchmarkTests(unittest.TestCase):
     def test_current_workstation_matrix_covers_entire_dated_leaderboard(self):
         import render_workstation_benchmarks as render
         snapshot=json.loads(render.SITE.read_text(encoding='utf-8'))
-        self.assertEqual(len(snapshot['curves']),40)
+        self.assertEqual(len(snapshot['curves']),42)
         page=(bench.ROOT/'docs/benchmarks.md').read_text(encoding='utf-8')
-        catalog=page.split('## All 40 daily curves and live-site records',1)[1]
+        catalog=page.split('## All 42 daily curves and live-site records',1)[1]
         shown=re.findall(r'^\| `([a-z0-9-]+)`(?: \(aux\))? \|',catalog,re.MULTILINE)
         self.assertEqual(shown,[curve['id'] for curve in snapshot['curves']])
         for curve in snapshot['curves']:

@@ -30,6 +30,8 @@ CURVES = {
     'mnt6-159': (0x6da035d6c365b49575d31c38205468fcfd6a65c5, 0x4d435d10b8eab42c337b0a012a9ad2d823d4c2e8, 0x4279bf796017095e72b303eed8b24b7685f83749, 0x248abc9cebcc918727469694bc7f6b835b34c6fd, 0x28c5dff9f2eae5a3128e58ef8bce65919c57ca03, 0x4c9eceef2b7dda7dea5633be072f7c39673cb8ac, 20),
     "eccp-109": (0x1bd579792b380b5b521e6d9fb599, 0x0fd4c926fd178e9805e663021744, 0x153d3cbb508ffe3a7f31ff4faffd, 0x1bd579792b380b049c4d13a75ae5, 0x04cc974ebbcbfdc3636feb9f11c7, 0x07611b0eb1229c0bfc5f35521692, 14),
     "ss-192": (0xa51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b, 1, 0, 0x2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b, 10, 0x1166767a3f18f3918c41770a3011b094e97ad0fbd9bb6bae, 24),
+    "ss-68": (0xc9a5eb21bf1ad0167, 1, 0, 0x0eefd8873d903557, 0x19, 0x5ff68a210bab86a18, 9),
+    "ss-224": (0xb58d5eb90ae6ae40242a7206f06e0fc53ed251897ca7a10c8a91a81b, 1, 0, 0x2d6357ae42b9ab90090a9c81bc1b83f14fb494625f29e84322a46a07, 0x05, 0x5161daf40de37b5bb1827faa1c7fffd6a9bab585ad352e172d33e5f3, 28),
     "ss-256": (0xaf3284467eae6496fafdf4d5083dd823803c95d4be09905c5002cfd9e54d458b, 1, 0, 0x2bcca1119fab9925bebf7d35420f7608e00f25752f8264171400b3f679535163, 5, 0x64929ddd8aad8db897b103b93d1ce2142f4d012a7dbafa78d193b0728d79df3e, 32),
     "mnt4-126": (0x33596ba8606bb014d1f9f66e65d97751, 0x33596ba8606bb014d1f9f66e65d9774e, 0x229a572ee5271aecdb2b04ac17a13bb9, 0x33596ba8606bb01544a140ea0926d901, 4, 0x19e86a464e2088c96dec50506c955514, 16),
     "ecdlp-36": (2**36-5, 2**36-8, 33, 0xffff911cb, 2, 0x3f3f2025c, 5),
@@ -121,7 +123,7 @@ def audit(proof):
     message = f"ecdlp.live|v1|{proof['curve_id']}|{proof['beacon']['round']}|{proof['handle']}"
     require(message == proof["message"], "message mismatch")
     sig = bytes.fromhex(proof["signature_hex"])
-    scalar_width = {'cp3-240': 15, 'bls12-184': 16, 'bls12-256': 22,
+    scalar_width = {'ss-68': 8, 'cp3-240': 15, 'bls12-184': 16, 'bls12-256': 22,
                     'bls24-509': 52}.get(proof['curve_id'], width)
     require(len(sig) == 2*scalar_width, "invalid P1363 width")
     r, s = int.from_bytes(sig[:scalar_width]), int.from_bytes(sig[scalar_width:])

@@ -137,8 +137,10 @@ impl Config {
                     curve.as_str(),
                     "ss-36"
                         | "ss-52"
+                        | "ss-68"
                         | "ss-128"
                         | "ss-192"
+                        | "ss-224"
                         | "ss-256"
                         | "ss-320"
                         | "ss-384"

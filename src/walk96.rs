@@ -11,7 +11,7 @@ use ecdlp_core::{
 use num_bigint::BigUint;
 use num_traits::{One, Zero};
 use serde::{Deserialize, Serialize};
-pub const CURVES: [CurveId; 8] = [
+pub const CURVES: [CurveId; 9] = [
     CurveId::Ecdlp36,
     CurveId::Ecdlp52,
     CurveId::Ecdlp64,
@@ -19,6 +19,7 @@ pub const CURVES: [CurveId; 8] = [
     CurveId::Ecdlp96,
     CurveId::Ss36,
     CurveId::Ss52,
+    CurveId::Ss68,
     CurveId::Bn96,
 ];
 pub fn supported(id: CurveId) -> bool {
@@ -28,6 +29,7 @@ pub fn default_dp(id: CurveId) -> u32 {
     match id {
         CurveId::Ecdlp36 | CurveId::Ss36 => 4,
         CurveId::Ecdlp52 | CurveId::Ss52 => 10,
+        CurveId::Ss68 => 14,
         CurveId::Ecdlp64 => 16,
         CurveId::Ecdlp80 => 22,
         _ => 30,
@@ -238,7 +240,7 @@ impl CubicOrbit {
 impl Reference {
     pub(crate) fn new(id: CurveId) -> Result<Self> {
         if !supported(id) {
-            return Err("CUDA supports ecdlp-36/52/64/80/96, ss-36/52 and bn-96; select a CPU backend for this curve".into());
+            return Err("CUDA supports ecdlp-36/52/64/80/96, ss-36/52/68 and bn-96; select a CPU backend for this curve".into());
         }
         let group = Group::for_curve(id);
         let Group::Big(c) = &group else {
