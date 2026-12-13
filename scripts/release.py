@@ -226,6 +226,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/beacon-2026-12-09.json": (root / "fixtures/beacon-2026-12-09.json").read_bytes(),
         "fixtures/beacon-2026-12-10.json": (root / "fixtures/beacon-2026-12-10.json").read_bytes(),
         "fixtures/beacon-2026-12-11.json": (root / "fixtures/beacon-2026-12-11.json").read_bytes(),
+        "fixtures/beacon-2026-12-13.json": (root / "fixtures/beacon-2026-12-13.json").read_bytes(),
         "scripts/test-cuda.ps1": (root / "scripts/test-cuda.ps1").read_bytes(),
         "scripts/run-cuda-96.ps1": (root / "scripts/run-cuda-96.ps1").read_bytes(),
         "scripts/merge_cuda96_checkpoints.py": (root / "scripts/merge_cuda96_checkpoints.py").read_bytes(),
