@@ -1,6 +1,5 @@
 //! Experimental fixed-generator DP preprocessing; every hit is CPU-verified.
 use super::*;
-use num_traits::ToPrimitive;
 
 const SEED: u64 = 0xecd1_6400;
 
@@ -20,7 +19,7 @@ pub(crate) struct Args {
     out: Option<std::path::PathBuf>,
     #[arg(long, requires = "beacon_series", conflicts_with = "out")]
     out_dir: Option<std::path::PathBuf>,
-    /// Number of stored public endpoints: 2^table-bits; default 27 for ECDLP-64
+    /// Number of stored public endpoints: 2^table-bits; default 29 for ECDLP-80
     #[arg(long,value_parser=clap::value_parser!(u32).range(8..=29))]
     table_bits: Option<u32>,
     #[arg(long,value_parser=clap::value_parser!(u32).range(1..=24))]
@@ -29,10 +28,12 @@ pub(crate) struct Args {
     device: usize,
     #[arg(long,default_value_t=32768,value_parser=clap::value_parser!(u32).range(128..=131072))]
     gpu_threads: u32,
-    #[arg(long,default_value_t=300,value_parser=clap::value_parser!(u64).range(1..=86400))]
-    build_seconds: u64,
-    #[arg(long,default_value_t=5,value_parser=clap::value_parser!(u64).range(1..=86400))]
-    max_seconds: u64,
+    /// Public-table preparation budget (ECDLP-80 default 1800 s; other curves 300 s)
+    #[arg(long,value_parser=clap::value_parser!(u64).range(1..=86400))]
+    build_seconds: Option<u64>,
+    /// Per-target online search budget (ECDLP-80 default 1800 s; other curves 5 s)
+    #[arg(long,value_parser=clap::value_parser!(u64).range(1..=86400))]
+    max_seconds: Option<u64>,
 }
 
 pub(crate) fn supported(id: CurveId) -> bool {
@@ -43,23 +44,26 @@ pub(crate) fn supported(id: CurveId) -> bool {
             | CurveId::Ecdlp52
             | CurveId::Ss52
             | CurveId::Ecdlp64
+            | CurveId::Ecdlp80
             | CurveId::Ss68
     )
 }
 fn limits(id: CurveId, bits: Option<u32>, dp: Option<u32>) -> Result<(u32, u32, u32)> {
     if !supported(id) {
         return Err(
-            "fixed-generator GPU preprocessing supports ecdlp-36/52/64 and ss-36/52/68".into(),
+            "fixed-generator GPU preprocessing supports ecdlp-36/52/64/80 and ss-36/52/68".into(),
         );
     }
     let (default_bits, default_dp) = match id {
         CurveId::Ecdlp36 | CurveId::Ss36 => (12, 4),
         CurveId::Ecdlp52 | CurveId::Ss52 => (24, 5),
         CurveId::Ecdlp64 => (27, 9),
+        CurveId::Ecdlp80 => (29, 12),
         CurveId::Ss68 => (26, 8),
         _ => {
             return Err(
-                "fixed-generator GPU preprocessing supports ecdlp-36/52/64 and ss-36/52/68".into(),
+                "fixed-generator GPU preprocessing supports ecdlp-36/52/64/80 and ss-36/52/68"
+                    .into(),
             )
         }
     };
@@ -70,7 +74,7 @@ fn limits(id: CurveId, bits: Option<u32>, dp: Option<u32>) -> Result<(u32, u32, 
         || !(1..=24).contains(&dp)
         || u64::from(bits + dp + 4) >= r.c.n.bits()
         || r.c.p.bits() > 96
-        || r.c.n.bits() > 64
+        || r.c.n.bits() > 96
     {
         return Err("invalid preprocessing size, density or field width".into());
     }
@@ -115,21 +119,40 @@ fn launch(threads: u32) -> LaunchConfig {
     }
 }
 
-fn recover(r: &Reference, target: &Point, pre: u64, online: u64) -> Result<Option<BigUint>> {
-    let n = r.c.n.to_u64().ok_or("precomputed scalar width mismatch")?;
-    if pre >= n || online >= n {
+fn recover(r: &Reference, target: &Point, pre: U, online: U) -> Result<Option<BigUint>> {
+    let pre = integer(pre);
+    let online = integer(online);
+    let n = &r.c.n;
+    if pre >= *n || online >= *n {
         return Err("precomputed candidate coefficient is out of range".into());
     }
-    let d = if pre >= online {
+    let scalar = if pre >= online {
         pre - online
     } else {
         n - (online - pre)
     };
-    let scalar = BigUint::from(d);
     if r.group.scale(&r.group.generator(), &scalar) == *target {
         Ok(Some(scalar))
     } else {
         Ok(None)
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Candidate {
+    pre: U,
+    online: U,
+    hash: u64,
+    slot: u32,
+}
+impl Candidate {
+    fn from_words(words: [u32; 9]) -> Self {
+        Self {
+            pre: U([words[0], words[1], words[2]]),
+            online: U([words[3], words[4], words[5]]),
+            hash: u64::from(words[6]) | (u64::from(words[7]) << 32),
+            slot: words[8],
+        }
     }
 }
 
@@ -139,18 +162,18 @@ fn recover(r: &Reference, target: &Point, pre: u64, online: u64) -> Result<Optio
 fn recover_chain(
     r: &Reference,
     target: &Point,
-    pair: [u64; 4],
+    candidate: Candidate,
     mask: u32,
-    mut row: impl FnMut(usize) -> Result<(u32, u64)>,
+    mut row: impl FnMut(usize) -> Result<(u32, U)>,
 ) -> Result<Option<BigUint>> {
-    let slot = usize::try_from(pair[3])?;
+    let slot = candidate.slot as usize;
     if slot > mask as usize {
         return Err("precomputed candidate slot is out of range".into());
     }
-    if let Some(d) = recover(r, target, pair[0], pair[1])? {
+    if let Some(d) = recover(r, target, candidate.pre, candidate.online)? {
         return Ok(Some(d));
     }
-    let key = fingerprint(pair[2]);
+    let key = fingerprint(candidate.hash);
     for offset in 1..4096usize {
         let next = (slot + offset) & mask as usize;
         let (found_key, a) = row(next)?;
@@ -158,7 +181,7 @@ fn recover_chain(
             return Ok(None);
         }
         if found_key == key {
-            if let Some(d) = recover(r, target, a, pair[1])? {
+            if let Some(d) = recover(r, target, a, candidate.online)? {
                 return Ok(Some(d));
             }
         }
@@ -179,10 +202,10 @@ pub(crate) struct Prepared {
     states: CudaSlice<u32>,
     prefix: CudaSlice<u32>,
     keys: CudaSlice<u32>,
-    values: CudaSlice<u64>,
+    values: CudaSlice<U>,
     count: CudaSlice<u32>,
     error: CudaSlice<u32>,
-    answer: CudaSlice<u64>,
+    answer: CudaSlice<u32>,
     build: CudaFunction,
     search: CudaFunction,
     target: CudaFunction,
@@ -205,7 +228,7 @@ impl Prepared {
         device.check(&reference, &reference.group.generator())?;
         device.stream.synchronize()?;
         let required = (slots as usize)
-            .checked_mul(12)
+            .checked_mul(16)
             .and_then(|n| n.checked_add(threads as usize * BATCH * 108 + 4096))
             .ok_or("preprocessing memory size overflow")?;
         let (free, _) = device.context.mem_get_info()?;
@@ -244,10 +267,10 @@ impl Prepared {
             .stream
             .alloc_zeros::<u32>(threads as usize * BATCH * 3)?;
         let mut keys = device.stream.alloc_zeros::<u32>(slots as usize)?;
-        let values = device.stream.alloc_zeros::<u64>(slots as usize)?;
+        let values = device.stream.alloc_zeros::<U>(slots as usize)?;
         let count = device.stream.alloc_zeros::<u32>(1)?;
         let error = device.stream.alloc_zeros::<u32>(1)?;
-        let answer = device.stream.alloc_zeros::<u64>(4)?;
+        let answer = device.stream.alloc_zeros::<u32>(9)?;
         // SAFETY: one initialized key per slot; capacity is bounded and exact.
         unsafe {
             device
@@ -304,7 +327,7 @@ impl Prepared {
         let mask = self.slots - 1;
         let dp_mask = (1u32 << self.dp) - 1;
         // SAFETY: threads*8-state SoA and prefix storage, a 64-entry jump table,
-        // two half-full hash arrays, counters and a four-u64 answer match the ABI.
+        // two half-full hash arrays, counters and a nine-u32 answer match the ABI.
         // Search uses the table read-only; construction is complete before it.
         unsafe {
             self.device
@@ -337,6 +360,7 @@ impl Prepared {
     }
     fn check_samples(&self) -> Result<()> {
         let mut checked = Vec::new();
+        let mut wide_coefficient_seen = false;
         let mask = self.slots - 1;
         for i in 0..1024u64 {
             let slot = (mix(i ^ SEED) as u32 & mask) as usize;
@@ -354,16 +378,15 @@ impl Prepared {
                 .device
                 .stream
                 .clone_dtoh(&self.values.slice(slot..slot + 1))?[0];
-            if BigUint::from(a) >= self.reference.c.n {
+            if integer(a) >= self.reference.c.n {
                 return Err("precomputed scalar is out of range".into());
             }
+            wide_coefficient_seen |= a.0[2] != 0;
             let point = self
                 .reference
                 .group
-                .scale(&self.reference.group.generator(), &BigUint::from(a));
-            let w = self
-                .reference
-                .encode(point, BigUint::from(a), BigUint::zero());
+                .scale(&self.reference.group.generator(), &integer(a));
+            let w = self.reference.encode(point, integer(a), BigUint::zero());
             if w.x == U::default() && w.y == U::default()
                 || w.x.0[0] & ((1u32 << self.dp) - 1) != 0
                 || fingerprint(point_hash(w)) != key
@@ -374,6 +397,9 @@ impl Prepared {
             }
             checked.push(slot);
             if checked.len() == 64 {
+                if self.reference.c.n.bits() > 64 && !wide_coefficient_seen {
+                    return Err("wide precomputed coefficients were not exercised".into());
+                }
                 return Ok(());
             }
         }
@@ -413,24 +439,26 @@ impl Prepared {
                 return Err("invalid precomputed candidate publication flag".into());
             }
             let words = self.device.stream.clone_dtoh(&self.answer)?;
-            let pair: [u64; 4] = words
+            let words: [u32; 9] = words
                 .try_into()
                 .map_err(|_| "invalid precomputed answer size")?;
-            let key = fingerprint(pair[2]);
-            let found = recover_chain(&self.reference, target, pair, self.slots - 1, |slot| {
-                let found_key = self
-                    .device
-                    .stream
-                    .clone_dtoh(&self.keys.slice(slot..slot + 1))?[0];
-                let a = if found_key == key {
-                    self.device
+            let candidate = Candidate::from_words(words);
+            let key = fingerprint(candidate.hash);
+            let found =
+                recover_chain(&self.reference, target, candidate, self.slots - 1, |slot| {
+                    let found_key = self
+                        .device
                         .stream
-                        .clone_dtoh(&self.values.slice(slot..slot + 1))?[0]
-                } else {
-                    0
-                };
-                Ok((found_key, a))
-            })?;
+                        .clone_dtoh(&self.keys.slice(slot..slot + 1))?[0];
+                    let a = if found_key == key {
+                        self.device
+                            .stream
+                            .clone_dtoh(&self.values.slice(slot..slot + 1))?[0]
+                    } else {
+                        U::default()
+                    };
+                    Ok((found_key, a))
+                })?;
             if let Some(scalar) = found {
                 return Ok(scalar);
             }
@@ -446,6 +474,25 @@ impl Prepared {
     }
     pub(crate) fn prewarm(&mut self) -> Result<()> {
         let g = self.reference.group.generator();
+        if self.reference.c.n.bits() > 64 {
+            // An 80-bit target can need minutes even with a prepared table.
+            // Exercise the target and search kernels without requiring a
+            // second complete logarithm before the signed target arrives.
+            let q = self.reference.encode(g, BigUint::zero(), BigUint::zero());
+            unsafe {
+                self.device
+                    .stream
+                    .launch_builder(&self.target)
+                    .arg(&self.seeds)
+                    .arg(&mut self.states)
+                    .arg(&self.params)
+                    .arg(&q)
+                    .arg(&self.threads)
+                    .launch(launch(self.threads))?;
+            }
+            self.advance(false, 1)?;
+            return Ok(());
+        }
         if self.solve(&g, Duration::from_secs(5))? != BigUint::one() {
             return Err("precomputed public generator self-check failed".into());
         }
@@ -487,7 +534,11 @@ pub(crate) fn run(args: Args) -> Result<()> {
         args.table_bits,
         args.dp_bits,
         args.gpu_threads,
-        Duration::from_secs(args.build_seconds),
+        Duration::from_secs(args.build_seconds.unwrap_or(if id == CurveId::Ecdlp80 {
+            1800
+        } else {
+            300
+        })),
     )?;
     crate::prewarm_beacon_verification();
     let preparation_seconds = started.elapsed().as_secs_f64();
@@ -522,7 +573,14 @@ pub(crate) fn run(args: Args) -> Result<()> {
         }
         let target = crate::general::Group::for_curve(id).target(&public_key)?;
         let search = Instant::now();
-        let scalar = engine.solve(&target, Duration::from_secs(args.max_seconds))?;
+        let scalar = engine.solve(
+            &target,
+            Duration::from_secs(args.max_seconds.unwrap_or(if id == CurveId::Ecdlp80 {
+                1800
+            } else {
+                5
+            })),
+        )?;
         let search_seconds = search.elapsed().as_secs_f64();
         let width = id.spec().sig_bytes;
         let signature = sign_with_scalar(
@@ -542,7 +600,14 @@ pub(crate) fn run(args: Args) -> Result<()> {
             compute_ms: online.elapsed().as_millis() as u64,
             total_ops: 0,
             threads: args.gpu_threads as usize,
-            engine_revision: format!("{ENGINE_REVISION}+cuda-fixed-generator-dp-experimental-v1"),
+            engine_revision: format!(
+                "{ENGINE_REVISION}+{}",
+                if id == CurveId::Ecdlp80 {
+                    "cuda-fixed-generator-dp-wide-v2"
+                } else {
+                    "cuda-fixed-generator-dp-experimental-v1"
+                }
+            ),
         };
         crate::verify(&proof)?;
         crate::save_new(&path, &proof)?;

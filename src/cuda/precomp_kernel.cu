@@ -9,10 +9,10 @@ __device__ __forceinline__ u64 precomp_hash(W w){
 __device__ __forceinline__ u32 precomp_fingerprint(u64 hash){
     u32 key=(u32)(hash>>32);return key==~0u?~1u:key;
 }
-__device__ void precomp_accept(W w,const Params &c,u32 *keys,u64 *values,u32 mask,
-    u32 *count,u32 goal,u32 *error,u64 *answer,bool build){
-    if(w.a.v[2] || ge(w.a,c.n)){atomicExch(error,2u);return;}
-    u64 hash=precomp_hash(w),a=(u64)w.a.v[0]|((u64)w.a.v[1]<<32);
+__device__ void precomp_accept(W w,const Params &c,u32 *keys,U *values,u32 mask,
+    u32 *count,u32 goal,u32 *error,u32 *answer,bool build){
+    if(ge(w.a,c.n)){atomicExch(error,2u);return;}
+    u64 hash=precomp_hash(w);U a=w.a;
     u32 key=precomp_fingerprint(hash),slot=(u32)hash&mask;
     if(build && atomicAdd(count,1u)>=goal)return;
     for(u32 probe=0;probe<4096;++probe){
@@ -23,8 +23,9 @@ __device__ void precomp_accept(W w,const Params &c,u32 *keys,u64 *values,u32 mas
         }else{
             u32 old=keys[slot];if(old==~0u)return;
             if(old==key && atomicCAS(count,0u,1u)==0u){
-                answer[0]=values[slot];answer[1]=a;
-                answer[2]=hash;answer[3]=slot;return;
+                U pre=values[slot];
+                for(int i=0;i<3;++i){answer[i]=pre.v[i];answer[3+i]=a.v[i];}
+                answer[6]=(u32)hash;answer[7]=(u32)(hash>>32);answer[8]=slot;return;
             }
         }
         slot=(slot+1)&mask;
@@ -32,7 +33,7 @@ __device__ void precomp_accept(W w,const Params &c,u32 *keys,u64 *values,u32 mas
     atomicExch(error,1u);
 }
 __device__ __forceinline__ void precomp_walk_body(W *states,u32 *prefix,const W *table,const Params *params,
-    u32 *keys,u64 *values,u32 mask,u32 *count,u32 goal,u32 *error,u64 *answer,
+    u32 *keys,U *values,u32 mask,u32 *count,u32 goal,u32 *error,u32 *answer,
     u32 threads,u32 iterations,u32 dp_mask,bool build){
     u32 tid=blockIdx.x*blockDim.x+threadIdx.x;if(tid>=threads)return;
     CoalescedWalks walks={(u32*)states,tid,threads};const Params c=*params;
@@ -70,11 +71,11 @@ extern "C" __global__ void precomp_clear(u32 *keys,u32 slots){
     u32 tid=blockIdx.x*blockDim.x+threadIdx.x;if(tid<slots)keys[tid]=~0u;
 }
 extern "C" __global__ void precomp_build(W *states,u32 *prefix,const W *table,const Params *params,
-    u32 *keys,u64 *values,u32 mask,u32 *count,u32 goal,u32 *error,u64 *answer,u32 threads,u32 iterations,u32 dp_mask){
+    u32 *keys,U *values,u32 mask,u32 *count,u32 goal,u32 *error,u32 *answer,u32 threads,u32 iterations,u32 dp_mask){
     precomp_walk_body(states,prefix,table,params,keys,values,mask,count,goal,error,answer,threads,iterations,dp_mask,true);
 }
 extern "C" __global__ void precomp_search(W *states,u32 *prefix,const W *table,const Params *params,
-    u32 *keys,u64 *values,u32 mask,u32 *count,u32 goal,u32 *error,u64 *answer,u32 threads,u32 iterations,u32 dp_mask){
+    u32 *keys,U *values,u32 mask,u32 *count,u32 goal,u32 *error,u32 *answer,u32 threads,u32 iterations,u32 dp_mask){
     precomp_walk_body(states,prefix,table,params,keys,values,mask,count,goal,error,answer,threads,iterations,dp_mask,false);
 }
 extern "C" __global__ void precomp_target(const W *seeds,W *states,const Params *params,W q,u32 threads){

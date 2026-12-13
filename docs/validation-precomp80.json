@@ -1,0 +1,29 @@
+{
+  "schema": "ecdlp-participant/precomp80-hardware-validation/v1",
+  "date_utc": "2026-12-13",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "candidate_binary_sha256": "bd8b78c1c32d849ea772431964eb3ba5796c34b8c1575a5c5b25016220590634",
+  "ecdlp36_control": {
+    "beacon_date_utc": "2026-12-13",
+    "table_bits": 12,
+    "dp_bits": 4,
+    "complete_signed_proof": "validation-precomp80-hardware-proof.json",
+    "proof_sha256": "cdc24315dbbe763d0807b043ee788ea4d2e0372a5270612a3b19d3a47851e57e",
+    "native_verifier": "passed",
+    "independent_ecdsa_audit": "passed",
+    "submitted": false
+  },
+  "ecdlp80_wide_kernel": {
+    "beacon_date_utc": "2026-12-13",
+    "table_bits": 10,
+    "dp_bits": 3,
+    "public_table_build": "passed",
+    "sampled_gpu_rows_checked_against_cpu_curve": "passed",
+    "target_initialization_and_search_kernel": "passed",
+    "search_budget_seconds": 1,
+    "exit": "expected search-budget timeout",
+    "complete_signed_proof": false,
+    "submitted": false
+  },
+  "claim_limit": "The bounded 80-bit check is correctness validation, not an actual solve or a performance benchmark."
+}

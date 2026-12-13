@@ -173,7 +173,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Full-point Pollard rho, L2 kernel (`--backend cuda`, default kernel) | ECDLP-36/52/64/80/96; SS-36/52/68; BN-96 | — | **Solved:** five ECDLP curves plus SS-36/52/68; BN-96 has no completed proof in this record. Opposite-point collision recovery runs on the host. |
 | Full-point Pollard rho, legacy kernel (`--backend cuda --gpu-kernel legacy`) | ECDLP-36/52/64/80/96; SS-36/52/68; BN-96 | — | **Implemented:** device equivalence checked for supported curves; the pre-L2 CUDA release solved ECDLP-36/52/64/80 and SS-36/52, but this explicit kernel switch has no separate archived full-solve series. |
 | Baby-step/giant-step (`cuda-bsgs`) | ECDLP-36/52; SS-36/52 | — | **Solved:** all four, including prepared-table runs. |
-| Fixed-generator distinguished-point search (`cuda-precomputed`) | ECDLP-36/52/64; SS-36/52/68 | — | **Solved:** all six with public precomputation; SS-68 joins the live sprint in v0.7.19. |
+| Fixed-generator distinguished-point search (`cuda-precomputed`) | ECDLP-36/52/64/80; SS-36/52/68 | — | **Solved:** the six curves through 68 bits. **Development:** ECDLP-80 has wide coefficients and RTX 4090 kernel validation; a complete solve is pending. |
 
 The [complete solve evidence and timings](docs/benchmarks.md) show which method
 finished each target. The [algorithm guide](docs/solvers.md) explains the curve
