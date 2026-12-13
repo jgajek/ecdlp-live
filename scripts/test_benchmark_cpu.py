@@ -17,6 +17,18 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_ss68_cpu_native_and_mov_proofs_match_the_submitted_signed_target(self):
+        import render_workstation_benchmarks as render
+        results = render.ss68_cpu_results()
+        self.assertEqual(set(results), {'native', 'mov'})
+        for row in results.values():
+            self.assertGreater(row['fresh_process_wall_seconds'], row['solver_elapsed_ms'] / 1000)
+            proof = render.SS68_CPU.parent / row['proof']
+            if BINARY is not None:
+                result = subprocess.run([str(BINARY), 'verify', str(proof)],
+                                        capture_output=True, text=True, timeout=15)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_submitted_ss68_cuda_solve_matches_exact_process_and_site_receipt(self):
         import render_workstation_benchmarks as render
         row = render.ss68_result()

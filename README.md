@@ -12,7 +12,7 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 
 ## Current benchmarks
 
-**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. CPU and baseline CUDA rho use published v0.7.9; L2 rho, BSGS, fixed-generator preprocessing, SS-68 CUDA and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13. CPU, L2 rho and prepared values are three-day medians except the individual CPU-80 solves; baseline rho, fresh BSGS and SS-68 values are single solves. The 96-bit result is cumulative across resumed checkpoints.
+**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. The original five-curve CPU and baseline CUDA rho comparisons use published v0.7.9; SS-68 CPU uses v0.7.18. L2 rho, BSGS, fixed-generator preprocessing, SS-68 CUDA and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13. The original CPU, L2 rho and prepared values are three-day medians except individual CPU-80 solves; baseline rho, fresh BSGS and SS-68 values are single solves. The 96-bit result is cumulative across resumed checkpoints.
 
 | Curve | Fastest measured CPU method | CUDA complete solve | CUDA prepared (dev)* | Site all-time record* |
 | --- | ---: | ---: | ---: | ---: |
@@ -23,11 +23,11 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 | `ecdlp-96` | — | 15.038 h (rho, resumed) | — | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
 | `ss-36` | 0.033 s (`auto`, 4 threads) | 0.254 s (rho L2, dev) | 2.853 ms (BSGS) | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
 | `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.100 ms (fixed generator) | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
-| `ss-68` | — | 2.128 s (rho L2, single solve) | — | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
+| `ss-68` | 7.688 s (`mov`, 20 threads; single solve) | 2.128 s (rho L2, single solve) | — | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
 
 *Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. The [full algorithm comparison, setup costs and all 42 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
 
-The single SS-68 CUDA proof passed native and independent verification and was [accepted as #3251](https://ecdlp.live/proof/3251). Its 2.128-second local wall time includes process startup and proof output; the site’s midnight-to-arrival clock is a separate metric. The [audited result](docs/benchmarks/ss68-2026-12-13/audited-result.json) includes the exact binary and proof hashes.
+On the same signed SS-68 target, [CPU native and MOV proofs](docs/benchmarks/ss68-2026-12-13/cpu-comparison.json) took 11.815 s and 7.688 s fresh-process wall time. The independently audited CUDA proof took 2.128 s and was [accepted as #3251](https://ecdlp.live/proof/3251). These are single solves with different random walks, not method medians. The site’s midnight-to-arrival clock is separate from local wall time; the [CUDA evidence](docs/benchmarks/ss68-2026-12-13/audited-result.json) binds its exact binary, proof and receipt.
 
 The [December 13 live sprint](docs/benchmarks/record-sprint-2026-12-13/audited-results.json) solved five original signed targets on the RTX 4090. Local proof-ready times were 269–299 ms, including fresh-beacon delivery. All five proofs passed native and independent verification and were accepted by the site as [#3238](https://ecdlp.live/proof/3238)–[#3242](https://ecdlp.live/proof/3242) after the sprint; none set an all-time record. The site receipt times include the delay before manual submission and are distinct from local proof-ready times.
 
@@ -154,14 +154,14 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | --- | --- | --- | --- |
 | Small-curve Pollard rho (`solve`, default) | ECDLP-36/52/64; SS-36/52 | **Solved:** all five. | — |
 | Specialized word Pollard rho (`solve`, default) | ECDLP-80/96 | **Implemented:** historical ECDLP-80 solves; no workstation ECDLP-96 CPU proof. | — |
-| Fixed-width, batched curve rho (`--backend native`; default for many larger curves) | All 42 except FourQ | **Solved:** five small curves; larger curves are implemented but mostly lack complete proofs. Negation and verified six-point symmetry are optional where applicable. | — |
+| Fixed-width, batched curve rho (`--backend native`; default for many larger curves) | All 42 except FourQ | **Solved:** five small curves and SS-68; larger curves are implemented but mostly lack complete proofs. Negation and verified six-point symmetry are optional where applicable. | — |
 | General-purpose curve rho (`--backend generic`) | All 42 | **Implemented:** correctness-tested fallback; no separate workstation solve series. | — |
 | Specialized-prime batched rho (`--backend crandall`) | ECDLP-36/52/64/80/96; SS-36/52 | **Solved:** five small curves; ECDLP-80/96 lack a complete proof with this route. | — |
 | Word-sized rho with point negation (`--backend word-negation`) | ECDLP-80/96 | **Solved:** two original ECDLP-80 targets, including a same-target comparison with `word-seeded-negation`; ECDLP-96 unmeasured. | — |
 | Seed replay instead of per-step coefficients (`--backend word-seeded`) | ECDLP-80/96 | **Solved:** ECDLP-80 once, with [accepted site proof #3215](https://ecdlp.live/proof/3215); ECDLP-96 unmeasured. | — |
 | Seed replay with point negation (`--backend word-seeded-negation`) | ECDLP-80/96 | **Solved (development):** ECDLP-80 once on the same signed target as `word-seeded`; ECDLP-96 unmeasured. | — |
 | Six-point cubic/negation quotient rho (`--backend native --orbit endomorphism`; experimental `--backend cuda --cuda-cubic-orbit`) | secp256k1, secp144k1, BN-96/128/254, BLS12-184/256/381, BLS24-509 on CPU; BN-96 on CUDA | **Implemented:** verified quotient arithmetic and collision recovery; no BN-96 CPU solve. | **Running:** the repaired GPU walk produces distinguished points on the signed daily target; no complete signed solve yet. |
-| Reduced Tate pairing, then rho in Fp² (`--backend mov`) | SS-36/52/68/128/192/224/256/320/384/512 | **Solved:** SS-36/52; larger SS curves are implemented but unproven on this workstation. | — |
+| Reduced Tate pairing, then rho in Fp² (`--backend mov`) | SS-36/52/68/128/192/224/256/320/384/512 | **Solved:** SS-36/52/68; larger SS curves remain without a complete workstation proof. | — |
 | FourQ negation-aware batched GF(p²) rho (default) | FourQ | **Implemented:** correctness-tested; no complete signed solve. | — |
 | Native sieve and certified smooth-lift components (`sieve`; `solve --field-logs`) | SS-36/52/128/192/256 | **Partial:** small-field certificates and recovery checks; no complete large-field NFS solve. | — |
 | Tate/ate reduction to Fp⁴ (`sieve mnt4-pairing`) | MNT4-126 | **Partial:** certified reduction; field logarithm/TNFS search unfinished. | — |
