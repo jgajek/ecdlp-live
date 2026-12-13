@@ -296,11 +296,17 @@ The first proof appears at `cluster/job/proof.json`; later assignments save proo
 
 Cluster support shares the CUDA curve list above. Process tests exercise enrollment, shared solves, assignment changes and crash recovery using the CPU diagnostic backend; real NVIDIA and multi-machine performance still need validation. The [cluster guide](docs/cluster.md) covers passwords, offline practice, recovery, saved settings and manual deployment.
 
+## Credits and provenance
+
+This participant uses [grittygrease's ecdlp.live project](https://github.com/grittygrease/ecdlp.live) for the curve catalog and cryptographic core. The beacon verifier also adapts code from that project. The [technical guide](docs/technical.md#upstream-and-provenance) identifies the pinned upstream revisions and explains which code comes from upstream.
+
+[Gunnar Evermann](https://github.com/gevermann) authored the original [beacon retry](https://github.com/jgajek/ecdlp-live/pull/82), [bounded record fetch](https://github.com/jgajek/ecdlp-live/pull/84), [CUDA checkpoint recovery](https://github.com/jgajek/ecdlp-live/pull/83), and [native Brent cycle detection](https://github.com/jgajek/ecdlp-live/pull/86) contributions. His original commits retain their authorship in Git history; the [v0.7.17 release notes](docs/releases/v0.7.17.md) describe their integration. Future outside contributions should likewise retain their authorship and be credited in the relevant documentation.
+
 ## Where to go from here
 
 For an older day's puzzle or a run without network access, see [offline and historical solves](docs/technical.md#offline-and-historical-solves). Those runs require a complete, signed copy of the day's random data; an example is included in the repository and release archives.
 
-For implementation details, tuning, benchmarks, validation coverage, release maintenance, and source provenance, see the [technical guide](docs/technical.md). This tool builds on [grittygrease's upstream cryptographic code and curve definitions](https://github.com/grittygrease/ecdlp.live), with its exact source revision recorded there. Gunnar Evermann authored the original beacon retry, bounded record fetch, CUDA checkpoint recovery, and native Brent cycle detection contributions; the [v0.7.17 release notes](docs/releases/v0.7.17.md) link each original PR. Those commits retain his authorship in Git history.
+For implementation details, tuning, benchmarks, validation coverage, release maintenance, and source provenance, see the [technical guide](docs/technical.md).
 
 The [solver guide](docs/solvers.md) explains which search methods apply to each curve. All searches run natively. Larger curves have a fixed-width CPU engine; supersingular curves also support a method that moves the puzzle into another mathematical system and uses a collision search there. An experimental [sieve pipeline](docs/sieve.md) can instead use certified precomputed field logarithms for small smooth targets. It has recovered a known SS-36 answer, but complete NFS/TNFS algorithms and practical solutions to the largest challenges remain unfinished.
 
