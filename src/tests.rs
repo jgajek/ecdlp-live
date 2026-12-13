@@ -2,6 +2,39 @@ use super::*;
 use sha2::{Digest, Sha256};
 
 #[test]
+fn ss68_auto_route_preserves_existing_checkpoint_engines() {
+    let directory = std::env::temp_dir().join(format!(
+        "ss68-auto-route-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&directory).unwrap();
+    let native = directory.join("native.json");
+    let mov = directory.join("mov.json");
+    assert!(ss68_auto_mov(None, &native, &mov).unwrap());
+    std::fs::write(
+        &native,
+        r#"{"snapshot":{"representation":"weierstrass","entries":[]},"sha256":"test"}"#,
+    )
+    .unwrap();
+    assert!(!ss68_auto_mov(None, &native, &mov).unwrap());
+    std::fs::write(
+        &mov,
+        r#"{"snapshot":{"representation":"tate-fp2","entries":[]},"sha256":"test"}"#,
+    )
+    .unwrap();
+    assert!(ss68_auto_mov(None, &native, &mov).is_err());
+    assert!(ss68_auto_mov(Some(&mov), &native, &mov).unwrap());
+    assert!(!ss68_auto_mov(Some(&native), &native, &mov).unwrap());
+    std::fs::write(&mov, r#"{"snapshot":{"representation":"unknown"}}"#).unwrap();
+    assert!(ss68_auto_mov(Some(&mov), &native, &mov).is_err());
+    std::fs::remove_dir_all(directory).unwrap();
+}
+
+#[test]
 fn field_log_worker_budgets_are_explicit_and_preserve_the_single_core_default() {
     assert_eq!(solve_cpu_threads(None, true).unwrap(), 1);
     assert_eq!(solve_cpu_threads(Some(3), true).unwrap(), 3);
