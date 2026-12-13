@@ -410,9 +410,11 @@ class BenchmarkTests(unittest.TestCase):
             if report.get('schema') in ('ecdlp-participant/ss68-precomp-thread-sweep/v1',
                                         'ecdlp-participant/ss68-table29-actual-solves/v1'):
                 continue  # Audited by dedicated seven-target tests above.
-            if report.get('schema') == 'ecdlp-participant/cpu64-matched-signed-solve-audit/v1':
-                from render_workstation_benchmarks import cpu64_matched
-                self.assertEqual(cpu64_matched(), report)
+            if report.get('schema') in ('ecdlp-participant/cpu64-matched-signed-solve-audit/v1',
+                                        'ecdlp-participant/ss68-live-repeated-signed-solve-audit/v1'):
+                from render_workstation_benchmarks import cpu64_matched, ss68_cpu_repeated
+                audit_report = (cpu64_matched if report['curve'] == 'ecdlp-64' else ss68_cpu_repeated)()
+                self.assertEqual(audit_report, report)
                 for item in report['records']:
                     with self.subTest(report=report_path.parent.name,proof=item['proof']):
                         path=(report_path.parent/item['proof']).resolve()

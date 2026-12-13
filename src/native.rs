@@ -531,6 +531,24 @@ struct Envelope {
     snapshot: Snapshot,
     sha256: String,
 }
+#[derive(Deserialize)]
+struct CheckpointProbe {
+    snapshot: CheckpointRepresentation,
+}
+#[derive(Deserialize)]
+struct CheckpointRepresentation {
+    representation: String,
+}
+
+pub fn checkpoint_representation(path: &Path) -> Result<String> {
+    if fs::metadata(path)?.len() > 512 * 1024 * 1024 {
+        return Err("native checkpoint exceeds 512 MiB".into());
+    }
+    // Deserialize the header while discarding entries, so routing never needs
+    // to allocate the (potentially large) distinguished-point table.
+    let probe: CheckpointProbe = serde_json::from_reader(BufReader::new(File::open(path)?))?;
+    Ok(probe.snapshot.representation)
+}
 type Shard<const L: usize> = Mutex<HashMap<(Uint<L>, Uint<L>), Walk<L>>>;
 fn save<const L: usize, const C: u32>(
     path: &Path,

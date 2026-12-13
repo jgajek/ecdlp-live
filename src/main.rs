@@ -358,6 +358,32 @@ fn read_proof(path: &Path) -> Result<Proof> {
     Ok(serde_json::from_str(&read_bounded(path)?)?)
 }
 
+fn ss68_auto_mov(checkpoint: Option<&Path>, native_path: &Path, mov_path: &Path) -> Result<bool> {
+    let existing = if let Some(path) = checkpoint {
+        path.exists().then_some(path)
+    } else {
+        match (native_path.exists(), mov_path.exists()) {
+            (true, true) => {
+                return Err(
+                    "both native and MOV SS-68 checkpoints exist; choose --checkpoint explicitly"
+                        .into(),
+                );
+            }
+            (true, false) => Some(native_path),
+            (false, true) => Some(mov_path),
+            (false, false) => None,
+        }
+    };
+    match existing {
+        None => Ok(true),
+        Some(path) => match native::checkpoint_representation(path)?.as_str() {
+            "weierstrass" => Ok(false),
+            "tate-fp2" => Ok(true),
+            _ => Err("unsupported SS-68 checkpoint representation".into()),
+        },
+    }
+}
+
 fn solve(args: SolveArgs) -> Result<()> {
     let SolveArgs {
         curve,
@@ -476,7 +502,14 @@ fn solve(args: SolveArgs) -> Result<()> {
     let start = Instant::now();
     let use_sieve = field_logs.is_some();
     let use_cuda = matches!(backend, Backend::Cuda);
-    let use_mov = matches!(backend, Backend::Mov);
+    let use_mov = matches!(backend, Backend::Mov)
+        || (matches!(backend, Backend::Auto)
+            && cid == CurveId::Ss68
+            && ss68_auto_mov(
+                checkpoint.as_deref(),
+                &PathBuf::from(format!("checkpoints/{curve}-{round}-native-{orbit:?}.json")),
+                &PathBuf::from(format!("checkpoints/{curve}-{round}-mov-{orbit:?}.json")),
+            )?);
     let use_crandall = matches!(backend, Backend::Crandall);
     let use_word_negation = matches!(backend, Backend::WordNegation);
     let use_word_seeded = matches!(backend, Backend::WordSeeded);
@@ -1270,7 +1303,11 @@ fn run() -> Result<()> {
                     1
                 });
                 if native_supported && row["backend"] == "generic-rho" {
-                    row["backend"] = serde_json::json!("native-montgomery-rho-v1");
+                    row["backend"] = serde_json::json!(if row["curve"] == "ss-68" {
+                        "native-mov-fp2-v1"
+                    } else {
+                        "native-montgomery-rho-v1"
+                    });
                 }
             }
             println!("{}", serde_json::to_string_pretty(&catalog)?);
