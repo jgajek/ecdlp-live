@@ -133,7 +133,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The v0.7.20 build understands all 42 challenges listed by the live project on December 13, 2026, including the new `ss-68` and `ss-224` curves. The v0.7.17 release understood 40, v0.7.3 understood 34, and version 0.7.0 understood the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The v0.7.21 build understands all 42 challenges listed by the live project on December 13, 2026, including the new `ss-68` and `ss-224` curves. The v0.7.17 release understood 40, v0.7.3 understood 34, and version 0.7.0 understood the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -228,7 +228,7 @@ Only some search progress is saved; active paths restart when you resume. An abr
 
 ## 6. Try an NVIDIA GPU
 
-A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The v0.7.20 CUDA build supports `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, `ss-52`, `ss-68`, and `bn-96`. SS-68 passed RTX 4090 hardware validation, completed a [signed rho solve accepted as #3251](https://ecdlp.live/proof/3251), and has an [audited prepared-table solve](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json).
+A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The v0.7.21 CUDA build supports `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, `ss-52`, `ss-68`, and `bn-96`. SS-68 passed RTX 4090 hardware validation, completed a [signed rho solve accepted as #3251](https://ecdlp.live/proof/3251), and has an [audited prepared-table solve](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json).
 
 Version 0.7.11 also supports `bn-96` through the same GPU search engine, daily runner and cluster. It passed [RTX 4090 correctness checks](docs/validation-bn96-cuda.json). A complete BN-96 workstation solve remains unmeasured.
 
@@ -316,4 +316,4 @@ For sieve development, the client can divide a search into non-overlapping parts
 
 Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
 
-See the [v0.7.20 release notes](docs/releases/v0.7.20.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+See the [v0.7.21 release notes](docs/releases/v0.7.21.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
