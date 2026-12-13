@@ -33,11 +33,26 @@ class BenchmarkTests(unittest.TestCase):
             self.assertEqual(variant['table_bits'], 28)
             self.assertEqual(variant['dp_bits'], 8)
             self.assertEqual({row['date'] for row in variant['solves']}, dates)
+            run_path = (root / variant['process_record']).resolve(strict=True)
+            stdout_path = (root / variant['stdout']).resolve(strict=True)
+            self.assertTrue(run_path.is_relative_to(root.resolve()))
+            self.assertTrue(stdout_path.is_relative_to(root.resolve()))
+            run = json.loads(run_path.read_text(encoding='utf-8-sig'))
+            self.assertEqual(run['exit_code'], 0)
+            self.assertEqual(run['gpu_threads'], variant['gpu_threads'])
+            self.assertEqual(run['executable_sha256'], report['binary_sha256'])
+            process_rows = [json.loads(line) for line in stdout_path.read_text(encoding='utf-8').splitlines()]
+            self.assertEqual(len(process_rows), 7)
             online_ms = [row['online_complete_seconds'] * 1000 for row in variant['solves']]
             self.assertAlmostEqual(variant['median_online_ms'], statistics.median(online_ms), places=4)
             self.assertAlmostEqual(variant['slowest_online_ms'], max(online_ms), places=4)
-            for row in variant['solves']:
+            for row, process_row in zip(variant['solves'], process_rows):
                 with self.subTest(threads=variant['gpu_threads'], round=row['round']):
+                    self.assertEqual(process_row['round'], row['round'])
+                    self.assertEqual(process_row['online_complete_seconds'], row['online_complete_seconds'])
+                    self.assertEqual(process_row['search_seconds'], row['search_seconds'])
+                    self.assertEqual(process_row['preparation_seconds'], variant['public_setup_seconds'])
+                    self.assertFalse(process_row['submitted'])
                     path = (root / row['proof']).resolve(strict=True)
                     self.assertTrue(path.is_relative_to(root.resolve()))
                     self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), row['proof_sha256'])
