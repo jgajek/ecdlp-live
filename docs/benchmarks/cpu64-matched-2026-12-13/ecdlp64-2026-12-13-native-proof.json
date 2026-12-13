@@ -1,0 +1,17 @@
+{
+  "schema": "ecdlp-participant/proof/v1",
+  "curve_id": "ecdlp-64",
+  "handle": "jgajek",
+  "beacon": {
+    "round": 34772212,
+    "randomness": "22a6bc33d2b276fc2566e0d3d94527e1a7e9440838b4a6fbb4b38a0a840f9973",
+    "signature": "91ed1d408c20347fe85195f6540cf5d5234851fd4758dabd0b889e6cc419669abcafba52f55b1da9449e2e2a0b24a461"
+  },
+  "public_key_compressed": "03d8c82451a4497ecf",
+  "message": "ecdlp.live|v1|ecdlp-64|34772212|jgajek",
+  "signature_hex": "fa99a65866408a516786d117a08ea62d",
+  "compute_ms": 32653,
+  "total_ops": 4523307643,
+  "threads": 12,
+  "engine_revision": "07a74e0560607149c665a9707ae038b182574a82+native-montgomery-rho-v1+Endomorphism"
+}

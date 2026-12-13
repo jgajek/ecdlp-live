@@ -1,0 +1,19 @@
+﻿{
+    "schema":  "ecdlp-participant/workstation-cpu-single-solve/v1",
+    "binary_version":  "ecdlp 0.7.20",
+    "binary_sha256":  "28e57090eafb54f0cce53a77689a37ee447a1ef8f96ff09e7b944c355b1eaa40",
+    "date":  "2026-12-11",
+    "round":  34714612,
+    "curve":  "ecdlp-64",
+    "backend":  "auto",
+    "threads":  12,
+    "seconds_budget":  600,
+    "handle":  "jgajek",
+    "beacon_sha256":  "8747142626f35b2dd83320b7977a58d7c3009f5c0646ece138ab44e028e8faa4",
+    "conditions":  "Fresh CPU process and directory; original signed daily target; serial run; wall timer includes launch through proof output; no submission. Independent verification is required before publication.",
+    "status":  "verified-native",
+    "solve_wall_seconds":  17.0423089,
+    "reported_compute_ms":  17020,
+    "proof":  "proof.json",
+    "proof_sha256":  "c044c32795c785c1ec535415456af628b49e252d414195e9c959a0870dcc988e"
+}

@@ -410,6 +410,18 @@ class BenchmarkTests(unittest.TestCase):
             if report.get('schema') in ('ecdlp-participant/ss68-precomp-thread-sweep/v1',
                                         'ecdlp-participant/ss68-table29-actual-solves/v1'):
                 continue  # Audited by dedicated seven-target tests above.
+            if report.get('schema') == 'ecdlp-participant/cpu64-matched-signed-solve-audit/v1':
+                from render_workstation_benchmarks import cpu64_matched
+                self.assertEqual(cpu64_matched(), report)
+                for item in report['records']:
+                    with self.subTest(report=report_path.parent.name,proof=item['proof']):
+                        path=(report_path.parent/item['proof']).resolve()
+                        self.assertTrue(path.is_relative_to(report_path.parent.resolve()))
+                        self.assertEqual(bench.sha(path),item['proof_sha256'])
+                        if BINARY is not None:
+                            result=subprocess.run([str(BINARY),'verify',str(path)],capture_output=True,text=True,timeout=30)
+                            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+                continue
             for item in report['runs']:
                 if item.get('status','verified') not in ('verified', 'verified-native'):continue
                 with self.subTest(report=report_path.parent.name,proof=item['proof']):
