@@ -50,6 +50,92 @@ extern "C" __global__ void l2_walk(W *states,u32 *prefix,const W *table,const Pa
 }
 #endif
 
+// The two-point quotient needs only a conditional sign change. Keep the
+// coefficient basis in a one-bit phase and use the same short-cycle escape as
+// the cubic quotient; the CPU converts emitted phases back to ordinary walks.
+__device__ __forceinline__ u32 cubic_fingerprint(U x);
+__device__ __forceinline__ u32 cubic_tag(W w,u32 phase);
+__device__ __forceinline__ u32 negation_canonical(W &w,u32 phase,const Params &c){
+    if(inf(w))return phase;
+    U ny=sub(zero(),w.y,c.p);
+    if(!ge(ny,w.y)){w.y=ny;phase^=1u;}
+    return phase;
+}
+#ifdef __CUDACC__
+extern "C" __global__ void l2_canonicalize_initial_negation(W *states,u32 *phases,
+    const Params *params,u32 threads,U unused_beta){
+    (void)unused_beta;
+    u32 tid=blockIdx.x*blockDim.x+threadIdx.x;if(tid>=threads)return;
+    CoalescedWalks walks={(u32*)states,tid,threads};
+    const Params c=*params;
+    for(int i=0;i<BATCH;++i){
+        W w=walks.get(i);u32 phase=negation_canonical(w,0,c);
+        walks.set(i,w);phases[i*threads+tid]=cubic_tag(w,phase);
+    }
+}
+extern "C" __global__ void l2_walk_negation_orbit(W *states,u32 *prefix,u32 *phases,
+    const W *table,const Params *params,W *output,u32 *output_phases,
+    u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask,U unused_beta){
+    (void)unused_beta;
+    u32 tid=blockIdx.x*blockDim.x+threadIdx.x;if(tid>=threads)return;
+    CoalescedWalks walks={(u32*)states,tid,threads};
+    const Params c=*params;
+    for(u32 step=0;step<iterations;++step){
+        U product=c.one;
+        #ifdef __CUDA_ARCH__
+        #pragma unroll 1
+        #endif
+        for(int i=0;i<BATCH;++i){
+            W w=walks.get(i);
+            u32 phase=phases[i*threads+tid]&1u;
+            W t=table[phase*64+branch(w)];
+            U diff=sub(t.x,w.x,c.p);
+            if(!inf(w)&&!inf(t)&&!eq(diff,zero()))product=mul(product,diff,c);
+            l2_prefix_set(prefix,tid,threads,i,product);
+        }
+        U inverse=inv(product,c);
+        #ifdef __CUDA_ARCH__
+        #pragma unroll 1
+        #endif
+        for(int i=BATCH-1;i>=0;--i){
+            W w=walks.get(i);
+            u32 tag=phases[i*threads+tid];
+            u32 phase=tag&1u;
+            W old=w;u32 old_phase=phase;
+            W t=table[phase*64+branch(w)];
+            U diff=sub(t.x,w.x,c.p);
+            if(inf(w)||inf(t)||eq(diff,zero())){
+                w=pointadd(w,t,c);
+            }else{
+                U den_inverse=mul(inverse,i?l2_prefix_get(prefix,tid,threads,i-1):c.one,c);
+                inverse=mul(inverse,diff,c);
+                U slope=mul(sub(t.y,w.y,c.p),den_inverse,c);
+                U x=sub(sub(mul(slope,slope,c),w.x,c.p),t.x,c.p);
+                w=W{x,sub(mul(slope,sub(w.x,x,c.p),c),w.y,c.p),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
+            }
+            phase=negation_canonical(w,phase,c);
+            u32 hash=cubic_fingerprint(w.x);
+            bool escape=!inf(w)&&(branch(w)==branch(old)||hash==(tag>>8));
+            if(escape){
+                w=pointadd(old,old,c);
+                phase=negation_canonical(w,old_phase,c);
+                tag=cubic_tag(w,phase);
+            }else{
+                u32 age=(tag>>3)&31u;
+                if(age==31u)tag=(hash<<8)|phase;
+                else tag=(tag&0xffffff00u)|((age+1u)<<3)|phase;
+            }
+            walks.set(i,w);phases[i*threads+tid]=tag;
+            if(!inf(w)&&(w.x.v[0]&mask)==0){
+                u32 slot=atomicAdd(count,1u);
+                if(slot<capacity){output[slot]=w;output_phases[slot]=phase;}
+                else atomicExch(overflow,1u);
+            }
+        }
+    }
+}
+#endif
+
 // Canonicalize every physical point so the next branch and jump are identical
 // for all six orbit representatives. The phase tracks the automorphism from
 // the stored coefficient basis to this physical point. Jump coefficients are

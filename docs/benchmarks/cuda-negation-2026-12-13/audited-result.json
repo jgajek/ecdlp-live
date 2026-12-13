@@ -1,0 +1,51 @@
+{
+  "schema": "ecdlp-participant/cuda-negation-actual-solve/v1",
+  "curve": "ecdlp-80",
+  "date": "2026-12-13",
+  "round": 34772212,
+  "workstation": "Windows 11 x64, NVIDIA RTX 4090",
+  "concurrent_gpu_workload": "BN-96 cubic-orbit CUDA search throughout all three attempts",
+  "backend": "cuda-mont96-v2-l2+negation-orbit-v1",
+  "upstream_core_revision": "07a74e0560607149c665a9707ae038b182574a82",
+  "binary_sha256": "260d81fb075e69d5aece9b5b88dd3226fd1615e9165dc74b475893e1b76ceeca",
+  "beacon_sha256": "6aa6cf4dc78a183159a18d586d968475eb0de96bcd051e342a3f3df0584fac9a",
+  "gpu_threads": 32768,
+  "dp_bits": 22,
+  "attempts": [
+    {
+      "wall_seconds": 1800.2383885,
+      "stop_reason": "time budget",
+      "cumulative_ops": 1534418747392,
+      "stderr_sha256": "20bc4c8db235e231d943c8f584fd5771304bbd15536aa38c84c8f1fa343ae26a"
+    },
+    {
+      "wall_seconds": 1800.3166227,
+      "stop_reason": "time budget",
+      "cumulative_ops": 3079834959872,
+      "stderr_sha256": "50836d16cff876e0f25971cccaa0c26cc383abe89f81107db72b9f77fbd6bd5b"
+    },
+    {
+      "wall_seconds": 249.0381863,
+      "stop_reason": "verified proof",
+      "cumulative_ops": 3290380369920,
+      "stderr_sha256": "0a2fc80d7f66cef02f594b45c11cd202ff4b7ad0ee5dc26eea73fd888f2be381"
+    }
+  ],
+  "total_process_wall_seconds": 3849.5931975,
+  "proof_compute_ms": 3848981,
+  "proof_total_ops": 3290380369920,
+  "proof": "proof.json",
+  "proof_sha256": "43c540cb94660d81d77fdab456c58006279074397d6280342b80bae9f1d189c5",
+  "checkpoint_sample": {
+    "snapshot_sha256": "9a4d456e6cb8db1a8f4424abef85dc65d44a3bf34e7cdc75d010ffa5a639b1c8",
+    "entries": 611103,
+    "sampled_relations": 34,
+    "independent_arithmetic_valid": true
+  },
+  "native_verified": true,
+  "published_v0719_verified": true,
+  "independent_ecdsa_verified": true,
+  "submitted": false,
+  "site_already_accepted_same_curve_round_handle": 3255,
+  "performance_comparison": "No uncontended same-target baseline; this single concurrent-workload solve does not establish a speedup."
+}

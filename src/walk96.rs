@@ -132,6 +132,7 @@ pub(crate) struct CubicOrbit {
     beta: BigUint,
     lambda: BigUint,
     pub(crate) beta_mont: U,
+    negation_only: bool,
 }
 #[cfg(feature = "cuda")]
 impl CubicOrbit {
@@ -159,7 +160,28 @@ impl CubicOrbit {
             beta_mont: reference.mont(&beta),
             beta,
             lambda,
+            negation_only: false,
         })
+    }
+    /// The same phase representation also supports the two-point sign orbit.
+    /// This is available on the 80/96-bit NUMS curves without a cubic map.
+    pub(crate) fn new_negation(reference: &Reference) -> Self {
+        Self {
+            beta: BigUint::one(),
+            lambda: BigUint::one(),
+            beta_mont: reference.params.one,
+            negation_only: true,
+        }
+    }
+    pub(crate) fn negation_only(&self) -> bool {
+        self.negation_only
+    }
+    pub(crate) fn phase_count(&self) -> u32 {
+        if self.negation_only {
+            2
+        } else {
+            6
+        }
     }
     fn x_orbit(&self, reference: &Reference, x: U) -> [U; 3] {
         let x0 = reference.normal(x);
@@ -175,6 +197,14 @@ impl CubicOrbit {
     /// multiplication in the GPU hot path.
     pub(crate) fn canonical_position(&self, reference: &Reference, mut w: Walk) -> (Walk, u32) {
         if w.x == U::default() && w.y == U::default() {
+            return (w, 0);
+        }
+        if self.negation_only {
+            let neg_y = reference.negative_y(w.y);
+            if Self::less_numeric(neg_y, w.y) {
+                w.y = neg_y;
+                return (w, 1);
+            }
             return (w, 0);
         }
         let xs = self.x_orbit(reference, w.x);
@@ -198,7 +228,23 @@ impl CubicOrbit {
         debug_assert!(base < 6 && delta < 6);
         ((base % 3 + delta % 3) % 3) + 3 * ((base / 3) ^ (delta / 3))
     }
+    pub(crate) fn compose(&self, base: u32, delta: u32) -> u32 {
+        if self.negation_only {
+            debug_assert!(base < 2 && delta < 2);
+            base ^ delta
+        } else {
+            Self::compose_phase(base, delta)
+        }
+    }
     fn factor(&self, reference: &Reference, phase: u32) -> BigUint {
+        if self.negation_only {
+            debug_assert!(phase < 2);
+            return if phase == 0 {
+                BigUint::one()
+            } else {
+                &reference.c.n - BigUint::one()
+            };
+        }
         let mut factor = self
             .lambda
             .modpow(&BigUint::from(phase % 3), &reference.c.n);
@@ -221,12 +267,12 @@ impl CubicOrbit {
     /// Jump coordinates stay fixed; coefficient pairs are expressed in each
     /// phase's inverse basis so adding a physical jump keeps exact relations.
     pub(crate) fn phase_table(&self, reference: &Reference, table: &[Walk]) -> Result<Vec<Walk>> {
-        let mut out = Vec::with_capacity(6 * table.len());
-        for phase in 0..6 {
+        let mut out = Vec::with_capacity(self.phase_count() as usize * table.len());
+        for phase in 0..self.phase_count() {
             let inverse = self
                 .factor(reference, phase)
                 .modinv(&reference.c.n)
-                .ok_or("BN-96 orbit scalar is not invertible")?;
+                .ok_or("CUDA orbit scalar is not invertible")?;
             for &base in table {
                 let mut t = base;
                 t.a = limbs(&(integer(t.a) * &inverse % &reference.c.n));
@@ -510,6 +556,67 @@ mod tests {
             r.recover(&q, canonical, orbit.canonical(&r, other)),
             Some(d)
         );
+    }
+    #[cfg(feature = "cuda")]
+    #[test]
+    fn nums_negation_orbit_preserves_original_relations_and_jump_phases() {
+        for id in [CurveId::Ecdlp80, CurveId::Ecdlp96] {
+            let r = Reference::new(id).unwrap();
+            let orbit = CubicOrbit::new_negation(&r);
+            assert!(orbit.negation_only());
+            assert_eq!(orbit.phase_count(), 2);
+            let secret = BigUint::from(987654321u64);
+            let target = r.group.scale(&r.group.generator(), &secret);
+            let a = BigUint::from(13u32);
+            let b = BigUint::from(17u32);
+            let point = r.group.plus(
+                &r.group.scale(&r.group.generator(), &a),
+                &r.group.scale(&target, &b),
+            );
+            let base = r.encode(point, a, b);
+            let mut opposite = base;
+            opposite.y = r.negative_y(base.y);
+            opposite.a = limbs(&((&r.c.n - integer(base.a)) % &r.c.n));
+            opposite.b = limbs(&((&r.c.n - integer(base.b)) % &r.c.n));
+            let canonical = orbit.canonical(&r, base);
+            assert_eq!(canonical, orbit.canonical(&r, opposite));
+            assert_eq!(r.expected(canonical, &target), r.point(canonical));
+            let other_a = (&r.c.n + integer(base.a) - &secret) % &r.c.n;
+            let other_b = integer(base.b) + BigUint::one();
+            let second = r.encode(r.point(base), other_a.clone(), other_b.clone());
+            assert_eq!(
+                r.recover(&target, canonical, orbit.canonical(&r, second)),
+                Some(secret.clone())
+            );
+            let negated_second = r.encode(
+                r.point(opposite),
+                (&r.c.n - other_a) % &r.c.n,
+                (&r.c.n - other_b) % &r.c.n,
+            );
+            assert_eq!(
+                r.recover(&target, canonical, orbit.canonical(&r, negated_second)),
+                Some(secret.clone())
+            );
+            let table = orbit.phase_table(&r, &r.table(&target, 42)).unwrap();
+            assert_eq!(table.len(), 128);
+            for start in [base, opposite] {
+                let (mut physical, mut phase) = orbit.canonical_position(&r, start);
+                for _ in 0..64 {
+                    let jump = table[phase as usize * 64 + crate::cuda::selector(physical)];
+                    let next = r.encode(
+                        r.group.plus(&r.point(physical), &r.point(jump)),
+                        (integer(physical.a) + integer(jump.a)) % &r.c.n,
+                        (integer(physical.b) + integer(jump.b)) % &r.c.n,
+                    );
+                    let (canonical_next, delta) = orbit.canonical_position(&r, next);
+                    physical = canonical_next;
+                    phase = orbit.compose(phase, delta);
+                    assert!(phase < 2);
+                    let normalized = orbit.normalize(&r, physical, phase);
+                    assert_eq!(r.expected(normalized, &target), r.point(normalized));
+                }
+            }
+        }
     }
     #[test]
     fn fixed_coordinator_validation_matches_independent_big_integer_arithmetic() {

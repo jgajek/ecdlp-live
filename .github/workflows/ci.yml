@@ -46,6 +46,10 @@ jobs:
       - run: python scripts/test_rebase_cuda96_checkpoint.py
       - name: Actual daily-solve benchmark evidence and independent proof checks
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
+      - name: CUDA negation signed proof evidence
+        run: |
+          target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} verify docs/benchmarks/cuda-negation-2026-12-13/proof.json
+          python scripts/audit_ecdsa.py docs/benchmarks/cuda-negation-2026-12-13/proof.json
       - name: Windows CUDA collection script contract (no GPU performance test)
         if: runner.os == 'Windows'
         run: python scripts/test_cuda_workstation.py --binary target/release/ecdlp.exe -v

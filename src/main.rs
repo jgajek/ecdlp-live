@@ -238,6 +238,9 @@ struct SolveArgs {
     /// Opt-in BN-96 cubic/negation orbit for CUDA distinguished-point collisions
     #[arg(long)]
     cuda_cubic_orbit: bool,
+    /// Opt-in ECDLP-80/96 negation orbit for CUDA distinguished-point collisions
+    #[arg(long)]
+    cuda_negation_orbit: bool,
     /// Generic/CUDA backend's distinguished-point storage cap
     #[arg(long, default_value_t = 1000000, value_parser = clap::value_parser!(u32).range(1..=4000000))]
     max_points: u32,
@@ -376,6 +379,7 @@ fn solve(args: SolveArgs) -> Result<()> {
         gpu_threads,
         gpu_kernel,
         cuda_cubic_orbit,
+        cuda_negation_orbit,
         orbit,
     } = args;
     if gpu_kernel != GpuKernel::L2 && !matches!(backend, Backend::Cuda) {
@@ -387,6 +391,16 @@ fn solve(args: SolveArgs) -> Result<()> {
         return Err(
             "--cuda-cubic-orbit requires --curve bn-96 --backend cuda --gpu-kernel l2".into(),
         );
+    }
+    if cuda_negation_orbit
+        && (!matches!(backend, Backend::Cuda)
+            || !matches!(curve.as_str(), "ecdlp-80" | "ecdlp-96")
+            || gpu_kernel != GpuKernel::L2)
+    {
+        return Err("--cuda-negation-orbit requires --curve ecdlp-80|ecdlp-96 --backend cuda --gpu-kernel l2".into());
+    }
+    if cuda_cubic_orbit && cuda_negation_orbit {
+        return Err("choose one CUDA orbit mode".into());
     }
     if matches!(backend, Backend::Cuda) {
         require_cuda()?;
@@ -511,6 +525,7 @@ fn solve(args: SolveArgs) -> Result<()> {
                 gpu_threads,
                 legacy_kernel: gpu_kernel == GpuKernel::Legacy,
                 cubic_orbit: cuda_cubic_orbit,
+                negation_orbit: cuda_negation_orbit,
                 dp_bits,
                 seed: round,
                 seconds: max_seconds,
@@ -772,6 +787,8 @@ fn solve(args: SolveArgs) -> Result<()> {
         } else if use_cuda {
             if cuda_cubic_orbit {
                 format!("{ENGINE_REVISION}+cuda-mont96-v2+cubic-orbit-v4")
+            } else if cuda_negation_orbit {
+                format!("{ENGINE_REVISION}+cuda-mont96-v2+negation-orbit-v1")
             } else if gpu_kernel == GpuKernel::Legacy {
                 format!("{ENGINE_REVISION}+cuda-mont96-v2+legacy")
             } else {
@@ -990,6 +1007,7 @@ struct CudaSettings {
     gpu_threads: u32,
     legacy_kernel: bool,
     cubic_orbit: bool,
+    negation_orbit: bool,
     dp_bits: Option<u32>,
     seed: u64,
     seconds: u64,
@@ -1010,7 +1028,13 @@ fn solve_cuda(
                 "checkpoints/{}-{}-cuda{}.json",
                 cid.as_str(),
                 settings.seed,
-                if settings.cubic_orbit { "-cubic" } else { "" }
+                if settings.cubic_orbit {
+                    "-cubic"
+                } else if settings.negation_orbit {
+                    "-negation"
+                } else {
+                    ""
+                }
             ))
         });
         let stats = cuda::solve(
@@ -1021,6 +1045,7 @@ fn solve_cuda(
                 gpu_threads: settings.gpu_threads,
                 legacy_kernel: settings.legacy_kernel,
                 cubic_orbit: settings.cubic_orbit,
+                negation_orbit: settings.negation_orbit,
                 dp_bits: settings.dp_bits.unwrap_or_else(|| cuda::default_dp(cid)),
                 seed: settings.seed,
                 seconds: settings.seconds,
@@ -1054,6 +1079,7 @@ fn solve_cuda(
             gpu_threads,
             legacy_kernel,
             cubic_orbit,
+            negation_orbit,
             dp_bits,
             seed,
             seconds,
@@ -1067,6 +1093,7 @@ fn solve_cuda(
             gpu_threads,
             legacy_kernel,
             cubic_orbit,
+            negation_orbit,
             dp_bits,
             seed,
             seconds,
@@ -1117,6 +1144,7 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
                 gpu_threads,
                 legacy_kernel: false,
                 cubic_orbit: false,
+                negation_orbit: false,
                 dp_bits: cuda::default_dp(cid),
                 seed: 42,
                 seconds,
