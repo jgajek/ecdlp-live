@@ -29,6 +29,7 @@ SS68_TABLE_TUNING = DOCS / 'benchmarks/ss68-precomp-tuning-2026-12-13/tuning.jso
 SS68_THREAD_SWEEP = DOCS / 'benchmarks/ss68-thread-sweep-2026-12-13/results.json'
 SS68_TABLE29 = DOCS / 'benchmarks/ss68-table29-2026-12-13/results.json'
 ECDLP64_TABLE28 = DOCS / 'benchmarks/ecdlp64-table28-2026-12-13/tuning.json'
+CPU64_MATCHED = DOCS / 'benchmarks/cpu64-matched-2026-12-13/results.json'
 CPU80 = DOCS / 'benchmarks/cpu80-negation-2026-12-11/audited-result.json'
 CPU80_SEEDED = DOCS / 'benchmarks/cpu80-seeded-2026-12-12/audited-result.json'
 CPU80_SEEDED_NEGATION = DOCS / 'benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json'
@@ -113,6 +114,71 @@ def ss68_table29(baseline, binary_sha256):
                 row['online_complete_seconds'] * 1000 < proof['compute_ms']):
             raise ValueError('invalid SS-68 table-29 signed proof')
         audit(proof)
+    return report
+
+
+def cpu64_matched():
+    report = load(CPU64_MATCHED)
+    root = CPU64_MATCHED.parent.resolve()
+    dates = {'2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09',
+             '2026-12-10', '2026-12-11', '2026-12-13'}
+    binary_hash = '28e57090eafb54f0cce53a77689a37ee447a1ef8f96ff09e7b944c355b1eaa40'
+    rows = report['records']
+    if (report['schema'] != 'ecdlp-participant/cpu64-matched-signed-solve-audit/v1' or
+            report['curve'] != 'ecdlp-64' or report['binary_version'] != 'ecdlp 0.7.20' or
+            report['binary_sha256'] != binary_hash or report['paired_targets'] != 7 or
+            len(rows) != 14 or
+            {(r['date'], r['backend']) for r in rows} !=
+            {(d, b) for d in dates for b in ('auto', 'native')}):
+        raise ValueError('invalid ECDLP-64 matched solve identity')
+    keys = {}
+    for row in rows:
+        proof_path = (root / row['proof']).resolve()
+        run_path = (root / row['run']).resolve()
+        if (not proof_path.is_relative_to(root) or not run_path.is_relative_to(root) or
+                hashlib.sha256(proof_path.read_bytes()).hexdigest() != row['proof_sha256'] or
+                hashlib.sha256(run_path.read_bytes()).hexdigest() != row['run_sha256']):
+            raise ValueError('invalid ECDLP-64 proof or process record hash')
+        proof = load(proof_path)
+        run = load(run_path)
+        beacon_path = ROOT / f'fixtures/beacon-{row["date"]}.json'
+        if (run['schema'] != 'ecdlp-participant/workstation-cpu-single-solve/v1' or
+                run['status'] != 'verified-native' or
+                run['binary_sha256'] != binary_hash or
+                run['date'] != row['date'] or run['backend'] != row['backend'] or
+                run['curve'] != 'ecdlp-64' or run['threads'] != 12 or
+                run['handle'] != 'jgajek' or
+                run['solve_wall_seconds'] != row['wall_seconds'] or
+                run['reported_compute_ms'] != row['compute_ms'] or
+                run['proof_sha256'] != row['proof_sha256'] or
+                run['beacon_sha256'] != row['beacon_sha256'] or
+                hashlib.sha256(beacon_path.read_bytes().replace(b'\r\n', b'\n')).hexdigest() != row['beacon_lf_sha256'] or
+                proof['beacon'] != load(beacon_path) or
+                proof['beacon']['round'] != row['round'] or
+                proof['compute_ms'] != row['compute_ms'] or
+                proof['public_key_compressed'] != row['public_key_compressed'] or
+                proof['curve_id'] != 'ecdlp-64' or proof['handle'] != 'jgajek' or
+                proof['threads'] != 12 or not math.isfinite(row['wall_seconds']) or
+                row['wall_seconds'] <= 0):
+            raise ValueError('invalid ECDLP-64 signed process evidence')
+        if row['date'] in keys and keys[row['date']] != proof['public_key_compressed']:
+            raise ValueError('ECDLP-64 methods did not solve the same daily target')
+        keys[row['date']] = proof['public_key_compressed']
+        audit(proof)
+    for backend in ('auto', 'native'):
+        values = [row['wall_seconds'] for row in rows if row['backend'] == backend]
+        measured = report['methods'][backend]
+        if (len(values) != 7 or measured['solves'] != 7 or
+                not math.isclose(measured['median_wall_seconds'], statistics.median(values)) or
+                not math.isclose(measured['min_wall_seconds'], min(values)) or
+                not math.isclose(measured['max_wall_seconds'], max(values)) or
+                not math.isclose(measured['sum_wall_seconds'], sum(values))):
+            raise ValueError('invalid ECDLP-64 matched method statistics')
+    auto_wins = sum(next(r['wall_seconds'] for r in rows if r['date'] == d and r['backend'] == 'auto') <
+                    next(r['wall_seconds'] for r in rows if r['date'] == d and r['backend'] == 'native')
+                    for d in dates)
+    if auto_wins != report['auto_faster_on_paired_targets']:
+        raise ValueError('invalid ECDLP-64 paired win count')
     return report
 
 
@@ -602,6 +668,7 @@ def main():
     ss68_t65536 = next(v for v in ss68_threads['variants'] if v['gpu_threads'] == 65536)
     ss68_t131072 = next(v for v in ss68_threads['variants'] if v['gpu_threads'] == 131072)
     ss68_t29 = ss68_table29(ss68_t65536, ss68_threads['binary_sha256'])
+    cpu64 = cpu64_matched()
     cpu80 = cpu80_result()
     cpu80_seeded = cpu80_seeded_result()
     cpu80_seeded_negation = cpu80_seeded_negation_result()
@@ -651,7 +718,7 @@ def main():
     site_by_id = {c['id']: c for c in site['curves']}
     intro = [
         '# Current actual-curve benchmarks', '',
-        '**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). The original five-curve CPU and baseline CUDA rho comparisons use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); SS-68 CPU uses published v0.7.18. L2 CUDA rho, BSGS, earlier fixed-generator preprocessing, SS-68 CUDA rho and CPU word-negation, word-seeded and word-seeded-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13; the latest table-size and thread-count comparisons use tagged v0.7.19. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. The December 12 ECDLP-80 word-seeded proof was submitted as [site proof #3215](https://ecdlp.live/proof/3215), and the December 13 SS-68 proof as [#3251](https://ecdlp.live/proof/3251); other historical benchmark proofs were saved locally.', '',
+        '**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). The original five-curve CPU and baseline CUDA rho comparisons use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); SS-68 CPU uses published v0.7.18, and the newer matched ECDLP-64 CPU comparison uses [v0.7.20](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.20). L2 CUDA rho, BSGS, earlier fixed-generator preprocessing, SS-68 CUDA rho and CPU word-negation, word-seeded and word-seeded-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13; the latest table-size and thread-count comparisons use tagged v0.7.19. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. The December 12 ECDLP-80 word-seeded proof was submitted as [site proof #3215](https://ecdlp.live/proof/3215), and the December 13 SS-68 proof as [#3251](https://ecdlp.live/proof/3251); other historical benchmark proofs were saved locally.', '',
         '## CPU algorithm versus CUDA comparison', '',
         'CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.', '',
         '| Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA rho v0.7.9 | CUDA rho L2 (dev) | CUDA BSGS (dev) | CPU threads |',
@@ -667,8 +734,15 @@ def main():
         values.append(seconds(bsgs_fresh[curve]) if curve in bsgs_fresh else '—')
         intro.append(f'| `{curve}` | ' + ' | '.join(values) + f' | {20 if curve == "ecdlp-80" else THREADS.get(curve, "—")} |')
     intro += ['',
-        '`auto` is the existing specialized CPU route on these small curves; `native` is batched fixed-width curve rho; `crandall` uses specialized small-prime arithmetic; `mov` maps the supersingular problem into an extension field and runs rho there. †The ECDLP-80 CPU word-negation result is [one audited original signed solve](benchmarks/cpu80-negation-2026-12-11/audited-result.json), not a three-day median. A dash means **no published full workstation solve for that method**, not zero work. `auto` has the lowest observed CPU median on four curves; `native` leads ECDLP-64 in this three-target sample. The CPU completed the 36- and 52-bit cases faster than the fresh CUDA processes in this sample.', '',
+        '`auto` is the existing specialized CPU route on these small curves; `native` is batched fixed-width curve rho; `crandall` uses specialized small-prime arithmetic; `mov` maps the supersingular problem into an extension field and runs rho there. †The ECDLP-80 CPU word-negation result is [one audited original signed solve](benchmarks/cpu80-negation-2026-12-11/audited-result.json), not a three-day median. A dash means **no published full workstation solve for that method**, not zero work. `auto` has the lowest observed CPU median on four curves; `native` leads ECDLP-64 only in this older three-target sample. The newer matched seven-target ECDLP-64 comparison below favors `auto`. The CPU completed the 36- and 52-bit cases faster than the fresh CUDA processes in this sample.', '',
         'The [CPU thread sweep](benchmarks-2026-12-11-v0.7.9-workstation-cpu.md) retains 99 complete proofs and all worker counts. The [CPU method record](benchmarks-2026-12-11-v0.7.9-workstation-methods.md) retains 36 additional complete proofs. The [published CUDA record](benchmarks-2026-12-11-v0.7.9-cuda.md) retains six proofs. The [L2 CUDA record](benchmarks/cuda-l2-2026-12-11/audited-results.json) retains eighteen independently audited original signed proofs and exact executable/source hashes. All CUDA L2 cases were fresh processes with the waiting record client and its idle tables resident on the same workstation.', '',
+        '### Matched ECDLP-64 CPU comparison, v0.7.20', '',
+        'The same seven original signed daily targets from December 6–11 and 13 were each solved with the tagged v0.7.20 Windows CUDA executable on the CPU at 12 threads. The methods ran serially in fresh processes, alternating which ran first; a BN-96 CUDA search continued concurrently. These wall times include process startup, target derivation, solving, signing and proof output. All fourteen proofs passed the release verifier and an independent Python curve/ECDSA audit. The [individual proofs, process records and audited summary](benchmarks/cpu64-matched-2026-12-13/results.json) bind each time to the signed target and executable hash. Archived PowerShell run records use LF line endings for portable checkout; each row also retains its original workstation byte hash.', '',
+        '| CPU method | Median complete wall, seven targets | Fastest | Slowest | Paired wins |',
+        '| --- | ---: | ---: | ---: | ---: |',
+        f'| `auto` | {seconds(cpu64["methods"]["auto"]["median_wall_seconds"])} | {seconds(cpu64["methods"]["auto"]["min_wall_seconds"])} | {seconds(cpu64["methods"]["auto"]["max_wall_seconds"])} | {cpu64["auto_faster_on_paired_targets"]}/7 |',
+        f'| `native` | {seconds(cpu64["methods"]["native"]["median_wall_seconds"])} | {seconds(cpu64["methods"]["native"]["min_wall_seconds"])} | {seconds(cpu64["methods"]["native"]["max_wall_seconds"])} | {7 - cpu64["auto_faster_on_paired_targets"]}/7 |', '',
+        'This sample favors the existing `auto` default on ECDLP-64. Random collision times can vary greatly, so it does not prove a fixed speed ratio. The earlier three-target v0.7.9 row above used different dates and a different binary; it remains useful historical evidence rather than a current route choice.', '',
         'The opt-in [ECDLP-80 CUDA negation-quotient result](benchmarks/cuda-negation-2026-12-13/audited-result.json) is one complete original signed December 13 solve on the same RTX 4090. It took 3,849.593 s of cumulative full-process wall time across three checkpointed attempts, with a BN-96 CUDA search running concurrently throughout. The saved proof passed the development client, published v0.7.19, and an independent Python ECDSA audit. A separate Python arithmetic audit checked 34 relations sampled from a checksum-verified 611,103-point intermediate checkpoint. The result is excluded from the median table above because the workload, date, and random walk differ. It does not establish a speedup over full-point L2 rho.', '',
         '## Prepared CUDA BSGS: complete online proofs', '',
         'These development measurements use 32,768 GPU threads and one curve per prepared client. Each cell is the median of three complete original signed daily targets, December 9–11. The contiguous online timer starts **after public table and fixed-point preparation, before reading the signed beacon file**, and ends after target derivation, solving, signing, full native verification and durable proof output. Setup is separate. These times exclude HTTP delivery and process startup and do not establish a prepared CPU/GPU ranking.', '',
@@ -749,16 +823,19 @@ def main():
 
     headline = [
         '## Current benchmarks', '',
-        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. The original five-curve CPU and baseline CUDA rho comparisons use published v0.7.9; SS-68 CPU uses v0.7.18. L2 rho, BSGS, the earlier fixed-generator runs, SS-68 CUDA rho and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13, and the latest SS-68 prepared result uses tagged v0.7.19. The original CPU and L2 rho values are three-day medians; SS-68 prepared uses seven original signed targets. Other marked results are individual solves or checkpoint totals. These sample sizes and clocks differ.', '',
-        '| Curve | Fastest measured CPU method | CUDA complete solve | CUDA prepared* | Site all-time record* |',
+        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. The original five-curve CPU and baseline CUDA rho comparisons use published v0.7.9; the current matched ECDLP-64 CPU comparison uses v0.7.20 and SS-68 CPU uses v0.7.18. L2 rho, BSGS, the earlier fixed-generator runs, SS-68 CUDA rho and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13, and the latest SS-68 prepared result uses tagged v0.7.19. The original CPU and L2 rho values are three-day medians; ECDLP-64 CPU and SS-68 prepared use seven original signed targets. Other marked results are individual solves or checkpoint totals. These sample sizes and clocks differ.', '',
+        '| Curve | CPU complete solve | CUDA complete solve | CUDA prepared* | Site all-time record* |',
         '| --- | ---: | ---: | ---: | ---: |',
     ]
     for curve in CURVES:
         if curve in THREADS:
-            best_method = min((method for method in ('auto', 'native', 'crandall', 'mov')
-                               if (curve, method) in method_times),
-                              key=lambda method: method_times[(curve, method)])
-            cpu = seconds(method_times[(curve, best_method)]) + f' (`{best_method}`, {THREADS[curve]} threads)'
+            if curve == 'ecdlp-64':
+                cpu = seconds(cpu64['methods']['auto']['median_wall_seconds']) + ' (`auto`, 12 threads; 7 solves)'
+            else:
+                best_method = min((method for method in ('auto', 'native', 'crandall', 'mov')
+                                   if (curve, method) in method_times),
+                                  key=lambda method: method_times[(curve, method)])
+                cpu = seconds(method_times[(curve, best_method)]) + f' (`{best_method}`, {THREADS[curve]} threads)'
         else:
             cpu = seconds(cpu80_seeded_negation['proof_compute_ms'] / 1000) + ' (`word-seeded-negation`, 20 threads; single solve)' if curve == 'ecdlp-80' else '—'
         fresh = [(gpu_by_curve[curve]['solve_wall_seconds'], 'rho v0.7.9'),
@@ -780,7 +857,7 @@ def main():
             headline.append(f'| `ecdlp-96` | — | {cuda96["cumulative_solver_elapsed_ms"] / 3_600_000:.3f} h (rho, resumed) | — | {site_record(site_by_id["ecdlp-96"])} |')
     headline.append(f'| `ss-68` | {seconds(ss68_cpu["mov"]["fresh_process_wall_seconds"])} (`mov`, 20 threads; single solve) | {seconds(ss68["fresh_process_wall_seconds"])} (rho L2, single solve) | {ss68_t29["median_online_ms"]:.3f} ms (fixed generator; 7 solves) | {site_record(site_by_id["ss-68"])} |')
     headline += ['',
-        '*Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. The [full algorithm comparison, setup costs and all 42 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.', '',
+        '*Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The [matched ECDLP-64 CPU comparison](docs/benchmarks/cpu64-matched-2026-12-13/results.json) favors `auto` on six of seven original signed targets, retaining the current default. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. The [full algorithm comparison, setup costs and all 42 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.', '',
         'On the same signed SS-68 target, [CPU native and MOV proofs](docs/benchmarks/ss68-2026-12-13/cpu-comparison.json) took 11.815 s and 7.688 s fresh-process wall time. The independently audited CUDA rho proof took 2.128 s and was [accepted as #3251](https://ecdlp.live/proof/3251). A [prepared CUDA sprint rehearsal](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json) took 11.879 s public setup and 61.977 ms signed-beacon-file-to-proof time. A [v0.7.19 public-table comparison](docs/benchmarks/ss68-precomp-tuning-2026-12-13/tuning.json) improved the seven-target median to {baseline:.3f} ms with 2²⁸ endpoints; a subsequent [thread-count sweep](docs/benchmarks/ss68-thread-sweep-2026-12-13/results.json) measured {median:.3f} ms median with 65,536 threads. An [audited 2²⁹-endpoint run](docs/benchmarks/ss68-table29-2026-12-13/results.json) measured {larger:.3f} ms median and {slow:.3f} ms slowest on the same seven signed targets, with {setup} public setup. The December 14 concurrent sprint retains the smaller table to fit its other prepared CUDA processes. These local proofs were saved without another same-target submission. The small sample does not guarantee a future speedup; the site’s midnight-to-arrival clock also includes beacon delivery and submission.'.format(baseline=ss68_table28['median_online_ms'], median=ss68_t65536['median_online_ms'], larger=ss68_t29['median_online_ms'], slow=ss68_t29['slowest_online_ms'], setup=seconds(ss68_t29['public_setup_seconds'])), '',
         'An opt-in [CUDA negation-quotient ECDLP-80 solve](docs/benchmarks/cuda-negation-2026-12-13/audited-result.json) completed the signed December 13 target in 3,849.593 s across three checkpointed processes. It passed the published verifier and an independent ECDSA audit. BN-96 was searching on the same GPU throughout, and this was one long random collision search. It is not a matched speed comparison with the faster L2 results in the table.', '',
         'The [December 13 live sprint](docs/benchmarks/record-sprint-2026-12-13/audited-results.json) solved five original signed targets on the RTX 4090. Local proof-ready times were 269–299 ms, including fresh-beacon delivery. All five proofs passed native and independent verification and were accepted by the site as [#3238](https://ecdlp.live/proof/3238)–[#3242](https://ecdlp.live/proof/3242) after the sprint; none set an all-time record. The site receipt times include the delay before manual submission and are distinct from local proof-ready times.', '',
