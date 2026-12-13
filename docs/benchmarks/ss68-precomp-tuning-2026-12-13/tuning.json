@@ -3,7 +3,7 @@
   "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
   "binary": "v0.7.19 Windows CUDA release",
   "binary_sha256": "9d35bc8bf8443bae39512862ccc41905ffd4e6b7b8fb5917b0aa16523b87209f",
-  "method": "cuda-precomputed --beacon-series, one public table per variant; same seven original signed daily targets",
+  "method": "cuda-precomputed --beacon-series, one public table per variant; same seven signed beacon-derived targets; December 6–11 retrospective pre-launch, December 13 active",
   "scope": "Online includes signed beacon file reading and verification, target derivation, CUDA search, native proof verification and durable proof save; excludes public setup, beacon network delivery and site POST.",
   "background_load": "A BN-96 CUDA quotient search ran concurrently; single-target timing is stochastic and not a site record time.",
   "audit": "independent-audit.txt; native verification also ran before each proof was saved",
