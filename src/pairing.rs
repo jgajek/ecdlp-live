@@ -64,8 +64,10 @@ impl Supersingular {
             id,
             CurveId::Ss36
                 | CurveId::Ss52
+                | CurveId::Ss68
                 | CurveId::Ss128
                 | CurveId::Ss192
+                | CurveId::Ss224
                 | CurveId::Ss256
                 | CurveId::Ss320
                 | CurveId::Ss384
@@ -197,8 +199,10 @@ mod tests {
         for id in [
             CurveId::Ss36,
             CurveId::Ss52,
+            CurveId::Ss68,
             CurveId::Ss128,
             CurveId::Ss192,
+            CurveId::Ss224,
             CurveId::Ss256,
             CurveId::Ss320,
             CurveId::Ss384,

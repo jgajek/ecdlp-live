@@ -1,6 +1,6 @@
 # Current actual-curve benchmarks
 
-**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS, fixed-generator preprocessing and CPU word-negation, word-seeded and word-seeded-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. The December 12 ECDLP-80 word-seeded proof was submitted as [site proof #3215](https://ecdlp.live/proof/3215); the other benchmark proofs were not submitted.
+**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS, fixed-generator preprocessing, SS-68 CUDA and CPU word-negation, word-seeded and word-seeded-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. The December 12 ECDLP-80 word-seeded proof was submitted as [site proof #3215](https://ecdlp.live/proof/3215), and the December 13 SS-68 proof as [#3251](https://ecdlp.live/proof/3251); other historical benchmark proofs were saved locally.
 
 ## CPU algorithm versus CUDA comparison
 
@@ -18,17 +18,6 @@ CPU and CUDA L2 cells are **median complete wall times across the same three dai
 `auto` is the existing specialized CPU route on these small curves; `native` is batched fixed-width curve rho; `crandall` uses specialized small-prime arithmetic; `mov` maps the supersingular problem into an extension field and runs rho there. †The ECDLP-80 CPU word-negation result is [one audited original signed solve](benchmarks/cpu80-negation-2026-12-11/audited-result.json), not a three-day median. A dash means **no published full workstation solve for that method**, not zero work. `auto` has the lowest observed CPU median on four curves; `native` leads ECDLP-64 in this three-target sample. The CPU completed the 36- and 52-bit cases faster than the fresh CUDA processes in this sample.
 
 The [CPU thread sweep](benchmarks-2026-12-11-v0.7.9-workstation-cpu.md) retains 99 complete proofs and all worker counts. The [CPU method record](benchmarks-2026-12-11-v0.7.9-workstation-methods.md) retains 36 additional complete proofs. The [published CUDA record](benchmarks-2026-12-11-v0.7.9-cuda.md) retains six proofs. The [L2 CUDA record](benchmarks/cuda-l2-2026-12-11/audited-results.json) retains eighteen independently audited original signed proofs and exact executable/source hashes. All CUDA L2 cases were fresh processes with the waiting record client and its idle tables resident on the same workstation.
-
-### Native rho short-cycle recovery
-
-[Gunnar Evermann's dual Brent detector](https://github.com/jgajek/ecdlp-live/pull/86), integrated in [PR #88](https://github.com/jgajek/ecdlp-live/pull/88), was compared with the previous native walk on the same three original signed ECDLP-64 daily targets. Each variant solved each target twice with 12 CPU threads, in alternating order. All 12 proofs passed native verification and independent ECDSA, curve and subgroup checks; the [individual timings, exact binary/proof hashes and proofs](benchmarks/native-brent-2026-12-13/audited-results.json) are archived.
-
-| Native walk | Complete solves | Mean wall time | Median wall time | Mean group operations |
-| --- | ---: | ---: | ---: | ---: |
-| Previous long Brent anchor | 6 | 31.729 s | 28.345 s | 4.839 billion |
-| Dual short and long anchors | 6 | 23.505 s | 25.119 s | 3.192 billion |
-
-The dual-anchor walk finished sooner in four of six pairs. Individual outcomes ranged widely: one pair favored the previous walk by over 4×. These six paired random-walk outcomes support correctness and provide a useful measured comparison, but are too few to establish an expected 26% speedup. The main CPU table above remains the stable three-target snapshot from the published build.
 
 ## Prepared CUDA BSGS: complete online proofs
 
@@ -65,6 +54,10 @@ One original signed `ecdlp-96` target completed on the RTX 4090 with the tagged 
 
 The elapsed value comes from the proof’s `compute_ms` across resumed checkpoint sessions; it includes solver setup and checkpoint work. It is one observed target, not a median, a fresh-process wall time or the site’s midnight-to-submission time. The historical proof was not submitted: the site already had a December 11 solve and its all-time record was 32.084 seconds.
 
+## SS-68 CUDA single-target solve
+
+The new `ss-68` route completed the original signed December 13 target on the RTX 4090 in **2.128 s fresh-process wall time** (1.381 s solver elapsed, 1,911,554,048 group operations, 131,072 GPU threads, 14 distinguished-point bits). The [saved proof, process record, independent audit and site receipt](benchmarks/ss68-2026-12-13/audited-result.json) bind the exact executable hash and target. The site accepted [proof #3251](https://ecdlp.live/proof/3251), daily rank 2 at receipt. Its all-time record remained 0.322 seconds. This is one randomized full solve, not a method median. The site’s midnight-to-arrival clock includes the hours before this local attempt.
+
 ## 40-bit CPU single-target solve
 
 Four complete solves of two original signed `ecdlp-80` targets ran on the i9-14900K using 20 CPU threads. Each result has its own proof, exact executable hash and independent ECDSA/curve audit:
@@ -78,11 +71,11 @@ Four complete solves of two original signed `ecdlp-80` targets ran on the i9-149
 
 The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/audited-result.json), [word-seeded evidence and site receipt](benchmarks/cpu80-seeded-2026-12-12/audited-result.json), [combined-method evidence](benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json), and [matched word-negation evidence](benchmarks/cpu80-word-negation-matched-2026-12-12/audited-result.json) passed native verification. The three December 12 runs used the same original signed target, handle and signature. Both negation methods finished in about 4,400 seconds, versus 10,927 seconds for `word-seeded` without negation. The combined method used 4.5% fewer operations than `word-negation` while their solver times differed by just 0.2%. These are single random-walk outcomes, so they do not establish expected method speed or rank. The table uses each proof's monotonic solver timer because host-clock adjustment affected some file timestamps. A BN-96 CUDA search was active during these CPU solves. The site's midnight-to-arrival clock for #3215 was 67,643.124 seconds and is a different metric.
 
-## All 40 daily curves and live-site records
+## All 42 daily curves and live-site records
 
-This table includes the 34 main-ladder curves and six auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
+This table includes the 34 main-ladder curves and eight auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 12, 2026 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-12.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 13, 2026 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-13.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
@@ -113,15 +106,17 @@ The site column is the **all-time official leaderboard record**, as captured fro
 
 | Curve | Effective work bits | Workstation proof | Site all-time record |
 | --- | ---: | --- | --- |
-| `ss-36` | 18 | CPU + CUDA | [0.225 s](https://ecdlp.live/proof/3095) · grittygrease |
-| `ss-52` | 26 | CPU + CUDA | [0.230 s](https://ecdlp.live/proof/3109) · grittygrease |
+| `ss-36` | 18 | CPU + CUDA | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
+| `ss-52` | 26 | CPU + CUDA | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
+| `ss-68` (aux) | 30 | CUDA | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
 | `ss-128` | 34 | — | [0.319 s](https://ecdlp.live/proof/3092) · zkgbo |
 | `ss-192` | 42 | — | [0.386 s](https://ecdlp.live/proof/3158) · grittygrease |
+| `ss-224` (aux) | 46 | — | — |
 | `bn-96` | 47 | — | [217.744 s](https://ecdlp.live/proof/2996) · gunnar |
 | `ss-256` (aux) | 49 | — | [1.204 s](https://ecdlp.live/proof/3104) · zkgbo |
 | `mnt4-126` | 52 | — | [16.203 s](https://ecdlp.live/proof/3119) · DrWhax |
 | `mnt6-124` | 54 | — | — |
-| `ss-320` (aux) | 55 | — | [4.627 s](https://ecdlp.live/proof/3192) · lockbox |
+| `ss-320` (aux) | 55 | — | [2.984 s](https://ecdlp.live/proof/3232) · lockbox |
 | `cp3-240` | 57 | — | — |
 | `mnt6-159` | 58 | — | — |
 | `ss-384` (aux) | 60 | — | — |
@@ -142,4 +137,4 @@ The 48-bit-effective ECDLP-96 CUDA campaign used the tagged v0.7.13 Windows CUDA
 
 Keep the dated signed-proof evidence and leaderboard snapshot, then run `python scripts/render_workstation_benchmarks.py` to regenerate this page and the README headline. Earlier [laptop method comparisons and solve history](benchmarks-laptop-history.md) are background information. The [technical guide](technical.md) explains the engines and validation in detail.
 
-For further actual CPU method comparisons, `scripts/benchmark_cpu.py` accepts the 28 Weierstrass curves with an independent Python ECDSA/group auditor, including SS-128. It skips methods that do not apply to a selected curve. The other 12 catalog curves remain in the all-curve table but require their own independent proof auditor before this collector can publish a result for them.
+For further actual CPU method comparisons, `scripts/benchmark_cpu.py` accepts the 30 Weierstrass curves with an independent Python ECDSA/group auditor, including SS-68 and SS-224. It skips methods that do not apply to a selected curve. The other 12 catalog curves remain in the all-curve table but require their own independent proof auditor before this collector can publish a result for them.

@@ -23,7 +23,7 @@ fn fourq_branch_selector_matches_canonical_point_encoding() {
 
 #[test]
 fn all_catalog_groups_validate_generators_live_targets_and_projective_arithmetic() {
-    assert_eq!(ALL_CURVES.len(), 40);
+    assert_eq!(ALL_CURVES.len(), 42);
     for spec in ALL_CURVES {
         let group = Group::for_curve(spec.id);
         let g = group.generator();
@@ -299,6 +299,7 @@ fn added_curve_keys_and_deterministic_signatures_match_independent_python_vector
     let vectors: Vec<serde_json::Value> = [
         include_str!("../fixtures/new-curves.json"),
         include_str!("../fixtures/v416-curves.json"),
+        include_str!("../fixtures/v5-curves.json"),
     ]
     .into_iter()
     .flat_map(|fixture| serde_json::from_str::<Vec<serde_json::Value>>(fixture).unwrap())

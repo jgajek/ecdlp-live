@@ -1,6 +1,6 @@
 [package]
 name = "ecdlp-participant"
-version = "0.7.17"
+version = "0.7.18"
 edition = "2021"
 rust-version = "1.89"
 description = "Verified, proof-preserving CPU and NVIDIA CUDA participant for ecdlp.live"
@@ -13,7 +13,7 @@ name = "ecdlp"
 path = "src/main.rs"
 
 [dependencies]
-ecdlp-core = { git = "https://github.com/grittygrease/ecdlp.live.git", rev = "6d691ecc98348acac60a550ab3cf5074d915ec5c" }
+ecdlp-core = { git = "https://github.com/grittygrease/ecdlp.live.git", rev = "07a74e0560607149c665a9707ae038b182574a82" }
 bls12_381 = { version = "0.9", features = ["experimental"] }
 chrono = "0.4"
 clap = { version = "4", features = ["derive"] }

@@ -1,10 +1,12 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.7.16; release-specific limits are noted below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.7.18 and notes older release-specific limits below.
 
 ## Current curve catalog
 
 Version 0.7.8 pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live/releases/tag/v4.16.0) core revision [`6d691ecc`](https://github.com/grittygrease/ecdlp.live/tree/6d691ecc98348acac60a550ab3cf5074d915ec5c) and covers all 40 daily curves in that catalog. The tagged v0.7.3 release pins the earlier v4.9.0 core and covers 34; v0.7.0 covered 22. Use `ecdlp curves` for the exact supported IDs and backend capabilities.
+
+Version 0.7.18 pins upstream [core revision `07a74e05`](https://github.com/grittygrease/ecdlp.live/tree/07a74e0560607149c665a9707ae038b182574a82), which adds `ss-68` and `ss-224` for a 42-curve catalog. Both use fixed-width CPU rho and an optional native Tate/Fp2 route. `ss-68` also uses the existing three-limb CUDA rho path; it completed an [independently audited signed daily solve](benchmarks/ss68-2026-12-13/audited-result.json) on the RTX 4090, accepted as [#3251](https://ecdlp.live/proof/3251). SS-224 has correctness coverage but no completed workstation solve. The upstream project authored the curve parameters and challenge derivation; this client adds the local backends and independent validation.
 
 | Additions in v0.7.4 | Automatic CPU route | Additional support and limits |
 | --- | --- | --- |
@@ -26,7 +28,7 @@ Version 0.7.8 pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live
 | Ed448 | Seven-limb batched rho through a verified Edwards-to-Weierstrass map | Native negation orbit; final scalar is checked on the original Edwards curve. The older generic route remains available with `--backend generic` |
 | FourQ | Negation-aware CPU rho with fixed-width, batched GF(p²) affine additions | Coordinates use 127-bit Mersenne arithmetic. The main 64-walk batch shares one extension-field inversion; corrective doubles share another when needed. The default generic route identifies `P` and `-P`, corrects same-branch steps, and escapes detected short cycles. `--orbit none` selects the original unquotiented walk. Checkpoints are separate and final answers are verified in the original FourQ group. The large subgroup still makes a laptop full solve impractical |
 
-All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for the six latest additions. CUDA and network cluster compute support eight curves in v0.7.11, including BN-96; v0.7.10 supports seven. The actual-solve benchmark history is unchanged by this coverage addition.
+All routes retain bounded distinguished-point storage, target-bound checkpoint validation and final scalar verification in the original group. Recognition and correctness coverage do not establish practical recoverability. There are no complete daily solve benchmarks for the six v0.7.4 additions. CUDA and network cluster compute support nine curves in v0.7.18, including BN-96 and SS-68; v0.7.10 supported seven. SS-68 has one complete independently audited CUDA solve; the other new large curves do not.
 
 Independent Python integer arithmetic checks 21 selected Weierstrass generators, subgroup orders, compressed keys and deterministic signatures. The six latest curves include exact cofactor and embedding-degree checks; SS-512 and BLS24-509 use SHA-512 for ECDSA message hashing while retaining SHA-256 nonce derivation. The two Edwards groups additionally have point arithmetic, encoding, subgroup, collision and signature tests. These known-scalar checks are correctness tests, not curve-solve benchmarks. See the [v4.16.0 integration validation](validation-v416-curves.md) for the exact scope.
 
@@ -43,7 +45,7 @@ Pollard rho needs roughly the square root of the subgroup size in group operatio
 | ECCp-109, secp112r1, P-160/192/256/384 | Fixed-width batched rho | Optional negation quotient | Architecture-specific arithmetic tuning |
 | Ed25519 | Fixed-width batched rho | Exact birational curve conversion, optional negation | Compare against a tuned projective Edwards implementation |
 | secp256k1 | Fixed-width batched rho | Verified six-point automorphism quotient | GPU/SIMD tuning |
-| SS-128/192/256 | Fixed-width batched rho | Native reduced Tate pairing and Fp2 rho | Native extension-field NFS |
+| SS-68/128/192/224/256 | Fixed-width batched rho | Native reduced Tate pairing and Fp2 rho; SS-68 also has CUDA rho in development | Native extension-field NFS |
 | MNT4-126 | Fixed-width batched rho | Certified native signed-ate/Tate Fp4 reductions | Native exTNFS and further pairing tuning |
 | BN-96/128 | Fixed-width batched rho | Verified six-point automorphism quotient | Pairing/NFS route requires a demonstrated practical advantage |
 | BN254, BLS12-381 | Fixed-width batched rho | Verified six-point automorphism quotient | Native pairing plus exTNFS/SexTNFS |
@@ -83,7 +85,7 @@ An orbit of size six suggests a square-root-of-six reduction in collision work u
 
 ## Native supersingular reduction
 
-For SS-36/52/128/192/256, `src/pairing.rs` implements a reduced Tate pairing using the distortion map (x,y) -> (-x, i*y), with i squared equal to -1. Miller evaluation and final exponentiation map G and Q into the same prime-order subgroup of Fp2. Vertical factors in Fp are eliminated only because the final exponent annihilates them. Tests compare this optimization with full-denominator Miller evaluation and check nondegeneracy, subgroup order and bilinearity.
+For SS-36/52/68/128/192/224/256/320/384/512, `src/pairing.rs` implements a reduced Tate pairing using the distortion map (x,y) -> (-x, i*y), with i squared equal to -1. Miller evaluation and final exponentiation map G and Q into the same prime-order subgroup of Fp2. Vertical factors in Fp are eliminated only because the final exponent annihilates them. Tests compare this optimization with full-denominator Miller evaluation and check nondegeneracy, subgroup order and bilinearity.
 
 The native Fp2 rho kernel uses three base-field multiplications per ordinary complex product and no batch inversion. Conjugation supplies the inverse/negation quotient in this norm-one subgroup. Original-curve validation remains mandatory after recovering a logarithm.
 

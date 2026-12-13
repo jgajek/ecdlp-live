@@ -288,7 +288,7 @@ struct Proof {
     threads: usize,
     engine_revision: String,
 }
-const ENGINE_REVISION: &str = "6d691ecc98348acac60a550ab3cf5074d915ec5c";
+const ENGINE_REVISION: &str = "07a74e0560607149c665a9707ae038b182574a82";
 
 fn verify(proof: &Proof) -> Result<()> {
     if proof.schema != SCHEMA {
@@ -1211,8 +1211,10 @@ fn run() -> Result<()> {
                     Some(
                         "ss-36"
                             | "ss-52"
+                            | "ss-68"
                             | "ss-128"
                             | "ss-192"
+                            | "ss-224"
                             | "ss-256"
                             | "ss-320"
                             | "ss-384"

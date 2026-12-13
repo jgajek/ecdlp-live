@@ -64,7 +64,7 @@ class DailyProcessTests(unittest.TestCase):
 
     def test_all_current_curves_can_be_configured_and_new_mov_routes_are_validated(self):
         catalog = json.loads(self.call('curves').stdout)
-        self.assertEqual(len(catalog), 40)
+        self.assertEqual(len(catalog), 42)
         bn96 = next(row for row in catalog if row['curve'] == 'bn-96')
         self.assertTrue(bn96['native_supported'])
         self.assertEqual(bn96['endomorphism_orbit_size'], 6)
@@ -74,7 +74,7 @@ class DailyProcessTests(unittest.TestCase):
         self.assertFalse(bn96['mov_supported'])
         self.assertEqual({row['curve'] for row in catalog if row['cuda_supported']},
                          {'ecdlp-36','ecdlp-52','ecdlp-64','ecdlp-80','ecdlp-96',
-                          'ss-36','ss-52','bn-96'})
+                          'ss-36','ss-52','ss-68','bn-96'})
         gpu_profile = self.root / 'bn96-gpu.json'
         self.call('daily', 'init', '--handle', 'daily_test', '--curves', 'bn-96',
                   '--backend', 'cuda', '--out', gpu_profile)
@@ -82,22 +82,27 @@ class DailyProcessTests(unittest.TestCase):
         self.assertEqual(profile['curves'], ['bn-96'])
         self.assertEqual(profile['backend'], 'cuda')
         self.assertFalse(profile['submit'])
+        ss68_gpu_profile = self.root / 'ss68-gpu.json'
+        self.call('daily', 'init', '--handle', 'daily_test', '--curves', 'ss-68',
+                  '--backend', 'cuda', '--out', ss68_gpu_profile)
+        self.assertEqual(json.loads(ss68_gpu_profile.read_text())['curves'], ['ss-68'])
         added = {'eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'curve125', 'eccp-131',
                  'secp144k1', 'brainpoolp256r1', 'p521', 'ed448', 'fourq',
                  'ss-320', 'ss-384', 'cp3-240', 'mnt6-159', 'bn-96',
-                 'mnt6-124', 'bls12-184', 'ss-512', 'mnt4-298', 'bls12-256', 'bls24-509'}
+                 'mnt6-124', 'bls12-184', 'ss-512', 'mnt4-298', 'bls12-256', 'bls24-509',
+                 'ss-68', 'ss-224'}
         self.assertTrue(added <= {row['curve'] for row in catalog})
         self.init(','.join(row['curve'] for row in catalog))
-        self.assertEqual(len(self.status()['jobs']), 40)
-        for curve in ('ss-192', 'ss-256', 'ss-320', 'ss-384', 'ss-512', 'mnt4-126'):
+        self.assertEqual(len(self.status()['jobs']), 42)
+        for curve in ('ss-68', 'ss-192', 'ss-224', 'ss-256', 'ss-320', 'ss-384', 'ss-512', 'mnt4-126'):
             output = self.root / (curve+'.json')
             self.call('daily', 'init', '--handle', 'daily_test', '--curves', curve,
                       '--backend', 'mov', '--out', output, ok=curve != 'mnt4-126')
         for row in catalog:
             if row['curve'] in added:
                 self.assertEqual(row['native_supported'], row['curve'] != 'fourq')
-                self.assertEqual(row['cuda_supported'], row['curve'] == 'bn-96')
-                self.assertEqual(row['mov_supported'], row['curve'] in ('ss-192', 'ss-256', 'ss-320', 'ss-384', 'ss-512'))
+                self.assertEqual(row['cuda_supported'], row['curve'] in ('bn-96', 'ss-68'))
+                self.assertEqual(row['mov_supported'], row['curve'] in ('ss-68', 'ss-192', 'ss-224', 'ss-256', 'ss-320', 'ss-384', 'ss-512'))
                 self.assertEqual(row['endomorphism_orbit_size'], 6 if row['curve'] in ('secp144k1', 'bn-96', 'bls12-184', 'bls12-256', 'bls24-509')
                                  else 1 if row['curve'] == 'fourq' else 2)
                 if row['curve'] == 'ed448':

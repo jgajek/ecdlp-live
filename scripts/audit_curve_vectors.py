@@ -14,17 +14,19 @@ NAMES = ('eccp-109', 'ss-192', 'ss-256', 'mnt4-126', 'curve125', 'eccp-131',
          'secp144k1', 'brainpoolp256r1', 'p521', 'ss-320', 'ss-384', 'cp3-240',
          'mnt6-159', 'ss-128', 'bn-96')
 V416_NAMES = ('mnt6-124', 'bls12-184', 'ss-512', 'mnt4-298', 'bls12-256', 'bls24-509')
+V5_NAMES = ('ss-68', 'ss-224')
 
 
 def vectors(names=NAMES):
     result = []
     for name in names:
         p, a, b, n, gx, gy, width = CURVES[name]
-        scalar_width = {'cp3-240': 15, 'bls12-184': 16, 'bls12-256': 22,
+        scalar_width = {'ss-68': 8, 'cp3-240': 15, 'bls12-184': 16, 'bls12-256': 22,
                         'bls24-509': 52}.get(name, width)
         require((4*a*a*a+27*b*b) % p != 0, 'singular published curve')
         if name.startswith('ss-'):
-            require(p % 4 == 3 and p+1 == 4*n and pow(p, 2, n) == 1 and p % n != 1,
+            cofactor = {'ss-68': 216}.get(name, 4)
+            require(p % 4 == 3 and p+1 == cofactor*n and pow(p, 2, n) == 1 and p % n != 1,
                     'invalid supersingular order or embedding degree')
         elif name == 'bn-96':
             u = 0x57e4b3
@@ -137,8 +139,10 @@ if __name__ == '__main__':
     parser.add_argument('fixture', type=Path)
     parser.add_argument('--write', action='store_true', help='create a new fixture; refuses overwrite')
     parser.add_argument('--v416', action='store_true', help='check only the six v4.16.0 additions')
+    parser.add_argument('--v5', action='store_true', help='check only the two v5.0.0 additions')
     args = parser.parse_args()
-    expected = vectors(V416_NAMES if args.v416 else NAMES)
+    require(not (args.v416 and args.v5), 'select one vector set')
+    expected = vectors(V5_NAMES if args.v5 else V416_NAMES if args.v416 else NAMES)
     if args.write:
         with args.fixture.open('x', encoding='utf-8', newline='\n') as stream:
             json.dump(expected, stream, indent=2)

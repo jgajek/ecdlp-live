@@ -1,0 +1,22 @@
+{
+  "schema": "ecdlp-participant/ss68-original-solve/v1",
+  "curve": "ss-68",
+  "date": "2026-12-13",
+  "round": 34772212,
+  "backend": "cuda-mont96-v2-l2",
+  "upstream_core_revision": "07a74e0560607149c665a9707ae038b182574a82",
+  "binary_sha256": "5cd6060f0609a784a2aaf1f499a94334c58905d0d7172a5c77442601dfd492b2",
+  "gpu_threads": 131072,
+  "dp_bits": 14,
+  "fresh_process_wall_seconds": 2.1278917,
+  "solver_elapsed_ms": 1381,
+  "search_ops": 1911554048,
+  "proof": "proof.json",
+  "proof_sha256": "781368a511b1ef6dd1b96953315bc834d7a6f9517bed219e4a4dc43653eabfa4",
+  "receipt": "receipt.json",
+  "submission_id": 3251,
+  "native_verified": true,
+  "independent_ecdsa_verified": true,
+  "submitted": true,
+  "is_all_time_record": false
+}
