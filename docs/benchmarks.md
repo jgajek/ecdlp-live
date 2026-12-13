@@ -19,6 +19,17 @@ CPU and CUDA L2 cells are **median complete wall times across the same three dai
 
 The [CPU thread sweep](benchmarks-2026-12-11-v0.7.9-workstation-cpu.md) retains 99 complete proofs and all worker counts. The [CPU method record](benchmarks-2026-12-11-v0.7.9-workstation-methods.md) retains 36 additional complete proofs. The [published CUDA record](benchmarks-2026-12-11-v0.7.9-cuda.md) retains six proofs. The [L2 CUDA record](benchmarks/cuda-l2-2026-12-11/audited-results.json) retains eighteen independently audited original signed proofs and exact executable/source hashes. All CUDA L2 cases were fresh processes with the waiting record client and its idle tables resident on the same workstation.
 
+### Native rho short-cycle recovery
+
+[Gunnar Evermann's dual Brent detector](https://github.com/jgajek/ecdlp-live/pull/86), integrated in [PR #88](https://github.com/jgajek/ecdlp-live/pull/88), was compared with the previous native walk on the same three original signed ECDLP-64 daily targets. Each variant solved each target twice with 12 CPU threads, in alternating order. All 12 proofs passed native verification and independent ECDSA, curve and subgroup checks; the [individual timings, exact binary/proof hashes and proofs](benchmarks/native-brent-2026-12-13/audited-results.json) are archived.
+
+| Native walk | Complete solves | Mean wall time | Median wall time | Mean group operations |
+| --- | ---: | ---: | ---: | ---: |
+| Previous long Brent anchor | 6 | 31.729 s | 28.345 s | 4.839 billion |
+| Dual short and long anchors | 6 | 23.505 s | 25.119 s | 3.192 billion |
+
+The dual-anchor walk finished sooner in four of six pairs. Individual outcomes ranged widely: one pair favored the previous walk by over 4×. These six paired random-walk outcomes support correctness and provide a useful measured comparison, but are too few to establish an expected 26% speedup. The main CPU table above remains the stable three-target snapshot from the published build.
+
 ## Prepared CUDA BSGS: complete online proofs
 
 These development measurements use 32,768 GPU threads and one curve per prepared client. Each cell is the median of three complete original signed daily targets, December 9–11. The contiguous online timer starts **after public table and fixed-point preparation, before reading the signed beacon file**, and ends after target derivation, solving, signing, full native verification and durable proof output. Setup is separate. These times exclude HTTP delivery and process startup and do not establish a prepared CPU/GPU ranking.
