@@ -129,7 +129,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The v0.7.18 build understands all 42 challenges listed by the live project on December 13, 2026, including the new `ss-68` and `ss-224` curves. The v0.7.17 release understood 40, v0.7.3 understood 34, and version 0.7.0 understood the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The v0.7.19 build understands all 42 challenges listed by the live project on December 13, 2026, including the new `ss-68` and `ss-224` curves. The v0.7.17 release understood 40, v0.7.3 understood 34, and version 0.7.0 understood the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -168,7 +168,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Full-point Pollard rho, L2 kernel (`--backend cuda`, default kernel) | ECDLP-36/52/64/80/96; SS-36/52/68; BN-96 | — | **Solved:** five ECDLP curves plus SS-36/52/68; BN-96 has no completed proof in this record. Opposite-point collision recovery runs on the host. |
 | Full-point Pollard rho, legacy kernel (`--backend cuda --gpu-kernel legacy`) | ECDLP-36/52/64/80/96; SS-36/52/68; BN-96 | — | **Implemented:** device equivalence checked for supported curves; the pre-L2 CUDA release solved ECDLP-36/52/64/80 and SS-36/52, but this explicit kernel switch has no separate archived full-solve series. |
 | Baby-step/giant-step (`cuda-bsgs`) | ECDLP-36/52; SS-36/52 | — | **Solved:** all four, including prepared-table runs. |
-| Fixed-generator distinguished-point search (`cuda-precomputed`) | ECDLP-36/52/64; SS-36/52/68 | — | **Solved:** all six with public precomputation; SS-68 is a development route pending its next live sprint. |
+| Fixed-generator distinguished-point search (`cuda-precomputed`) | ECDLP-36/52/64; SS-36/52/68 | — | **Solved:** all six with public precomputation; SS-68 joins the live sprint in v0.7.19. |
 
 The [complete solve evidence and timings](docs/benchmarks.md) show which method
 finished each target. The [algorithm guide](docs/solvers.md) explains the curve
@@ -223,7 +223,7 @@ Only some search progress is saved; active paths restart when you resume. An abr
 
 ## 6. Try an NVIDIA GPU
 
-A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The v0.7.18 CUDA build supports `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, `ss-52`, `ss-68`, and `bn-96`. SS-68 passed RTX 4090 hardware validation and completed a [signed daily solve accepted as #3251](https://ecdlp.live/proof/3251).
+A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The v0.7.19 CUDA build supports `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, `ss-52`, `ss-68`, and `bn-96`. SS-68 passed RTX 4090 hardware validation, completed a [signed rho solve accepted as #3251](https://ecdlp.live/proof/3251), and has an [audited prepared-table solve](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json).
 
 Version 0.7.11 also supports `bn-96` through the same GPU search engine, daily runner and cluster. It passed [RTX 4090 correctness checks](docs/validation-bn96-cuda.json). A complete BN-96 workstation solve remains unmeasured.
 
@@ -303,4 +303,4 @@ For sieve development, the client can divide a search into non-overlapping parts
 
 Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
 
-See the [v0.7.18 release notes](docs/releases/v0.7.18.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+See the [v0.7.19 release notes](docs/releases/v0.7.19.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.

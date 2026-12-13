@@ -1,12 +1,12 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.7.18 and notes older release-specific limits below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.7.19 and notes older release-specific limits below.
 
 ## Current curve catalog
 
 Version 0.7.8 pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live/releases/tag/v4.16.0) core revision [`6d691ecc`](https://github.com/grittygrease/ecdlp.live/tree/6d691ecc98348acac60a550ab3cf5074d915ec5c) and covers all 40 daily curves in that catalog. The tagged v0.7.3 release pins the earlier v4.9.0 core and covers 34; v0.7.0 covered 22. Use `ecdlp curves` for the exact supported IDs and backend capabilities.
 
-Version 0.7.18 pins upstream [core revision `07a74e05`](https://github.com/grittygrease/ecdlp.live/tree/07a74e0560607149c665a9707ae038b182574a82), which adds `ss-68` and `ss-224` for a 42-curve catalog. Both use fixed-width CPU rho and an optional native Tate/Fp2 route. SS-68 has [independently audited CPU native and MOV solves](benchmarks/ss68-2026-12-13/cpu-comparison.json) and an [audited CUDA rho solve](benchmarks/ss68-2026-12-13/audited-result.json) on the RTX 4090; the rho proof was accepted as [#3251](https://ecdlp.live/proof/3251). The development CUDA build also has an [audited SS-68 fixed-generator solve](benchmarks/ss68-2026-12-13/prepared-audited-result.json) using public precomputation. SS-224 has correctness coverage but no completed workstation solve. The upstream project authored the curve parameters and challenge derivation; this client adds the local backends and independent validation.
+Version 0.7.18 pins upstream [core revision `07a74e05`](https://github.com/grittygrease/ecdlp.live/tree/07a74e0560607149c665a9707ae038b182574a82), which adds `ss-68` and `ss-224` for a 42-curve catalog. Both use fixed-width CPU rho and an optional native Tate/Fp2 route. SS-68 has [independently audited CPU native and MOV solves](benchmarks/ss68-2026-12-13/cpu-comparison.json) and an [audited CUDA rho solve](benchmarks/ss68-2026-12-13/audited-result.json) on the RTX 4090; the rho proof was accepted as [#3251](https://ecdlp.live/proof/3251). Version 0.7.19 adds the [audited SS-68 fixed-generator solve](benchmarks/ss68-2026-12-13/prepared-audited-result.json) using public precomputation. SS-224 has correctness coverage but no completed workstation solve. The upstream project authored the curve parameters and challenge derivation; this client adds the local backends and independent validation.
 
 | Additions in v0.7.4 | Automatic CPU route | Additional support and limits |
 | --- | --- | --- |
