@@ -1,0 +1,16 @@
+{
+  "schema": "ecdlp-participant/dec14-prepared-cuda-co-residency/v1",
+  "machine": "Windows 11 x64; NVIDIA RTX 4090 24 GiB",
+  "binary_sha256": "9d35bc8bf8443bae39512862ccc41905ffd4e6b7b8fb5917b0aa16523b87209f",
+  "background": "BN-96 CUDA quotient process 18868 remained active",
+  "method": "Start three record-sprint clients for the next UTC anchor, wait for each to report armed after public preprocessing, measure device memory, then stop only the temporary clients before the anchor; no proof was submitted.",
+  "stages": [
+    { "armed": "ss-68, 2^28 public endpoints", "temporary_pid": 28464, "gpu_used_mib": 8610, "gpu_free_mib": 15533 },
+    { "armed": "four small CUDA curves", "temporary_pid": 664, "gpu_used_mib": 15222, "gpu_free_mib": 8921 },
+    { "armed": "ecdlp-64, 2^28 public endpoints", "temporary_pid": 7360, "gpu_used_mib": 21736, "gpu_free_mib": 2407 }
+  ],
+  "all_three_armed_together": true,
+  "temporary_clients_stopped": true,
+  "gpu_after_cleanup": { "used_mib": 2096, "free_mib": 22047 },
+  "workstation_runner_modes_64_and_68_use_table_bits": 28
+}
