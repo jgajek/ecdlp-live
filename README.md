@@ -26,6 +26,8 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 
 *Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. The [full algorithm comparison, setup costs and all 40 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
 
+The [December 13 live sprint](docs/benchmarks/record-sprint-2026-12-13/audited-results.json) solved five original signed targets on the RTX 4090. Local proof-ready times were 269–299 ms, including fresh-beacon delivery. All five proofs passed native and independent verification and were accepted by the site as [#3238](https://ecdlp.live/proof/3238)–[#3242](https://ecdlp.live/proof/3242) after the sprint; none set an all-time record. The site receipt times include the delay before manual submission and are distinct from local proof-ready times.
+
 ## What are we trying to solve?
 
 An elliptic curve is a mathematical system with its own rules for adding values called **points**. Pick a starting point and a whole number: that number tells you how many copies of the starting point to add together. The result is another point. Computers can calculate this efficiently using shortcuts, even when the number is very large.
@@ -67,7 +69,7 @@ Running `solve` does **not** submit anything. You choose when to publish your pr
 
 The optional [daily runner](docs/daily.md) remembers your handle and resource preferences, then attempts puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run.
 
-For an all-time record attempt, the [midnight record sprint](docs/record-sprint.md) waits for the next UTC day and submits only time-eligible verified proofs. Run it on the solving workstation: it posts directly to the site from that machine. It defaults to the two 36-bit CPU curves. Optional CUDA tables prepared before midnight cover all four 36/52-bit curves, and a separate fixed-generator mode targets `ecdlp-64`. The site's arrival timestamp determines whether an attempt sets a record.
+For an all-time record attempt, the [midnight record sprint](docs/record-sprint.md) waits for the next UTC day and submits every verified live proof, whether or not it beats the record. Run it on the solving workstation: it posts directly to the site from that machine. It defaults to the two 36-bit CPU curves. Optional CUDA tables prepared before midnight cover all four 36/52-bit curves, and a separate fixed-generator mode targets `ecdlp-64`. The site's arrival timestamp determines whether an attempt sets a record.
 
 ## 1. Get the program
 
