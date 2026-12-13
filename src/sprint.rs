@@ -11,7 +11,8 @@ const CUDA_CURVES: [CurveId; 4] = [
     CurveId::Ecdlp52,
     CurveId::Ss52,
 ];
-const CUDA_PRECOMP_CURVES: [CurveId; 1] = [CurveId::Ecdlp64];
+const CUDA_PRECOMP_64_CURVES: [CurveId; 1] = [CurveId::Ecdlp64];
+const CUDA_PRECOMP_68_CURVES: [CurveId; 1] = [CurveId::Ss68];
 const ORIGIN: &str = "https://ecdlp.live";
 const DRAND_HOSTS: [&str; 2] = ["drand.cloudflare.com", "api.drand.sh"];
 const BEACON_PREFETCH_MS: i64 = 100;
@@ -37,11 +38,14 @@ pub struct Args {
     #[arg(long, conflicts_with = "cuda_52")]
     cuda_small_curves: bool,
     /// Precompute the fixed generator for an ECDLP-64 record attempt (about 12 GiB VRAM at 2^29)
-    #[arg(long, conflicts_with_all = ["cuda_52", "cuda_small_curves"])]
+    #[arg(long, conflicts_with_all = ["cuda_52", "cuda_small_curves", "cuda_precomputed_68"])]
     cuda_precomputed_64: bool,
-    /// Number of public endpoints to prepare for the ECDLP-64 attempt
-    #[arg(long, requires = "cuda_precomputed_64", default_value_t = 29, value_parser=clap::value_parser!(u32).range(8..=29))]
-    precomp_table_bits: u32,
+    /// Precompute the fixed generator for an SS-68 attempt (about 1.6 GiB VRAM at 2^26)
+    #[arg(long, conflicts_with_all = ["cuda_52", "cuda_small_curves", "cuda_precomputed_64"])]
+    cuda_precomputed_68: bool,
+    /// Public endpoint exponent; defaults to 29 for ECDLP-64 and 26 for SS-68
+    #[arg(long, value_parser=clap::value_parser!(u32).range(8..=29))]
+    precomp_table_bits: Option<u32>,
     /// CUDA device index for opt-in GPU attempts
     #[arg(long, default_value_t = 0)]
     device: usize,
@@ -90,7 +94,9 @@ impl Solver {
 }
 fn selected_curves(args: &Args) -> &'static [CurveId] {
     if args.cuda_precomputed_64 {
-        &CUDA_PRECOMP_CURVES
+        &CUDA_PRECOMP_64_CURVES
+    } else if args.cuda_precomputed_68 {
+        &CUDA_PRECOMP_68_CURVES
     } else if args.cuda_52 || args.cuda_small_curves {
         &CUDA_CURVES
     } else {
@@ -98,21 +104,29 @@ fn selected_curves(args: &Args) -> &'static [CurveId] {
     }
 }
 fn prepare(args: &Args, ids: &[CurveId]) -> Result<Vec<Solver>> {
-    if args.cuda_52 || args.cuda_small_curves || args.cuda_precomputed_64 {
+    if args.cuda_52
+        || args.cuda_small_curves
+        || args.cuda_precomputed_64
+        || args.cuda_precomputed_68
+    {
         require_cuda()?;
     }
     prewarm_beacon_verification();
     let mut solvers = ids
         .iter()
         .map(|&id| {
-            if args.cuda_precomputed_64 {
+            if args.cuda_precomputed_64 || args.cuda_precomputed_68 {
                 #[cfg(feature = "cuda")]
                 {
                     return Ok(Solver::Precomputed(Box::new(cuda::precomp::Prepared::new(
                         id,
                         args.device,
-                        Some(args.precomp_table_bits),
-                        Some(9),
+                        Some(args.precomp_table_bits.unwrap_or(if id == CurveId::Ss68 {
+                            26
+                        } else {
+                            29
+                        })),
+                        Some(if id == CurveId::Ss68 { 8 } else { 9 }),
                         args.gpu_threads,
                         Duration::from_secs(900),
                     )?)));
@@ -635,8 +649,16 @@ fn save_outcomes(args: &Args, directory: &Path, outcomes: &[Outcome]) -> Result<
     Ok(failed)
 }
 pub fn run(args: Args) -> Result<()> {
+    if args.precomp_table_bits.is_some() && !(args.cuda_precomputed_64 || args.cuda_precomputed_68)
+    {
+        return Err("--precomp-table-bits requires a prepared CUDA mode".into());
+    }
     let ids = selected_curves(&args);
-    if args.cuda_52 || args.cuda_small_curves || args.cuda_precomputed_64 {
+    if args.cuda_52
+        || args.cuda_small_curves
+        || args.cuda_precomputed_64
+        || args.cuda_precomputed_68
+    {
         require_cuda()?;
     }
     if args.check_readiness {
@@ -788,7 +810,11 @@ pub fn run(args: Args) -> Result<()> {
     let session_count = requests.len();
     let warmed = warm_sessions(requests, Duration::from_millis(500));
     eprintln!("Session warmup complete: {warmed}/{session_count} ready; proceeding to the anchor");
-    let final_warmup_lead_ms = if args.cuda_precomputed_64 { 1000 } else { 250 };
+    let final_warmup_lead_ms = if args.cuda_precomputed_64 || args.cuda_precomputed_68 {
+        1000
+    } else {
+        250
+    };
     wait_until(deadline - ChronoDuration::milliseconds(final_warmup_lead_ms) - adjustment);
     warm_solvers(&mut solvers)?;
     // A future-round GET may remain open at the relay until its signed beacon
@@ -871,7 +897,19 @@ mod tests {
         );
         assert_eq!(
             selected_curves(&parse_args(&["--cuda-precomputed-64"])),
-            &CUDA_PRECOMP_CURVES
+            &CUDA_PRECOMP_64_CURVES
+        );
+        assert_eq!(
+            selected_curves(&parse_args(&["--cuda-precomputed-68"])),
+            &CUDA_PRECOMP_68_CURVES
+        );
+        assert_eq!(
+            parse_args(&["--cuda-precomputed-68"]).precomp_table_bits,
+            None
+        );
+        assert_eq!(
+            parse_args(&["--cuda-precomputed-64", "--precomp-table-bits", "28"]).precomp_table_bits,
+            Some(28)
         );
         assert!(crate::Cli::try_parse_from([
             "ecdlp",
@@ -882,6 +920,16 @@ mod tests {
             "--cuda-small-curves"
         ])
         .is_err());
+        assert!(crate::Cli::try_parse_from([
+            "ecdlp",
+            "record-sprint",
+            "--handle",
+            "TEST",
+            "--cuda-precomputed-64",
+            "--cuda-precomputed-68"
+        ])
+        .is_err());
+        assert!(run(parse_args(&["--precomp-table-bits", "26"])).is_err());
         assert!(crate::Cli::try_parse_from([
             "ecdlp",
             "record-sprint",

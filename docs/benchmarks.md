@@ -44,7 +44,7 @@ The fixed-generator engine was measured on the same three original signed daily 
 | `ss-52` | 0.343 s | 10.100 ms | 10.339 ms |
 | `ecdlp-64` | 60.991 s | 93.686 ms | — |
 
-The [twelve audited 36/52-bit proofs](benchmarks/precomp-small-2026-12-11/audited-results.json) and [three audited 64-bit proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) retain individual timings, exact source/binary and proof hashes. These local intervals exclude beacon download and submission delivery; millisecond differences in three samples are not guaranteed future speedups or site records.
+The [twelve audited 36/52-bit proofs](benchmarks/precomp-small-2026-12-11/audited-results.json) and [three audited 64-bit proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) retain individual timings, exact source/binary and proof hashes. A separate [SS-68 prepared sprint rehearsal](benchmarks/ss68-2026-12-13/prepared-audited-result.json) completed one original signed target with 11.879 s public setup and 61.977 ms beacon-file-to-proof online time; it is a single solve, not a median. These local intervals exclude beacon download and submission delivery; millisecond differences in small samples are not guaranteed future speedups or site records.
 
 The [December 12 live sprint](benchmarks/record-sprint-2026-12-12/audited-results.json) completed five independently verified original daily proofs, saved without submission under the previous deadline policy. The [December 13 live sprint](benchmarks/record-sprint-2026-12-13/audited-results.json) completed five more at 269–299 ms local proof-ready time; all were independently verified and accepted by the site as #3238–#3242 after the sprint, with no all-time records. These clock-adjusted ready times include fresh-beacon delivery and are not directly comparable to the prepared local intervals above. The later site receipt times include manual submission delay.
 
@@ -56,15 +56,16 @@ The elapsed value comes from the proof’s `compute_ms` across resumed checkpoin
 
 ## SS-68 CPU and CUDA single-target solves
 
-All three methods completed the same original signed December 13 SS-68 target on the RTX 4090 workstation. The CPU runs used the published v0.7.18 Windows CPU binary with 20 threads, while the CUDA run used an identified development binary with 131,072 GPU threads. Each fresh-process wall timer includes startup, beacon verification, target derivation, search, signing and proof output. A BN-96 GPU search was active in the background.
+All four methods completed the same original signed December 13 SS-68 target on the RTX 4090 workstation. The CPU runs used the published v0.7.18 Windows CPU binary with 20 threads; CUDA rho used 131,072 GPU threads and the prepared route used 32,768. Fresh-process wall includes startup and proof output. The prepared route built a public table before reading the beacon file, so its separate online interval excludes 11.879 s of setup. A BN-96 GPU search was active in the background.
 
-| Method | Fresh-process wall | Solver elapsed | Group operations | Evidence |
+| Method | Fresh-process wall | Solver/online interval | Group operations | Evidence |
 | --- | ---: | ---: | ---: | --- |
 | CPU `native` | 11.815 s | 11.091 s | 1,043,970,652 | [Proof and process record](benchmarks/ss68-2026-12-13/cpu-comparison.json) |
 | CPU `mov` (Tate/Fp² rho) | 7.688 s | 7.490 s | 1,232,873,887 | [Proof and process record](benchmarks/ss68-2026-12-13/cpu-comparison.json) |
 | CUDA L2 rho | 2.128 s | 1.381 s | 1,911,554,048 | [Proof and site receipt](benchmarks/ss68-2026-12-13/audited-result.json) |
+| CUDA fixed-generator, prepared | 12.472 s including setup | 61.977 ms after setup | Not reported | [Proof, process and sprint outcome](benchmarks/ss68-2026-12-13/prepared-audited-result.json) |
 
-All three proofs passed the native verifier and an independent curve/ECDSA audit. The site accepted the CUDA [proof #3251](https://ecdlp.live/proof/3251), daily rank 2 at receipt; the two later CPU proofs were saved locally because they reproduce the same signed target and handle. The all-time record remained 0.322 seconds. These are one randomized full solve per method, not method medians or a controlled expected-speed ranking. The site’s midnight-to-arrival clock includes the hours before the local attempts.
+All four proofs passed the native verifier and an independent curve/ECDSA audit. The site accepted the CUDA rho [proof #3251](https://ecdlp.live/proof/3251), daily rank 2 at receipt; the later CPU and prepared CUDA proofs were saved locally because they reproduce the same signed target and handle. The all-time record remained 0.322 seconds. These are randomized single-target solves, not method medians. The prepared online time excludes public setup, beacon download and site submission; it cannot be read as an official record time.
 
 ## 40-bit CPU single-target solve
 

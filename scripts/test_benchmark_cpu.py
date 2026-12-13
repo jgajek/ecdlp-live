@@ -17,6 +17,17 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_prepared_ss68_sprint_is_an_audited_original_signed_solve(self):
+        import render_workstation_benchmarks as render
+        row = render.ss68_prepared_result()
+        self.assertLess(row['online_complete_seconds'], row['public_preparation_seconds'])
+        self.assertGreater(row['fresh_process_wall_seconds'], row['public_preparation_seconds'])
+        proof = render.SS68_PREPARED.parent / row['proof']
+        if BINARY is not None:
+            result = subprocess.run([str(BINARY), 'verify', str(proof)],
+                                    capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_ss68_cpu_native_and_mov_proofs_match_the_submitted_signed_target(self):
         import render_workstation_benchmarks as render
         results = render.ss68_cpu_results()

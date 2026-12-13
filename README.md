@@ -12,7 +12,7 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 
 ## Current benchmarks
 
-**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. The original five-curve CPU and baseline CUDA rho comparisons use published v0.7.9; SS-68 CPU uses v0.7.18. L2 rho, BSGS, fixed-generator preprocessing, SS-68 CUDA and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13. The original CPU, L2 rho and prepared values are three-day medians except individual CPU-80 solves; baseline rho, fresh BSGS and SS-68 values are single solves. The 96-bit result is cumulative across resumed checkpoints.
+**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. The original five-curve CPU and baseline CUDA rho comparisons use published v0.7.9; SS-68 CPU uses v0.7.18. L2 rho, BSGS, fixed-generator preprocessing, SS-68 CUDA and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13. The original CPU, L2 rho and prepared values are three-day medians except individual CPU-80 solves and SS-68; baseline rho, fresh BSGS and SS-68 values are single solves. The 96-bit result is cumulative across resumed checkpoints.
 
 | Curve | Fastest measured CPU method | CUDA complete solve | CUDA prepared (dev)* | Site all-time record* |
 | --- | ---: | ---: | ---: | ---: |
@@ -23,11 +23,11 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 | `ecdlp-96` | — | 15.038 h (rho, resumed) | — | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
 | `ss-36` | 0.033 s (`auto`, 4 threads) | 0.254 s (rho L2, dev) | 2.853 ms (BSGS) | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
 | `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.100 ms (fixed generator) | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
-| `ss-68` | 7.688 s (`mov`, 20 threads; single solve) | 2.128 s (rho L2, single solve) | — | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
+| `ss-68` | 7.688 s (`mov`, 20 threads; single solve) | 2.128 s (rho L2, single solve) | 61.977 ms (fixed generator; single solve) | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
 
 *Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. The [full algorithm comparison, setup costs and all 42 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
 
-On the same signed SS-68 target, [CPU native and MOV proofs](docs/benchmarks/ss68-2026-12-13/cpu-comparison.json) took 11.815 s and 7.688 s fresh-process wall time. The independently audited CUDA proof took 2.128 s and was [accepted as #3251](https://ecdlp.live/proof/3251). These are single solves with different random walks, not method medians. The site’s midnight-to-arrival clock is separate from local wall time; the [CUDA evidence](docs/benchmarks/ss68-2026-12-13/audited-result.json) binds its exact binary, proof and receipt.
+On the same signed SS-68 target, [CPU native and MOV proofs](docs/benchmarks/ss68-2026-12-13/cpu-comparison.json) took 11.815 s and 7.688 s fresh-process wall time. The independently audited CUDA rho proof took 2.128 s and was [accepted as #3251](https://ecdlp.live/proof/3251). A [prepared CUDA sprint rehearsal](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json) took 11.879 s public setup and 0.062 s signed-beacon-file-to-proof time; it was saved locally, as the same target and handle had already been accepted. These are single solves with different random walks, not method medians. The site’s midnight-to-arrival clock includes beacon delivery and submission and is separate from these local intervals.
 
 The [December 13 live sprint](docs/benchmarks/record-sprint-2026-12-13/audited-results.json) solved five original signed targets on the RTX 4090. Local proof-ready times were 269–299 ms, including fresh-beacon delivery. All five proofs passed native and independent verification and were accepted by the site as [#3238](https://ecdlp.live/proof/3238)–[#3242](https://ecdlp.live/proof/3242) after the sprint; none set an all-time record. The site receipt times include the delay before manual submission and are distinct from local proof-ready times.
 
@@ -72,7 +72,7 @@ Running `solve` does **not** submit anything. You choose when to publish your pr
 
 The optional [daily runner](docs/daily.md) remembers your handle and resource preferences, then attempts puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run.
 
-For an all-time record attempt, the [midnight record sprint](docs/record-sprint.md) waits for the next UTC day and submits every verified live proof, whether or not it beats the record. Run it on the solving workstation: it posts directly to the site from that machine. It defaults to the two 36-bit CPU curves. Optional CUDA tables prepared before midnight cover all four 36/52-bit curves, and a separate fixed-generator mode targets `ecdlp-64`. The site's arrival timestamp determines whether an attempt sets a record.
+For an all-time record attempt, the [midnight record sprint](docs/record-sprint.md) waits for the next UTC day and submits every verified live proof, whether or not it beats the record. Run it on the solving workstation: it posts directly to the site from that machine. It defaults to the two 36-bit CPU curves. Optional CUDA tables prepared before midnight cover all four 36/52-bit curves; separate fixed-generator modes target `ecdlp-64` and `ss-68`. The site's arrival timestamp determines whether an attempt sets a record.
 
 ## 1. Get the program
 
@@ -168,7 +168,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Full-point Pollard rho, L2 kernel (`--backend cuda`, default kernel) | ECDLP-36/52/64/80/96; SS-36/52/68; BN-96 | — | **Solved:** five ECDLP curves plus SS-36/52/68; BN-96 has no completed proof in this record. Opposite-point collision recovery runs on the host. |
 | Full-point Pollard rho, legacy kernel (`--backend cuda --gpu-kernel legacy`) | ECDLP-36/52/64/80/96; SS-36/52/68; BN-96 | — | **Implemented:** device equivalence checked for supported curves; the pre-L2 CUDA release solved ECDLP-36/52/64/80 and SS-36/52, but this explicit kernel switch has no separate archived full-solve series. |
 | Baby-step/giant-step (`cuda-bsgs`) | ECDLP-36/52; SS-36/52 | — | **Solved:** all four, including prepared-table runs. |
-| Fixed-generator distinguished-point search (`cuda-precomputed`) | ECDLP-36/52/64; SS-36/52 | — | **Solved:** all five with public precomputation. |
+| Fixed-generator distinguished-point search (`cuda-precomputed`) | ECDLP-36/52/64; SS-36/52/68 | — | **Solved:** all six with public precomputation; SS-68 is a development route pending its next live sprint. |
 
 The [complete solve evidence and timings](docs/benchmarks.md) show which method
 finished each target. The [algorithm guide](docs/solvers.md) explains the curve
