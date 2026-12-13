@@ -1,9 +1,12 @@
 """Guard real-challenge benchmark evidence and publishing; never submits."""
 import argparse
 import copy
+from datetime import datetime
+import hashlib
 import json
 from pathlib import Path
 import re
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -17,6 +20,46 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_precomputed_table_tuning_uses_real_signed_proofs(self):
+        roots = [
+            bench.ROOT / 'docs/benchmarks/ss68-precomp-tuning-2026-12-13',
+            bench.ROOT / 'docs/benchmarks/ecdlp64-table28-2026-12-13',
+        ]
+        for root in roots:
+            report = json.loads((root / 'tuning.json').read_text(encoding='utf-8'))
+            variants = report.get('variants', [report])
+            self.assertEqual(len(variants), 2 if 'ss68' in root.name else 1)
+            for variant in variants:
+                rows = variant['solves']
+                self.assertEqual(len(rows), 7)
+                self.assertEqual(len({row['round'] for row in rows}), 7)
+                online_ms = [row['online_complete_seconds'] * 1000 for row in rows]
+                self.assertAlmostEqual(variant['median_online_ms'], statistics.median(online_ms), places=4)
+                self.assertAlmostEqual(variant['slowest_online_ms'], max(online_ms), places=4)
+                self.assertGreater(variant['preparation_seconds'], 0)
+                for row in rows:
+                    with self.subTest(root=root.name, bits=variant['table_bits'], round=row['round']):
+                        path = (root / row['proof']).resolve(strict=True)
+                        self.assertTrue(path.is_relative_to(root.resolve()))
+                        self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), row['proof_sha256'])
+                        proof = json.loads(path.read_text(encoding='utf-8'))
+                        self.assertEqual(proof['beacon']['round'], row['round'])
+                        self.assertEqual(proof['curve_id'], 'ss-68' if 'ss68' in root.name else 'ecdlp-64')
+                        self.assertEqual(proof['handle'], 'jgajek')
+                        midnight = datetime.fromisoformat(row['date'] + 'T00:00:00+00:00')
+                        self.assertEqual(row['round'], (int(midnight.timestamp()) - 1692803367 + 2) // 3 + 1)
+                        self.assertGreaterEqual(row['online_complete_seconds'] * 1000, proof['compute_ms'])
+                        self.assertFalse(row['submitted'])
+                        independent = subprocess.run(
+                            [sys.executable, str(bench.ROOT / 'scripts/audit_ecdsa.py'), str(path)],
+                            capture_output=True, text=True, timeout=15,
+                        )
+                        self.assertEqual(independent.returncode, 0, independent.stdout + independent.stderr)
+                        if BINARY is not None:
+                            native = subprocess.run([str(BINARY), 'verify', str(path)],
+                                                    capture_output=True, text=True, timeout=15)
+                            self.assertEqual(native.returncode, 0, native.stdout + native.stderr)
+
     def test_prepared_ss68_sprint_is_an_audited_original_signed_solve(self):
         import render_workstation_benchmarks as render
         row = render.ss68_prepared_result()

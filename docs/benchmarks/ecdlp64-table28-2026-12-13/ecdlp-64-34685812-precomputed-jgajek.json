@@ -1,0 +1,17 @@
+{
+  "schema": "ecdlp-participant/proof/v1",
+  "curve_id": "ecdlp-64",
+  "handle": "jgajek",
+  "beacon": {
+    "round": 34685812,
+    "randomness": "0a0448b3ad0708354ed15701299f3840950b1b7579711c65acf72499d170ce69",
+    "signature": "9578fad75fbdda4a24278a995939f237fb3bdd0698554f55685b930c7623fff17ef7c2831351d0dc13a5e592f7f5ff8b"
+  },
+  "public_key_compressed": "03838f721ecf303372",
+  "message": "ecdlp.live|v1|ecdlp-64|34685812|jgajek",
+  "signature_hex": "74685d45bde8fa6d03e6c21aa1248f9c",
+  "compute_ms": 339,
+  "total_ops": 0,
+  "threads": 32768,
+  "engine_revision": "07a74e0560607149c665a9707ae038b182574a82+cuda-fixed-generator-dp-experimental-v1"
+}

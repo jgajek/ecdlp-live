@@ -1,0 +1,7 @@
+Independent ECDSA check passed: ecdlp-64-34570612-precomputed-jgajek.json
+Independent ECDSA check passed: ecdlp-64-34599412-precomputed-jgajek.json
+Independent ECDSA check passed: ecdlp-64-34628212-precomputed-jgajek.json
+Independent ECDSA check passed: ecdlp-64-34657012-precomputed-jgajek.json
+Independent ECDSA check passed: ecdlp-64-34685812-precomputed-jgajek.json
+Independent ECDSA check passed: ecdlp-64-34714612-precomputed-jgajek.json
+Independent ECDSA check passed: ecdlp-64-34772212-precomputed-jgajek.json

@@ -1,0 +1,188 @@
+{
+  "schema": "ecdlp-participant/ss68-precomp-actual-solve-tuning/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "binary": "v0.7.19 Windows CUDA release",
+  "binary_sha256": "9d35bc8bf8443bae39512862ccc41905ffd4e6b7b8fb5917b0aa16523b87209f",
+  "method": "cuda-precomputed --beacon-series, one public table per variant; same seven original signed daily targets",
+  "scope": "Online includes signed beacon file reading and verification, target derivation, CUDA search, native proof verification and durable proof save; excludes public setup, beacon network delivery and site POST.",
+  "background_load": "A BN-96 CUDA quotient search ran concurrently; single-target timing is stochastic and not a site record time.",
+  "audit": "independent-audit.txt; native verification also ran before each proof was saved",
+  "variants": [
+    {
+      "table_bits": 26,
+      "dp_bits": 8,
+      "public_endpoints": 67108864,
+      "minimum_table_bytes": 1610612736,
+      "preparation_seconds": 11.8923543,
+      "median_online_ms": 66.9928,
+      "slowest_online_ms": 160.6368,
+      "solves": [
+        {
+          "date": "2026-12-06",
+          "round": 34570612,
+          "online_complete_seconds": 0.0522511,
+          "search_seconds": 0.0322948,
+          "proof": "table26/ss-68-34570612-precomputed-jgajek.json",
+          "proof_sha256": "6d961f940a9cd9c895a665d77a02c35c9c73483ff8989dd1eb01bc1ffb06b604",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-07",
+          "round": 34599412,
+          "online_complete_seconds": 0.1179828,
+          "search_seconds": 0.1003796,
+          "proof": "table26/ss-68-34599412-precomputed-jgajek.json",
+          "proof_sha256": "095a163a1b8ac49562b363d69bd06eae135ce615f57d2f443cd86317256fdb5f",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-08",
+          "round": 34628212,
+          "online_complete_seconds": 0.0669928,
+          "search_seconds": 0.0492398,
+          "proof": "table26/ss-68-34628212-precomputed-jgajek.json",
+          "proof_sha256": "9e9867f530bb53dc9a01dd8cbc6af959bc5b3239cf7b225f80829976543c23c0",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-09",
+          "round": 34657012,
+          "online_complete_seconds": 0.0361022,
+          "search_seconds": 0.0174829,
+          "proof": "table26/ss-68-34657012-precomputed-jgajek.json",
+          "proof_sha256": "7a0e349d15f9ef4c523d3ab97e74ed4fd6c26093c096756a24ef83d7604a260e",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-10",
+          "round": 34685812,
+          "online_complete_seconds": 0.0880705,
+          "search_seconds": 0.0707491,
+          "proof": "table26/ss-68-34685812-precomputed-jgajek.json",
+          "proof_sha256": "28da27f79f28f1bce57796dfd043623db2800b4f192034b9aadf6bfddb99807a",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-11",
+          "round": 34714612,
+          "online_complete_seconds": 0.1606368,
+          "search_seconds": 0.1434759,
+          "proof": "table26/ss-68-34714612-precomputed-jgajek.json",
+          "proof_sha256": "b098419efb9209d9bc04d07e032721047de78f1eadf22a2a986fda4381c4864b",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-13",
+          "round": 34772212,
+          "online_complete_seconds": 0.0576251,
+          "search_seconds": 0.0432833,
+          "proof": "table26/ss-68-34772212-precomputed-jgajek.json",
+          "proof_sha256": "a7299307f22e98f7637bdb34bf3d8ad90912a5c41eef1924213265a63477a251",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        }
+      ]
+    },
+    {
+      "table_bits": 28,
+      "dp_bits": 8,
+      "public_endpoints": 268435456,
+      "minimum_table_bytes": 6442450944,
+      "preparation_seconds": 46.2993659,
+      "median_online_ms": 48.0577,
+      "slowest_online_ms": 93.9978,
+      "solves": [
+        {
+          "date": "2026-12-06",
+          "round": 34570612,
+          "online_complete_seconds": 0.0480577,
+          "search_seconds": 0.0319197,
+          "proof": "table28/ss-68-34570612-precomputed-jgajek.json",
+          "proof_sha256": "65aec8bcd9246c3671f3f695f1f1387f61d67f2913b0c85eae1da4f1b5e741e2",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-07",
+          "round": 34599412,
+          "online_complete_seconds": 0.0939978,
+          "search_seconds": 0.0803781,
+          "proof": "table28/ss-68-34599412-precomputed-jgajek.json",
+          "proof_sha256": "afa6c1e488b3462378ceaac1e23ad634eb0e47ad5095d0fe559195299d518225",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-08",
+          "round": 34628212,
+          "online_complete_seconds": 0.0270945,
+          "search_seconds": 0.013433,
+          "proof": "table28/ss-68-34628212-precomputed-jgajek.json",
+          "proof_sha256": "fa75943dd76c710b7e087ba47f8745fda2dcfbe862fa03758b4071958e923ade",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-09",
+          "round": 34657012,
+          "online_complete_seconds": 0.0299657,
+          "search_seconds": 0.0160297,
+          "proof": "table28/ss-68-34657012-precomputed-jgajek.json",
+          "proof_sha256": "7ab7529190987affaeae698cbefea837032222b4aff8881099532e76e77afec0",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-10",
+          "round": 34685812,
+          "online_complete_seconds": 0.0460629,
+          "search_seconds": 0.0325769,
+          "proof": "table28/ss-68-34685812-precomputed-jgajek.json",
+          "proof_sha256": "5e87a773388a001a191b528e44c30669fe09170dadd853122c214847d1f07528",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-11",
+          "round": 34714612,
+          "online_complete_seconds": 0.0553272,
+          "search_seconds": 0.0411502,
+          "proof": "table28/ss-68-34714612-precomputed-jgajek.json",
+          "proof_sha256": "6ecfcc0e791abad8bd0f07af45a70e5cf90de1362a2156a1c969845d4215b40b",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-13",
+          "round": 34772212,
+          "online_complete_seconds": 0.0591881,
+          "search_seconds": 0.0447481,
+          "proof": "table28/ss-68-34772212-precomputed-jgajek.json",
+          "proof_sha256": "abe957213eba72689eeaaa45a5a29623c6dde16474bf104936913f3f94970388",
+          "native_verified_on_creation": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        }
+      ]
+    }
+  ]
+}

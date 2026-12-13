@@ -1,0 +1,14 @@
+Independent ECDSA check passed: table26\ss-68-34570612-precomputed-jgajek.json
+Independent ECDSA check passed: table26\ss-68-34599412-precomputed-jgajek.json
+Independent ECDSA check passed: table26\ss-68-34628212-precomputed-jgajek.json
+Independent ECDSA check passed: table26\ss-68-34657012-precomputed-jgajek.json
+Independent ECDSA check passed: table26\ss-68-34685812-precomputed-jgajek.json
+Independent ECDSA check passed: table26\ss-68-34714612-precomputed-jgajek.json
+Independent ECDSA check passed: table26\ss-68-34772212-precomputed-jgajek.json
+Independent ECDSA check passed: table28\ss-68-34570612-precomputed-jgajek.json
+Independent ECDSA check passed: table28\ss-68-34599412-precomputed-jgajek.json
+Independent ECDSA check passed: table28\ss-68-34628212-precomputed-jgajek.json
+Independent ECDSA check passed: table28\ss-68-34657012-precomputed-jgajek.json
+Independent ECDSA check passed: table28\ss-68-34685812-precomputed-jgajek.json
+Independent ECDSA check passed: table28\ss-68-34714612-precomputed-jgajek.json
+Independent ECDSA check passed: table28\ss-68-34772212-precomputed-jgajek.json

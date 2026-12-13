@@ -1,0 +1,96 @@
+{
+  "schema": "ecdlp-participant/ecdlp64-precomp-actual-solve-tuning/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "binary": "v0.7.19 Windows CUDA release",
+  "binary_sha256": "9d35bc8bf8443bae39512862ccc41905ffd4e6b7b8fb5917b0aa16523b87209f",
+  "method": "cuda-precomputed --table-bits 28 --beacon-series; seven original signed daily targets",
+  "scope": "Online includes signed beacon file reading and verification, target derivation, CUDA search, native proof verification and durable proof save; excludes public setup, beacon network delivery and site POST.",
+  "background_load": "A BN-96 CUDA quotient search ran concurrently; single-target timing is stochastic and not a site record time.",
+  "audit": "independent-audit.txt; native verification also ran before each proof was saved",
+  "table_bits": 28,
+  "dp_bits": 9,
+  "public_endpoints": 268435456,
+  "minimum_table_bytes": 6442450944,
+  "preparation_seconds": 86.326437,
+  "median_online_ms": 114.3566,
+  "slowest_online_ms": 342.5295,
+  "solves": [
+    {
+      "date": "2026-12-06",
+      "round": 34570612,
+      "online_complete_seconds": 0.0614765,
+      "search_seconds": 0.0537765,
+      "proof": "ecdlp-64-34570612-precomputed-jgajek.json",
+      "proof_sha256": "32fe6924de41ee707d1b25a2b2fc9daee1421954cd6a95111395558c4b79e83d",
+      "native_verified_on_creation": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-07",
+      "round": 34599412,
+      "online_complete_seconds": 0.2984162,
+      "search_seconds": 0.2930223,
+      "proof": "ecdlp-64-34599412-precomputed-jgajek.json",
+      "proof_sha256": "3d9b0e45f63f2859be82346e57f18a52f2440a43bd79dd4e8d595bf73db15e27",
+      "native_verified_on_creation": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-08",
+      "round": 34628212,
+      "online_complete_seconds": 0.0732504,
+      "search_seconds": 0.0678356,
+      "proof": "ecdlp-64-34628212-precomputed-jgajek.json",
+      "proof_sha256": "c7f7eddba19911e37c9a852df5899ab81793c15c74711e29e3ef5a0d233da51b",
+      "native_verified_on_creation": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-09",
+      "round": 34657012,
+      "online_complete_seconds": 0.2420267,
+      "search_seconds": 0.2357595,
+      "proof": "ecdlp-64-34657012-precomputed-jgajek.json",
+      "proof_sha256": "817f34f122cb83d86c75d24cd92e775e347a94927d34db4223ea83fea92781eb",
+      "native_verified_on_creation": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-10",
+      "round": 34685812,
+      "online_complete_seconds": 0.3425295,
+      "search_seconds": 0.3372772,
+      "proof": "ecdlp-64-34685812-precomputed-jgajek.json",
+      "proof_sha256": "53c4210a60ec5b28b6e3d161fe46e74491b3183f20fbcd2ffc8276e63da8f845",
+      "native_verified_on_creation": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-11",
+      "round": 34714612,
+      "online_complete_seconds": 0.1143566,
+      "search_seconds": 0.1090088,
+      "proof": "ecdlp-64-34714612-precomputed-jgajek.json",
+      "proof_sha256": "6afeb1867355d18d4fade7288d3a024f32cafe95c2e905fb3e29740ebe523f2c",
+      "native_verified_on_creation": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "date": "2026-12-13",
+      "round": 34772212,
+      "online_complete_seconds": 0.0907583,
+      "search_seconds": 0.0854538,
+      "proof": "ecdlp-64-34772212-precomputed-jgajek.json",
+      "proof_sha256": "27707f34b0013604c2724b36326fa2b5f21a5a4e3aec0be18289e469854e2da1",
+      "native_verified_on_creation": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    }
+  ]
+}
