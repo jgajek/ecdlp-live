@@ -27,9 +27,6 @@ pub struct Args {
     /// CPU threads per curve, run concurrently
     #[arg(long, default_value_t = 4, value_parser = clap::value_parser!(u16).range(1..=32))]
     threads: u16,
-    /// Conservative time reserved for the POST to reach the site
-    #[arg(long, default_value_t = 50, value_parser = clap::value_parser!(u64).range(1..=1000))]
-    network_margin_ms: u64,
     /// Offline rehearsal with a signed beacon; never contacts or submits to the site
     #[arg(long, num_args=1..)]
     dry_run_beacon: Vec<PathBuf>,
@@ -426,7 +423,7 @@ struct AttemptPlan {
     handle: String,
     threads: usize,
     record_ms: Option<u64>,
-    margin_ms: u64,
+    live: bool,
     clock_adjustment: ChronoDuration,
     out_dir: PathBuf,
     agent: ureq::Agent,
@@ -443,7 +440,7 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         handle,
         threads,
         record_ms,
-        margin_ms,
+        live,
         clock_adjustment,
         out_dir,
         agent,
@@ -485,16 +482,13 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
             (Utc::now() + clock_adjustment).timestamp_millis()
                 - midnight(date_for_daily_round(beacon.round)?)?.timestamp_millis(),
         );
-        let Some(limit) = record_ms else {
+        if !live {
             outcome.status = "dry-run-verified".into();
             return Ok(());
-        };
-        if outcome.local_ready_ms.unwrap_or(i64::MAX) + margin_ms as i64 >= limit as i64 {
-            outcome.status = "saved-after-record-deadline".into();
-            return Ok(());
         }
-        // The request arrival is the official clock. Keep the verified proof
-        // and any ambiguous response for recovery; never re-sign on retry.
+        // Submit every verified live proof, even when its local ready time is
+        // beyond the previous record. The site's arrival time remains the
+        // official clock. Keep ambiguous responses for recovery; never re-sign.
         let anchor = midnight(date_for_daily_round(beacon.round)?)?;
         wait_until(anchor - clock_adjustment);
         let wait_limit = Instant::now() + Duration::from_secs(2);
@@ -508,13 +502,16 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
             anchor_confirmed.then(|| submission_started.elapsed().as_secs_f64());
         match submission {
             Ok(receipt) => {
-                outcome.status = if receipt["submission"]["solveMs"]
-                    .as_u64()
-                    .is_some_and(|ms| ms < limit)
-                {
-                    "under-prior-record"
-                } else {
-                    "accepted-outside-record"
+                outcome.status = match record_ms {
+                    Some(limit)
+                        if receipt["submission"]["solveMs"]
+                            .as_u64()
+                            .is_some_and(|ms| ms < limit) =>
+                    {
+                        "under-prior-record"
+                    }
+                    Some(_) => "accepted-outside-record",
+                    None => "accepted-without-record-snapshot",
                 }
                 .into();
                 outcome.receipt = Some(receipt);
@@ -600,8 +597,11 @@ fn run_batch(batch: BatchPlan<'_>, solvers: &mut [Solver]) -> Result<Vec<Outcome
                     beacon: batch.beacon.clone(),
                     handle: batch.args.handle.clone(),
                     threads: usize::from(batch.args.threads),
-                    record_ms: batch.limits.map(|limits| limits[i]),
-                    margin_ms: batch.args.network_margin_ms,
+                    record_ms: batch
+                        .limits
+                        .map(|limits| limits[i])
+                        .filter(|limit| *limit > 0),
+                    live: batch.limits.is_some(),
                     clock_adjustment: batch.adjustment,
                     out_dir: batch.directory.to_path_buf(),
                     agent: batch.agents[i].clone(),
@@ -769,10 +769,19 @@ pub fn run(args: Args) -> Result<()> {
             );
             armed
         }
-        (Err(error), None) => return Err(format!("all-time records unavailable: {error}").into()),
+        (Err(error), None) => {
+            eprintln!(
+                "All-time records unavailable; still submitting verified live proofs: {error}"
+            );
+            vec![0; ids.len()]
+        }
     };
     for (id, limit) in ids.iter().zip(&limits) {
-        eprintln!("All-time record {}: {limit} ms", id.as_str());
+        if *limit == 0 {
+            eprintln!("All-time record {}: unavailable", id.as_str());
+        } else {
+            eprintln!("All-time record {}: {limit} ms", id.as_str());
+        }
     }
     wait_until(deadline - ChronoDuration::seconds(2) - adjustment);
     let requests = session_requests(&site_agents, &beacon_agent, round);
