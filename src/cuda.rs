@@ -29,6 +29,7 @@ const CAPACITY: usize = 65536;
 const MAX_CHECKPOINT_FAILURES: u32 = 3;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
 const CUBIC_SCHEMA: &str = "ecdlp-participant/cuda-mont96-bn96-cubic-orbit/v4";
+const NEGATION_SCHEMA: &str = "ecdlp-participant/cuda-mont96-negation-orbit/v1";
 pub(crate) mod bsgs;
 pub(crate) mod precomp;
 mod resident;
@@ -97,6 +98,8 @@ struct Device {
     walk: CudaFunction,
     cubic_walk: CudaFunction,
     cubic_initial: CudaFunction,
+    negation_walk: CudaFunction,
+    negation_initial: CudaFunction,
     legacy_walk: CudaFunction,
     arithmetic: CudaFunction,
     batch_test: CudaFunction,
@@ -358,6 +361,8 @@ impl Device {
             walk: sequence_module.load_function("l2_walk")?,
             cubic_walk: sequence_module.load_function("l2_walk_cubic_orbit")?,
             cubic_initial: sequence_module.load_function("l2_canonicalize_initial")?,
+            negation_walk: sequence_module.load_function("l2_walk_negation_orbit")?,
+            negation_initial: sequence_module.load_function("l2_canonicalize_initial_negation")?,
             legacy_walk: module.load_function("walk")?,
             arithmetic: module.load_function("arithmetic")?,
             batch_test: module.load_function("batch_test")?,
@@ -414,7 +419,11 @@ impl Device {
         // thread; the kernel owns one thread's lanes and writes valid phases.
         unsafe {
             self.stream
-                .launch_builder(&self.cubic_initial)
+                .launch_builder(if orbit.negation_only() {
+                    &self.negation_initial
+                } else {
+                    &self.cubic_initial
+                })
                 .arg(states)
                 .arg(phases)
                 .arg(params)
@@ -560,7 +569,7 @@ impl Device {
         }
         Ok(())
     }
-    fn check_cubic_orbit(&self, r: &Reference, target: &Point, orbit: &CubicOrbit) -> Result<()> {
+    fn check_orbit(&self, r: &Reference, target: &Point, orbit: &CubicOrbit) -> Result<()> {
         let threads = 128u32;
         let mask = 3u32;
         let mut states = r.states(target, 44, threads as usize * BATCH);
@@ -585,7 +594,7 @@ impl Device {
                     (integer(w.b) + integer(t.b)) % &r.c.n,
                 );
                 let (mut canonical, delta) = orbit.canonical_position(r, next);
-                let mut phase = CubicOrbit::compose_phase(old_phase, delta);
+                let mut phase = orbit.compose(old_phase, delta);
                 let hash = CubicOrbit::fingerprint(canonical.x);
                 let escape = (canonical.x != U::default() || canonical.y != U::default())
                     && (selector(canonical) == selector(old) || hash == old_tag >> 8);
@@ -597,7 +606,7 @@ impl Device {
                     );
                     let (corrected, delta) = orbit.canonical_position(r, doubled);
                     canonical = corrected;
-                    phase = CubicOrbit::compose_phase(old_phase, delta);
+                    phase = orbit.compose(old_phase, delta);
                     *tag = CubicOrbit::tag(canonical, phase);
                     corrections += 1;
                 } else {
@@ -612,14 +621,14 @@ impl Device {
                 if (w.x != U::default() || w.y != U::default()) && w.x.0[0] & mask == 0 {
                     let normalized = orbit.normalize(r, *w, phase);
                     if r.expected(normalized, target) != r.point(normalized) {
-                        return Err("CPU cubic quotient relation self-test failed".into());
+                        return Err("CPU CUDA-orbit relation self-test failed".into());
                     }
                     expected.push((*w, phase));
                 }
             }
         }
         if corrections == 0 {
-            return Err("CPU cubic quotient self-test did not exercise cycle correction".into());
+            return Err("CPU CUDA-orbit self-test did not exercise cycle correction".into());
         }
         let params = self.stream.clone_htod(&[r.params])?;
         let table = self.stream.clone_htod(&table)?;
@@ -642,7 +651,7 @@ impl Device {
         if self.stream.clone_dtoh(&device_states)? != soa(&expected_initial, threads as usize)
             || self.stream.clone_dtoh(&device_phases)? != phases_initial
         {
-            return Err("CUDA cubic quotient initial canonicalization failed".into());
+            return Err("CUDA orbit initial canonicalization failed".into());
         }
         let mut prefix = self
             .stream
@@ -654,7 +663,11 @@ impl Device {
         // SAFETY: two steps of 128*8 walks cannot exceed 2048 records.
         unsafe {
             self.stream
-                .launch_builder(&self.cubic_walk)
+                .launch_builder(if orbit.negation_only() {
+                    &self.negation_walk
+                } else {
+                    &self.cubic_walk
+                })
                 .arg(&mut device_states)
                 .arg(&mut prefix)
                 .arg(&mut device_phases)
@@ -669,7 +682,11 @@ impl Device {
                 .arg(&2u32)
                 .arg(&mask)
                 .arg(&orbit.beta_mont)
-                .launch(LaunchConfig::for_num_elems(threads))?;
+                .launch(LaunchConfig {
+                    grid_dim: (threads.div_ceil(128), 1, 1),
+                    block_dim: (128, 1, 1),
+                    shared_mem_bytes: 0,
+                })?;
         }
         let n = self.stream.clone_dtoh(&count)?[0] as usize;
         if n != expected.len()
@@ -677,7 +694,7 @@ impl Device {
             || self.stream.clone_dtoh(&device_states)? != soa(&states, threads as usize)
             || self.stream.clone_dtoh(&device_phases)? != phases
         {
-            return Err("CUDA cubic-orbit DP/state self-test failed".into());
+            return Err("CUDA orbit DP/state self-test failed".into());
         }
         let raw = self.stream.clone_dtoh(&output.slice(..n))?;
         let phase = self.stream.clone_dtoh(&output_phases.slice(..n))?;
@@ -685,7 +702,7 @@ impl Device {
         actual.sort_unstable();
         expected.sort_unstable();
         if actual != expected {
-            return Err("CUDA cubic-orbit output differs from CPU replay".into());
+            return Err("CUDA orbit output differs from CPU replay".into());
         }
 
         // Force a two-step orbit cycle whose branches differ. The old
@@ -712,11 +729,11 @@ impl Device {
             if selector(q) != p_branch
                 && CubicOrbit::fingerprint(q.x) != CubicOrbit::fingerprint(p.x)
             {
-                cycle = Some((q, CubicOrbit::compose_phase(p_phase, delta), t));
+                cycle = Some((q, orbit.compose(p_phase, delta), t));
                 break;
             }
         }
-        let (q, q_phase, first_jump) = cycle.ok_or("cannot construct BN-96 cycle test")?;
+        let (q, q_phase, first_jump) = cycle.ok_or("cannot construct CUDA orbit cycle test")?;
         let physical_p = orbit.normalize(r, p, p_phase);
         let physical_q = orbit.normalize(r, q, q_phase);
         let a = (integer(physical_p.a) + &r.c.n - integer(physical_q.a)) % &r.c.n;
@@ -732,9 +749,9 @@ impl Device {
         let reverse_jump = orbit.phase_table(r, &[reverse])?[q_phase as usize];
         let second_point = r.group.plus(&r.point(q), &r.point(reverse_jump));
         if second_point != r.point(p) {
-            return Err("BN-96 cycle fixture does not return to its anchor".into());
+            return Err("CUDA orbit cycle fixture does not return to its anchor".into());
         }
-        let mut cycle_table = vec![Walk::default(); 6 * 64];
+        let mut cycle_table = vec![Walk::default(); orbit.phase_count() as usize * 64];
         cycle_table[p_phase as usize * 64 + p_branch] = first_jump;
         cycle_table[q_phase as usize * 64 + selector(q)] = reverse_jump;
         let cycle_table = self.stream.clone_htod(&cycle_table)?;
@@ -746,7 +763,11 @@ impl Device {
         // SAFETY: at most two outputs per one of 128*8 lanes fit 2048 slots.
         unsafe {
             self.stream
-                .launch_builder(&self.cubic_walk)
+                .launch_builder(if orbit.negation_only() {
+                    &self.negation_walk
+                } else {
+                    &self.cubic_walk
+                })
                 .arg(&mut cycle_states)
                 .arg(&mut prefix)
                 .arg(&mut cycle_tags)
@@ -761,7 +782,11 @@ impl Device {
                 .arg(&2u32)
                 .arg(&u32::MAX)
                 .arg(&orbit.beta_mont)
-                .launch(LaunchConfig::for_num_elems(threads))?;
+                .launch(LaunchConfig {
+                    grid_dim: (threads.div_ceil(128), 1, 1),
+                    block_dim: (128, 1, 1),
+                    shared_mem_bytes: 0,
+                })?;
         }
         let doubled = r.encode(
             r.group.plus(&r.point(q), &r.point(q)),
@@ -769,7 +794,7 @@ impl Device {
             (integer(q.b) * 2u32) % &r.c.n,
         );
         let (escaped, delta) = orbit.canonical_position(r, doubled);
-        let escaped_phase = CubicOrbit::compose_phase(q_phase, delta);
+        let escaped_phase = orbit.compose(q_phase, delta);
         let expected_words = [escaped.x.0, escaped.y.0, escaped.a.0, escaped.b.0].concat();
         let actual_words = self.stream.clone_dtoh(&cycle_states)?;
         let actual_tags = self.stream.clone_dtoh(&cycle_tags)?;
@@ -777,7 +802,7 @@ impl Device {
             || (0..12).any(|j| actual_words[j * threads as usize] != expected_words[j])
             || actual_tags[0] != CubicOrbit::tag(escaped, escaped_phase)
         {
-            return Err("CUDA cubic-orbit changing-branch cycle escape failed".into());
+            return Err("CUDA orbit changing-branch cycle escape failed".into());
         }
         Ok(())
     }
@@ -971,7 +996,7 @@ pub fn diagnose(device: usize) -> Result<()> {
     let d = Device::new(device)?;
     println!(
         "{}",
-        serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v2-l2","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"cubic_orbit_registers_per_thread":d.cubic_walk.num_regs()?,"cubic_orbit_local_bytes_per_thread":d.cubic_walk.local_size_bytes()?,"prefix_bytes_per_state":12,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
+        serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v2-l2","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"cubic_orbit_registers_per_thread":d.cubic_walk.num_regs()?,"cubic_orbit_local_bytes_per_thread":d.cubic_walk.local_size_bytes()?,"negation_orbit_registers_per_thread":d.negation_walk.num_regs()?,"negation_orbit_local_bytes_per_thread":d.negation_walk.local_size_bytes()?,"prefix_bytes_per_state":12,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
     );
     for id in CURVES {
         let r = Reference::new(id)?;
@@ -982,7 +1007,10 @@ pub fn diagnose(device: usize) -> Result<()> {
         d.check_initial_dimensions(&r, &target)?;
         d.check_l2_equivalence(&r, &target)?;
         if id == CurveId::Bn96 {
-            d.check_cubic_orbit(&r, &target, &CubicOrbit::new(&r)?)?;
+            d.check_orbit(&r, &target, &CubicOrbit::new(&r)?)?;
+        }
+        if id == CurveId::Ecdlp80 || id == CurveId::Ecdlp96 {
+            d.check_orbit(&r, &target, &CubicOrbit::new_negation(&r))?;
         }
         eprintln!(
             "{}: hardware arithmetic, initial-state dimensions and batch self-test passed",
@@ -1034,6 +1062,7 @@ pub struct Options<'a> {
     pub gpu_threads: u32,
     pub legacy_kernel: bool,
     pub cubic_orbit: bool,
+    pub negation_orbit: bool,
     pub dp_bits: u32,
     pub seed: u64,
     pub seconds: u64,
@@ -1266,10 +1295,10 @@ fn load(
         return Err("CUDA checkpoint checksum mismatch".into());
     }
     if s.schema
-        != if orbit.is_some() {
-            CUBIC_SCHEMA
-        } else {
-            SCHEMA
+        != match orbit {
+            Some(orbit) if orbit.negation_only() => NEGATION_SCHEMA,
+            Some(_) => CUBIC_SCHEMA,
+            None => SCHEMA,
         }
         || s.curve != id.as_str()
         || s.target != hex::encode(r.group.key(target))
@@ -1321,9 +1350,20 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     if o.cubic_orbit && (id != CurveId::Bn96 || o.legacy_kernel) {
         return Err("cubic CUDA orbit requires BN-96 and the L2 kernel".into());
     }
+    if o.negation_orbit
+        && (!matches!(id, CurveId::Ecdlp80 | CurveId::Ecdlp96) || o.legacy_kernel || o.cubic_orbit)
+    {
+        return Err("negation CUDA orbit requires ECDLP-80/96 and the L2 kernel".into());
+    }
     let start = Instant::now();
     let r = Reference::new(id)?;
-    let orbit = o.cubic_orbit.then(|| CubicOrbit::new(&r)).transpose()?;
+    let orbit = if o.cubic_orbit {
+        Some(CubicOrbit::new(&r)?)
+    } else if o.negation_orbit {
+        Some(CubicOrbit::new_negation(&r))
+    } else {
+        None
+    };
     // Strict target validation is performed by Group::target in solve and CPU
     // scalar multiplication here, before any untrusted device work.
     r.group.validate(target)?;
@@ -1351,7 +1391,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let d = Device::new(o.device)?;
     d.check(&r, target)?;
     if let Some(orbit) = &orbit {
-        d.check_cubic_orbit(&r, target, orbit)?;
+        d.check_orbit(&r, target, orbit)?;
     }
     if o.legacy_kernel {
         d.check_l2_equivalence(&r, target)?;
@@ -1400,10 +1440,10 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let mut checkpointed = Instant::now();
     let mut checkpoint_writer: Option<CheckpointWriter> = None;
     let header = |points: &Points, ops: u64| Snapshot {
-        schema: if orbit.is_some() {
-            CUBIC_SCHEMA
-        } else {
-            SCHEMA
+        schema: match &orbit {
+            Some(orbit) if orbit.negation_only() => NEGATION_SCHEMA,
+            Some(_) => CUBIC_SCHEMA,
+            None => SCHEMA,
         }
         .into(),
         curve: id.as_str().into(),
@@ -1443,11 +1483,13 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         };
         let dp_mask = (1u32 << o.dp_bits) - 1;
         // SAFETY: SoA states contain threads*8*12 words; the quotient table
-        // has six 64-entry phases; outputs and their phase tags have capacity
+        // has two or six 64-entry phases; outputs and their phase tags have capacity
         // slots, and atomic count/overflow each have one u32.
         unsafe {
             let kernel = if o.legacy_kernel {
                 &d.legacy_walk
+            } else if orbit.as_ref().is_some_and(CubicOrbit::negation_only) {
+                &d.negation_walk
             } else if orbit.is_some() {
                 &d.cubic_walk
             } else {
@@ -1494,7 +1536,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
                 vec![0; n]
             };
             for (w, phase) in records.into_iter().zip(phase_tags) {
-                if !r.valid(w) || phase >= 6 {
+                if !r.valid(w) || phase >= orbit.as_ref().map_or(1, CubicOrbit::phase_count) {
                     return Err("CUDA emitted invalid distinguished point; stopping".into());
                 }
                 let mask = (1u32 << o.dp_bits) - 1;

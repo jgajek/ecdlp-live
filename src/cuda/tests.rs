@@ -329,6 +329,7 @@ fn failed_periodic_checkpoint_retries_resets_and_preserves_final_snapshot() {
         gpu_threads: 128,
         legacy_kernel: false,
         cubic_orbit: false,
+        negation_orbit: false,
         dp_bits: 1,
         seed: 42,
         seconds: 1,
@@ -418,6 +419,7 @@ fn opposite_point_collision_in_existing_checkpoint_is_recovered_before_device_wo
             gpu_threads: 128,
             legacy_kernel: false,
             cubic_orbit: false,
+            negation_orbit: false,
             dp_bits: 1,
             seed: 42,
             seconds: 1,
@@ -443,6 +445,7 @@ fn check_checkpoint(id: CurveId) {
         gpu_threads: 128,
         legacy_kernel: false,
         cubic_orbit: false,
+        negation_orbit: false,
         dp_bits: 1,
         seed: 42,
         seconds: 1,
@@ -541,6 +544,7 @@ fn bn96_cubic_checkpoint_requires_canonical_orbit_records() {
         gpu_threads: 128,
         legacy_kernel: false,
         cubic_orbit: true,
+        negation_orbit: false,
         dp_bits: 2,
         seed: 42,
         seconds: 1,
@@ -569,6 +573,60 @@ fn bn96_cubic_checkpoint_requires_canonical_orbit_records() {
     save(&path, snapshot).unwrap();
     assert!(load(&path, id, &r, &target, &o, Some(&orbit)).is_err());
     fs::remove_file(path).unwrap();
+}
+#[test]
+fn nums_negation_checkpoint_isolated_and_canonical() {
+    for id in [CurveId::Ecdlp80, CurveId::Ecdlp96] {
+        let r = Reference::new(id).unwrap();
+        let orbit = CubicOrbit::new_negation(&r);
+        let target = r
+            .group
+            .scale(&r.group.generator(), &BigUint::from(1234567u32));
+        let original = r
+            .states(&target, 42, 100)
+            .into_iter()
+            .find(|&w| orbit.distinguished(&r, w, 3) && orbit.canonical(&r, w) != w)
+            .unwrap();
+        let canonical = orbit.canonical(&r, original);
+        assert!(r.valid(canonical));
+        let path = std::env::temp_dir().join(format!(
+            "ecdlp-cuda-{}-negation-checkpoint-{}.json",
+            id.as_str(),
+            std::process::id()
+        ));
+        let options = Options {
+            device: 0,
+            gpu_threads: 128,
+            legacy_kernel: false,
+            cubic_orbit: false,
+            negation_orbit: true,
+            dp_bits: 2,
+            seed: 42,
+            seconds: 1,
+            max_points: 10,
+            checkpoint: Some(&path),
+        };
+        let mut snapshot = Snapshot {
+            schema: NEGATION_SCHEMA.into(),
+            curve: id.as_str().into(),
+            target: hex::encode(r.group.key(&target)),
+            seed: 42,
+            dp_bits: 2,
+            ops: 1234,
+            compute_ms: 56,
+            entries: vec![canonical],
+        };
+        save(&path, snapshot.clone()).unwrap();
+        assert!(load(&path, id, &r, &target, &options, Some(&orbit)).is_ok());
+        assert!(load(&path, id, &r, &target, &options, None).is_err());
+        snapshot.entries = vec![original];
+        save(&path, snapshot.clone()).unwrap();
+        assert!(load(&path, id, &r, &target, &options, Some(&orbit)).is_err());
+        snapshot.schema = SCHEMA.into();
+        save(&path, snapshot).unwrap();
+        assert!(load(&path, id, &r, &target, &options, Some(&orbit)).is_err());
+        fs::remove_file(path).unwrap();
+    }
 }
 #[test]
 fn rebased_checkpoint_loads_with_stronger_mask_and_preserves_counters() {
@@ -611,6 +669,7 @@ fn rebased_checkpoint_loads_with_stronger_mask_and_preserves_counters() {
         gpu_threads: 128,
         legacy_kernel: false,
         cubic_orbit: false,
+        negation_orbit: false,
         dp_bits: 2,
         seed: 42,
         seconds: 1,
@@ -674,6 +733,8 @@ fn nvrtc_compiles_device_kernels() {
         "l2_walk",
         "l2_walk_cubic_orbit",
         "l2_canonicalize_initial",
+        "l2_walk_negation_orbit",
+        "l2_canonicalize_initial_negation",
         "precomp_clear",
         "precomp_build",
         "precomp_search",
@@ -703,6 +764,7 @@ fn hardware_self_test_and_small_known_answer() {
                 gpu_threads: 32768,
                 legacy_kernel,
                 cubic_orbit: false,
+                negation_orbit: false,
                 dp_bits: 10,
                 seed: 42,
                 seconds: 120,
