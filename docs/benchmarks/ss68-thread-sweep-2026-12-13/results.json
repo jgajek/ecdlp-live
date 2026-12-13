@@ -3,7 +3,7 @@
   "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
   "binary": "published v0.7.19 Windows CUDA release",
   "binary_sha256": "9d35bc8bf8443bae39512862ccc41905ffd4e6b7b8fb5917b0aa16523b87209f",
-  "method": "cuda-precomputed --beacon-series; one public table per thread count; seven original signed daily targets",
+  "method": "cuda-precomputed --beacon-series; one public table per thread count; seven signed beacon-derived targets; December 6–11 retrospective pre-launch, December 13 active",
   "scope": "Online includes signed beacon read and verification, target derivation, GPU search, native proof verification and durable proof save; excludes public setup, beacon network delivery and site POST.",
   "background_load": "BN-96 CUDA quotient search ran concurrently; the thread-count variants ran sequentially.",
   "interpretation": "Each thread count changes the deterministic walk seeds. Small-sample solve times mix throughput with random-walk luck; the result does not guarantee future records.",
