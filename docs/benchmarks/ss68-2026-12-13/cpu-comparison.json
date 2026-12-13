@@ -1,0 +1,38 @@
+{
+  "schema": "ecdlp-participant/ss68-cpu-original-solves/v1",
+  "curve": "ss-68",
+  "date": "2026-12-13",
+  "round": 34772212,
+  "client_version": "v0.7.18",
+  "upstream_core_revision": "07a74e0560607149c665a9707ae038b182574a82",
+  "binary_sha256": "2363724dfe9ba7e1d9ceb50e168fa8ed7cbcc7472ea3da3fa6bc267241803e3e",
+  "threads": 20,
+  "same_signed_target_as_submitted_cuda_proof": 3251,
+  "background_gpu_search": "BN-96 CUDA quotient search",
+  "runs": [
+    {
+      "backend": "native",
+      "fresh_process_wall_seconds": 11.8149933,
+      "solver_elapsed_ms": 11091,
+      "search_ops": 1043970652,
+      "proof": "cpu-native-proof.json",
+      "proof_sha256": "294c3c60ffb97e5f7eea7eca83e3def89ffe478b9a459ee0e222652b3d79a0db",
+      "process_record": "cpu-native-run.json",
+      "native_verified": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    },
+    {
+      "backend": "mov",
+      "fresh_process_wall_seconds": 7.6881965,
+      "solver_elapsed_ms": 7490,
+      "search_ops": 1232873887,
+      "proof": "cpu-mov-proof.json",
+      "proof_sha256": "1b52677f798b8a553f54ed02e3e0263c491d7323e1d72c6886a1d31d47c6265a",
+      "process_record": "cpu-mov-run.json",
+      "native_verified": true,
+      "independent_ecdsa_verified": true,
+      "submitted": false
+    }
+  ]
+}

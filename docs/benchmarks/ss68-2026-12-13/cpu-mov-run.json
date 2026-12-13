@@ -1,0 +1,13 @@
+﻿{
+    "schema":  "ecdlp-participant/ss68-cpu-actual-run/v1",
+    "backend":  "mov",
+    "start_utc":  "2026-12-13T05:10:45.6805896Z",
+    "end_utc":  "2026-12-13T05:10:53.3717499Z",
+    "wall_seconds":  7.6881964999999992,
+    "exit_code":  0,
+    "proof_exists":  true,
+    "binary_sha256":  "2363724dfe9ba7e1d9ceb50e168fa8ed7cbcc7472ea3da3fa6bc267241803e3e",
+    "proof_sha256":  "1b52677f798b8a553f54ed02e3e0263c491d7323e1d72c6886a1d31d47c6265a",
+    "checkpoint_exists":  true,
+    "threads":  20
+}

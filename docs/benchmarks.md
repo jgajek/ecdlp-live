@@ -1,6 +1,6 @@
 # Current actual-curve benchmarks
 
-**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). CPU and baseline CUDA rho use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); L2 CUDA rho, BSGS, fixed-generator preprocessing, SS-68 CUDA and CPU word-negation, word-seeded and word-seeded-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. The December 12 ECDLP-80 word-seeded proof was submitted as [site proof #3215](https://ecdlp.live/proof/3215), and the December 13 SS-68 proof as [#3251](https://ecdlp.live/proof/3251); other historical benchmark proofs were saved locally.
+**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). The original five-curve CPU and baseline CUDA rho comparisons use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); SS-68 CPU uses published v0.7.18. L2 CUDA rho, BSGS, fixed-generator preprocessing, SS-68 CUDA and CPU word-negation, word-seeded and word-seeded-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13. Every timed case is a complete original signed daily solve, checked by the native verifier and an independent curve/subgroup/signature audit. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. The December 12 ECDLP-80 word-seeded proof was submitted as [site proof #3215](https://ecdlp.live/proof/3215), and the December 13 SS-68 proof as [#3251](https://ecdlp.live/proof/3251); other historical benchmark proofs were saved locally.
 
 ## CPU algorithm versus CUDA comparison
 
@@ -54,9 +54,17 @@ One original signed `ecdlp-96` target completed on the RTX 4090 with the tagged 
 
 The elapsed value comes from the proof’s `compute_ms` across resumed checkpoint sessions; it includes solver setup and checkpoint work. It is one observed target, not a median, a fresh-process wall time or the site’s midnight-to-submission time. The historical proof was not submitted: the site already had a December 11 solve and its all-time record was 32.084 seconds.
 
-## SS-68 CUDA single-target solve
+## SS-68 CPU and CUDA single-target solves
 
-The new `ss-68` route completed the original signed December 13 target on the RTX 4090 in **2.128 s fresh-process wall time** (1.381 s solver elapsed, 1,911,554,048 group operations, 131,072 GPU threads, 14 distinguished-point bits). The [saved proof, process record, independent audit and site receipt](benchmarks/ss68-2026-12-13/audited-result.json) bind the exact executable hash and target. The site accepted [proof #3251](https://ecdlp.live/proof/3251), daily rank 2 at receipt. Its all-time record remained 0.322 seconds. This is one randomized full solve, not a method median. The site’s midnight-to-arrival clock includes the hours before this local attempt.
+All three methods completed the same original signed December 13 SS-68 target on the RTX 4090 workstation. The CPU runs used the published v0.7.18 Windows CPU binary with 20 threads, while the CUDA run used an identified development binary with 131,072 GPU threads. Each fresh-process wall timer includes startup, beacon verification, target derivation, search, signing and proof output. A BN-96 GPU search was active in the background.
+
+| Method | Fresh-process wall | Solver elapsed | Group operations | Evidence |
+| --- | ---: | ---: | ---: | --- |
+| CPU `native` | 11.815 s | 11.091 s | 1,043,970,652 | [Proof and process record](benchmarks/ss68-2026-12-13/cpu-comparison.json) |
+| CPU `mov` (Tate/Fp² rho) | 7.688 s | 7.490 s | 1,232,873,887 | [Proof and process record](benchmarks/ss68-2026-12-13/cpu-comparison.json) |
+| CUDA L2 rho | 2.128 s | 1.381 s | 1,911,554,048 | [Proof and site receipt](benchmarks/ss68-2026-12-13/audited-result.json) |
+
+All three proofs passed the native verifier and an independent curve/ECDSA audit. The site accepted the CUDA [proof #3251](https://ecdlp.live/proof/3251), daily rank 2 at receipt; the two later CPU proofs were saved locally because they reproduce the same signed target and handle. The all-time record remained 0.322 seconds. These are one randomized full solve per method, not method medians or a controlled expected-speed ranking. The site’s midnight-to-arrival clock includes the hours before the local attempts.
 
 ## 40-bit CPU single-target solve
 
@@ -108,7 +116,7 @@ The site column is the **all-time official leaderboard record**, as captured fro
 | --- | ---: | --- | --- |
 | `ss-36` | 18 | CPU + CUDA | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
 | `ss-52` | 26 | CPU + CUDA | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
-| `ss-68` (aux) | 30 | CUDA | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
+| `ss-68` (aux) | 30 | CPU + CUDA | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
 | `ss-128` | 34 | — | [0.319 s](https://ecdlp.live/proof/3092) · zkgbo |
 | `ss-192` | 42 | — | [0.386 s](https://ecdlp.live/proof/3158) · grittygrease |
 | `ss-224` (aux) | 46 | — | — |
