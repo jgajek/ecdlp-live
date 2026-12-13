@@ -22,6 +22,8 @@ On the same RTX 4090, `ecdlp-64` fixed-generator preprocessing took about 61 sec
 
 An [audited SS-68 offline sprint rehearsal](benchmarks/ss68-2026-12-13/prepared-audited-result.json) built its public table in 11.879 seconds and completed the original signed December 13 beacon-file-to-proof path in 61.977 ms on the RTX 4090. This one target was already accepted under the same handle by the CUDA rho route, so the rehearsal saved its new proof locally. The site record was 322 ms in the dated snapshot; the offline interval excludes beacon download and submission and is not a site record.
 
+For the December 14 attempt, a larger 2²⁸-endpoint table and 65,536 GPU threads gave a [33.393 ms median complete online proof across seven original signed SS-68 targets](benchmarks/ss68-thread-sweep-2026-12-13/results.json), with 31.471 seconds of public preparation and a 59.787 ms slowest online proof. All seven passed native and independent checks. This small sample includes random-walk luck; the actual site clock also includes beacon and submission delivery. Co-resident `ecdlp-64` uses a separate 2²⁸ table to fit all prepared modes beside the ongoing BN-96 search.
+
 The first live five-curve attempt on December 12 completed and independently verified all five original signed proofs. Its clock-adjusted local ready times were **309–315 ms** for the 36/52-bit curves and **345 ms** for `ecdlp-64`, beyond the respective **187–230 ms** prior records. The then-current deadline guard saved the proofs without submitting them; there are no site receipts or record claims. The [dated evidence](benchmarks/record-sprint-2026-12-12/audited-results.json) includes exact executables, proofs, preparation and online timings. The gap from fast offline rehearsals shows that fresh-beacon delivery and verification need improvement for a competitive live attempt.
 
 The December 13 sprint completed five more original signed proofs, with **269–299 ms** clock-adjusted local ready times. After a policy change, all five were submitted directly from the workstation and accepted as [#3238](https://ecdlp.live/proof/3238), [#3239](https://ecdlp.live/proof/3239), [#3240](https://ecdlp.live/proof/3240), [#3241](https://ecdlp.live/proof/3241) and [#3242](https://ecdlp.live/proof/3242). None set an all-time record. The [audited evidence](benchmarks/record-sprint-2026-12-13/audited-results.json) keeps the exact proofs, hashes, local timings and site receipts. The sprint executable still had the old deadline guard, so these were manual submissions after verification; the current command submits every verified live proof immediately.
@@ -35,15 +37,15 @@ From an extracted CUDA release on Windows, after NVRTC is available on `PATH`:
 ./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-small-curves --dry-run-beacon fixtures/beacon-2026-12-09.json fixtures/beacon-2026-12-10.json fixtures/beacon-2026-12-11.json --out-dir sprint-rehearsal
 ./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-small-curves --out-dir sprint-live
 # On a GPU with enough free memory, run this separately for ecdlp-64:
-./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-64 --check-readiness
-./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-64 --dry-run-beacon fixtures/beacon-2026-12-09.json fixtures/beacon-2026-12-10.json fixtures/beacon-2026-12-11.json --out-dir sprint-64-rehearsal
-./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-64 --out-dir sprint-64-live
+./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-64 --precomp-table-bits 28 --check-readiness
+./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-64 --precomp-table-bits 28 --dry-run-beacon fixtures/beacon-2026-12-09.json fixtures/beacon-2026-12-10.json fixtures/beacon-2026-12-11.json --out-dir sprint-64-rehearsal
+./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-64 --precomp-table-bits 28 --out-dir sprint-64-live
 # In another process, after checking available GPU memory, prepare ss-68:
-./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-68 --dry-run-beacon fixtures/beacon-2026-12-13.json --out-dir sprint-68-rehearsal
-./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-68 --out-dir sprint-68-live
+./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-68 --precomp-table-bits 28 --gpu-threads 65536 --dry-run-beacon fixtures/beacon-2026-12-13.json --out-dir sprint-68-rehearsal
+./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-68 --precomp-table-bits 28 --gpu-threads 65536 --out-dir sprint-68-live
 ```
 
-Omit the CUDA option for CPU-only use, or choose `--cuda-52` for mixed mode. The CUDA options are mutually exclusive within one process. `--precomp-table-bits` defaults to 29 for `ecdlp-64` and 26 for `ss-68`; lowering it reduces GPU memory and setup time, but can lengthen target search. `--device` selects a GPU; the default is device 0. The measured default is 32,768 GPU threads. The CPU default is four threads per curve. There is no default handle.
+Omit the CUDA option for CPU-only use, or choose `--cuda-52` for mixed mode. The CUDA options are mutually exclusive within one process. `--precomp-table-bits` defaults to 29 for `ecdlp-64` and 26 for `ss-68`; the commands above use measured 2²⁸ tables for this RTX 4090 configuration. Changing the table size trades GPU memory and setup time against target search. `--device` selects a GPU; the default is device 0. The default is 32,768 GPU threads, while the measured SS-68 configuration above uses 65,536. The CPU default is four threads per curve. There is no default handle.
 
 The readiness check measures clock offset, reads live records, warms HTTPS sessions and verifies the current daily beacon. GPU modes also prepare and check their tables using the public generator. It creates no daily proofs and submits nothing. Its JSON includes `records`, `prepared_backends`, `preparation_seconds`, `warm_sessions_ready` and `beacon_round_verified`.
 

@@ -1,0 +1,198 @@
+{
+  "schema": "ecdlp-participant/ss68-precomp-thread-sweep/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "binary": "published v0.7.19 Windows CUDA release",
+  "binary_sha256": "9d35bc8bf8443bae39512862ccc41905ffd4e6b7b8fb5917b0aa16523b87209f",
+  "method": "cuda-precomputed --beacon-series; one public table per thread count; seven original signed daily targets",
+  "scope": "Online includes signed beacon read and verification, target derivation, GPU search, native proof verification and durable proof save; excludes public setup, beacon network delivery and site POST.",
+  "background_load": "BN-96 CUDA quotient search ran concurrently; the thread-count variants ran sequentially.",
+  "interpretation": "Each thread count changes the deterministic walk seeds. Small-sample solve times mix throughput with random-walk luck; the result does not guarantee future records.",
+  "baseline_32768": {
+    "source": "../ss68-precomp-tuning-2026-12-13/tuning.json",
+    "public_setup_seconds": 46.2993659,
+    "median_online_ms": 48.0577,
+    "slowest_online_ms": 93.9978
+  },
+  "variants": [
+    {
+      "gpu_threads": 65536,
+      "table_bits": 28,
+      "dp_bits": 8,
+      "public_setup_seconds": 31.4712707,
+      "median_online_ms": 33.3927,
+      "slowest_online_ms": 59.7871,
+      "solves": [
+        {
+          "date": "2026-12-06",
+          "round": 34570612,
+          "online_complete_seconds": 0.0363122,
+          "search_seconds": 0.0205036,
+          "proof": "t65536/ss-68-34570612-precomputed-jgajek.json",
+          "proof_sha256": "2ada845ea2491d6e8e18af11e0bf3d3846e78517496f7a9a5f194895c929db4d",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-07",
+          "round": 34599412,
+          "online_complete_seconds": 0.0597871,
+          "search_seconds": 0.0452687,
+          "proof": "t65536/ss-68-34599412-precomputed-jgajek.json",
+          "proof_sha256": "2c72a24fa221d708821ed82bf115f802c062f225a82ff3876a8b1c7942a1f44c",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-08",
+          "round": 34628212,
+          "online_complete_seconds": 0.0297082,
+          "search_seconds": 0.0171109,
+          "proof": "t65536/ss-68-34628212-precomputed-jgajek.json",
+          "proof_sha256": "29dcc97e625db1417fc59c0e5a09bfddaedb5f939b0a8a86cbf098837aa8d02d",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-09",
+          "round": 34657012,
+          "online_complete_seconds": 0.0333927,
+          "search_seconds": 0.0203967,
+          "proof": "t65536/ss-68-34657012-precomputed-jgajek.json",
+          "proof_sha256": "8496ddd8a13ddf4bfc248f10199c0a277e9eb9d05633bde90e5a761c1224a731",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-10",
+          "round": 34685812,
+          "online_complete_seconds": 0.0328244,
+          "search_seconds": 0.0204314,
+          "proof": "t65536/ss-68-34685812-precomputed-jgajek.json",
+          "proof_sha256": "3eaa7a80818639a9d55ab132dd0ae0ccff6eccf00fffbebfaf74d4aa73ee6c0d",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-11",
+          "round": 34714612,
+          "online_complete_seconds": 0.0266676,
+          "search_seconds": 0.0129229,
+          "proof": "t65536/ss-68-34714612-precomputed-jgajek.json",
+          "proof_sha256": "32f4ffbb73e2a137c56e88379a988eba939e7f508f1b2f7e6272f7693979c62c",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-13",
+          "round": 34772212,
+          "online_complete_seconds": 0.0507188,
+          "search_seconds": 0.0373315,
+          "proof": "t65536/ss-68-34772212-precomputed-jgajek.json",
+          "proof_sha256": "9eb15e53b53330f7ec6823d410c3d7f18c4c47dc071ac0646ec25b914f0c0b96",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        }
+      ],
+      "process_record": "t65536/run.json",
+      "stdout": "t65536/stdout.log",
+      "stderr": "t65536/stderr.log"
+    },
+    {
+      "gpu_threads": 131072,
+      "table_bits": 28,
+      "dp_bits": 8,
+      "public_setup_seconds": 29.6855428,
+      "median_online_ms": 52.8342,
+      "slowest_online_ms": 74.8344,
+      "solves": [
+        {
+          "date": "2026-12-06",
+          "round": 34570612,
+          "online_complete_seconds": 0.0337048,
+          "search_seconds": 0.017196,
+          "proof": "t131072/ss-68-34570612-precomputed-jgajek.json",
+          "proof_sha256": "c06c0da3cc2740a347f59799603ad42be1c6458e7fc190b6d9c88e035bdc233f",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-07",
+          "round": 34599412,
+          "online_complete_seconds": 0.030619,
+          "search_seconds": 0.0163135,
+          "proof": "t131072/ss-68-34599412-precomputed-jgajek.json",
+          "proof_sha256": "523042bcd43d0e574fa2493c639cc6e01a366dd8993d9929af0420564ced8090",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-08",
+          "round": 34628212,
+          "online_complete_seconds": 0.0748344,
+          "search_seconds": 0.0613829,
+          "proof": "t131072/ss-68-34628212-precomputed-jgajek.json",
+          "proof_sha256": "486a27dd962c6e07c45e817cea5f01f10af1f686d24c42219eaf9c2a3211aa42",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-09",
+          "round": 34657012,
+          "online_complete_seconds": 0.0536655,
+          "search_seconds": 0.0399669,
+          "proof": "t131072/ss-68-34657012-precomputed-jgajek.json",
+          "proof_sha256": "4d2a0d2cc4b3f919036b96164c51005a1595af02fe4ccef189a10c87e05075f2",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-10",
+          "round": 34685812,
+          "online_complete_seconds": 0.0528342,
+          "search_seconds": 0.0396071,
+          "proof": "t131072/ss-68-34685812-precomputed-jgajek.json",
+          "proof_sha256": "e4f7a5660fc414ccee8f0d152740531214278fb1cfd14a82e78abc4333a1af92",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-11",
+          "round": 34714612,
+          "online_complete_seconds": 0.0298696,
+          "search_seconds": 0.0153309,
+          "proof": "t131072/ss-68-34714612-precomputed-jgajek.json",
+          "proof_sha256": "42e34b6c3e4d2fe7d067fddbd1793bd685372b7baa29d70d8e7259e10898d9f8",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        },
+        {
+          "date": "2026-12-13",
+          "round": 34772212,
+          "online_complete_seconds": 0.0594193,
+          "search_seconds": 0.0456552,
+          "proof": "t131072/ss-68-34772212-precomputed-jgajek.json",
+          "proof_sha256": "cd358ac69103d9942c6e9c14957be3f5d51451ad53cc0b552fe0a6a5fc704a86",
+          "native_verified": true,
+          "independent_ecdsa_verified": true,
+          "submitted": false
+        }
+      ],
+      "process_record": "t131072/run.json",
+      "stdout": "t131072/stdout.log",
+      "stderr": "t131072/stderr.log"
+    }
+  ]
+}
