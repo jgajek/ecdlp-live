@@ -14,7 +14,6 @@ const CUDA_CURVES: [CurveId; 4] = [
 const CUDA_PRECOMP_64_CURVES: [CurveId; 1] = [CurveId::Ecdlp64];
 const CUDA_PRECOMP_68_CURVES: [CurveId; 1] = [CurveId::Ss68];
 const ORIGIN: &str = "https://ecdlp.live";
-const DRAND_HOSTS: [&str; 2] = ["drand.cloudflare.com", "api.drand.sh"];
 const BEACON_PREFETCH_MS: i64 = 100;
 
 #[derive(clap::Args)]

@@ -55,7 +55,7 @@ Start the live command early enough for GPU preparation to finish before the fin
 
 The live client starts its signed-beacon request up to 100 ms before the anchor. A relay can hold that request until the new round exists, avoiding another network trip after midnight. The client still verifies the exact round and BLS signature, saves a verified proof first, and waits until the clock-adjusted anchor before any submission. Phase timings remain measured from the anchor rather than from the early request.
 
-Connection warming has a 500 ms caller budget and is optional. Each beacon mirror retries independently; the first correctly signed response for the exact round wins. The caller waits at most four seconds, including DNS delays. Outstanding helpers are capped at sixteen per process, and authentication/rate-limit responses stop retries on that mirror for the acquisition. Submission connections are independent per curve.
+Connection warming has a 500 ms caller budget and is optional. The client warms and races four [official drand HTTP relays](https://github.com/drand/drand-docs/blob/master/docs/developer/06-HTTP-API.md): `api.drand.sh`, `api2.drand.sh`, `api3.drand.sh` and `drand.cloudflare.com`. Each retries independently; the first response with the exact round and a valid pinned-key signature wins. The caller waits at most four seconds, including DNS delays. Outstanding helpers are capped at sixteen per process, and authentication/rate-limit responses stop retries on that mirror for the acquisition. Submission connections are independent per curve.
 
 ## Read the result
 
