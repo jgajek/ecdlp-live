@@ -38,22 +38,28 @@ pub(crate) struct Args {
 pub(crate) fn supported(id: CurveId) -> bool {
     matches!(
         id,
-        CurveId::Ecdlp36 | CurveId::Ss36 | CurveId::Ecdlp52 | CurveId::Ss52 | CurveId::Ecdlp64
+        CurveId::Ecdlp36
+            | CurveId::Ss36
+            | CurveId::Ecdlp52
+            | CurveId::Ss52
+            | CurveId::Ecdlp64
+            | CurveId::Ss68
     )
 }
 fn limits(id: CurveId, bits: Option<u32>, dp: Option<u32>) -> Result<(u32, u32, u32)> {
     if !supported(id) {
         return Err(
-            "fixed-generator GPU preprocessing supports ecdlp-36/52/64 and ss-36/52".into(),
+            "fixed-generator GPU preprocessing supports ecdlp-36/52/64 and ss-36/52/68".into(),
         );
     }
     let (default_bits, default_dp) = match id {
         CurveId::Ecdlp36 | CurveId::Ss36 => (12, 4),
         CurveId::Ecdlp52 | CurveId::Ss52 => (24, 5),
         CurveId::Ecdlp64 => (27, 9),
+        CurveId::Ss68 => (26, 8),
         _ => {
             return Err(
-                "fixed-generator GPU preprocessing supports ecdlp-36/52/64 and ss-36/52".into(),
+                "fixed-generator GPU preprocessing supports ecdlp-36/52/64 and ss-36/52/68".into(),
             )
         }
     };
@@ -63,7 +69,7 @@ fn limits(id: CurveId, bits: Option<u32>, dp: Option<u32>) -> Result<(u32, u32, 
     if !(8..=29).contains(&bits)
         || !(1..=24).contains(&dp)
         || u64::from(bits + dp + 4) >= r.c.n.bits()
-        || r.c.p.bits() > 64
+        || r.c.p.bits() > 96
         || r.c.n.bits() > 64
     {
         return Err("invalid preprocessing size, density or field width".into());
@@ -90,7 +96,8 @@ fn mix(mut x: u64) -> u64 {
 fn point_hash(w: Walk) -> u64 {
     let x = u64::from(w.x.0[0]) | (u64::from(w.x.0[1]) << 32);
     let y = u64::from(w.y.0[0]) | (u64::from(w.y.0[1]) << 32);
-    mix(x ^ y.rotate_left(23))
+    let high = (u64::from(w.x.0[2]) << 32) | u64::from(w.y.0[2]);
+    mix(x ^ y.rotate_left(23) ^ high.rotate_left(41))
 }
 fn fingerprint(hash: u64) -> u32 {
     let key = (hash >> 32) as u32;

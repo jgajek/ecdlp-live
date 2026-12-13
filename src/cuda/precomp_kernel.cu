@@ -3,7 +3,8 @@
 __device__ __forceinline__ u64 precomp_hash(W w){
     u64 x=(u64)w.x.v[0]|((u64)w.x.v[1]<<32);
     u64 y=(u64)w.y.v[0]|((u64)w.y.v[1]<<32);
-    return bhash(x^((y<<23)|(y>>41)));
+    u64 high=((u64)w.x.v[2]<<32)|(u64)w.y.v[2];
+    return bhash(x^((y<<23)|(y>>41))^((high<<41)|(high>>23)));
 }
 __device__ __forceinline__ u32 precomp_fingerprint(u64 hash){
     u32 key=(u32)(hash>>32);return key==~0u?~1u:key;

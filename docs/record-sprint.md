@@ -4,7 +4,7 @@ The site's clock starts at **00:00:00 UTC**, when the new drand round is release
 
 Run the live command **on the workstation that solves the challenge**. The same process fetches the beacon, saves the verified proof, and sends the HTTPS submission directly from that machine. Copying a proof to another computer before submitting adds transfer and process-start time to the site's clock. The proof and receipt stay in the workstation's output directory for later inspection.
 
-The default mode uses the CPU for `ecdlp-36` and `ss-36`. The CUDA build has three explicit options:
+The default mode uses the CPU for `ecdlp-36` and `ss-36`. The CUDA build has four explicit options:
 
 | Option | Curves and method |
 | --- | --- |
@@ -12,12 +12,15 @@ The default mode uses the CPU for `ecdlp-36` and `ss-36`. The CUDA build has thr
 | `--cuda-52` | CPU on the 36-bit curves; prepared CUDA tables on `ecdlp-52` and `ss-52`. |
 | `--cuda-small-curves` | Prepared CUDA tables on all four 36/52-bit curves. |
 | `--cuda-precomputed-64` | Fixed-generator CUDA preprocessing and one `ecdlp-64` attempt. |
+| `--cuda-precomputed-68` | Fixed-generator CUDA preprocessing and one `ss-68` attempt. |
 
-The GPU builds a reusable table from each curve's **fixed public parameters** before midnight. The new daily target is first derived after its signed beacon arrives. This moves preparation outside the daily race while retaining original-group scalar verification and all beacon/signature checks. The two 52-bit BSGS tables need about **6 GiB VRAM**; the default `ecdlp-64` fixed-generator table uses about **12 GiB VRAM**, plus driver and work buffers. They remain allocated while the command waits. These modes can run as separate processes if the GPU has enough free memory. GPU modes require the CUDA executable and the [NVRTC setup](technical.md#nvidia-cuda-development).
+The GPU builds a reusable table from each curve's **fixed public parameters** before midnight. The new daily target is first derived after its signed beacon arrives. This moves preparation outside the daily race while retaining original-group scalar verification and all beacon/signature checks. The two 52-bit BSGS tables need about **6 GiB VRAM**; the default `ecdlp-64` fixed-generator table uses about **12 GiB VRAM**, and the `ss-68` table about **1.6 GiB**, plus driver and work buffers. They remain allocated while the command waits. These modes can run as separate processes if the GPU has enough free memory. GPU modes require the CUDA executable and the [NVRTC setup](technical.md#nvidia-cuda-development).
 
 On the RTX 4090, three-target simultaneous rehearsals measured full local proof-ready medians of about 6 ms, 11 ms, 16 ms and 15 ms for the four curves in all-CUDA mode. CPU-only 36-bit medians were about 18–19 ms. The [actual signed-solve record](benchmarks-2026-12-11-cuda-bsgs.md) retains setup costs, every proof and exact candidate hashes. These local intervals exclude network delivery. The December 11 site snapshot recorded 205, 225, 187 and 230 ms respectively; the client fetches live limits before each real attempt.
 
 On the same RTX 4090, `ecdlp-64` fixed-generator preprocessing took about 61 seconds before the beacon and its three original signed targets took 94 ms median from beacon file to durable proof. The [audited original-proof evidence](benchmarks/precomp-64-2026-12-11/audited-results.json) includes all three runs, exact executable hash, setup cost and individual signed proofs. A separate rehearsal of the record-sprint command also completed three verified original proofs at 94 ms median. The last observed site record was 208 ms; only an official receipt can establish a new record.
+
+An [audited SS-68 offline sprint rehearsal](benchmarks/ss68-2026-12-13/prepared-audited-result.json) built its public table in 11.879 seconds and completed the original signed December 13 beacon-file-to-proof path in 61.977 ms on the RTX 4090. This one target was already accepted under the same handle by the CUDA rho route, so the rehearsal saved its new proof locally. The site record was 322 ms in the dated snapshot; the offline interval excludes beacon download and submission and is not a site record.
 
 The first live five-curve attempt on December 12 completed and independently verified all five original signed proofs. Its clock-adjusted local ready times were **309–315 ms** for the 36/52-bit curves and **345 ms** for `ecdlp-64`, beyond the respective **187–230 ms** prior records. The then-current deadline guard saved the proofs without submitting them; there are no site receipts or record claims. The [dated evidence](benchmarks/record-sprint-2026-12-12/audited-results.json) includes exact executables, proofs, preparation and online timings. The gap from fast offline rehearsals shows that fresh-beacon delivery and verification need improvement for a competitive live attempt.
 
@@ -35,9 +38,12 @@ From an extracted CUDA release on Windows, after NVRTC is available on `PATH`:
 ./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-64 --check-readiness
 ./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-64 --dry-run-beacon fixtures/beacon-2026-12-09.json fixtures/beacon-2026-12-10.json fixtures/beacon-2026-12-11.json --out-dir sprint-64-rehearsal
 ./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-64 --out-dir sprint-64-live
+# In another process, after checking available GPU memory, prepare ss-68:
+./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-68 --dry-run-beacon fixtures/beacon-2026-12-13.json --out-dir sprint-68-rehearsal
+./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-68 --out-dir sprint-68-live
 ```
 
-Omit the CUDA option for CPU-only use, or choose `--cuda-52` for mixed mode. The CUDA options are mutually exclusive within one process. `--precomp-table-bits` defaults to 29 for the 64-bit mode; lowering it reduces GPU memory and setup time, but can lengthen target search. `--device` selects a GPU; the default is device 0. The measured default is 32,768 GPU threads. The CPU default is four threads per curve. There is no default handle.
+Omit the CUDA option for CPU-only use, or choose `--cuda-52` for mixed mode. The CUDA options are mutually exclusive within one process. `--precomp-table-bits` defaults to 29 for `ecdlp-64` and 26 for `ss-68`; lowering it reduces GPU memory and setup time, but can lengthen target search. `--device` selects a GPU; the default is device 0. The measured default is 32,768 GPU threads. The CPU default is four threads per curve. There is no default handle.
 
 The readiness check measures clock offset, reads live records, warms HTTPS sessions and verifies the current daily beacon. GPU modes also prepare and check their tables using the public generator. It creates no daily proofs and submits nothing. Its JSON includes `records`, `prepared_backends`, `preparation_seconds`, `warm_sessions_ready` and `beacon_round_verified`.
 

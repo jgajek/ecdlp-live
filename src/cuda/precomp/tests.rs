@@ -35,6 +35,7 @@ fn dimensions_and_supported_curves_are_bounded() {
         CurveId::Ecdlp52,
         CurveId::Ss52,
         CurveId::Ecdlp64,
+        CurveId::Ss68,
     ] {
         assert!(supported(id));
         let (goal, slots, dp) = limits(id, None, None).unwrap();
@@ -90,11 +91,9 @@ fn every_matching_fingerprint_in_a_wrapping_probe_chain_is_verified() {
     assert!(recover_chain(&r, &target, pair, 15, |_| Ok((key, 1))).is_err());
 }
 
-fn run_host_case(id: CurveId) {
+fn run_host_case(id: CurveId, goal: u32, dp_mask: u32, solve_targets: bool) {
     const THREADS: usize = 128;
-    const GOAL: u32 = 4096;
-    const SLOTS: usize = 8192;
-    const DP_MASK: u32 = 127;
+    let slots = (goal * 2) as usize;
     let r = Reference::new(id).unwrap();
     let identity = r.group.scale(&r.group.generator(), &BigUint::zero());
     let seeds = soa(
@@ -104,8 +103,8 @@ fn run_host_case(id: CurveId) {
     let mut states = seeds.clone();
     let table = jumps(&r);
     let mut prefix = vec![0u32; THREADS * BATCH * 3];
-    let mut keys = vec![u32::MAX; SLOTS];
-    let mut values = vec![0u64; SLOTS];
+    let mut keys = vec![u32::MAX; slots];
+    let mut values = vec![0u64; slots];
     let mut count = 0;
     let mut error = 0;
     let mut answer = [0u64; 4];
@@ -121,25 +120,25 @@ fn run_host_case(id: CurveId) {
                 &r.params,
                 keys.as_mut_ptr(),
                 values.as_mut_ptr(),
-                (SLOTS - 1) as u32,
+                (slots - 1) as u32,
                 &mut count,
-                GOAL,
+                goal,
                 &mut error,
                 answer.as_mut_ptr(),
                 THREADS as u32,
                 16,
-                DP_MASK,
+                dp_mask,
             );
         }
         assert_eq!(error, 0, "{} build failure", id.as_str());
-        if count >= GOAL {
+        if count >= goal {
             break;
         }
     }
-    assert!(count >= GOAL, "{} did not build", id.as_str());
+    assert!(count >= goal, "{} did not build", id.as_str());
     assert_eq!(
         keys.iter().filter(|&&key| key != u32::MAX).count(),
-        GOAL as usize
+        goal as usize
     );
     for (&key, &a) in keys
         .iter()
@@ -151,8 +150,11 @@ fn run_host_case(id: CurveId) {
         assert!(scalar < r.c.n);
         let point = r.group.scale(&r.group.generator(), &scalar);
         let encoded = r.encode(point, scalar, BigUint::zero());
-        assert_eq!(encoded.x.0[0] & DP_MASK, 0);
+        assert_eq!(encoded.x.0[0] & dp_mask, 0);
         assert_eq!(fingerprint(point_hash(encoded)), key);
+    }
+    if !solve_targets {
+        return;
     }
     let frozen_keys = keys.clone();
     let frozen_values = values.clone();
@@ -184,19 +186,19 @@ fn run_host_case(id: CurveId) {
                     &r.params,
                     keys.as_mut_ptr(),
                     values.as_mut_ptr(),
-                    (SLOTS - 1) as u32,
+                    (slots - 1) as u32,
                     &mut count,
-                    GOAL,
+                    goal,
                     &mut error,
                     answer.as_mut_ptr(),
                     THREADS as u32,
                     16,
-                    DP_MASK,
+                    dp_mask,
                 );
             }
             assert_eq!(error, 0);
             if count == 1 {
-                solved = recover_chain(&r, &target, answer, (SLOTS - 1) as u32, |slot| {
+                solved = recover_chain(&r, &target, answer, (slots - 1) as u32, |slot| {
                     Ok((keys[slot], values[slot]))
                 })
                 .unwrap();
@@ -220,6 +222,9 @@ fn run_host_case(id: CurveId) {
 #[test]
 fn exact_precomputed_kernel_builds_and_solves_multiple_targets() {
     for id in [CurveId::Ecdlp36, CurveId::Ss36] {
-        run_host_case(id);
+        run_host_case(id, 4096, 127, true);
     }
+    // The 60-bit SS-68 order needs a full-scale table to recover a random
+    // target, but a bounded build checks the wider-field kernel and CPU hash.
+    run_host_case(CurveId::Ss68, 512, 31, false);
 }

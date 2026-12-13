@@ -23,6 +23,7 @@ CUDA_L2 = DOCS / 'benchmarks/cuda-l2-2026-12-11/audited-results.json'
 CUDA96 = DOCS / 'benchmarks/cuda96-2026-12-11/audited-result.json'
 SS68 = DOCS / 'benchmarks/ss68-2026-12-13/audited-result.json'
 SS68_CPU = DOCS / 'benchmarks/ss68-2026-12-13/cpu-comparison.json'
+SS68_PREPARED = DOCS / 'benchmarks/ss68-2026-12-13/prepared-audited-result.json'
 CPU80 = DOCS / 'benchmarks/cpu80-negation-2026-12-11/audited-result.json'
 CPU80_SEEDED = DOCS / 'benchmarks/cpu80-seeded-2026-12-12/audited-result.json'
 CPU80_SEEDED_NEGATION = DOCS / 'benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json'
@@ -442,6 +443,59 @@ def ss68_cpu_results():
     return results
 
 
+def ss68_prepared_result():
+    report = load(SS68_PREPARED)
+    folder = SS68_PREPARED.parent.resolve()
+    if (report['schema'] != 'ecdlp-participant/ss68-prepared-sprint-original-solve/v1' or
+            report['curve'] != 'ss-68' or report['date'] != '2026-12-13' or
+            report['round'] != 34772212 or report['gpu'] != 'NVIDIA RTX 4090' or
+            report['upstream_core_revision'] != '07a74e0560607149c665a9707ae038b182574a82' or
+            report['binary_sha256'] != '1d48413de276637859151fa2971f22dce94a0dbe4f0bb2611f1a4c2d3ddf4cfd' or
+            report['gpu_threads'] != 32768 or report['table_bits'] != 26 or report['dp_bits'] != 8 or
+            report['same_signed_target_as_submitted_cuda_proof'] != 3251 or
+            not report['native_verified'] or not report['independent_ecdsa_verified'] or report['submitted']):
+        raise ValueError('invalid SS-68 prepared sprint identity')
+    paths = [(folder / report[key]).resolve() for key in ('proof', 'process_record', 'outcome')]
+    if any(not path.is_relative_to(folder) for path in paths):
+        raise ValueError('SS-68 prepared evidence path escaped its folder')
+    proof_path, run_path, outcome_path = paths
+    if (hashlib.sha256(proof_path.read_bytes()).hexdigest() != report['proof_sha256'] or
+            hashlib.sha256(outcome_path.read_bytes()).hexdigest() != report['outcome_sha256']):
+        raise ValueError('SS-68 prepared evidence hash mismatch')
+    run, outcome, proof = load(run_path), load(outcome_path), load(proof_path)
+    if (run['schema'] != 'ecdlp-participant/ss68-prepared-sprint-actual-run/v1' or
+            run['curve'] != report['curve'] or run['date'] != report['date'] or
+            run['binary_sha256'] != report['binary_sha256'] or run['exit_code'] != 0 or
+            not run['proof_exists'] or not run['outcome_exists'] or
+            run['proof_sha256'] != report['proof_sha256'] or
+            run['outcome_sha256'] != report['outcome_sha256'] or
+            not math.isclose(run['wall_seconds'], report['fresh_process_wall_seconds'], abs_tol=1e-6)):
+        raise ValueError('SS-68 prepared process record mismatch')
+    if (outcome['curve'] != report['curve'] or outcome['round'] != report['round'] or
+            outcome['backend'] != 'cuda-precomputed' or outcome['status'] != 'dry-run-verified' or
+            outcome['receipt'] is not None or outcome['error'] is not None or
+            outcome['record_ms'] is not None or outcome['submission_elapsed_seconds'] is not None or
+            outcome['proof'].replace('\\', '/').split('/')[-1] != 'ss-68-34772212-jgajek.json' or
+            not math.isclose(outcome['preparation_seconds'], report['public_preparation_seconds'], abs_tol=1e-6) or
+            not math.isclose(outcome['online_elapsed_seconds'], report['online_complete_seconds'], abs_tol=1e-6) or
+            not math.isclose(outcome['post_beacon_proof_seconds'], report['post_beacon_proof_seconds'], abs_tol=1e-6) or
+            report['fresh_process_wall_seconds'] <= report['public_preparation_seconds'] + report['online_complete_seconds']):
+        raise ValueError('SS-68 prepared sprint outcome mismatch')
+    submitted = load(SS68.parent / 'proof.json')
+    beacon = load(ROOT / 'fixtures/beacon-2026-12-13.json')
+    if (proof['curve_id'] != report['curve'] or proof['handle'] != 'jgajek' or
+            proof['beacon'] != beacon or proof['beacon'] != submitted['beacon'] or
+            proof['public_key_compressed'] != submitted['public_key_compressed'] or
+            proof['message'] != submitted['message'] or
+            proof['signature_hex'] != submitted['signature_hex'] or
+            proof['threads'] != report['gpu_threads'] or proof['total_ops'] != 0 or
+            proof['compute_ms'] > report['post_beacon_proof_seconds'] * 1000 or
+            proof['engine_revision'] != report['upstream_core_revision'] + '+record-sprint-cuda-precomputed-v1'):
+        raise ValueError('SS-68 prepared proof does not match the signed daily target')
+    audit(proof)
+    return report
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
@@ -461,6 +515,7 @@ def main():
     cuda96 = cuda96_result()
     ss68 = ss68_result()
     ss68_cpu = ss68_cpu_results()
+    ss68_prepared = ss68_prepared_result()
     cpu80 = cpu80_result()
     cpu80_seeded = cpu80_seeded_result()
     cpu80_seeded_negation = cpu80_seeded_negation_result()
@@ -546,19 +601,20 @@ def main():
     for curve in ('ecdlp-36', 'ecdlp-52', 'ss-36', 'ss-52'):
         intro.append(f'| `{curve}` | {seconds(precomp_small_setup[curve])} | {precomp_small_online[curve] * 1000:.3f} ms | {bsgs_online[curve] * 1000:.3f} ms |')
     intro += [f'| `ecdlp-64` | {seconds(precomp_setup)} | {precomp_online * 1000:.3f} ms | — |', '',
-        'The [twelve audited 36/52-bit proofs](benchmarks/precomp-small-2026-12-11/audited-results.json) and [three audited 64-bit proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) retain individual timings, exact source/binary and proof hashes. These local intervals exclude beacon download and submission delivery; millisecond differences in three samples are not guaranteed future speedups or site records.', '',
+        'The [twelve audited 36/52-bit proofs](benchmarks/precomp-small-2026-12-11/audited-results.json) and [three audited 64-bit proofs](benchmarks/precomp-64-2026-12-11/audited-results.json) retain individual timings, exact source/binary and proof hashes. A separate [SS-68 prepared sprint rehearsal](benchmarks/ss68-2026-12-13/prepared-audited-result.json) completed one original signed target with {setup} public setup and {online} beacon-file-to-proof online time; it is a single solve, not a median. These local intervals exclude beacon download and submission delivery; millisecond differences in small samples are not guaranteed future speedups or site records.'.format(setup=seconds(ss68_prepared['public_preparation_seconds']), online=f'{ss68_prepared["online_complete_seconds"] * 1000:.3f} ms'), '',
         'The [December 12 live sprint](benchmarks/record-sprint-2026-12-12/audited-results.json) completed five independently verified original daily proofs, saved without submission under the previous deadline policy. The [December 13 live sprint](benchmarks/record-sprint-2026-12-13/audited-results.json) completed five more at 269–299 ms local proof-ready time; all were independently verified and accepted by the site as #3238–#3242 after the sprint, with no all-time records. These clock-adjusted ready times include fresh-beacon delivery and are not directly comparable to the prepared local intervals above. The later site receipt times include manual submission delay.', '',
         '## 48-bit CUDA checkpointed solve', '',
         f'One original signed `ecdlp-96` target completed on the RTX 4090 with the tagged v0.7.13 CUDA executable: **{cuda96["cumulative_solver_elapsed_ms"] / 3_600_000:.3f} hours cumulative solver elapsed**, {cuda96["search_ops"]:,} group operations, 131,072 GPU threads and 28 distinguished-point bits. The [saved proof and audited result](benchmarks/cuda96-2026-12-11/audited-result.json) bind the target, exact executable hash, operation count and timing. The proof passed native verification on the workstation and again locally, plus an independent ECDSA/curve audit.', '',
         'The elapsed value comes from the proof’s `compute_ms` across resumed checkpoint sessions; it includes solver setup and checkpoint work. It is one observed target, not a median, a fresh-process wall time or the site’s midnight-to-submission time. The historical proof was not submitted: the site already had a December 11 solve and its all-time record was 32.084 seconds.', '',
         '## SS-68 CPU and CUDA single-target solves', '',
-        'All three methods completed the same original signed December 13 SS-68 target on the RTX 4090 workstation. The CPU runs used the published v0.7.18 Windows CPU binary with 20 threads, while the CUDA run used an identified development binary with 131,072 GPU threads. Each fresh-process wall timer includes startup, beacon verification, target derivation, search, signing and proof output. A BN-96 GPU search was active in the background.', '',
-        '| Method | Fresh-process wall | Solver elapsed | Group operations | Evidence |',
+        'All four methods completed the same original signed December 13 SS-68 target on the RTX 4090 workstation. The CPU runs used the published v0.7.18 Windows CPU binary with 20 threads; CUDA rho used 131,072 GPU threads and the prepared route used 32,768. Fresh-process wall includes startup and proof output. The prepared route built a public table before reading the beacon file, so its separate online interval excludes {setup} of setup. A BN-96 GPU search was active in the background.'.format(setup=seconds(ss68_prepared['public_preparation_seconds'])), '',
+        '| Method | Fresh-process wall | Solver/online interval | Group operations | Evidence |',
         '| --- | ---: | ---: | ---: | --- |',
         f'| CPU `native` | {seconds(ss68_cpu["native"]["fresh_process_wall_seconds"])} | {seconds(ss68_cpu["native"]["solver_elapsed_ms"] / 1000)} | {ss68_cpu["native"]["search_ops"]:,} | [Proof and process record](benchmarks/ss68-2026-12-13/cpu-comparison.json) |',
         f'| CPU `mov` (Tate/Fp² rho) | {seconds(ss68_cpu["mov"]["fresh_process_wall_seconds"])} | {seconds(ss68_cpu["mov"]["solver_elapsed_ms"] / 1000)} | {ss68_cpu["mov"]["search_ops"]:,} | [Proof and process record](benchmarks/ss68-2026-12-13/cpu-comparison.json) |',
-        f'| CUDA L2 rho | {seconds(ss68["fresh_process_wall_seconds"])} | {seconds(ss68["solver_elapsed_ms"] / 1000)} | {ss68["search_ops"]:,} | [Proof and site receipt](benchmarks/ss68-2026-12-13/audited-result.json) |', '',
-        'All three proofs passed the native verifier and an independent curve/ECDSA audit. The site accepted the CUDA [proof #3251](https://ecdlp.live/proof/3251), daily rank 2 at receipt; the two later CPU proofs were saved locally because they reproduce the same signed target and handle. The all-time record remained 0.322 seconds. These are one randomized full solve per method, not method medians or a controlled expected-speed ranking. The site’s midnight-to-arrival clock includes the hours before the local attempts.', '',
+        f'| CUDA L2 rho | {seconds(ss68["fresh_process_wall_seconds"])} | {seconds(ss68["solver_elapsed_ms"] / 1000)} | {ss68["search_ops"]:,} | [Proof and site receipt](benchmarks/ss68-2026-12-13/audited-result.json) |',
+        f'| CUDA fixed-generator, prepared | {seconds(ss68_prepared["fresh_process_wall_seconds"])} including setup | {ss68_prepared["online_complete_seconds"] * 1000:.3f} ms after setup | Not reported | [Proof, process and sprint outcome](benchmarks/ss68-2026-12-13/prepared-audited-result.json) |', '',
+        'All four proofs passed the native verifier and an independent curve/ECDSA audit. The site accepted the CUDA rho [proof #3251](https://ecdlp.live/proof/3251), daily rank 2 at receipt; the later CPU and prepared CUDA proofs were saved locally because they reproduce the same signed target and handle. The all-time record remained 0.322 seconds. These are randomized single-target solves, not method medians. The prepared online time excludes public setup, beacon download and site submission; it cannot be read as an official record time.', '',
         '## 40-bit CPU single-target solve', '',
         'Four complete solves of two original signed `ecdlp-80` targets ran on the i9-14900K using 20 CPU threads. Each result has its own proof, exact executable hash and independent ECDSA/curve audit:', '',
         '| UTC target | CPU method | Solver elapsed | Group operations | Submission |',
@@ -593,7 +649,7 @@ def main():
 
     headline = [
         '## Current benchmarks', '',
-        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. The original five-curve CPU and baseline CUDA rho comparisons use published v0.7.9; SS-68 CPU uses v0.7.18. L2 rho, BSGS, fixed-generator preprocessing, SS-68 CUDA and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13. The original CPU, L2 rho and prepared values are three-day medians except individual CPU-80 solves; baseline rho, fresh BSGS and SS-68 values are single solves. The 96-bit result is cumulative across resumed checkpoints.', '',
+        '**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified original daily solves. The original five-curve CPU and baseline CUDA rho comparisons use published v0.7.9; SS-68 CPU uses v0.7.18. L2 rho, BSGS, fixed-generator preprocessing, SS-68 CUDA and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13. The original CPU, L2 rho and prepared values are three-day medians except individual CPU-80 solves and SS-68; baseline rho, fresh BSGS and SS-68 values are single solves. The 96-bit result is cumulative across resumed checkpoints.', '',
         '| Curve | Fastest measured CPU method | CUDA complete solve | CUDA prepared (dev)* | Site all-time record* |',
         '| --- | ---: | ---: | ---: | ---: |',
     ]
@@ -622,10 +678,10 @@ def main():
         headline.append(f'| `{curve}` | {cpu} | {cuda} | {prepared} | {record} |')
         if curve == 'ecdlp-80':
             headline.append(f'| `ecdlp-96` | — | {cuda96["cumulative_solver_elapsed_ms"] / 3_600_000:.3f} h (rho, resumed) | — | {site_record(site_by_id["ecdlp-96"])} |')
-    headline.append(f'| `ss-68` | {seconds(ss68_cpu["mov"]["fresh_process_wall_seconds"])} (`mov`, 20 threads; single solve) | {seconds(ss68["fresh_process_wall_seconds"])} (rho L2, single solve) | — | {site_record(site_by_id["ss-68"])} |')
+    headline.append(f'| `ss-68` | {seconds(ss68_cpu["mov"]["fresh_process_wall_seconds"])} (`mov`, 20 threads; single solve) | {seconds(ss68["fresh_process_wall_seconds"])} (rho L2, single solve) | {ss68_prepared["online_complete_seconds"] * 1000:.3f} ms (fixed generator; single solve) | {site_record(site_by_id["ss-68"])} |')
     headline += ['',
         '*Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow, using a beacon file. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. The [full algorithm comparison, setup costs and all 42 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.', '',
-        'On the same signed SS-68 target, [CPU native and MOV proofs](docs/benchmarks/ss68-2026-12-13/cpu-comparison.json) took 11.815 s and 7.688 s fresh-process wall time. The independently audited CUDA proof took 2.128 s and was [accepted as #3251](https://ecdlp.live/proof/3251). These are single solves with different random walks, not method medians. The site’s midnight-to-arrival clock is separate from local wall time; the [CUDA evidence](docs/benchmarks/ss68-2026-12-13/audited-result.json) binds its exact binary, proof and receipt.', '',
+        'On the same signed SS-68 target, [CPU native and MOV proofs](docs/benchmarks/ss68-2026-12-13/cpu-comparison.json) took 11.815 s and 7.688 s fresh-process wall time. The independently audited CUDA rho proof took 2.128 s and was [accepted as #3251](https://ecdlp.live/proof/3251). A [prepared CUDA sprint rehearsal](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json) took 11.879 s public setup and 0.062 s signed-beacon-file-to-proof time; it was saved locally, as the same target and handle had already been accepted. These are single solves with different random walks, not method medians. The site’s midnight-to-arrival clock includes beacon delivery and submission and is separate from these local intervals.', '',
         'The [December 13 live sprint](docs/benchmarks/record-sprint-2026-12-13/audited-results.json) solved five original signed targets on the RTX 4090. Local proof-ready times were 269–299 ms, including fresh-beacon delivery. All five proofs passed native and independent verification and were accepted by the site as [#3238](https://ecdlp.live/proof/3238)–[#3242](https://ecdlp.live/proof/3242) after the sprint; none set an all-time record. The site receipt times include the delay before manual submission and are distinct from local proof-ready times.', '',
     ]
     readme_path = ROOT / 'README.md'
