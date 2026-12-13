@@ -309,13 +309,21 @@ fn error_tail(path: &Path) -> String {
     read().unwrap_or_else(|e| e.to_string())
 }
 fn obtain_beacon(round: u64, seconds: u64) -> Result<Beacon> {
-    let start = Instant::now();
+    // Each race is capped at 4 s; keep every race and pause inside the
+    // configured wait, and reuse one agent so retries keep TLS sessions warm.
+    let deadline = Instant::now() + Duration::from_secs(seconds);
+    let agent = beacon_race_agent();
     loop {
-        match fetch_beacon_racing(round) {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        match fetch_beacon_racing_with_agent_for(round, &agent, remaining) {
             Ok(beacon) => return Ok(beacon),
-            Err(e) if start.elapsed() < Duration::from_secs(seconds) => {
+            Err(e) if Instant::now() < deadline => {
                 eprintln!("Waiting for verified beacon {round}: {e}");
-                thread::sleep(Duration::from_millis(500));
+                thread::sleep(
+                    deadline
+                        .saturating_duration_since(Instant::now())
+                        .min(Duration::from_millis(500)),
+                );
             }
             Err(e) => return Err(e),
         }
