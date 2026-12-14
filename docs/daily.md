@@ -92,6 +92,35 @@ Configuration fields:
 
 Unknown configuration fields are rejected. Time limits are cooperative, with a parent watchdog ten seconds beyond the allocated budget; setup/checkpoint I/O can use that grace period. For current-day runs, a child is also stopped at UTC rollover. After a hard parent crash, its already-running child can continue until its own limit. Proof and checkpoint locks prevent a restarted runner from starting duplicate work. Reserved time is charged conservatively after a crash, so restart never silently grants another full budget. A crash can lose progress since the solver's last checkpoint.
 
+## Run all supported CUDA curves on a Windows workstation
+
+The CUDA release currently supports nine curves. A single ordered daily profile can attempt all nine on one GPU: `ecdlp-36`, `ss-36`, `ecdlp-52`, `ss-52`, `ecdlp-64`, `ss-68`, `ecdlp-80`, `ecdlp-96`, and `bn-96`. The first seven have completed workstation solves. ECDLP-96 has a 15.038-hour complete signed solve on the RTX 4090. BN-96 is included last as an opportunistic search; no complete workstation proof has been measured. The runner stops the current job at UTC rollover, so a long job cannot delay the next day's short curves. Each completed proof is verified before submission. A failed submission retains its proof for retry.
+
+Use a stable directory for the CUDA-enabled release executable, NVRTC 12.x DLLs, and daily state. In an elevated PowerShell session on the workstation, from a checkout of this repository:
+
+```powershell
+$Binary = 'C:\path\to\cuda-release\ecdlp.exe'
+$NvrtcBin = 'C:\path\to\cuda-nvrtc\bin'
+$Daily = 'C:\path\to\persistent\daily'
+New-Item -ItemType Directory -Force -Path $Daily | Out-Null
+& $Binary daily init --handle YOUR_HANDLE --out (Join-Path $Daily 'daily.json') --backend cuda --curves ecdlp-36,ss-36,ecdlp-52,ss-52,ecdlp-64,ss-68,ecdlp-80,ecdlp-96,bn-96 --max-seconds 82800 --submit
+```
+
+Edit `daily.json` before starting: set `"gpu_threads": 131072`, `"max_points": 4000000`, `"dp_bits": null`, and `"beacon_wait_seconds": 3600`. The null distinguished-point setting lets the client choose for each curve; one high fixed value would starve small-curve collision collection. The 23-hour per-curve limit is also capped by the remaining time before UTC midnight. `--submit` is explicit: omit it to keep verified proofs local. The profile can be changed between rounds without losing the saved state, but keep its handle and state directory stable.
+
+The repository's [workstation supervisor](../scripts/workstation-daily.ps1) adds the NVRTC directory to the process path and restarts the native runner after a process failure. [Its installer](../scripts/install-workstation-daily.ps1) registers an unlimited-duration Windows startup task under SYSTEM, then starts it immediately. That account is suitable only on a workstation where CUDA has been tested from a SYSTEM task and the directory is protected from other users. The RTX 4090 validation workstation has run its CUDA tasks this way. Install with:
+
+```powershell
+Copy-Item scripts/workstation-daily.ps1 (Join-Path $Daily 'workstation-daily.ps1')
+& scripts/install-workstation-daily.ps1 -Binary $Binary -Config (Join-Path $Daily 'daily.json') -NvrtcBin $NvrtcBin -Supervisor (Join-Path $Daily 'workstation-daily.ps1')
+& $Binary daily status --config (Join-Path $Daily 'daily.json')
+Get-ScheduledTask -TaskName ecdlp-live-daily-workstation
+```
+
+The task runs immediately and again after reboot. The runner's own lock prevents overlapping instances, while its state and curve checkpoints allow it to resume after a restart. The supervisor log and runner stdout/stderr are in `$Daily`; per-curve logs, proofs, checkpoints, and receipts are under `$Daily/daily-state/YOUR_HANDLE/YYYY-MM-DD/`. Inspect `daily status` to see the active job and whether its proof lock is held. To stop, use `Stop-ScheduledTask -TaskName ecdlp-live-daily-workstation`; to remove it, use `Unregister-ScheduledTask -TaskName ecdlp-live-daily-workstation -Confirm:$false`.
+
+The native daily runner uses CUDA rho for all nine curves. The prepared-table record sprint is a separate faster route for some small curves; coordinate its GPU use with this profile before running both. The machine can run only one long GPU search at full speed. For a fresh machine, run [CUDA hardware checks](technical.md#nvidia-cuda-development) first, then start the daily task.
+
 ## Try the whole workflow offline
 
 Use the included signed historical beacon and leave submission disabled:

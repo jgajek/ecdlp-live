@@ -12,4 +12,5 @@ docs/benchmarks/**/*.json text eol=lf
 docs/benchmarks/**/*.ps1 text eol=lf
 docs/validation/**/*.json text eol=lf
 docs/validation-precomp80-hardware-proof.json text eol=lf
+docs/validation-precomp80-cache-*.json text eol=lf
 fixtures/benchmark-proof-*.json text eol=lf
