@@ -106,6 +106,26 @@ fn fingerprint(hash: u64) -> u32 {
         key
     }
 }
+fn unpack_value(key: u32, words: &[u32], value_words: u32) -> U {
+    if key == u32::MAX {
+        return U::default();
+    }
+    if value_words == 2 {
+        U([words[0], words[1], 0])
+    } else {
+        U([words[0], words[1], words[2]])
+    }
+}
+fn pack_value(key: u32, value: U, value_words: u32) -> Result<Vec<u32>> {
+    if value_words == 2 {
+        if key != u32::MAX && value.0[2] != 0 {
+            return Err("compact precomputed row exceeds its 64-bit scalar bound".into());
+        }
+        Ok(value.0[..2].to_vec())
+    } else {
+        Ok(value.0.to_vec())
+    }
+}
 fn launch(threads: u32) -> LaunchConfig {
     LaunchConfig {
         grid_dim: (threads.div_ceil(128), 1, 1),
@@ -191,6 +211,7 @@ pub(crate) struct Prepared {
     threads: u32,
     goal: u32,
     slots: u32,
+    value_words: u32,
     dp: u32,
     params: CudaSlice<Params>,
     table: CudaSlice<Walk>,
@@ -198,7 +219,7 @@ pub(crate) struct Prepared {
     states: CudaSlice<u32>,
     prefix: CudaSlice<u32>,
     keys: CudaSlice<u32>,
-    values: CudaSlice<U>,
+    values: CudaSlice<u32>,
     count: CudaSlice<u32>,
     error: CudaSlice<u32>,
     answer: CudaSlice<u32>,
@@ -234,11 +255,15 @@ impl Prepared {
             .map(|path| crate::runtime::JobLock::acquire(&crate::runtime::sidecar(path, ".lock")))
             .transpose()?;
         let reference = Reference::new(id)?;
+        let value_words = if id == CurveId::Ss68 { 2 } else { 3 };
+        if value_words == 2 && reference.c.n.bits() > 64 {
+            return Err("compact SS-68 table exceeds its 64-bit scalar bound".into());
+        }
         let device = Device::new(index)?;
         device.check(&reference, &reference.group.generator())?;
         device.stream.synchronize()?;
         let required = (slots as usize)
-            .checked_mul(16)
+            .checked_mul(4 + value_words as usize * 4)
             .and_then(|n| n.checked_add(threads as usize * BATCH * 108 + 4096))
             .ok_or("preprocessing memory size overflow")?;
         let (free, _) = device.context.mem_get_info()?;
@@ -277,7 +302,9 @@ impl Prepared {
             .stream
             .alloc_zeros::<u32>(threads as usize * BATCH * 3)?;
         let mut keys = device.stream.alloc_zeros::<u32>(slots as usize)?;
-        let values = device.stream.alloc_zeros::<U>(slots as usize)?;
+        let values = device
+            .stream
+            .alloc_zeros::<u32>(slots as usize * value_words as usize)?;
         let count = device.stream.alloc_zeros::<u32>(1)?;
         let error = device.stream.alloc_zeros::<u32>(1)?;
         let answer = device.stream.alloc_zeros::<u32>(9)?;
@@ -297,6 +324,7 @@ impl Prepared {
             threads,
             goal,
             slots,
+            value_words,
             dp,
             params,
             table,
@@ -359,7 +387,8 @@ impl Prepared {
         let mask = self.slots - 1;
         let dp_mask = (1u32 << self.dp) - 1;
         // SAFETY: threads*8-state SoA and prefix storage, a 64-entry jump table,
-        // two half-full hash arrays, counters and a nine-u32 answer match the ABI.
+        // two half-full hash arrays, curve-specific value stride, counters and
+        // a nine-u32 answer match the ABI.
         // Search uses the table read-only; construction is complete before it.
         unsafe {
             self.device
@@ -372,6 +401,7 @@ impl Prepared {
                 .arg(&mut self.keys)
                 .arg(&mut self.values)
                 .arg(&mask)
+                .arg(&self.value_words)
                 .arg(&mut self.count)
                 .arg(&self.goal)
                 .arg(&mut self.error)
@@ -406,10 +436,11 @@ impl Prepared {
             if key == u32::MAX {
                 continue;
             }
-            let a = self
-                .device
-                .stream
-                .clone_dtoh(&self.values.slice(slot..slot + 1))?[0];
+            let words =
+                self.device.stream.clone_dtoh(&self.values.slice(
+                    slot * self.value_words as usize..(slot + 1) * self.value_words as usize,
+                ))?;
+            let a = unpack_value(key, &words, self.value_words);
             if integer(a) >= self.reference.c.n {
                 return Err("precomputed scalar is out of range".into());
             }
@@ -475,17 +506,18 @@ impl Prepared {
                 .try_into()
                 .map_err(|_| "invalid precomputed answer size")?;
             let candidate = Candidate::from_words(words);
-            let key = fingerprint(candidate.hash);
             let found =
                 recover_chain(&self.reference, target, candidate, self.slots - 1, |slot| {
                     let found_key = self
                         .device
                         .stream
                         .clone_dtoh(&self.keys.slice(slot..slot + 1))?[0];
-                    let a = if found_key == key {
-                        self.device
-                            .stream
-                            .clone_dtoh(&self.values.slice(slot..slot + 1))?[0]
+                    let a = if found_key == fingerprint(candidate.hash) {
+                        let words = self.device.stream.clone_dtoh(&self.values.slice(
+                            slot * self.value_words as usize
+                                ..(slot + 1) * self.value_words as usize,
+                        ))?;
+                        unpack_value(found_key, &words, self.value_words)
                     } else {
                         U::default()
                     };

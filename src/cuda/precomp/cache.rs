@@ -194,11 +194,23 @@ pub(super) fn save(engine: &Prepared, path: &Path, id: CurveId, jumps: &[Walk]) 
                 .device
                 .stream
                 .clone_dtoh(&engine.keys.slice(start..end))?;
-            let values = engine
+            let stride = engine.value_words as usize;
+            let words = engine
                 .device
                 .stream
-                .clone_dtoh(&engine.values.slice(start..end))?;
+                .clone_dtoh(&engine.values.slice(start * stride..end * stride))?;
             engine.device.stream.synchronize()?;
+            let values = keys
+                .iter()
+                .enumerate()
+                .map(|(i, &key)| {
+                    unpack_value(
+                        key,
+                        &words[i * stride..(i + 1) * stride],
+                        engine.value_words,
+                    )
+                })
+                .collect();
             Ok((keys, values))
         })?;
         writer.flush()?;
@@ -234,14 +246,19 @@ pub(super) fn load(engine: &mut Prepared, path: &Path, id: CurveId, jumps: &[Wal
         wanted,
         engine.slots,
         |start, end, keys, values| {
+            let stride = engine.value_words as usize;
+            let mut words = Vec::with_capacity((end - start) * stride);
+            for (&key, &value) in keys.iter().zip(values) {
+                words.extend(pack_value(key, value, engine.value_words)?);
+            }
             engine
                 .device
                 .stream
                 .memcpy_htod(keys, &mut engine.keys.slice_mut(start..end))?;
-            engine
-                .device
-                .stream
-                .memcpy_htod(values, &mut engine.values.slice_mut(start..end))?;
+            engine.device.stream.memcpy_htod(
+                &words,
+                &mut engine.values.slice_mut(start * stride..end * stride),
+            )?;
             engine.device.stream.synchronize()?;
             Ok(())
         },
