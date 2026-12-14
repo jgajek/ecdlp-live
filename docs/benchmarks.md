@@ -173,6 +173,8 @@ The site column is the **all-time official leaderboard record**, as captured fro
 
 ### Pairing-friendly curves
 
+The work-bit column below uses the project's best-known algorithm estimates, which are **not** estimates for every method implemented here. SS-128 and SS-192 are listed at about 34 and 42 bits for finite-field NFS; this client has no complete NFS solve for either. Its native curve and MOV rho routes instead have roughly 63- and 95-bit work exponents, as reported by `ecdlp curves`. They are not practical additions to the workstation's daily schedule. A dash in the proof column means no completed signed workstation solve.
+
 | Curve | Effective work bits | Workstation proof | Site all-time record |
 | --- | ---: | --- | --- |
 | `ss-36` | 18 | CPU + CUDA | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
