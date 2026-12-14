@@ -41,16 +41,7 @@ pub(crate) struct Args {
 }
 
 pub(crate) fn supported(id: CurveId) -> bool {
-    matches!(
-        id,
-        CurveId::Ecdlp36
-            | CurveId::Ss36
-            | CurveId::Ecdlp52
-            | CurveId::Ss52
-            | CurveId::Ecdlp64
-            | CurveId::Ecdlp80
-            | CurveId::Ss68
-    )
+    crate::walk96::precomputed_supported(id)
 }
 fn limits(id: CurveId, bits: Option<u32>, dp: Option<u32>) -> Result<(u32, u32, u32)> {
     if !supported(id) {

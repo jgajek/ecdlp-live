@@ -1,0 +1,44 @@
+{
+  "schema": "ecdlp-participant/daily-prepared-hardware-validation/v1",
+  "validation_utc": "2026-12-14",
+  "machine": "Windows 11 x64; NVIDIA RTX 4090 24 GiB",
+  "curve": "ecdlp-36",
+  "historical_signed_round": 34657012,
+  "handle": "PREP_TEST",
+  "candidate_binary_sha256": "d58ce944ba1a5e3039e3c8c3fa6ca0dcc3eda22c876a4f7a91963c0c60094d4b",
+  "table_bits": 8,
+  "dp_bits": 4,
+  "cache_bytes": 8276,
+  "cache_sha256": "c885c136cff0dc0945b9911b2f1b9169b41795a6576f29145582fbb6cf6c0616",
+  "first_daily_process": {
+    "cache_loaded": false,
+    "public_preparation_seconds": 0.2434187,
+    "online_complete_seconds": 0.1807259,
+    "proof": "validation-daily-prepared-build-proof.json",
+    "proof_sha256": "f9abfc9b22fbac5d0ed30fad132533fffb5649e4b280f5619cec1d0991a09458",
+    "daily_status": "solved",
+    "attempts": 1,
+    "native_verified": true,
+    "independent_ecdsa_verified": true
+  },
+  "fresh_reload_process": {
+    "cache_loaded": true,
+    "table_reused": true,
+    "public_preparation_seconds": 0.23949,
+    "online_complete_seconds": 0.181824,
+    "proof": "validation-daily-prepared-reload-proof.json",
+    "proof_sha256": "d7e9f2c4ee207290318b5402ea5bf6da4991da2490a60a51ef9abc347267da70",
+    "daily_status": "solved",
+    "attempts_after_repeat_invocation": 1,
+    "native_verified": true,
+    "independent_ecdsa_verified": true
+  },
+  "altered_cache": {
+    "error": "precomputed cache checksum mismatch",
+    "daily_status": "stopped",
+    "proof_written": false,
+    "submitted": false
+  },
+  "submitted": false,
+  "claim_limit": "A historical signed target and tiny table validate daily orchestration, durable reuse and fail-closed behavior while another GPU job was active. These timings are not a live-round benchmark or a full-size ECDLP-80 daily result."
+}
