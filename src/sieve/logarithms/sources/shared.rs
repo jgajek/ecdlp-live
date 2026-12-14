@@ -208,7 +208,10 @@ impl Builder {
             .iter()
             .map(|r| r.powers.iter().map(Vec::len).sum::<usize>() + 2)
             .sum::<usize>();
-        if self.rows > 100000 || self.terms > 1000000 || self.bundle.sources.len() == MAX_SOURCES {
+        if self.rows > crate::sieve::MAX_RELATION_ROWS
+            || self.terms > crate::sieve::MAX_RELATION_TERMS
+            || self.bundle.sources.len() == MAX_SOURCES
+        {
             return Err("shared source row, term or source budget exceeded".into());
         }
         let bytes = serde_json::to_vec(source.manifest.base())?;
@@ -233,8 +236,8 @@ impl Builder {
             rows: &source.rows,
         })?
         .len() as u64;
-        if self.bytes > crate::sieve::MAX_BYTES {
-            return Err("shared source payload exceeds 64 MiB".into());
+        if self.bytes > crate::sieve::MAX_LOG_BYTES {
+            return Err("shared source payload exceeds 256 MiB".into());
         }
         source.manifest.rebind(self.bundle.bases[index].clone());
         self.bundle.sources.push(source);
@@ -252,9 +255,9 @@ pub(super) fn check_size(value: &impl Serialize) -> Result<()> {
                 .0
                 .checked_add(bytes.len())
                 .ok_or_else(|| io::Error::other("shared source size overflow"))?;
-            if self.0 as u64 >= crate::sieve::MAX_BYTES {
+            if self.0 as u64 >= crate::sieve::MAX_LOG_BYTES {
                 return Err(io::Error::other(
-                    "shared source exceeds 64 MiB including newline",
+                    "shared source exceeds 256 MiB including newline",
                 ));
             }
             Ok(bytes.len())

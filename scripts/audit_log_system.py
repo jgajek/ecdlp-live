@@ -13,6 +13,11 @@ from audit_schirokauer import full_map
 from audit_unit_class import audit as audit_unit_class
 from audit_quadratic_exceptions import contribution as exceptional_contribution
 
+MAX_LOG_BYTES = 256 * 1024 * 1024
+MAX_RELATION_ROWS = 200_000
+MAX_RELATION_TERMS = 4_000_000
+MAX_LOG_COLUMNS = 200_000
+
 
 def digest(value):
     return hashlib.sha256(json.dumps(value, separators=(",", ":")).encode()).hexdigest()
@@ -90,8 +95,8 @@ def audit(directory):
     directory = Path(directory)
     def read(name):
         with (directory / name).open("rb") as stream:
-            raw = stream.read(64*1024*1024+1)
-        require(len(raw) <= 64*1024*1024, "logarithm artifact exceeds 64 MiB")
+            raw = stream.read(MAX_LOG_BYTES+1)
+        require(len(raw) <= MAX_LOG_BYTES, "logarithm artifact exceeds 256 MiB")
         return json.loads(raw)
     source, system, meta = read("source.json"), read("system.json"), read("log-context.json")
     require(isinstance(source, dict), 'expected a relation source object')
@@ -134,8 +139,8 @@ def audit(directory):
     ell, polynomials, degrees, polynomial, unit_vectors = prepare_witness(meta["unit_maps"])
     require(all(isinstance(s, dict) and isinstance(s.get('rows'), list) and s['rows'] for s in sources), 'wrong snapshot dimensions')
     source_rows = sum(len(s['rows']) for s in sources)
-    require(source_rows <= 100000, 'aggregate row limit exceeded')
-    require(sum(len(side) for s in sources for r in s["rows"] for side in r["powers"])+2*source_rows <= 1000000,
+    require(source_rows <= MAX_RELATION_ROWS, 'aggregate row limit exceeded')
+    require(sum(len(side) for s in sources for r in s["rows"] for side in r["powers"])+2*source_rows <= MAX_RELATION_TERMS,
             "snapshot exceeds term limit")
     canonical_sources, names = [], set()
     for source_index, s in enumerate(sources):
@@ -164,7 +169,7 @@ def audit(directory):
         canonical_source = dict(schema=source['schema'], factor_bases=[v.value for v in verified], sources=compact)
     else:
         canonical_source = (dict(schema=source['schema'], sources=canonical_sources) if multiple else canonical_sources[0])
-    require(len(json.dumps(canonical_source, separators=(',', ':')).encode()) <= 64*1024*1024, 'source payload exceeds 64 MiB')
+    require(len(json.dumps(canonical_source, separators=(',', ':')).encode()) <= MAX_LOG_BYTES, 'source payload exceeds 256 MiB')
     require(meta["source_sha256"] == digest(canonical_source), "source identity mismatch")
     names = sorted(names)
     columns = [dict(kind="ideal", side=s, prime=p, root=r) if s < 2 else dict(kind='quadratic-exceptional', prime=p)
@@ -180,7 +185,7 @@ def audit(directory):
             require(type(column['prime']) is int, 'invalid exceptional column type')
         else:
             require(column == dict(kind="quadratic-unit"), "unknown logarithm column")
-    require(meta["columns"] == columns and len(columns) <= 100000, "wrong ideal orbit columns")
+    require(meta["columns"] == columns and len(columns) <= MAX_LOG_COLUMNS, "wrong ideal orbit columns")
     indices = {name: i for i, name in enumerate(names)}
     unit_column = len(names)
     unit_f,unit_g = unit_vectors

@@ -26,6 +26,10 @@ const SYSTEM: &str = "ecdlp-participant/sieve-linear-system/v1";
 const MODULAR_SYSTEM: &str = "ecdlp-participant/sieve-linear-system/v2";
 const CERTIFICATE: &str = "ecdlp-participant/sieve-linear-certificate/v1";
 const MAX_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_LOG_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_RELATION_ROWS: usize = 200_000;
+const MAX_RELATION_TERMS: usize = 4_000_000;
+const MAX_LOG_COLUMNS: usize = 200_000;
 pub(crate) const MAX_FIELD_TRIALS: u64 = 10_000_000;
 
 pub(crate) struct FieldSearch<'a> {
@@ -437,15 +441,21 @@ impl Certificate {
     }
 }
 
-fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+fn read_bounded<T: serde::de::DeserializeOwned>(path: &Path, limit: u64) -> Result<T> {
     let mut raw = Vec::new();
     fs::File::open(path)?
-        .take(MAX_BYTES + 1)
+        .take(limit + 1)
         .read_to_end(&mut raw)?;
-    if raw.len() as u64 > MAX_BYTES {
-        return Err("sieve input exceeds 64 MiB".into());
+    if raw.len() as u64 > limit {
+        return Err(format!("sieve input exceeds {} MiB", limit / (1024 * 1024)).into());
     }
     Ok(serde_json::from_slice(&raw)?)
+}
+fn read<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    read_bounded(path, MAX_BYTES)
+}
+fn read_log<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    read_bounded(path, MAX_LOG_BYTES)
 }
 fn number(s: &str, modulus: &BigUint) -> Result<BigUint> {
     if s.is_empty()
@@ -467,10 +477,10 @@ impl System {
     fn validate(&self) -> Result<BigUint> {
         if !matches!(self.schema.as_str(), SYSTEM | MODULAR_SYSTEM)
             || self.columns == 0
-            || self.columns > 100000
+            || self.columns > MAX_LOG_COLUMNS
             || self.rows.is_empty()
-            || self.rows.len() > 100000
-            || self.rows.iter().map(Vec::len).sum::<usize>() > 1000000
+            || self.rows.len() > MAX_RELATION_ROWS
+            || self.rows.iter().map(Vec::len).sum::<usize>() > MAX_RELATION_TERMS
             || self
                 .rows
                 .iter()
@@ -759,7 +769,7 @@ pub fn run(command: Command) -> Result<()> {
             if out.try_exists()? {
                 return Err("certificate already exists; refusing overwrite".into());
             }
-            let system: System = read(&system)?;
+            let system: System = read_log(&system)?;
             let modulus = system.validate()?;
             if mode == Mode::Solve && system.rhs.is_none() {
                 return Err("solve requires a right-hand side".into());
@@ -828,7 +838,7 @@ pub fn run(command: Command) -> Result<()> {
             system,
             certificate,
         } => {
-            let system: System = read(&system)?;
+            let system: System = read_log(&system)?;
             let modulus = system.validate()?;
             let certificate: Certificate = read(&certificate)?;
             certificate.verified_vector(&system, &modulus)?;

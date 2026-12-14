@@ -251,18 +251,15 @@ pub(super) struct Snapshot {
 impl Snapshot {
     fn bounds(&self) -> Result<()> {
         if self.rows.is_empty()
-            || self.rows.len() > 100000
+            || self.rows.len() > super::MAX_RELATION_ROWS
             || self
                 .rows
                 .iter()
                 .map(|r| r.powers.iter().map(Vec::len).sum::<usize>() + 2)
                 .sum::<usize>()
-                > 1000000
+                > super::MAX_RELATION_TERMS
         {
-            return Err(
-                "logarithm snapshot requires 1–100000 rows and at most one million supplied terms"
-                    .into(),
-            );
+            return Err("logarithm snapshot exceeds the bounded row or supplied-term limit".into());
         }
         Ok(())
     }
@@ -392,7 +389,7 @@ pub(super) fn snapshot(directory: &Path) -> Result<Snapshot> {
     let mut terms = 0;
     let _journal = journal::Log::visit(&path, &manifest, &ctx, false, &mut |row| {
         terms += row.powers.iter().map(Vec::len).sum::<usize>() + 2;
-        if rows.len() == 100000 || terms > 1000000 {
+        if rows.len() == super::MAX_RELATION_ROWS || terms > super::MAX_RELATION_TERMS {
             return Err("logarithm snapshot dimensions exceed the linear-system limits".into());
         }
         rows.push(row.clone());
