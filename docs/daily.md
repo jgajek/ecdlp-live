@@ -89,7 +89,7 @@ Configuration fields:
 | `state_dir` | State location, relative to the configuration file unless absolute. |
 | `submit` | Whether verified saved proofs may be published automatically. |
 | `beacon_wait_seconds` | How long to retry signed beacon acquisition (1–3600 seconds); each request is bounded. |
-| `prepared` | Optional per-curve CUDA fixed-generator table settings, including a durable cache and separate public-build/online-search limits; supported only for ECDLP-36/52/64/80 and SS-36/52/68 in development builds after v0.7.23. |
+| `prepared` | Optional per-curve CUDA fixed-generator table settings, including a durable cache and separate public-build/online-search limits; supported only for ECDLP-36/52/64/80 and SS-36/52/68 starting in v0.7.24. |
 
 Unknown configuration fields are rejected. Time limits are cooperative, with a parent watchdog ten seconds beyond the allocated budget; setup/checkpoint I/O can use that grace period. For current-day runs, a child is also stopped at UTC rollover. After a hard parent crash, its already-running child can continue until its own limit. Proof and checkpoint locks prevent a restarted runner from starting duplicate work. Reserved time is charged conservatively after a crash, so restart never silently grants another full budget. A crash can lose progress since the solver's last checkpoint.
 
@@ -97,7 +97,7 @@ Unknown configuration fields are rejected. Time limits are cooperative, with a p
 
 The CUDA release currently supports nine curves. A single ordered daily profile can attempt all nine on one GPU: `ecdlp-36`, `ss-36`, `ecdlp-52`, `ss-52`, `ecdlp-64`, `ss-68`, `ecdlp-80`, `ecdlp-96`, and `bn-96`. The first seven have completed workstation solves. ECDLP-96 has a 15.038-hour complete signed solve on the RTX 4090. BN-96 is included last as an opportunistic search; no complete workstation proof has been measured. The runner stops the current job at UTC rollover, so a long job cannot delay the next day's short curves. Each completed proof is verified before submission. A failed submission retains its proof for retry.
 
-Use a stable directory for the CUDA-enabled release executable, NVRTC 12.x DLLs, and daily state. In an elevated PowerShell session on the workstation, from a checkout or extracted v0.7.23 Windows CUDA release:
+Use a stable directory for the CUDA-enabled release executable, NVRTC 12.x DLLs, and daily state. In an elevated PowerShell session on the workstation, from a checkout or extracted v0.7.24 Windows CUDA release:
 
 ```powershell
 $Binary = 'C:\path\to\cuda-release\ecdlp.exe'
@@ -120,7 +120,7 @@ Get-ScheduledTask -TaskName ecdlp-live-daily-workstation
 
 The task runs immediately and again after reboot. The runner's own lock prevents overlapping instances, while its state and curve checkpoints allow it to resume after a restart. The supervisor log and runner stdout/stderr are in `$Daily`; per-curve logs, proofs, checkpoints, and receipts are under `$Daily/daily-state/YOUR_HANDLE/YYYY-MM-DD/`. Inspect `daily status` to see the active job and whether its proof lock is held. To stop, use `Stop-ScheduledTask -TaskName ecdlp-live-daily-workstation`; to remove it, use `Unregister-ScheduledTask -TaskName ecdlp-live-daily-workstation -Confirm:$false`.
 
-The v0.7.23 daily runner uses CUDA rho for all nine curves. Development builds after v0.7.23 can instead use the verified `cuda-precomputed` route for selected curves with a reusable public table. Add this optional field to the same profile, for example:
+The v0.7.24 daily runner can use the verified `cuda-precomputed` route for selected curves with a reusable public table. Add this optional field to the same profile, for example:
 
 ```json
 "prepared": {
