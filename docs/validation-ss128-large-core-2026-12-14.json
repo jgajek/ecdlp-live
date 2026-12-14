@@ -57,6 +57,22 @@
       "filtered_pivots": 21175,
       "core_columns": 30892,
       "native_replay_valid": true
+    },
+    "affine_solution_certificate": {
+      "certificate_sha256": "321d332676001713de970fd8505c4eddff1a7a926ecdc312381f9d4ce0df55f5",
+      "system_sha256": "047dc92560a0b246ffc2ff1ed4b15bb76ba3ff2e0ae8f801fef0b6858b6b58c5",
+      "matrix_applications": 61795,
+      "native_residual_replay_valid": true,
+      "independent_python_residual_valid": true,
+      "independent_auditor": "scripts/audit_log_solution.py",
+      "tampered_vector_rejected": true
+    },
+    "field_logs": {
+      "record_sha256": "58aa81d6c4e89009e54707e3f52f9bbeea5536c7d14503756a9db5ced53754f18",
+      "virtual_ideal_logs": 52066,
+      "factor_base_logs_certified": true,
+      "native_replay_valid": true,
+      "complete_nfs": false
     }
   },
   "grid_plus_q1_plus_q2_plus_q3": {
@@ -77,5 +93,5 @@
     "independent_audit_valid": true,
     "full_rank_certified": false
   },
-  "scope": "Portable NFS relation/log-system capacity, exact auxiliary rank, and a replayed full-column-rank certificate for the two-batch system. No affine solution, full field logs, signed SS-128 proof or solve-time benchmark are claimed by this report."
+  "scope": "Portable NFS relation/log-system capacity, exact auxiliary rank, a replayed full-column-rank certificate, an independently checked affine solution, and native-replayed factor-base logs for the two-batch system. Individual descent, a signed SS-128 proof, and a solve-time benchmark are not established by this report."
 }
