@@ -26,7 +26,7 @@ In another terminal:
 ./ecdlp.exe daily status --date 2026-12-06
 ```
 
-The output includes each puzzle's status, consumed budget, attempts, errors and submission receipt. `process_lock_held` says whether a solver currently owns that proof's operating-system lock. A saved process number by itself does not establish that a solver is still alive.
+The output includes each puzzle's selected method, status, consumed budget, attempts, errors and submission receipt. `process_lock_held` says whether a solver currently owns that proof's operating-system lock. A saved process number by itself does not establish that a solver is still alive.
 
 Files live under `daily-state/YOUR_HANDLE/YYYY-MM-DD/`, next to the configuration. Each day has `status.json`, a verified `beacon.json`, proofs, solver logs, and checkpoints for backends that support them. Keep these files when restarting. A stopped runner resumes the same day's remaining budget and reuses completed proofs, without generating replacement signatures. The fast automatic small-curve solvers do not save partial mathematical searches; choose `"backend": "native"` for checkpointed small-curve attempts.
 
@@ -89,6 +89,7 @@ Configuration fields:
 | `state_dir` | State location, relative to the configuration file unless absolute. |
 | `submit` | Whether verified saved proofs may be published automatically. |
 | `beacon_wait_seconds` | How long to retry signed beacon acquisition (1–3600 seconds); each request is bounded. |
+| `prepared` | Optional per-curve CUDA fixed-generator table settings, including a durable cache and separate public-build/online-search limits; supported only for ECDLP-36/52/64/80 and SS-36/52/68 in development builds after v0.7.23. |
 
 Unknown configuration fields are rejected. Time limits are cooperative, with a parent watchdog ten seconds beyond the allocated budget; setup/checkpoint I/O can use that grace period. For current-day runs, a child is also stopped at UTC rollover. After a hard parent crash, its already-running child can continue until its own limit. Proof and checkpoint locks prevent a restarted runner from starting duplicate work. Reserved time is charged conservatively after a crash, so restart never silently grants another full budget. A crash can lose progress since the solver's last checkpoint.
 
@@ -119,7 +120,24 @@ Get-ScheduledTask -TaskName ecdlp-live-daily-workstation
 
 The task runs immediately and again after reboot. The runner's own lock prevents overlapping instances, while its state and curve checkpoints allow it to resume after a restart. The supervisor log and runner stdout/stderr are in `$Daily`; per-curve logs, proofs, checkpoints, and receipts are under `$Daily/daily-state/YOUR_HANDLE/YYYY-MM-DD/`. Inspect `daily status` to see the active job and whether its proof lock is held. To stop, use `Stop-ScheduledTask -TaskName ecdlp-live-daily-workstation`; to remove it, use `Unregister-ScheduledTask -TaskName ecdlp-live-daily-workstation -Confirm:$false`.
 
-The native daily runner uses CUDA rho for all nine curves. The prepared-table record sprint is a separate faster route for some small curves; coordinate its GPU use with this profile before running both. The machine can run only one long GPU search at full speed. For a fresh machine, run [CUDA hardware checks](technical.md#nvidia-cuda-development) first, then start the daily task.
+The v0.7.23 daily runner uses CUDA rho for all nine curves. Development builds after v0.7.23 can instead use the verified `cuda-precomputed` route for selected curves with a reusable public table. Add this optional field to the same profile, for example:
+
+```json
+"prepared": {
+  "ecdlp-80": {
+    "table_cache": "../public-tables/ecdlp-80-b29-dp12.bin",
+    "table_bits": 29,
+    "dp_bits": 12,
+    "gpu_threads": 65536,
+    "build_seconds": 1800,
+    "search_seconds": 1800
+  }
+}
+```
+
+The cache path is relative to `daily.json` unless absolute. The first run builds and atomically saves the public table if it is absent; later runs verify its identity and digest before loading it. A wrong or corrupt cache stops that curve without trusting its contents. The daily runner still verifies the signed beacon and proof, keeps the saved proof on submission failure, and advances to the next curve if a prepared search ends without a proof. The prepared job has a bounded search and no partial-search checkpoint; its reusable public table is the durable precomputation. ECDLP-96 and BN-96 continue to use checkpointed CUDA rho. The [full-size ECDLP-80 cache validation](validation-precomp80-cache-2026-12-14.json) confirms a complete signed solve after reload, but one repeated target does not establish a future daily time. A separate [signed daily integration check](validation-daily-prepared-2026-12-14.json) built and reloaded a small public table, reused a saved proof, and rejected a corrupt cache without submission.
+
+The [prepared-table record sprint](record-sprint.md) remains a separate midnight path. Coordinate its GPU use with this profile before running both. The machine can run only one long GPU search at full speed. For a fresh machine, run [CUDA hardware checks](technical.md#nvidia-cuda-development) first, then start the daily task.
 
 ## Try the whole workflow offline
 

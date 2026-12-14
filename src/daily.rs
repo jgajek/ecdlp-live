@@ -4,7 +4,7 @@ use chrono::{DateTime, Days, NaiveDate, Utc};
 use clap::{Args, Subcommand};
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     fs::{self, File},
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
@@ -91,6 +91,18 @@ struct Config {
     state_dir: PathBuf,
     submit: bool,
     beacon_wait_seconds: u64,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    prepared: BTreeMap<String, PreparedJob>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PreparedJob {
+    table_cache: PathBuf,
+    table_bits: u32,
+    dp_bits: u32,
+    gpu_threads: u32,
+    build_seconds: u64,
+    search_seconds: u64,
 }
 impl Config {
     fn validate(&self) -> Result<()> {
@@ -167,6 +179,27 @@ impl Config {
         {
             return Err("invalid daily resource, beacon-wait or state-directory setting".into());
         }
+        if !self.prepared.is_empty() && !matches!(self.backend, Backend::Cuda) {
+            return Err("prepared daily jobs require the CUDA backend".into());
+        }
+        for (curve, job) in &self.prepared {
+            let id = ecdlp_core::curves::CurveId::from_str(curve)
+                .ok_or("unknown prepared daily curve")?;
+            if !self.curves.contains(curve) || !crate::walk96::precomputed_supported(id) {
+                return Err(format!("unsupported prepared daily curve {curve}").into());
+            }
+            if job.table_cache.as_os_str().is_empty()
+                || !(8..=29).contains(&job.table_bits)
+                || !(1..=24).contains(&job.dp_bits)
+                || !(128..=131072).contains(&job.gpu_threads)
+                || !(1..=86400).contains(&job.build_seconds)
+                || !(1..=86400).contains(&job.search_seconds)
+                || u64::from(job.table_bits + job.dp_bits + 4)
+                    >= crate::general::Group::for_curve(id).order().bits()
+            {
+                return Err(format!("invalid prepared daily settings for {curve}").into());
+            }
+        }
         Ok(())
     }
     fn root(&self, config: &Path) -> PathBuf {
@@ -180,7 +213,15 @@ impl Config {
 }
 fn load(path: &Path) -> Result<(Config, PathBuf)> {
     let path = path.canonicalize()?;
-    let config: Config = serde_json::from_str(&read_bounded(&path)?)?;
+    let mut config: Config = serde_json::from_str(&read_bounded(&path)?)?;
+    for job in config.prepared.values_mut() {
+        if !job.table_cache.is_absolute() {
+            job.table_cache = path
+                .parent()
+                .ok_or("daily config has no parent")?
+                .join(&job.table_cache);
+        }
+    }
     config.validate()?;
     Ok((config, path))
 }
@@ -332,6 +373,103 @@ fn obtain_beacon(round: u64, seconds: u64) -> Result<Beacon> {
     }
 }
 
+fn solver_command(
+    config: &Config,
+    curve: &str,
+    date: NaiveDate,
+    beacon: &Path,
+    proof: &Path,
+    checkpoint_dir: &Path,
+    seconds: u64,
+) -> Result<Process> {
+    let mut command = Process::new(std::env::current_exe()?);
+    if let Some(job) = config.prepared.get(curve) {
+        command
+            .args([
+                "cuda-precomputed",
+                "--curve",
+                curve,
+                "--handle",
+                &config.handle,
+                "--date",
+                &date.to_string(),
+            ])
+            .arg("--beacon")
+            .arg(beacon)
+            .arg("--out")
+            .arg(proof)
+            .args([
+                "--device",
+                &config.device.to_string(),
+                "--gpu-threads",
+                &job.gpu_threads.to_string(),
+                "--table-bits",
+                &job.table_bits.to_string(),
+                "--dp-bits",
+                &job.dp_bits.to_string(),
+                "--build-seconds",
+                &job.build_seconds.min(seconds).to_string(),
+                "--max-seconds",
+                &job.search_seconds.min(seconds).to_string(),
+            ])
+            .arg("--table-cache")
+            .arg(&job.table_cache);
+    } else {
+        command
+            .args([
+                "solve",
+                "--curve",
+                curve,
+                "--handle",
+                &config.handle,
+                "--date",
+                &date.to_string(),
+                "--beacon",
+            ])
+            .arg(beacon)
+            .args([
+                "--backend",
+                backend_name(config.backend),
+                "--max-seconds",
+                &seconds.to_string(),
+                "--max-points",
+                &config.max_points.to_string(),
+                "--device",
+                &config.device.to_string(),
+                "--gpu-threads",
+                &config.gpu_threads.to_string(),
+                "--orbit",
+                match config.orbit {
+                    crate::native::Orbit::None => "none",
+                    crate::native::Orbit::Negation => "negation",
+                    crate::native::Orbit::Endomorphism => "endomorphism",
+                },
+            ])
+            .arg("--out")
+            .arg(proof);
+        if let Some(threads) = config.threads {
+            command.args(["--threads", &threads.to_string()]);
+        }
+        if let Some(bits) = config.dp_bits {
+            command.args(["--dp-bits", &bits.to_string()]);
+        }
+        // Optimized small Auto engines are bounded by the parent watchdog.
+        if !matches!(config.backend, Backend::Auto)
+            || !matches!(
+                curve,
+                "ecdlp-36" | "ecdlp-52" | "ecdlp-64" | "ss-36" | "ss-52"
+            )
+        {
+            command.arg("--checkpoint").arg(checkpoint_dir.join(format!(
+                "{curve}-{}-{:?}.checkpoint",
+                backend_name(config.backend),
+                config.orbit
+            )));
+        }
+    }
+    Ok(command)
+}
+
 fn round(
     config: &Config,
     root: &Path,
@@ -399,61 +537,12 @@ fn round(
             }
             let stdout = dir.join(format!("{curve}.stdout.log"));
             let stderr = dir.join(format!("{curve}.stderr.log"));
-            let mut command = Process::new(std::env::current_exe()?);
+            let mut command =
+                solver_command(config, curve, date, &beacon_path, &proof, &dir, seconds)?;
             command
-                .args([
-                    "solve",
-                    "--curve",
-                    curve,
-                    "--handle",
-                    &config.handle,
-                    "--date",
-                    &date.to_string(),
-                    "--beacon",
-                ])
-                .arg(&beacon_path)
-                .args([
-                    "--backend",
-                    backend_name(config.backend),
-                    "--max-seconds",
-                    &seconds.to_string(),
-                    "--max-points",
-                    &config.max_points.to_string(),
-                    "--device",
-                    &config.device.to_string(),
-                    "--gpu-threads",
-                    &config.gpu_threads.to_string(),
-                    "--orbit",
-                    match config.orbit {
-                        crate::native::Orbit::None => "none",
-                        crate::native::Orbit::Negation => "negation",
-                        crate::native::Orbit::Endomorphism => "endomorphism",
-                    },
-                ])
-                .arg("--out")
-                .arg(&proof)
                 .stdin(Stdio::null())
                 .stdout(File::options().create(true).append(true).open(&stdout)?)
                 .stderr(File::options().create(true).append(true).open(&stderr)?);
-            if let Some(threads) = config.threads {
-                command.args(["--threads", &threads.to_string()]);
-            }
-            if let Some(bits) = config.dp_bits {
-                command.args(["--dp-bits", &bits.to_string()]);
-            }
-            // Optimized small Auto engines are bounded by this parent watchdog.
-            if !matches!(config.backend, Backend::Auto)
-                || !matches!(
-                    curve.as_str(),
-                    "ecdlp-36" | "ecdlp-52" | "ecdlp-64" | "ss-36" | "ss-52"
-                )
-            {
-                command.arg("--checkpoint").arg(dir.join(format!(
-                    "{curve}-{}-{:?}.checkpoint",
-                    backend_name(config.backend),
-                    config.orbit
-                )));
-            }
             // Reserve the whole budget durably before launch. A parent crash must
             // not silently grant another full budget while an orphan is still alive.
             state.jobs[index].budget_used_ms += seconds * 1000;
@@ -668,6 +757,7 @@ pub fn run(command: Command) -> Result<()> {
                 state_dir: "daily-state".into(),
                 submit: args.submit,
                 beacon_wait_seconds: 120,
+                prepared: BTreeMap::new(),
             };
             config.validate()?;
             crate::save_new(&args.out, &config)?;
@@ -689,12 +779,14 @@ pub fn run(command: Command) -> Result<()> {
             let state = State::load_or_new(&dir.join("status.json"), &config, date)?;
             let mut output = serde_json::to_value(&state)?;
             for job in output["jobs"].as_array_mut().unwrap() {
-                let proof = proof_path(
-                    &dir,
-                    job["curve"].as_str().unwrap(),
-                    state.round,
-                    &config.handle,
-                );
+                let curve = job["curve"].as_str().unwrap();
+                let method = if config.prepared.contains_key(curve) {
+                    "cuda-precomputed"
+                } else {
+                    backend_name(config.backend)
+                };
+                let proof = proof_path(&dir, curve, state.round, &config.handle);
+                job["method"] = method.into();
                 job["process_lock_held"] =
                     runtime::JobLock::try_acquire(&runtime::proof_lock_path(&proof))?
                         .is_none()
@@ -800,6 +892,7 @@ mod tests {
             state_dir: "state".into(),
             submit: false,
             beacon_wait_seconds: 120,
+            prepared: BTreeMap::new(),
         }
     }
     #[test]
@@ -815,6 +908,95 @@ mod tests {
                 spec.id.as_str()
             );
         }
+    }
+    #[test]
+    fn prepared_daily_jobs_validate_and_launch_the_verified_cuda_command() {
+        use clap::Parser;
+        let mut config = test_config();
+        config.backend = Backend::Cuda;
+        config.curves = vec!["ecdlp-80".into()];
+        config.prepared.insert(
+            "ecdlp-80".into(),
+            PreparedJob {
+                table_cache: PathBuf::from("tables/ecdlp-80.bin"),
+                table_bits: 29,
+                dp_bits: 12,
+                gpu_threads: 65536,
+                build_seconds: 1800,
+                search_seconds: 1800,
+            },
+        );
+        config.validate().unwrap();
+        let date = NaiveDate::from_ymd_opt(2026, 12, 14).unwrap();
+        let command = solver_command(
+            &config,
+            "ecdlp-80",
+            date,
+            Path::new("beacon.json"),
+            Path::new("proof.json"),
+            Path::new("state"),
+            3600,
+        )
+        .unwrap();
+        let arguments: Vec<String> = command
+            .get_args()
+            .map(|value| value.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(arguments.first().unwrap(), "cuda-precomputed");
+        assert!(arguments
+            .windows(2)
+            .any(|v| v == ["--table-cache", "tables/ecdlp-80.bin"]));
+        assert!(arguments.windows(2).any(|v| v == ["--max-seconds", "1800"]));
+        assert!(!arguments.contains(&"--checkpoint".into()));
+        let mut parse = vec!["ecdlp".to_string()];
+        parse.extend(arguments);
+        #[cfg(feature = "cuda")]
+        assert!(crate::Cli::try_parse_from(parse).is_ok());
+        #[cfg(not(feature = "cuda"))]
+        assert!(crate::Cli::try_parse_from(parse).is_err());
+
+        config.backend = Backend::Auto;
+        assert!(config.validate().is_err());
+        config.backend = Backend::Cuda;
+        config.curves = vec!["ecdlp-96".into()];
+        assert!(config.validate().is_err());
+        config.curves = vec!["ecdlp-80".into()];
+        config.prepared.get_mut("ecdlp-80").unwrap().dp_bits = 25;
+        assert!(config.validate().is_err());
+    }
+    #[test]
+    fn relative_prepared_cache_is_resolved_beside_daily_config() {
+        let root = std::env::temp_dir().join(format!(
+            "ecdlp-prepared-daily-config-{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("daily.json");
+        let mut config = test_config();
+        config.backend = Backend::Cuda;
+        config.prepared.insert(
+            "ecdlp-36".into(),
+            PreparedJob {
+                table_cache: PathBuf::from("public-tables/ecdlp-36.bin"),
+                table_bits: 8,
+                dp_bits: 4,
+                gpu_threads: 32768,
+                build_seconds: 300,
+                search_seconds: 60,
+            },
+        );
+        crate::save_new(&path, &config).unwrap();
+        let (loaded, _) = load(&path).unwrap();
+        assert_eq!(
+            loaded.prepared["ecdlp-36"].table_cache,
+            path.canonicalize()
+                .unwrap()
+                .parent()
+                .unwrap()
+                .join("public-tables/ecdlp-36.bin")
+        );
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(root).unwrap();
     }
     #[test]
     fn daily_commands_require_identity_and_explicit_offline_round() {

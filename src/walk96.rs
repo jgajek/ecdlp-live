@@ -25,6 +25,18 @@ pub const CURVES: [CurveId; 9] = [
 pub fn supported(id: CurveId) -> bool {
     CURVES.contains(&id)
 }
+pub fn precomputed_supported(id: CurveId) -> bool {
+    matches!(
+        id,
+        CurveId::Ecdlp36
+            | CurveId::Ss36
+            | CurveId::Ecdlp52
+            | CurveId::Ss52
+            | CurveId::Ecdlp64
+            | CurveId::Ecdlp80
+            | CurveId::Ss68
+    )
+}
 pub fn default_dp(id: CurveId) -> u32 {
     match id {
         CurveId::Ecdlp36 | CurveId::Ss36 => 4,
