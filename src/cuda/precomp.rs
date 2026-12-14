@@ -116,15 +116,11 @@ fn unpack_value(key: u32, words: &[u32], value_words: u32) -> U {
         U([words[0], words[1], words[2]])
     }
 }
-fn pack_value(key: u32, value: U, value_words: u32) -> Result<Vec<u32>> {
-    if value_words == 2 {
-        if key != u32::MAX && value.0[2] != 0 {
-            return Err("compact precomputed row exceeds its 64-bit scalar bound".into());
-        }
-        Ok(value.0[..2].to_vec())
-    } else {
-        Ok(value.0.to_vec())
+fn validate_value(key: u32, value: U, value_words: u32) -> Result<()> {
+    if value_words == 2 && key != u32::MAX && value.0[2] != 0 {
+        return Err("compact precomputed row exceeds its 64-bit scalar bound".into());
     }
+    Ok(())
 }
 fn launch(threads: u32) -> LaunchConfig {
     LaunchConfig {

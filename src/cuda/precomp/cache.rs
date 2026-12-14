@@ -82,8 +82,9 @@ fn encode_rows(keys: &[u32], values: &[U], value_words: u32) -> Result<Vec<u8>> 
     }
     let mut bytes = Vec::with_capacity(keys.len() * row_bytes(value_words)?);
     for (key, value) in keys.iter().zip(values) {
+        validate_value(*key, *value, value_words)?;
         bytes.extend_from_slice(&key.to_le_bytes());
-        for limb in pack_value(*key, *value, value_words)? {
+        for &limb in &value.0[..value_words as usize] {
             bytes.extend_from_slice(&limb.to_le_bytes());
         }
     }
@@ -272,7 +273,8 @@ pub(super) fn load(engine: &mut Prepared, path: &Path, id: CurveId, jumps: &[Wal
             let stride = engine.value_words as usize;
             let mut words = Vec::with_capacity((end - start) * stride);
             for (&key, &value) in keys.iter().zip(values) {
-                words.extend(pack_value(key, value, engine.value_words)?);
+                validate_value(key, value, engine.value_words)?;
+                words.extend_from_slice(&value.0[..stride]);
             }
             engine
                 .device

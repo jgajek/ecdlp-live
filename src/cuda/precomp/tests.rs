@@ -59,10 +59,9 @@ fn compact_ss68_rows_preserve_the_full_scalar_and_reject_oversize_cache_rows() {
     let key = fingerprint(hash);
     assert_ne!(key, u32::MAX);
     assert_eq!(key, fingerprint(hash));
-    let words = pack_value(key, high, 2).unwrap();
-    assert_eq!(words.len(), 2);
-    assert_eq!(unpack_value(key, &words, 2), high);
-    assert!(pack_value(key, U([0, 0, 1]), 2).is_err());
+    validate_value(key, high, 2).unwrap();
+    assert_eq!(unpack_value(key, &high.0[..2], 2), high);
+    assert!(validate_value(key, U([0, 0, 1]), 2).is_err());
     let target = r
         .group
         .scale(&r.group.generator(), &BigUint::from(12345u32));
