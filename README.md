@@ -24,6 +24,7 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 | `ss-36` | 0.033 s (`auto`, 4 threads) | 0.254 s (rho L2, dev) | 2.853 ms (BSGS) | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
 | `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.100 ms (fixed generator) | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
 | `ss-68` | 8.204 s (`mov`, 20 threads; 7 same-target solves) | 2.128 s (rho L2, single solve) | 31.812 ms (fixed generator; 7 solves) | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
+| `ss-128` | [287.416 s](docs/benchmarks/ss128-nfs-2026-12-14/audited-result.json) (prepared native NFS, 8 threads; one solve) | — | — | [0.254 s](https://ecdlp.live/proof/3276) · grittygrease |
 
 *Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow. Earlier comparisons used a beacon file; the live ECDLP-80 run fetched the signed beacon after preparation. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The [matched ECDLP-64 CPU comparison](docs/benchmarks/cpu64-matched-2026-12-13/results.json) favors `auto` on six of seven original signed targets, retaining the current default. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. A [December 14 `auto` CPU proof](docs/benchmarks/cpu80-auto-2026-12-14/audited-result.json) took 11,921.334 s on another signed target; the same-target negation attempt did not finish within 14,400 s. The [full algorithm comparison, setup costs and all 42 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
 
@@ -36,6 +37,8 @@ An opt-in [CUDA negation-quotient ECDLP-80 solve](docs/benchmarks/cuda-negation-
 The [December 13 live sprint](docs/benchmarks/record-sprint-2026-12-13/audited-results.json) solved five original signed targets on the RTX 4090. Local proof-ready times were 269–299 ms, including fresh-beacon delivery. All five proofs passed native and independent verification and were accepted by the site as [#3238](https://ecdlp.live/proof/3238)–[#3242](https://ecdlp.live/proof/3242) after the sprint; none set an all-time record. The site receipt times include the delay before manual submission and are distinct from local proof-ready times.
 
 The [December 14 live sprint](docs/benchmarks/record-sprint-2026-12-14/audited-results.json) solved and directly submitted six original signed targets: ECDLP-36/52/64 and SS-36/52/68. All six proofs passed the released client, an independent ECDSA audit and site verification. Local proof-ready times were 300–345 ms after the signed beacon; the site's separate midnight-to-arrival times were 328–597 ms. A seventh [live ECDLP-80 proof](https://ecdlp.live/proof/3304) used tagged v0.7.22, with 344.075 s public preparation and 56.979 s signed-beacon-to-proof online time. The site accepted it at 1,302.529 s after midnight. None displaced the all-time records or their credited holders in the table above.
+
+A later [SS-128 CPU solve](docs/benchmarks/ss128-nfs-2026-12-14/audited-result.json) used certified native NFS factor-base logs and a smooth-lift target search. Its signed proof took 287.416 s for the target run, including precomputation replay; the earlier relation, matrix and log construction took additional unmeasured time. The tagged v0.7.31 verifier and an independent ECDSA audit passed, and the site accepted [proof #3314](https://ecdlp.live/proof/3314). The site's separate midnight-to-arrival time was 79,448.464 s. This is one successful target, not a general large-field descent benchmark or an all-time record.
 
 ## What are we trying to solve?
 
@@ -135,7 +138,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The v0.7.31 build understands all 42 challenges listed by the live project on December 13, 2026, including the new `ss-68` and `ss-224` curves. The v0.7.17 release understood 40, v0.7.3 understood 34, and version 0.7.0 understood the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The v0.7.32 build understands all 42 challenges listed by the live project on December 13, 2026, including the new `ss-68` and `ss-224` curves. The v0.7.17 release understood 40, v0.7.3 understood 34, and version 0.7.0 understood the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -232,7 +235,7 @@ Only some search progress is saved; active paths restart when you resume. An abr
 
 ## 6. Try an NVIDIA GPU
 
-A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The v0.7.31 CUDA build supports `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, `ss-52`, `ss-68`, and `bn-96`. SS-68 passed RTX 4090 hardware validation, completed a [signed rho solve accepted as #3251](https://ecdlp.live/proof/3251), and has an [audited prepared-table solve](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json).
+A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The v0.7.32 CUDA build supports `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, `ss-52`, `ss-68`, and `bn-96`. SS-68 passed RTX 4090 hardware validation, completed a [signed rho solve accepted as #3251](https://ecdlp.live/proof/3251), and has an [audited prepared-table solve](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json).
 
 Version 0.7.11 also supports `bn-96` through the same GPU search engine, daily runner and cluster. It passed [RTX 4090 correctness checks](docs/validation-bn96-cuda.json). A complete BN-96 workstation solve remains unmeasured.
 
@@ -320,4 +323,4 @@ For sieve development, the client can divide a search into non-overlapping parts
 
 Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
 
-See the [v0.7.31 release notes](docs/releases/v0.7.31.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+See the [v0.7.32 release notes](docs/releases/v0.7.32.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.

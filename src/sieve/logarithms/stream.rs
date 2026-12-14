@@ -21,7 +21,7 @@ mod tests;
 pub struct Args {
     #[arg(long,required_unless_present_any=["snapshots","batch"],num_args=1..)]
     relations: Vec<PathBuf>,
-    /// Each portable input retains its own 64 MiB and row/term limits
+    /// Each portable input retains its own bounded byte, row and term limits
     #[arg(long,required_unless_present_any=["relations","batch"],num_args=1..)]
     snapshots: Vec<PathBuf>,
     /// Stopped batches; every present child must match its saved plan
@@ -160,7 +160,9 @@ impl Filter {
         if count == 0 {
             return Err("no equations remain after pruning large-prime singletons; collect more connected relations".into());
         }
-        if count > 100000 || terms > 1000000 {
+        if count > super::super::MAX_RELATION_ROWS
+            || terms > super::super::MAX_RELATION_TERMS as u64
+        {
             return Err("retained core exceeds portable output row/term limits; no core was truncated or published".into());
         }
         let mut selected: BTreeMap<u32, Vec<relations::Row>> = BTreeMap::new();

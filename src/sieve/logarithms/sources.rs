@@ -76,14 +76,14 @@ impl Data {
             .flat_map(|s| &s.rows)
             .map(|r| r.powers.iter().map(Vec::len).sum::<usize>() + 2)
             .sum();
-        if rows > 100000 || terms > 1000000 {
+        if rows > super::super::MAX_RELATION_ROWS || terms > super::super::MAX_RELATION_TERMS {
             return Err("aggregate relation byte, row or term budget exceeded".into());
         }
         if let Self::Shared(bundle) = self {
             shared::check_size(self)?;
             bundle.check_structure()?;
         } else {
-            if serde_json::to_vec(self)?.len() as u64 > crate::sieve::MAX_BYTES {
+            if serde_json::to_vec(self)?.len() as u64 > crate::sieve::MAX_LOG_BYTES {
                 return Err("aggregate relation byte budget exceeded".into());
             }
         }
@@ -186,7 +186,7 @@ impl Data {
                 .chain(snapshots.iter().map(|p| (true, p)))
             {
                 if snapshot {
-                    let input: Self = crate::sieve::read(path)?;
+                    let input: Self = crate::sieve::read_log(path)?;
                     input.verify()?;
                     for source in input.into_sources() {
                         combined.push(source)?;
@@ -215,7 +215,7 @@ impl Data {
             .chain(snapshots.iter().map(|p| (true, p)))
         {
             if compact && is_snapshot {
-                let input: Self = crate::sieve::read(path)?;
+                let input: Self = crate::sieve::read_log(path)?;
                 input.verify()?;
                 for source in input.into_sources() {
                     pooled.push(source)?;
@@ -223,7 +223,7 @@ impl Data {
                 continue;
             }
             let source: Snapshot = if is_snapshot {
-                crate::sieve::read(path)?
+                crate::sieve::read_log(path)?
             } else {
                 relations::snapshot(path)?
             };
@@ -232,8 +232,8 @@ impl Data {
                 continue;
             }
             bytes += serde_json::to_vec(&source)?.len() as u64;
-            if bytes > crate::sieve::MAX_BYTES {
-                return Err("aggregate relation source payload exceeds 64 MiB".into());
+            if bytes > crate::sieve::MAX_LOG_BYTES {
+                return Err("aggregate relation source payload exceeds 256 MiB".into());
             }
             sources.push(source);
         }

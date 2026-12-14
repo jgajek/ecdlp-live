@@ -194,7 +194,7 @@ fn construct_many_inner(
         }
     }
     let columns: Vec<_> = names.into_iter().collect();
-    if columns.len() > 100000 {
+    if columns.len() > super::MAX_LOG_COLUMNS {
         return Err("logarithm column count exceeds the native linear-system limit".into());
     }
     let indices: BTreeMap<_, _> = columns
@@ -288,8 +288,8 @@ fn construct_many_inner(
     Ok((system, context))
 }
 fn save(path: &Path, value: &impl Serialize) -> Result<()> {
-    if serde_json::to_vec_pretty(value)?.len() as u64 + 1 > super::MAX_BYTES {
-        return Err("logarithm artifact exceeds 64 MiB".into());
+    if serde_json::to_vec_pretty(value)?.len() as u64 + 1 > super::MAX_LOG_BYTES {
+        return Err("logarithm artifact exceeds 256 MiB".into());
     }
     crate::save_new(path, value)
 }
@@ -374,15 +374,15 @@ fn load_verified_inner(
     if let Some(control) = control {
         control.check()?;
     }
-    let source: sources::Data = super::read(&directory.join("source.json"))?;
+    let source: sources::Data = super::read_log(&directory.join("source.json"))?;
     if let Some(control) = control {
         source.verify_controlled(control)?;
     } else {
         source.verify()?;
     }
-    let system: System = super::read(&directory.join("system.json"))?;
+    let system: System = super::read_log(&directory.join("system.json"))?;
     system.validate()?;
-    let context: Context = super::read(&directory.join("log-context.json"))?;
+    let context: Context = super::read_log(&directory.join("log-context.json"))?;
     let (expected, metadata) = if let Some(control) = control {
         source.construct_controlled(context.unit_maps.clone(), control)?
     } else {

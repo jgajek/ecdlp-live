@@ -8,8 +8,14 @@ import hashlib
 import json
 from pathlib import Path
 import sys
+
 from audit_polynomial import CURVES as SS, hex_value, require
 from audit_ecdsa import CURVES as SMALL
+
+MAX_LOG_BYTES = 256 * 1024 * 1024
+MAX_LOG_ROWS = 200_000
+MAX_LOG_COLUMNS = 200_000
+MAX_LOG_TERMS = 4_000_000
 
 # Published subgroup orders, pinned independently of the native verifier.
 ORDERS = {name: values[3] for name, values in SMALL.items()}
@@ -49,13 +55,13 @@ def prepare(system):
                                  'ecdlp-participant/sieve-linear-system/v2'), 'invalid system schema')
     ell = ORDERS[system['curve']]
     n, source = system['columns'], system['rows']
-    require(type(n) is int and 1 <= n <= 100000 and isinstance(source, list) and
-            1 <= len(source) <= 100000, 'invalid system dimensions')
+    require(type(n) is int and 1 <= n <= MAX_LOG_COLUMNS and isinstance(source, list) and
+            1 <= len(source) <= MAX_LOG_ROWS, 'invalid system dimensions')
     rows, terms = [], 0
     for entries in source:
         require(isinstance(entries, list), 'expected sparse row')
         terms += len(entries)
-        require(terms <= 1000000, 'too many matrix terms')
+        require(terms <= MAX_LOG_TERMS, 'too many matrix terms')
         row = {}
         for entry in entries:
             require(isinstance(entry, list) and len(entry) == 2, 'invalid sparse entry')
@@ -223,8 +229,8 @@ def audit(system, proof):
 
 def read(path):
     with Path(path).open('rb') as stream:
-        data = stream.read(64*1024*1024+1)
-    require(len(data) <= 64*1024*1024, 'rank input exceeds 64 MiB')
+        data = stream.read(MAX_LOG_BYTES+1)
+    require(len(data) <= MAX_LOG_BYTES, 'rank input exceeds 256 MiB')
     return json.loads(data)
 
 

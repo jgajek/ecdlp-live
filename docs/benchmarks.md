@@ -19,6 +19,8 @@ The SS-68 site result was 6 ms outside the standing all-time record. Receipt-tim
 
 After the sprint, tagged v0.7.22 prepared a 2²⁹-endpoint ECDLP-80 generator table on the same RTX 4090 and solved the original signed daily target. Public preparation took 344.075 s; the complete signed-beacon-read-to-saved-proof interval after preparation took 56.979 s. The site accepted [proof #3304](https://ecdlp.live/proof/3304) at 1,302.529 s after midnight. The [proof, receipt and timing record](benchmarks/record-sprint-2026-12-14/audited-results.json) passed the released verifier and independent ECDSA audit. It is one complete solve, not a median, and the public table was built after midnight; its online interval must not be mistaken for the full session or the site clock. The standing [0.385 s ECDLP-80 record](https://ecdlp.live/proof/2914) remains credited to rossng.
 
+The experimental native NFS path also solved the original signed December 14 SS-128 target on the workstation CPU with eight threads. Certified factor-base logs came from 73,626 filtered equations and a full-rank 52,067-column system; the native target search then found a smooth lift. The saved proof passed the development binary, tagged v0.7.31 and an independent curve/ECDSA audit, and the site accepted [proof #3314](https://ecdlp.live/proof/3314). Its 287.416-second native target-run timer includes precomputation replay but excludes the earlier relation campaign, linear algebra and log construction. The site reported 79,448.464 seconds from midnight UTC to arrival. The [proof, receipt and exact binary hash](benchmarks/ss128-nfs-2026-12-14/audited-result.json) are retained. This is one successful target solve using bounded smooth-lift search, not a measured general descent method or a claim to the standing [0.254-second record](https://ecdlp.live/proof/3276).
+
 ## CPU algorithm versus CUDA comparison
 
 CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.
@@ -174,14 +176,14 @@ The site column is the **all-time official leaderboard record**, as captured fro
 
 ### Pairing-friendly curves
 
-The work-bit column below uses the project's best-known algorithm estimates, which are **not** estimates for every method implemented here. SS-128 and SS-192 are listed at about 34 and 42 bits for finite-field NFS; this client has no complete NFS solve for either. Its native curve and MOV rho routes instead have roughly 63- and 95-bit work exponents, as reported by `ecdlp curves`. They are not practical additions to the workstation's daily schedule. A dash in the proof column means no completed signed workstation solve.
+The work-bit column below uses the project's best-known algorithm estimates, which are **not** estimates for every method implemented here. SS-128 and SS-192 are listed at about 34 and 42 bits for finite-field NFS. The client has one complete signed SS-128 solve with certified precomputation and bounded smooth-lift search, but no general large-field descent and no complete SS-192 solve. Native curve and MOV rho on SS-128 instead have roughly 63-bit work exponents, as reported by `ecdlp curves`. A dash in the proof column means no completed signed workstation solve.
 
 | Curve | Effective work bits | Workstation proof | Site all-time record |
 | --- | ---: | --- | --- |
 | `ss-36` | 18 | CPU + CUDA | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
 | `ss-52` | 26 | CPU + CUDA | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
 | `ss-68` (aux) | 30 | CPU + CUDA | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
-| `ss-128` | 34 | — | [0.254 s](https://ecdlp.live/proof/3276) · grittygrease |
+| `ss-128` | 34 | CPU (prepared NFS) | [0.254 s](https://ecdlp.live/proof/3276) · grittygrease |
 | `ss-192` | 42 | — | [0.349 s](https://ecdlp.live/proof/3290) · grittygrease |
 | `ss-224` (aux) | 46 | — | [2,898.742 s](https://ecdlp.live/proof/3305) · grittygrease |
 | `bn-96` | 47 | — | [217.744 s](https://ecdlp.live/proof/2996) · gunnar |

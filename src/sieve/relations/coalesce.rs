@@ -47,7 +47,9 @@ impl Coalescer {
             .iter()
             .map(|r| r.powers.iter().map(Vec::len).sum::<usize>() + 2)
             .sum::<usize>();
-        if self.stats.input_source_rows > 100000 || self.stats.input_supplied_terms > 1000000 {
+        if self.stats.input_source_rows > super::super::MAX_RELATION_ROWS
+            || self.stats.input_supplied_terms > super::super::MAX_RELATION_TERMS
+        {
             return Err("coalescing input row or term budget exceeded before deduplication".into());
         }
         let bytes = serde_json::to_vec(source.manifest.base())?;
@@ -65,8 +67,8 @@ impl Coalescer {
                 return Err("coalescing output base/source budget exceeded".into());
             }
             self.minimum_bytes += bytes.len() as u64;
-            if self.minimum_bytes > super::super::MAX_BYTES {
-                return Err("coalesced source exceeds 64 MiB".into());
+            if self.minimum_bytes > super::super::MAX_LOG_BYTES {
+                return Err("coalesced source exceeds 256 MiB".into());
             }
             let proof = VerifiedBase::new(source.manifest.base().clone())?;
             let index = self.groups.len();
@@ -110,8 +112,8 @@ impl Coalescer {
                 self.stats.duplicate_physical_rows += 1;
             } else {
                 self.minimum_bytes += serde_json::to_vec(&row)?.len() as u64;
-                if self.minimum_bytes > super::super::MAX_BYTES {
-                    return Err("coalesced source exceeds 64 MiB".into());
+                if self.minimum_bytes > super::super::MAX_LOG_BYTES {
+                    return Err("coalesced source exceeds 256 MiB".into());
                 }
                 group.rows.insert(key, row);
             }
