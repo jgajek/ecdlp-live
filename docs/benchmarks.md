@@ -144,7 +144,7 @@ The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/au
 
 This table includes the 34 main-ladder curves and eight auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 14, 2026 at 00:22:08 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-14.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 14, 2026 at 10:55:08 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-14.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
@@ -180,7 +180,7 @@ The site column is the **all-time official leaderboard record**, as captured fro
 | `ss-68` (aux) | 30 | CPU + CUDA | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
 | `ss-128` | 34 | — | [0.254 s](https://ecdlp.live/proof/3276) · grittygrease |
 | `ss-192` | 42 | — | [0.349 s](https://ecdlp.live/proof/3290) · grittygrease |
-| `ss-224` (aux) | 46 | — | [20,722.685 s](https://ecdlp.live/proof/3254) · grittygrease |
+| `ss-224` (aux) | 46 | — | [2,898.742 s](https://ecdlp.live/proof/3305) · grittygrease |
 | `bn-96` | 47 | — | [217.744 s](https://ecdlp.live/proof/2996) · gunnar |
 | `ss-256` (aux) | 49 | — | [1.204 s](https://ecdlp.live/proof/3104) · zkgbo |
 | `mnt4-126` | 52 | — | [4.729 s](https://ecdlp.live/proof/3294) · mjos |
