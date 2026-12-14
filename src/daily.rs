@@ -89,6 +89,8 @@ struct Config {
     curve_max_seconds: BTreeMap<String, u64>,
     max_points: u32,
     dp_bits: Option<u32>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    curve_dp_bits: BTreeMap<String, u32>,
     orbit: crate::native::Orbit,
     state_dir: PathBuf,
     submit: bool,
@@ -206,6 +208,14 @@ impl Config {
         for (curve, seconds) in &self.curve_max_seconds {
             if !self.curves.contains(curve) || !(1..=86400).contains(seconds) {
                 return Err(format!("invalid daily time budget for {curve}").into());
+            }
+        }
+        for (curve, bits) in &self.curve_dp_bits {
+            if !self.curves.contains(curve)
+                || self.prepared.contains_key(curve)
+                || !(1..=30).contains(bits)
+            {
+                return Err(format!("invalid daily distinguished-point bits for {curve}").into());
             }
         }
         if !self.prepared.is_empty() && !matches!(self.backend, Backend::Cuda) {
@@ -509,7 +519,7 @@ fn solver_command(
         if let Some(threads) = config.threads {
             command.args(["--threads", &threads.to_string()]);
         }
-        if let Some(bits) = config.dp_bits {
+        if let Some(bits) = config.curve_dp_bits.get(curve).copied().or(config.dp_bits) {
             command.args(["--dp-bits", &bits.to_string()]);
         }
         // Optimized small Auto engines are bounded by the parent watchdog.
@@ -810,6 +820,7 @@ pub fn run(command: Command) -> Result<()> {
                 curve_max_seconds: BTreeMap::new(),
                 max_points: 1000000,
                 dp_bits: None,
+                curve_dp_bits: BTreeMap::new(),
                 orbit: crate::native::Orbit::Endomorphism,
                 state_dir: "daily-state".into(),
                 submit: args.submit,
@@ -954,6 +965,7 @@ mod tests {
             curve_max_seconds: BTreeMap::new(),
             max_points: 1000000,
             dp_bits: None,
+            curve_dp_bits: BTreeMap::new(),
             orbit: crate::native::Orbit::Negation,
             state_dir: "state".into(),
             submit: false,
@@ -993,6 +1005,63 @@ mod tests {
         assert!(config.validate().is_err());
         config.curve_max_seconds.insert("ecdlp-36".into(), 86_400);
         config.curve_max_seconds.insert("bn-96".into(), 60);
+        assert!(config.validate().is_err());
+    }
+    #[test]
+    fn curve_dp_bits_override_only_the_selected_checkpointed_solver() {
+        fn arguments(config: &Config, curve: &str) -> Vec<String> {
+            solver_command(
+                config,
+                curve,
+                NaiveDate::from_ymd_opt(2026, 12, 15).unwrap(),
+                Path::new("beacon.json"),
+                Path::new("proof.json"),
+                Path::new("state"),
+                60,
+            )
+            .unwrap()
+            .get_args()
+            .map(|value| value.to_string_lossy().into_owned())
+            .collect()
+        }
+        fn dp_bits(args: &[String]) -> Option<&str> {
+            args.windows(2)
+                .find(|pair| pair[0] == "--dp-bits")
+                .map(|pair| pair[1].as_str())
+        }
+        let mut config = test_config();
+        config.backend = Backend::Cuda;
+        config.curves = vec!["ecdlp-36".into(), "ecdlp-96".into(), "bn-96".into()];
+        config.dp_bits = Some(12);
+        config.curve_dp_bits.insert("ecdlp-96".into(), 27);
+        config.curve_dp_bits.insert("bn-96".into(), 27);
+        config.validate().unwrap();
+        assert_eq!(dp_bits(&arguments(&config, "ecdlp-36")), Some("12"));
+        assert_eq!(dp_bits(&arguments(&config, "ecdlp-96")), Some("27"));
+        assert_eq!(dp_bits(&arguments(&config, "bn-96")), Some("27"));
+        config.dp_bits = None;
+        assert_eq!(dp_bits(&arguments(&config, "ecdlp-36")), None);
+
+        config.curve_dp_bits.insert("ecdlp-96".into(), 0);
+        assert!(config.validate().is_err());
+        config.curve_dp_bits.insert("ecdlp-96".into(), 31);
+        assert!(config.validate().is_err());
+        config.curve_dp_bits.insert("ecdlp-96".into(), 27);
+        config.curve_dp_bits.insert("ss-36".into(), 27);
+        assert!(config.validate().is_err());
+        config.curve_dp_bits.remove("ss-36");
+        config.curve_dp_bits.insert("ecdlp-36".into(), 10);
+        config.prepared.insert(
+            "ecdlp-36".into(),
+            PreparedJob {
+                table_cache: PathBuf::from("table.bin"),
+                table_bits: 8,
+                dp_bits: 4,
+                gpu_threads: 65536,
+                build_seconds: 60,
+                search_seconds: 60,
+            },
+        );
         assert!(config.validate().is_err());
     }
     #[test]
