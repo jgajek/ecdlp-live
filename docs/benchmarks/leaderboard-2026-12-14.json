@@ -1,7 +1,7 @@
 {
   "source": "https://ecdlp.live/api/overview",
   "snapshot_utc_date": "2026-12-14",
-  "snapshot_utc_timestamp": "2026-12-14T00:01:47.938000Z",
+  "snapshot_utc_timestamp": "2026-12-14T00:22:08.427000Z",
   "round": 34801012,
   "metric": "allTimeRecord.solveMs: milliseconds from 00:00 UTC beacon to submission receipt, not local compute time",
   "curves": [

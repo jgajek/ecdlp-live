@@ -6,8 +6,8 @@
   "client_version": "v0.7.20",
   "client_sha256": "28e57090eafb54f0cce53a77689a37ee447a1ef8f96ff09e7b944c355b1eaa40",
   "leaderboard_snapshot": "../leaderboard-2026-12-14.json",
-  "leaderboard_snapshot_utc": "2026-12-14T00:01:47.938Z",
-  "clock_note": "Public preparation finished before the beacon. Local ready is beacon-to-saved-proof on the workstation. Site solve time is the server's midnight-to-arrival metric; the clocks are not interchangeable.",
+  "leaderboard_snapshot_utc": "2026-12-14T00:22:08.427Z",
+  "clock_note": "The six sprint curves finished public preparation before the beacon; their local ready is beacon-to-saved-proof. ECDLP-80 prepared after midnight and has its own beacon-read-to-proof online interval. Site solve time is the server's midnight-to-arrival metric; the clocks are not interchangeable.",
   "results": [
     {
       "curve": "ecdlp-36", "backend": "cuda-bsgs",
@@ -58,5 +58,29 @@
       "all_time_record_ms": 322, "all_time_record_holder": "grittygrease"
     }
   ],
-  "claim_limit": "These are six single original signed daily-curve solves, not per-algorithm medians or all-time records. The site may update daily rankings as other verified submissions arrive."
+  "additional_live_solve": {
+    "curve": "ecdlp-80",
+    "backend": "cuda-precomputed",
+    "client_version": "v0.7.22",
+    "client_sha256": "4148e28235ea4b1b31581d3491820a8f37d80e4bda8238c742f11a0cc4f02891",
+    "proof": "ecdlp-80.json",
+    "proof_sha256": "9768ba9f925cc4d871b37894cdb7b2148a88e6b69356c6e48170262c4c9fae3b",
+    "receipt": "ecdlp-80-receipt.json",
+    "receipt_sha256": "bcdfad63e65ee0851b78ac854c502073cb4eb9994445c446b185f4a7348304f1",
+    "metrics": "ecdlp-80-metrics.json",
+    "metrics_sha256": "23f0c3cefe3b6af905da4a4e408552bc4e4f7d928e35907860c9460c47dbc017",
+    "table_bits": 29,
+    "dp_bits": 12,
+    "gpu_threads": 65536,
+    "preparation_seconds": 344.0748768,
+    "online_complete_seconds": 56.9792973,
+    "site_solve_ms": 1302529,
+    "site_proof_id": 3304,
+    "accepted": true,
+    "native_verify": "passed",
+    "independent_ecdsa_audit": "passed",
+    "all_time_record_ms": 385,
+    "all_time_record_holder": "rossng"
+  },
+  "claim_limit": "These are seven single original signed daily-curve solves, not per-algorithm medians or all-time records. The site may update daily rankings as other verified submissions arrive."
 }
