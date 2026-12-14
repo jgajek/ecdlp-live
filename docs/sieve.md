@@ -2,13 +2,13 @@
 
 The development executable contains certified Fp2 conjugation polynomial selection, ordinary degree-one factor-base construction, proved-prime cofactorization, a resumable collector with bounded large-prime relations, full Schirokauer vectors, compact unit-map witnesses, unit-corrected equations, certified virtual ideal logs and a bounded individual-log smooth-lift search. These are components for the native NFS/TNFS pipeline. General large-prime descent is still missing. `solve --backend mov` still uses finite-field rho; `pairing_nfs` remains false. These artifacts are not participant proofs and cannot be submitted to ecdlp.live.
 
-SS-192/256 use the same polynomial family, ordinary factor-base construction, relation format and full Schirokauer vectors. Their squared subgroup moduli require six/eight 64-bit limbs. Certified unit projections and full-rank ideal-log bundles for these new fields remain outstanding. MNT4-126 uses curve rho; this Fp2 pipeline does not implement its degree-four pairing field.
+SS-192/256 use the same polynomial family, ordinary factor-base construction, relation format and full Schirokauer vectors. Their squared subgroup moduli require six/eight 64-bit limbs. Certified unit projections and full-rank ideal-log bundles for these new fields remain outstanding. The polynomial selector and ordinary factor-base builder also accept SS-68/224/320/384/512, with native and independent checks of both artifacts. Their later NFS stages are not established by these checks. MNT4-126 uses curve rho; this Fp2 pipeline does not implement its degree-four pairing field.
 
 ## Fp2 polynomial selection for supersingular curves
 
 For the separate MNT4-126 degree-four reduction, see [the MNT4 guide](mnt4.md). Its Tate images are available as certified components; normal participant recovery still uses curve rho while the TNFS solver remains outstanding.
 
-NFS needs two integer polynomials that define number fields and share an irreducible factor modulo the target prime. The client now selects a verified degree-four/degree-two pair for all five supersingular curves: SS-36, SS-52, SS-128, SS-192 and SS-256. This uses a fixed cyclotomic family of the [conjugation method of Barbulescu, Gaudry, Guillevic and Morain](https://razvanbarbulescu.pages.math.cnrs.fr/p2dd90.pdf). It is not a full polynomial quality search or a comparison with alternative NFS families.
+NFS needs two integer polynomials that define number fields and share an irreducible factor modulo the target prime. The client selects a verified degree-four/degree-two pair for all ten supersingular curves: SS-36/52/68/128/192/224/256/320/384/512. This uses a fixed cyclotomic family of the [conjugation method of Barbulescu, Gaudry, Guillevic and Morain](https://razvanbarbulescu.pages.math.cnrs.fr/p2dd90.pdf). It is not a full polynomial quality search or a comparison with alternative NFS families.
 
 ```powershell
 ./ecdlp.exe sieve select-fp2 --curve ss-128 --out ss128-polynomial.json
@@ -16,7 +16,7 @@ NFS needs two integer polynomials that define number fields and share an irreduc
 python scripts/audit_polynomial.py ss128-polynomial.json
 ```
 
-The default curve is `ss-128`; `ss-36`, `ss-52`, `ss-192` and `ss-256` are also accepted. The latter two require v0.6.0 or later. Other curves are rejected. No handle, daily beacon, GPU or external math program is needed for selection: these polynomials depend on the curve's field and can be reused across daily targets. Selection runs natively inside the executable. Python is an optional independent verifier. The included `fixtures/sieve-fp2-ss128.json` is a fixed example certificate that both verifiers can check.
+The default curve is `ss-128`; the other nine SS curves above are also accepted. SS-192/256 require v0.6.0 or later, and SS-68/224 require v0.7.18 or later. Other curve types are rejected. No handle, daily beacon, GPU or external math program is needed for selection: these polynomials depend on the curve's field and can be reused across daily targets. Selection runs natively inside the executable. Python is an optional independent verifier of all ten curve parameter sets and certificates. The included `fixtures/sieve-fp2-ss128.json` is a fixed example certificate that both verifiers can check.
 
 Write the characteristic as `p`, and choose `c=-1` for `p=3 mod 8`, or `c=1` for `p=7 mod 8`. The selector finds the canonical square root `s` of `2*c` modulo `p`. Exact two-dimensional Gauss reduction finds short integers `(u,v)` satisfying `u=s*v mod p`, with `v>0`. It then constructs:
 

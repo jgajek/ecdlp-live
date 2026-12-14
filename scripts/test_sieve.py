@@ -3065,7 +3065,7 @@ class SieveTests(unittest.TestCase):
         fixture = ROOT / "fixtures/sieve-fp2-ss128.json"
         self.call("sieve", "verify-fp2", fixture)
         self.assertTrue(audit_polynomial(json.loads(fixture.read_text(encoding="utf-8")))["valid"])
-        for curve in ("ss-36", "ss-52", "ss-128", "ss-192", "ss-256"):
+        for curve in ("ss-36", "ss-52", "ss-68", "ss-128", "ss-192", "ss-224", "ss-256", "ss-320", "ss-384", "ss-512"):
             path = self.root / (curve+".json")
             self.call("sieve", "select-fp2", "--curve", curve, "--out", path)
             certificate = json.loads(path.read_text(encoding="utf-8"))
@@ -3119,7 +3119,7 @@ class SieveTests(unittest.TestCase):
         fixture = ROOT / "fixtures/sieve-factor-base-ss128-257.json"
         self.call("sieve", "verify-factor-base", fixture)
         self.assertTrue(audit_factor_base(json.loads(fixture.read_text(encoding="utf-8")), brute_force=True)["valid"])
-        for curve in ("ss-36", "ss-52", "ss-128", "ss-192", "ss-256"):
+        for curve in ("ss-36", "ss-52", "ss-68", "ss-128", "ss-192", "ss-224", "ss-256", "ss-320", "ss-384", "ss-512"):
             polynomial, path, status = self.make_factor_base(curve)
             data = json.loads(path.read_text(encoding="utf-8"))
             report = audit_factor_base(data, brute_force=True)

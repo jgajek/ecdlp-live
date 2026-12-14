@@ -9,12 +9,19 @@ from pathlib import Path
 import random
 import sys
 
+# Fixed parameters from the pinned ecdlp-core curve definitions, independent of
+# the certificate under review.
 CURVES = {
     "ss-192": (0xa51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b, 0x2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b),
     "ss-256": (0xaf3284467eae6496fafdf4d5083dd823803c95d4be09905c5002cfd9e54d458b, 0x2bcca1119fab9925bebf7d35420f7608e00f25752f8264171400b3f679535163),
     "ss-36": (2**38-3213, 0xffffffcdd),
     "ss-52": (2**54-1341, 0xffffffffffeb1),
     "ss-128": (0x91e871f6ce770231df3fcc62d6ef8a9b, 0x247a1c7db39dc08c77cff318b5bbe2a7),
+    "ss-68": (0xc9a5eb21bf1ad0167, 0xeefd8873d903557),
+    "ss-224": (0xb58d5eb90ae6ae40242a7206f06e0fc53ed251897ca7a10c8a91a81b, 0x2d6357ae42b9ab90090a9c81bc1b83f14fb494625f29e84322a46a07),
+    "ss-320": (0xe2af2849c7f34136bc504ee7c6df83c25199bc51672ef7e662e8a69d24194c40ffa0eb2faa743df3, 0x38abca1271fcd04daf1413b9f1b7e0f094666f1459cbbdf998ba29a7490653103fe83acbea9d0f7d),
+    "ss-384": (0xbaec132c88743609ff6b1efa5bd37a5e2db0d1668e9e29d1cacaa4b0db95460c0de5ca65547e047d5a7c7ebb7431238b, 0x2ebb04cb221d0d827fdac7be96f4de978b6c3459a3a78a7472b2a92c36e5518303797299551f811f569f1faedd0c48e3),
+    "ss-512": (0xb37b0f66791cecccab01f7a0339b81ef06870b10af4ad39bfc72ec66ba83e158cc1dee19f691a4a703ae0c117ff472aed89b2d738cf40399c26210aee9dcb5db, 0x2cdec3d99e473b332ac07de80ce6e07bc1a1c2c42bd2b4e6ff1cbb19aea0f85633077b867da46929c0eb83045ffd1cabb626cb5ce33d00e67098842bba772d77),
 }
 FIELDS = ("schema", "method", "curve", "characteristic", "subgroup_order", "quadratic_constant",
           "sqrt_2c", "f", "g", "common_factor", "lattice_basis", "root_in_pairing_field", "resultant")

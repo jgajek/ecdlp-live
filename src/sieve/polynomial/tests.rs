@@ -30,9 +30,14 @@ fn all_supersingular_polynomials_bridge_real_pairing_images_and_preserve_the_dlp
     for id in [
         CurveId::Ss36,
         CurveId::Ss52,
+        CurveId::Ss68,
         CurveId::Ss128,
         CurveId::Ss192,
+        CurveId::Ss224,
         CurveId::Ss256,
+        CurveId::Ss320,
+        CurveId::Ss384,
+        CurveId::Ss512,
     ] {
         let pairing = Supersingular::new(id).unwrap();
         let cert = construct(id.as_str(), &pairing.p, &pairing.n).unwrap();
