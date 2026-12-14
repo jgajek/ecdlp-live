@@ -1,0 +1,73 @@
+{
+  "schema": "ecdlp-live/ss128-wide-special-q-rank-diagnostic/v1",
+  "date_utc": "2026-12-14",
+  "machine": "Windows 11 x64, Intel Core i9-14900K, RTX 4090; native v0.7.31 client",
+  "curve": "ss-128",
+  "binary_sha256": "903ef7e70b05c8a9db2e11c70f05b11f03e3b688a32135d51395fc11440d07c5",
+  "selected_field_factor_base_bound": 100000,
+  "selected_field_factor_base_sha256": "0782a7ed5e46205b0b90bbdbdce020a3b15f385ea2ee57cb6bccc1ab5fff008b",
+  "unit_maps_sha256": "268c9c59cb393c1ae088f9b81ec6584c0c889483ee0c04402bdfe35aa8c943ea",
+  "target_columns": 9596,
+  "sources": {
+    "physical_grid": {
+      "jobs": 64,
+      "rows": 23806,
+      "plan_sha256": "9095030ddac71e373887acb3f64fee8ea3c59ec944874a2f4c59217440a1796c"
+    },
+    "wide_quadratic_special_q": {
+      "jobs": 512,
+      "finished_jobs": 512,
+      "q_min": 100001,
+      "q_max": 500000,
+      "radius": 512,
+      "b_max": 2048,
+      "large_primes_per_side": 2,
+      "large_prime_bound": 1000000,
+      "rows": 7398,
+      "journals_verified": true,
+      "errors": [],
+      "plan_sha256": "a62af460849cedca5820d96f9d819ad931015c6624e3f8a0cdab1de0b932601d"
+    },
+    "quartic_special_q": {
+      "jobs": 512,
+      "rows": 1848,
+      "plan_sha256": "405389c7fa0137babe8ee07b7d39b9ac79fdb249d7f014e1f19d515c321506c5"
+    }
+  },
+  "grid_plus_wide_quadratic": {
+    "equations": 698,
+    "columns": 3585,
+    "row_rank": 698,
+    "auxiliary_rank": 236,
+    "independent_protected_constraints": 462,
+    "target_columns_minus_analyzed_rank": 9134,
+    "source_sha256": "72e67f1d089edf19f16dfe96ce935191ff2baecf855db72c34b16381e1628b58",
+    "system_sha256": "565a05e8037541470ee51848dcbef01b76f1074963f7b508903ec859ca425749",
+    "log_context_sha256": "a9335c6f7c4246489a2c75dae67750d575266ac66f2a52eba1e37d2a339ca936"
+  },
+  "grid_plus_wide_quadratic_plus_quartic": {
+    "equations": 766,
+    "columns": 3823,
+    "row_rank": 766,
+    "auxiliary_rank": 280,
+    "independent_protected_constraints": 486,
+    "target_columns_minus_analyzed_rank": 9110,
+    "source_sha256": "13a4d95b4644a4680ceef992ffa7429b94c87a367c889a4f9768b79e08a976db",
+    "system_sha256": "c25844eb7764f87b0c4e7434c12080d249ab52d55c8685f5c19cea88b14564b3",
+    "log_context_sha256": "4e634bc6b6d67e29ba39ab9d03872cdcf50f812ac64e79e5c9ff1def305c9845"
+  },
+  "comparison": {
+    "previous_quadratic_rows": 2195,
+    "previous_grid_plus_quadratic_protected_constraints": 346,
+    "additional_protected_constraints_from_wider_quadratic_region": 116,
+    "additional_protected_constraints_from_quartic_batch": 24,
+    "separately_filtered_larger_selected_field_grid_protected_constraints": 849
+  },
+  "verification": [
+    "All three stopped source batches replayed with their saved plan hashes, verified journals and no errors",
+    "sieve verify-log-system: both new filtered systems valid",
+    "python scripts/audit_log_system.py: both new filtered systems valid",
+    "python scripts/diagnose_log_rank.py --core-bound 100000 --target-columns 9596 --max-rows 100000 --seconds 180: both exact diagnostics complete"
+  ],
+  "scope": "Public relation collection and rank components only; no certified full field logs, signed SS-128 solve, or solve-time benchmark. The interrupted first supervisor attempt was resumed against the same immutable batch; no collection-speed claim is made."
+}
