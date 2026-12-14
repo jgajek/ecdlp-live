@@ -90,6 +90,7 @@ Configuration fields:
 | `submit` | Whether verified saved proofs may be published automatically. |
 | `beacon_wait_seconds` | How long to retry signed beacon acquisition (1–3600 seconds); each request is bounded. |
 | `prepared` | Optional per-curve CUDA fixed-generator table settings, including a durable cache and separate public-build/online-search limits; supported only for ECDLP-36/52/64/80 and SS-36/52/68 starting in v0.7.24. |
+| `cuda_orbits` | Optional per-curve CUDA symmetry mode: `"bn-96": "cubic"` or `"ecdlp-80": "negation"` / `"ecdlp-96": "negation"`. Available in development builds after v0.7.24; a curve cannot also use `prepared`. |
 
 Unknown configuration fields are rejected. Time limits are cooperative, with a parent watchdog ten seconds beyond the allocated budget; setup/checkpoint I/O can use that grace period. For current-day runs, a child is also stopped at UTC rollover. After a hard parent crash, its already-running child can continue until its own limit. Proof and checkpoint locks prevent a restarted runner from starting duplicate work. Reserved time is charged conservatively after a crash, so restart never silently grants another full budget. A crash can lose progress since the solver's last checkpoint.
 
@@ -136,6 +137,8 @@ The v0.7.24 daily runner can use the verified `cuda-precomputed` route for selec
 ```
 
 The cache path is relative to `daily.json` unless absolute. The first run builds and atomically saves the public table if it is absent; later runs verify its identity and digest before loading it. A wrong or corrupt cache stops that curve without trusting its contents. The daily runner still verifies the signed beacon and proof, keeps the saved proof on submission failure, and advances to the next curve if a prepared search ends without a proof. The prepared job has a bounded search and no partial-search checkpoint; its reusable public table is the durable precomputation. ECDLP-96 and BN-96 continue to use checkpointed CUDA rho. The [full-size ECDLP-80 cache validation](validation-precomp80-cache-2026-12-14.json) confirms a complete signed solve after reload, but one repeated target does not establish a future daily time. A separate [signed daily integration check](validation-daily-prepared-2026-12-14.json) built and reloaded a small public table, reused a saved proof, and rejected a corrupt cache without submission.
+
+Development builds after v0.7.24 can select the experimental six-point BN-96 CUDA walk in the same profile with `"cuda_orbits": {"bn-96": "cubic"}`. The daily runner passes `--cuda-cubic-orbit` only for BN-96 and uses a distinct checkpoint, so a prior full-point search remains intact. ECDLP-80/96 may likewise opt into `"negation"`; they also receive separate checkpoints. The BN-96 orbit has passed device arithmetic and distinguished-point continuation checks, but it has no completed signed daily solve or measured end-to-end speedup yet. Leave the setting absent if you prefer the already-tested full-point route.
 
 The [prepared-table record sprint](record-sprint.md) remains a separate midnight path. Coordinate its GPU use with this profile before running both. The machine can run only one long GPU search at full speed. For a fresh machine, run [CUDA hardware checks](technical.md#nvidia-cuda-development) first, then start the daily task.
 

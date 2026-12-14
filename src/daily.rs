@@ -93,6 +93,28 @@ struct Config {
     beacon_wait_seconds: u64,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     prepared: BTreeMap<String, PreparedJob>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    cuda_orbits: BTreeMap<String, CudaOrbit>,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+enum CudaOrbit {
+    Cubic,
+    Negation,
+}
+impl CudaOrbit {
+    fn flag(self) -> &'static str {
+        match self {
+            Self::Cubic => "--cuda-cubic-orbit",
+            Self::Negation => "--cuda-negation-orbit",
+        }
+    }
+    fn suffix(self) -> &'static str {
+        match self {
+            Self::Cubic => "-cubic",
+            Self::Negation => "-negation",
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -198,6 +220,20 @@ impl Config {
                     >= crate::general::Group::for_curve(id).order().bits()
             {
                 return Err(format!("invalid prepared daily settings for {curve}").into());
+            }
+        }
+        if !self.cuda_orbits.is_empty() && !matches!(self.backend, Backend::Cuda) {
+            return Err("CUDA daily orbit jobs require the CUDA backend".into());
+        }
+        for (curve, mode) in &self.cuda_orbits {
+            if !self.curves.contains(curve)
+                || self.prepared.contains_key(curve)
+                || !match mode {
+                    CudaOrbit::Cubic => curve == "bn-96",
+                    CudaOrbit::Negation => matches!(curve.as_str(), "ecdlp-80" | "ecdlp-96"),
+                }
+            {
+                return Err(format!("unsupported CUDA daily orbit for {curve}").into());
             }
         }
         Ok(())
@@ -415,6 +451,7 @@ fn solver_command(
             .arg("--table-cache")
             .arg(&job.table_cache);
     } else {
+        let cuda_orbit = config.cuda_orbits.get(curve).copied();
         command
             .args([
                 "solve",
@@ -447,6 +484,9 @@ fn solver_command(
             ])
             .arg("--out")
             .arg(proof);
+        if let Some(mode) = cuda_orbit {
+            command.arg(mode.flag());
+        }
         if let Some(threads) = config.threads {
             command.args(["--threads", &threads.to_string()]);
         }
@@ -461,9 +501,10 @@ fn solver_command(
             )
         {
             command.arg("--checkpoint").arg(checkpoint_dir.join(format!(
-                "{curve}-{}-{:?}.checkpoint",
+                "{curve}-{}-{:?}{}.checkpoint",
                 backend_name(config.backend),
-                config.orbit
+                config.orbit,
+                cuda_orbit.map_or("", CudaOrbit::suffix)
             )));
         }
     }
@@ -758,6 +799,7 @@ pub fn run(command: Command) -> Result<()> {
                 submit: args.submit,
                 beacon_wait_seconds: 120,
                 prepared: BTreeMap::new(),
+                cuda_orbits: BTreeMap::new(),
             };
             config.validate()?;
             crate::save_new(&args.out, &config)?;
@@ -782,6 +824,11 @@ pub fn run(command: Command) -> Result<()> {
                 let curve = job["curve"].as_str().unwrap();
                 let method = if config.prepared.contains_key(curve) {
                     "cuda-precomputed"
+                } else if let Some(mode) = config.cuda_orbits.get(curve) {
+                    match mode {
+                        CudaOrbit::Cubic => "cuda-cubic-orbit",
+                        CudaOrbit::Negation => "cuda-negation-orbit",
+                    }
                 } else {
                     backend_name(config.backend)
                 };
@@ -893,6 +940,7 @@ mod tests {
             submit: false,
             beacon_wait_seconds: 120,
             prepared: BTreeMap::new(),
+            cuda_orbits: BTreeMap::new(),
         }
     }
     #[test]
@@ -908,6 +956,56 @@ mod tests {
                 spec.id.as_str()
             );
         }
+    }
+    #[test]
+    fn daily_cuda_orbits_use_the_matching_solver_flag_and_separate_checkpoints() {
+        use clap::Parser;
+        let mut config = test_config();
+        config.backend = Backend::Cuda;
+        config.orbit = crate::native::Orbit::Endomorphism;
+        config.curves = vec!["bn-96".into(), "ecdlp-96".into()];
+        config.cuda_orbits.insert("bn-96".into(), CudaOrbit::Cubic);
+        config
+            .cuda_orbits
+            .insert("ecdlp-96".into(), CudaOrbit::Negation);
+        config.validate().unwrap();
+        let date = NaiveDate::from_ymd_opt(2026, 12, 14).unwrap();
+        for (curve, flag, suffix) in [
+            ("bn-96", "--cuda-cubic-orbit", "-cubic"),
+            ("ecdlp-96", "--cuda-negation-orbit", "-negation"),
+        ] {
+            let command = solver_command(
+                &config,
+                curve,
+                date,
+                Path::new("beacon.json"),
+                Path::new("proof.json"),
+                Path::new("state"),
+                60,
+            )
+            .unwrap();
+            let arguments: Vec<String> = command
+                .get_args()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            assert!(arguments.contains(&flag.to_string()));
+            assert!(arguments.iter().any(|value| {
+                value.ends_with(&format!("{curve}-cuda-Endomorphism{suffix}.checkpoint"))
+            }));
+            let mut parse = vec!["ecdlp".to_string()];
+            parse.extend(arguments);
+            assert!(crate::Cli::try_parse_from(parse).is_ok());
+        }
+        config.backend = Backend::Auto;
+        assert!(config.validate().is_err());
+        config.backend = Backend::Cuda;
+        config
+            .cuda_orbits
+            .insert("ecdlp-96".into(), CudaOrbit::Cubic);
+        assert!(config.validate().is_err());
+        config.cuda_orbits.remove("ecdlp-96");
+        config.curves = vec!["ecdlp-96".into()];
+        assert!(config.validate().is_err());
     }
     #[test]
     fn prepared_daily_jobs_validate_and_launch_the_verified_cuda_command() {
@@ -962,6 +1060,11 @@ mod tests {
         assert!(config.validate().is_err());
         config.curves = vec!["ecdlp-80".into()];
         config.prepared.get_mut("ecdlp-80").unwrap().dp_bits = 25;
+        assert!(config.validate().is_err());
+        config.prepared.get_mut("ecdlp-80").unwrap().dp_bits = 12;
+        config
+            .cuda_orbits
+            .insert("ecdlp-80".into(), CudaOrbit::Negation);
         assert!(config.validate().is_err());
     }
     #[test]
