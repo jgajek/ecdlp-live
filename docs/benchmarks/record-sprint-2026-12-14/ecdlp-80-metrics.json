@@ -1,0 +1,13 @@
+{
+  "curve": "ecdlp-80",
+  "experimental": true,
+  "online_complete_seconds": 56.9792973,
+  "preparation_seconds": 344.0748768,
+  "prepared_before_beacon": true,
+  "proof": "C:\\Users\\jgaje\\ecdlp-live-runtime\\precomp80-2026-12-14\\proof.json",
+  "round": 34801012,
+  "search_seconds": 56.8117078,
+  "session_elapsed_seconds": 401.054176,
+  "submitted": false,
+  "table_reused": false
+}

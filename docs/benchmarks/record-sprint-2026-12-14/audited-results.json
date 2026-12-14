@@ -1,0 +1,86 @@
+{
+  "schema": "ecdlp-participant/actual-live-record-sprint/v1",
+  "utc_date": "2026-12-14",
+  "round": 34801012,
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "client_version": "v0.7.20",
+  "client_sha256": "28e57090eafb54f0cce53a77689a37ee447a1ef8f96ff09e7b944c355b1eaa40",
+  "leaderboard_snapshot": "../leaderboard-2026-12-14.json",
+  "leaderboard_snapshot_utc": "2026-12-14T00:22:08.427Z",
+  "clock_note": "The six sprint curves finished public preparation before the beacon; their local ready is beacon-to-saved-proof. ECDLP-80 prepared after midnight and has its own beacon-read-to-proof online interval. Site solve time is the server's midnight-to-arrival metric; the clocks are not interchangeable.",
+  "results": [
+    {
+      "curve": "ecdlp-36", "backend": "cuda-bsgs",
+      "proof": "ecdlp-36.json", "proof_sha256": "0249e7f8a55034c67f9903f18c983004e1d0709076ec3bc72daf9271eadec19a",
+      "outcome": "ecdlp-36-outcome.json", "outcome_sha256": "5505be7b3fae5cd445292bbffeb83854d6ed03b39fd14712173a939e565e04c1",
+      "preparation_seconds": 0.7898318, "local_ready_ms": 301, "site_solve_ms": 589,
+      "site_proof_id": 3274, "accepted": true, "native_verify": "passed", "independent_ecdsa_audit": "passed",
+      "all_time_record_ms": 205, "all_time_record_holder": "gunnar"
+    },
+    {
+      "curve": "ecdlp-52", "backend": "cuda-bsgs",
+      "proof": "ecdlp-52.json", "proof_sha256": "aadd4d96f4c6eb606a5fbf16f80320ad03bc30ecbe37f920b687fff6722960a1",
+      "outcome": "ecdlp-52-outcome.json", "outcome_sha256": "eafbec976b12942a3c64db28542e67201b6e306e334ded00bdac4cb31a72faae",
+      "preparation_seconds": 0.7898318, "local_ready_ms": 306, "site_solve_ms": 491,
+      "site_proof_id": 3288, "accepted": true, "native_verify": "passed", "independent_ecdsa_audit": "passed",
+      "all_time_record_ms": 187, "all_time_record_holder": "gunnar"
+    },
+    {
+      "curve": "ecdlp-64", "backend": "cuda-precomputed",
+      "proof": "ecdlp-64.json", "proof_sha256": "86bb770e482c76b0f9d40c7d1d036dfdc9371678cecd74da9ebe872fcb3593cc",
+      "outcome": "ecdlp-64-outcome.json", "outcome_sha256": "8aed1858b2f0c44d6f9c4bc751491351aa9f8f230224f0da062392412bffed1b",
+      "preparation_seconds": 39.0123928, "local_ready_ms": 345, "site_solve_ms": 380,
+      "site_proof_id": 3286, "accepted": true, "native_verify": "passed", "independent_ecdsa_audit": "passed",
+      "all_time_record_ms": 208, "all_time_record_holder": "rossng"
+    },
+    {
+      "curve": "ss-36", "backend": "cuda-bsgs",
+      "proof": "ss-36.json", "proof_sha256": "5aea2b0c73985fd0d36d19f5a71e287961505f180e1de7e4d4d98bc74a2a9f3a",
+      "outcome": "ss-36-outcome.json", "outcome_sha256": "c5c1d6ad6f2f8580203b34bddd0b546160f36e404b2dce54faedb5f397f2dee1",
+      "preparation_seconds": 0.7898318, "local_ready_ms": 300, "site_solve_ms": 566,
+      "site_proof_id": 3272, "accepted": true, "native_verify": "passed", "independent_ecdsa_audit": "passed",
+      "all_time_record_ms": 184, "all_time_record_holder": "gunnar"
+    },
+    {
+      "curve": "ss-52", "backend": "cuda-bsgs",
+      "proof": "ss-52.json", "proof_sha256": "c92ac79a8f2f4fd053d651e8efe4556530647d7bb5e9667e3f7f0403b8d47466",
+      "outcome": "ss-52-outcome.json", "outcome_sha256": "3ec6978df9943a4f45d20e472f6afb8e22d1bddcf890621d24dd1d2fc27d864f",
+      "preparation_seconds": 0.7898318, "local_ready_ms": 307, "site_solve_ms": 597,
+      "site_proof_id": 3277, "accepted": true, "native_verify": "passed", "independent_ecdsa_audit": "passed",
+      "all_time_record_ms": 193, "all_time_record_holder": "gunnar"
+    },
+    {
+      "curve": "ss-68", "backend": "cuda-precomputed",
+      "proof": "ss-68.json", "proof_sha256": "f6e125cff3aca488c4c9471fbb404e3c120d871fc6a7e5335916c6ec6303d56a",
+      "outcome": "ss-68-outcome.json", "outcome_sha256": "3ab2743ee4da83068028a777de205d1e965a869ab0cb39c4cd01e864e4df168f",
+      "preparation_seconds": 10.991481, "local_ready_ms": 301, "site_solve_ms": 328,
+      "site_proof_id": 3278, "accepted": true, "native_verify": "passed", "independent_ecdsa_audit": "passed",
+      "all_time_record_ms": 322, "all_time_record_holder": "grittygrease"
+    }
+  ],
+  "additional_live_solve": {
+    "curve": "ecdlp-80",
+    "backend": "cuda-precomputed",
+    "client_version": "v0.7.22",
+    "client_sha256": "4148e28235ea4b1b31581d3491820a8f37d80e4bda8238c742f11a0cc4f02891",
+    "proof": "ecdlp-80.json",
+    "proof_sha256": "9768ba9f925cc4d871b37894cdb7b2148a88e6b69356c6e48170262c4c9fae3b",
+    "receipt": "ecdlp-80-receipt.json",
+    "receipt_sha256": "bcdfad63e65ee0851b78ac854c502073cb4eb9994445c446b185f4a7348304f1",
+    "metrics": "ecdlp-80-metrics.json",
+    "metrics_sha256": "23f0c3cefe3b6af905da4a4e408552bc4e4f7d928e35907860c9460c47dbc017",
+    "table_bits": 29,
+    "dp_bits": 12,
+    "gpu_threads": 65536,
+    "preparation_seconds": 344.0748768,
+    "online_complete_seconds": 56.9792973,
+    "site_solve_ms": 1302529,
+    "site_proof_id": 3304,
+    "accepted": true,
+    "native_verify": "passed",
+    "independent_ecdsa_audit": "passed",
+    "all_time_record_ms": 385,
+    "all_time_record_holder": "rossng"
+  },
+  "claim_limit": "These are seven single original signed daily-curve solves, not per-algorithm medians or all-time records. The site may update daily rankings as other verified submissions arrive."
+}

@@ -2,6 +2,23 @@
 
 **Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). The original five-curve CPU and baseline CUDA rho comparisons use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); SS-68 single-target CPU uses published v0.7.18; the newer matched ECDLP-64 and repeated SS-68 CPU comparisons use [v0.7.20](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.20). L2 CUDA rho, BSGS, earlier fixed-generator preprocessing, SS-68 CUDA rho and CPU word-negation, word-seeded and word-seeded-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13; the latest table-size and thread-count comparisons use tagged v0.7.19. Every timed case is a complete signed beacon-derived solve, checked by the native verifier and an independent curve/subgroup/signature audit. SS-68 examples before the site’s December 13 launch are retrospective, as noted below. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. The December 12 ECDLP-80 word-seeded proof was submitted as [site proof #3215](https://ecdlp.live/proof/3215), and the December 13 SS-68 proof as [#3251](https://ecdlp.live/proof/3251); other historical benchmark proofs were saved locally.
 
+## December 14 live solves: six sprint proofs and ECDLP-80
+
+The tagged v0.7.20 Windows CUDA executable prepared ECDLP-64, SS-68 and four BSGS tables before the signed midnight beacon. It completed and directly submitted all six original daily challenges from the RTX 4090 workstation. Each saved proof passed the same release verifier and an independent ECDSA/curve audit. The [proofs, site receipts, executable hash and audited result](benchmarks/record-sprint-2026-12-14/audited-results.json) are archived. Public preparation is separate from the local beacon-to-proof interval; the official site clock measures midnight-to-submission arrival. One solve per curve is an observation, not an algorithm median.
+
+| Curve | CUDA method | Public setup | Local proof ready | Site accepted | All-time record at snapshot |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `ecdlp-36` | BSGS | 0.790 s | 301 ms | [589 ms, #3274](https://ecdlp.live/proof/3274) | [205 ms, gunnar](https://ecdlp.live/proof/3102) |
+| `ecdlp-52` | BSGS | 0.790 s | 306 ms | [491 ms, #3288](https://ecdlp.live/proof/3288) | [187 ms, gunnar](https://ecdlp.live/proof/3085) |
+| `ecdlp-64` | Fixed generator | 39.012 s | 345 ms | [380 ms, #3286](https://ecdlp.live/proof/3286) | [208 ms, rossng](https://ecdlp.live/proof/3068) |
+| `ss-36` | BSGS | 0.790 s | 300 ms | [566 ms, #3272](https://ecdlp.live/proof/3272) | [184 ms, gunnar](https://ecdlp.live/proof/3227) |
+| `ss-52` | BSGS | 0.790 s | 307 ms | [597 ms, #3277](https://ecdlp.live/proof/3277) | [193 ms, gunnar](https://ecdlp.live/proof/3228) |
+| `ss-68` | Fixed generator | 10.991 s | 301 ms | [328 ms, #3278](https://ecdlp.live/proof/3278) | [322 ms, grittygrease](https://ecdlp.live/proof/3230) |
+
+The SS-68 site result was 6 ms outside the standing all-time record. Receipt-time daily ranks and first-blood flags can change as earlier submissions are verified, so this record uses accepted proof IDs and the archived all-time leaderboard snapshot rather than claiming a lasting daily rank.
+
+After the sprint, tagged v0.7.22 prepared a 2²⁹-endpoint ECDLP-80 generator table on the same RTX 4090 and solved the original signed daily target. Public preparation took 344.075 s; the complete signed-beacon-read-to-saved-proof interval after preparation took 56.979 s. The site accepted [proof #3304](https://ecdlp.live/proof/3304) at 1,302.529 s after midnight. The [proof, receipt and timing record](benchmarks/record-sprint-2026-12-14/audited-results.json) passed the released verifier and independent ECDSA audit. It is one complete solve, not a median, and the public table was built after midnight; its online interval must not be mistaken for the full session or the site clock. The standing [0.385 s ECDLP-80 record](https://ecdlp.live/proof/2914) remains credited to rossng.
+
 ## CPU algorithm versus CUDA comparison
 
 CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.
@@ -127,7 +144,7 @@ The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/au
 
 This table includes the 34 main-ladder curves and eight auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 13, 2026 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-13.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 14, 2026 at 00:22:08 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-14.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
@@ -161,12 +178,12 @@ The site column is the **all-time official leaderboard record**, as captured fro
 | `ss-36` | 18 | CPU + CUDA | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
 | `ss-52` | 26 | CPU + CUDA | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
 | `ss-68` (aux) | 30 | CPU + CUDA | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
-| `ss-128` | 34 | — | [0.319 s](https://ecdlp.live/proof/3092) · zkgbo |
-| `ss-192` | 42 | — | [0.386 s](https://ecdlp.live/proof/3158) · grittygrease |
-| `ss-224` (aux) | 46 | — | — |
+| `ss-128` | 34 | — | [0.254 s](https://ecdlp.live/proof/3276) · grittygrease |
+| `ss-192` | 42 | — | [0.349 s](https://ecdlp.live/proof/3290) · grittygrease |
+| `ss-224` (aux) | 46 | — | [20,722.685 s](https://ecdlp.live/proof/3254) · grittygrease |
 | `bn-96` | 47 | — | [217.744 s](https://ecdlp.live/proof/2996) · gunnar |
 | `ss-256` (aux) | 49 | — | [1.204 s](https://ecdlp.live/proof/3104) · zkgbo |
-| `mnt4-126` | 52 | — | [16.203 s](https://ecdlp.live/proof/3119) · DrWhax |
+| `mnt4-126` | 52 | — | [4.729 s](https://ecdlp.live/proof/3294) · mjos |
 | `mnt6-124` | 54 | — | — |
 | `ss-320` (aux) | 55 | — | [2.984 s](https://ecdlp.live/proof/3232) · lockbox |
 | `cp3-240` | 57 | — | — |
