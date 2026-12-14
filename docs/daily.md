@@ -81,7 +81,7 @@ Configuration fields:
 | --- | --- |
 | `curves` | Ordered, unique curve IDs from `curves`; one to the current catalog size. |
 | `backend` | `auto`, `native`, `generic`, `mov` or `cuda`; MOV accepts only supersingular curves. |
-| `curve_backends` | Optional backend overrides by curve ID. Each route is validated for that curve and uses its own checkpoint; available in v0.7.28. |
+| `curve_backends` | Optional backend overrides by curve ID. Each route is validated for that curve and uses its own checkpoint; available in v0.7.29. |
 | `threads` | CPU workers, 1–1024; `null` lets the executable choose. |
 | `device`, `gpu_threads` | CUDA device index and launch size (128–131072). |
 | `max_seconds_per_curve` | Each curve's daily compute budget, 1–86400 seconds. |
@@ -149,33 +149,11 @@ Version 0.7.25 can select the experimental six-point BN-96 CUDA walk in the same
 
 The [prepared-table record sprint](record-sprint.md) remains a separate midnight path. Coordinate its GPU use with this profile before running both. The machine can run only one long GPU search at full speed. For a fresh machine, run [CUDA hardware checks](technical.md#nvidia-cuda-development) first, then start the daily task.
 
-## Add CPU supersingular curves
+## Why the profile stops at nine curves
 
-The CUDA backend currently stops at nine curves. SS-128 and SS-192 are the next two curves with plausible CPU collision searches on the reference workstation: their generic work factors are about 34 and 42 bits. These are attempts, not measured complete workstation solves. The larger curves need substantially more work or unfinished field-log machinery, so adding them to a daily profile would consume a round without a demonstrated chance of finishing.
+The site's roughly 34-bit SS-128 and 42-bit SS-192 work estimates refer to finite-field NFS attacks. This executable has correct curve rho and Tate/Fp² rho routes for both, but it does **not** yet have the complete NFS logarithm machinery needed for those estimates. The implemented rho routes instead need roughly 2^63 and 2^95 group operations, respectively, before algorithm-dependent constants. Neither is a realistic daily solve on one RTX 4090 workstation. The same distinction applies to other large pairing-friendly curves whose site estimates assume unavailable field algorithms. The nine-curve profile above covers the current practical and opportunistic CUDA targets; adding unsupported larger curves to a CPU daily task would consume resources without a credible completion path.
 
-Run a second profile for these two curves on the same machine. Give it its own configuration directory, state directory and startup task; the handle may be the same because the curve lists are disjoint. The GPU profile remains responsible for its nine CUDA curves. On the RTX 4090 workstation, 20 CPU workers leave 12 logical CPUs available for the CUDA runner and system work. The CPU profile tries SS-128 first for at most two hours, then SS-192 for at most 20 hours. Unused SS-128 time passes to SS-192; the native runner stops at UTC rollover and retains each curve's own checkpoint. A saved proof is verified before automatic submission, and a failed submission is retried. SS-192 is a long-shot search; neither budget guarantees a solve.
-
-From a Windows CUDA release extracted to a stable path, with the same NVRTC directory used by the GPU profile:
-
-```powershell
-$Binary = 'C:\path\to\cuda-release\ecdlp.exe'
-$NvrtcBin = 'C:\path\to\cuda-nvrtc\bin'
-$CpuDaily = 'C:\path\to\persistent\daily\cpu'
-New-Item -ItemType Directory -Force -Path $CpuDaily | Out-Null
-& $Binary daily init --handle YOUR_HANDLE --out (Join-Path $CpuDaily 'daily.json') --backend auto --curves ss-128,ss-192 --threads 20 --max-seconds 72000 --submit
-```
-
-Before starting, add `"curve_max_seconds": {"ss-128": 7200, "ss-192": 72000}` to that JSON, and set `"max_points": 4000000` and `"beacon_wait_seconds": 3600`. Keep `"orbit": "endomorphism"`. This is still a CPU job even though the CUDA-capable executable and its supervisor are reused. Install it under a distinct task name:
-
-In v0.7.28 or later, `"curve_backends": {"ss-128": "mov", "ss-192": "native"}` lets each curve use a different native method in the same profile. The runner validates both selections, reports them in `daily status`, and stores their checkpoints separately. The reference workstation starts with `auto` on both curves until completed signed solves provide a sound method comparison; a short arithmetic-rate check alone does not establish the faster complete solve.
-
-```powershell
-Copy-Item scripts/workstation-daily.ps1 (Join-Path $CpuDaily 'workstation-daily.ps1')
-& $Binary daily status --config (Join-Path $CpuDaily 'daily.json')
-& scripts/install-workstation-daily.ps1 -Binary $Binary -Config (Join-Path $CpuDaily 'daily.json') -NvrtcBin $NvrtcBin -Supervisor (Join-Path $CpuDaily 'workstation-daily.ps1') -TaskName 'ecdlp-live-daily-cpu-supersingular'
-```
-
-The installer starts the task immediately and registers startup recovery. If another CPU-intensive comparison is running, wait for it to finish before installing. Inspect the CPU and CUDA profiles with separate `daily status --config` commands. Stop or remove the CPU task with `Stop-ScheduledTask` or `Unregister-ScheduledTask` using its distinct task name.
+Version 0.7.29 adds optional `curve_backends` overrides for profiles that need different methods on different supported curves. For example, a CPU comparison profile can choose `"curve_backends": {"ecdlp-80": "word-seeded-negation", "ss-68": "mov"}` while retaining a default `"backend": "auto"` for its other curves. The runner validates every effective route and stores its checkpoint separately. Select a live daily method using completed signed solves, not a kernel rate alone.
 
 ## Try the whole workflow offline
 
