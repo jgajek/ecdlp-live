@@ -15,8 +15,9 @@ extern "C" {
         table: *const Walk,
         params: *const Params,
         keys: *mut u32,
-        values: *mut U,
+        values: *mut u32,
         mask: u32,
+        value_words: u32,
         count: *mut u32,
         goal: u32,
         error: *mut u32,
@@ -47,6 +48,38 @@ fn dimensions_and_supported_curves_are_bounded() {
     assert!(limits(CurveId::Ecdlp80, Some(29), Some(12)).is_ok());
     assert!(limits(CurveId::Ecdlp36, Some(29), Some(24)).is_err());
     assert_eq!(fingerprint(u64::MAX), u32::MAX - 1);
+}
+
+#[test]
+fn compact_ss68_rows_preserve_the_full_scalar_and_reject_oversize_cache_rows() {
+    let r = Reference::new(CurveId::Ss68).unwrap();
+    assert!(r.c.n.bits() > 32 && r.c.n.bits() <= 64);
+    let high = U([0x89ab_cdef, 0x0123_4567, 0]);
+    let hash = 0x1234_5678_9abc_def0;
+    let key = fingerprint(hash);
+    assert_ne!(key, u32::MAX);
+    assert_eq!(key, fingerprint(hash));
+    validate_value(key, high, 2).unwrap();
+    assert_eq!(unpack_value(key, &high.0[..2], 2), high);
+    assert!(validate_value(key, U([0, 0, 1]), 2).is_err());
+    let target = r
+        .group
+        .scale(&r.group.generator(), &BigUint::from(12345u32));
+    let online = BigUint::from(19u32);
+    let pre = BigUint::from(12364u32);
+    let candidate = Candidate {
+        pre: limbs(&pre),
+        online: limbs(&online),
+        hash,
+        slot: 0,
+    };
+    assert_eq!(
+        recover_chain(&r, &target, candidate, 15, |_| panic!(
+            "genuine first row must avoid probing"
+        ))
+        .unwrap(),
+        Some(BigUint::from(12345u32))
+    );
 }
 
 #[test]
@@ -169,7 +202,8 @@ fn run_host_case(id: CurveId, goal: u32, dp_mask: u32, solve_targets: bool) {
     let table = jumps(&r);
     let mut prefix = vec![0u32; THREADS * BATCH * 3];
     let mut keys = vec![u32::MAX; slots];
-    let mut values = vec![U::default(); slots];
+    let value_words = if id == CurveId::Ss68 { 2 } else { 3 };
+    let mut values = vec![0u32; slots * value_words as usize];
     let mut count = 0;
     let mut error = 0;
     let mut answer = [0u32; 9];
@@ -186,6 +220,7 @@ fn run_host_case(id: CurveId, goal: u32, dp_mask: u32, solve_targets: bool) {
                 keys.as_mut_ptr(),
                 values.as_mut_ptr(),
                 (slots - 1) as u32,
+                value_words,
                 &mut count,
                 goal,
                 &mut error,
@@ -205,18 +240,19 @@ fn run_host_case(id: CurveId, goal: u32, dp_mask: u32, solve_targets: bool) {
         keys.iter().filter(|&&key| key != u32::MAX).count(),
         goal as usize
     );
-    for (&key, &a) in keys
+    for (&key, words) in keys
         .iter()
-        .zip(&values)
+        .zip(values.chunks_exact(value_words as usize))
         .filter(|(key, _)| **key != u32::MAX)
         .take(32)
     {
+        let a = unpack_value(key, words, value_words);
         let scalar = integer(a);
         assert!(scalar < r.c.n);
         let point = r.group.scale(&r.group.generator(), &scalar);
         let encoded = r.encode(point, scalar, BigUint::zero());
         assert_eq!(encoded.x.0[0] & dp_mask, 0);
-        assert_eq!(fingerprint(point_hash(encoded)), key);
+        assert_eq!(key, fingerprint(point_hash(encoded)));
     }
     if !solve_targets {
         return;
@@ -252,6 +288,7 @@ fn run_host_case(id: CurveId, goal: u32, dp_mask: u32, solve_targets: bool) {
                     keys.as_mut_ptr(),
                     values.as_mut_ptr(),
                     (slots - 1) as u32,
+                    value_words,
                     &mut count,
                     goal,
                     &mut error,
@@ -268,7 +305,17 @@ fn run_host_case(id: CurveId, goal: u32, dp_mask: u32, solve_targets: bool) {
                     &target,
                     Candidate::from_words(answer),
                     (slots - 1) as u32,
-                    |slot| Ok((keys[slot], values[slot])),
+                    |slot| {
+                        Ok((
+                            keys[slot],
+                            unpack_value(
+                                keys[slot],
+                                &values[slot * value_words as usize
+                                    ..(slot + 1) * value_words as usize],
+                                value_words,
+                            ),
+                        ))
+                    },
                 )
                 .unwrap();
                 if solved.is_some() {

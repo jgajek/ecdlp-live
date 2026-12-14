@@ -17,10 +17,10 @@ inline unsigned long long atomicCAS(unsigned long long *p,unsigned long long exp
 extern "C" void host_precomp_target(const u32 *seeds,u32 *states,const Params *params,const W *q,u32 threads){
     blockDim.x=128;for(u32 tid=0;tid<threads;++tid){blockIdx.x=tid/128;threadIdx.x=tid%128;precomp_target((W*)seeds,(W*)states,params,*q,threads);}
 }
-extern "C" void host_precomp_walk(u32 build,u32 *states,u32 *prefix,const W *table,const Params *params,u32 *keys,U *values,
-    u32 mask,u32 *count,u32 goal,u32 *error,u32 *answer,u32 threads,u32 iterations,u32 dp_mask){
+extern "C" void host_precomp_walk(u32 build,u32 *states,u32 *prefix,const W *table,const Params *params,u32 *keys,u32 *values,
+    u32 mask,u32 value_words,u32 *count,u32 goal,u32 *error,u32 *answer,u32 threads,u32 iterations,u32 dp_mask){
     blockDim.x=128;for(u32 tid=0;tid<threads;++tid){blockIdx.x=tid/128;threadIdx.x=tid%128;
-        precomp_walk_body((W*)states,prefix,table,params,keys,values,mask,count,goal,error,answer,threads,iterations,dp_mask,build!=0);}
+        precomp_walk_body((W*)states,prefix,table,params,keys,values,mask,value_words,count,goal,error,answer,threads,iterations,dp_mask,build!=0);}
 }
 extern "C" void host_rho_sequence(u32 *states,const Params *params,const W *origin,const W *g,u32 threads) {
     blockDim.x=128;

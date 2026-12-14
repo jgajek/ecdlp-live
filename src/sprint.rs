@@ -42,7 +42,7 @@ pub struct Args {
     /// Precompute the fixed generator for an ECDLP-64 record attempt (about 12 GiB VRAM at 2^29)
     #[arg(long, conflicts_with_all = ["cuda_52", "cuda_small_curves", "cuda_precomputed_68"])]
     cuda_precomputed_64: bool,
-    /// Precompute the fixed generator for an SS-68 attempt (about 1.6 GiB VRAM at 2^26)
+    /// Precompute the fixed generator for an SS-68 attempt (about 1.5 GiB VRAM at 2^26)
     #[arg(long, conflicts_with_all = ["cuda_52", "cuda_small_curves", "cuda_precomputed_64"])]
     cuda_precomputed_68: bool,
     /// Public endpoint exponent; defaults to 29 for ECDLP-64 and 26 for SS-68
