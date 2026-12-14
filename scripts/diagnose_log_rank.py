@@ -84,7 +84,7 @@ def row_rank(rows, selected, p, max_entries, order=None, deadline=None):
 
 
 def analyze(system, context, core_bound, max_rows, max_entries,
-            target_columns=None, seconds=60):
+            target_columns=None, seconds=60, upper_bound_only=False):
     deadline = time.monotonic() + seconds
     if system["schema"] not in (
         "ecdlp-participant/sieve-linear-system/v1",
@@ -107,6 +107,34 @@ def analyze(system, context, core_bound, max_rows, max_entries,
         for i, column in enumerate(columns)
         if column["kind"] == "ideal" and int(column["prime"]) > core_bound
     }
+    if target_columns is not None and target_columns < len(full) - len(auxiliary):
+        raise ValueError("target column count is below observed protected columns")
+    if upper_bound_only:
+        auxiliary_rank, auxiliary_entries = row_rank(
+            selected_rows, auxiliary, p, max_entries,
+            pivot_order(selected_rows, auxiliary), deadline
+        )
+        protected_upper_bound = min(
+            len(full) - len(auxiliary), len(selected_rows) - auxiliary_rank
+        )
+        result = {
+            "curve": system["curve"],
+            "rows_analyzed": len(selected_rows),
+            "rows_total": len(system["rows"]),
+            "columns": len(columns),
+            "observed_protected_columns": len(full) - len(auxiliary),
+            "auxiliary_columns": len(auxiliary),
+            "auxiliary_rank": auxiliary_rank,
+            "independent_protected_constraints_upper_bound": protected_upper_bound,
+            "auxiliary_pivot_entries": auxiliary_entries,
+            "complete_input": len(selected_rows) == len(system["rows"]),
+        }
+        if target_columns is not None:
+            result["target_columns"] = target_columns
+            result["analyzed_target_columns_deficit_lower_bound"] = max(
+                0, target_columns - protected_upper_bound
+            )
+        return result
     full_rank, full_entries = row_rank(
         selected_rows, full, p, max_entries, pivot_order(selected_rows, full), deadline
     )
@@ -115,8 +143,6 @@ def analyze(system, context, core_bound, max_rows, max_entries,
         pivot_order(selected_rows, auxiliary), deadline
     )
     protected_rank = full_rank - auxiliary_rank
-    if target_columns is not None and target_columns < len(full) - len(auxiliary):
-        raise ValueError("target column count is below observed protected columns")
     result = {
         "curve": system["curve"],
         "rows_analyzed": len(selected_rows),
@@ -145,6 +171,10 @@ def main():
     parser.add_argument("--max-entries", type=int, default=2_000_000)
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument(
+        "--upper-bound-only", action="store_true",
+        help="Compute a rigorous protected-rank upper bound from exact auxiliary rank and row count",
+    )
+    parser.add_argument(
         "--target-columns",
         type=int,
         help="independently established complete protected-base column count",
@@ -159,7 +189,8 @@ def main():
     with (args.directory / "log-context.json").open() as stream:
         context = json.load(stream)
     print(json.dumps(analyze(system, context, args.core_bound, args.max_rows,
-                             args.max_entries, args.target_columns, args.seconds), indent=2))
+                             args.max_entries, args.target_columns, args.seconds,
+                             args.upper_bound_only), indent=2))
 
 
 if __name__ == "__main__":

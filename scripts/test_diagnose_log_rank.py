@@ -108,6 +108,49 @@ class RankDiagnosticTests(unittest.TestCase):
         self.assertFalse(prefix["complete_input"])
         self.assertEqual(prefix["rows_analyzed"], 1)
         self.assertEqual(prefix["rows_total"], 3)
+        bound = module.analyze(system, context, 100000, 3, 100, 4,
+                               upper_bound_only=True)
+        self.assertEqual(bound["auxiliary_rank"], 1)
+        self.assertEqual(bound["independent_protected_constraints_upper_bound"], 2)
+        self.assertEqual(bound["analyzed_target_columns_deficit_lower_bound"], 2)
+        self.assertTrue(bound["complete_input"])
+        prefix_bound = module.analyze(system, context, 100000, 1, 100, 4,
+                                      upper_bound_only=True)
+        self.assertFalse(prefix_bound["complete_input"])
+        self.assertEqual(prefix_bound["independent_protected_constraints_upper_bound"], 0)
+
+    def test_upper_bound_covers_exact_protected_rank(self):
+        rng = random.Random(6140)
+        context = {
+            "unit_maps": {
+                "schema": "ecdlp-participant/sieve-unit-class/v1",
+                "source": {"manifest": {"factor_base": {"polynomial": {
+                    "curve": "ss-128", "subgroup_order": "65"
+                }}}},
+            },
+            "columns": [
+                {"kind": "ideal", "prime": 17 + i} for i in range(4)
+            ] + [
+                {"kind": "ideal", "prime": 100003 + i} for i in range(4)
+            ],
+        }
+        for _ in range(100):
+            rows = [
+                [[j, value] for j in range(8)
+                 if (value := rng.randrange(-3, 4))]
+                for _ in range(rng.randrange(1, 13))
+            ]
+            system = {
+                "schema": "ecdlp-participant/sieve-linear-system/v1",
+                "curve": "ss-128", "columns": 8, "rows": rows,
+            }
+            exact = module.analyze(system, context, 100000, len(rows), 1000, 4)
+            bound = module.analyze(system, context, 100000, len(rows), 1000,
+                                   4, upper_bound_only=True)
+            self.assertLessEqual(
+                exact["independent_protected_constraints"],
+                bound["independent_protected_constraints_upper_bound"],
+            )
 
 
 if __name__ == "__main__":
