@@ -79,19 +79,19 @@ Configuration fields:
 
 | Field | Meaning |
 | --- | --- |
-| `curves` | Ordered, unique curve IDs from `curves`; one to forty. |
+| `curves` | Ordered, unique curve IDs from `curves`; one to the current catalog size. |
 | `backend` | `auto`, `native`, `generic`, `mov` or `cuda`; MOV accepts only supersingular curves. |
 | `threads` | CPU workers, 1–1024; `null` lets the executable choose. |
 | `device`, `gpu_threads` | CUDA device index and launch size (128–131072). |
 | `max_seconds_per_curve` | Each curve's daily compute budget, 1–86400 seconds. |
-| `curve_max_seconds` | Optional time budget overrides by curve ID, 1–86400 seconds each. Available in development builds after v0.7.24. |
+| `curve_max_seconds` | Optional time budget overrides by curve ID, 1–86400 seconds each. Available in v0.7.25. |
 | `max_points`, `dp_bits` | Distinguished-point limit (up to four million) and optional tuning (1–30); `null` uses the solver's DP default. |
 | `orbit` | Native symmetry mode: `none`, `negation`, `endomorphism`. |
 | `state_dir` | State location, relative to the configuration file unless absolute. |
 | `submit` | Whether verified saved proofs may be published automatically. |
 | `beacon_wait_seconds` | How long to retry signed beacon acquisition (1–3600 seconds); each request is bounded. |
 | `prepared` | Optional per-curve CUDA fixed-generator table settings, including a durable cache and separate public-build/online-search limits; supported only for ECDLP-36/52/64/80 and SS-36/52/68 starting in v0.7.24. |
-| `cuda_orbits` | Optional per-curve CUDA symmetry mode: `"bn-96": "cubic"` or `"ecdlp-80": "negation"` / `"ecdlp-96": "negation"`. Available in development builds after v0.7.24; a curve cannot also use `prepared`. |
+| `cuda_orbits` | Optional per-curve CUDA symmetry mode: `"bn-96": "cubic"` or `"ecdlp-80": "negation"` / `"ecdlp-96": "negation"`. Available in v0.7.25; a curve cannot also use `prepared`. |
 
 Unknown configuration fields are rejected. Time limits are cooperative, with a parent watchdog ten seconds beyond the allocated budget; setup/checkpoint I/O can use that grace period. For current-day runs, a child is also stopped at UTC rollover. After a hard parent crash, its already-running child can continue until its own limit. Proof and checkpoint locks prevent a restarted runner from starting duplicate work. Reserved time is charged conservatively after a crash, so restart never silently grants another full budget. A crash can lose progress since the solver's last checkpoint.
 
@@ -99,7 +99,7 @@ Unknown configuration fields are rejected. Time limits are cooperative, with a p
 
 The CUDA release currently supports nine curves. A single ordered daily profile can attempt all nine on one GPU: `ecdlp-36`, `ss-36`, `ecdlp-52`, `ss-52`, `ecdlp-64`, `ss-68`, `ecdlp-80`, `ecdlp-96`, and `bn-96`. The first seven have completed workstation solves. ECDLP-96 has a 15.038-hour complete signed solve on the RTX 4090. BN-96 is included last as an opportunistic search; no complete workstation proof has been measured. The runner stops the current job at UTC rollover, so a long job cannot delay the next day's short curves. Each completed proof is verified before submission. A failed submission retains its proof for retry.
 
-Use a stable directory for the CUDA-enabled release executable, NVRTC 12.x DLLs, and daily state. In an elevated PowerShell session on the workstation, from a checkout or extracted v0.7.24 Windows CUDA release:
+Use a stable directory for the CUDA-enabled release executable, NVRTC 12.x DLLs, and daily state. In an elevated PowerShell session on the workstation, from a checkout or extracted v0.7.25 Windows CUDA release:
 
 ```powershell
 $Binary = 'C:\path\to\cuda-release\ecdlp.exe'
@@ -109,9 +109,9 @@ New-Item -ItemType Directory -Force -Path $Daily | Out-Null
 & $Binary daily init --handle YOUR_HANDLE --out (Join-Path $Daily 'daily.json') --backend cuda --curves ecdlp-36,ss-36,ecdlp-52,ss-52,ecdlp-64,ss-68,ecdlp-80,ecdlp-96,bn-96 --max-seconds 82800 --submit
 ```
 
-Edit `daily.json` before starting: set `"gpu_threads": 131072`, `"max_points": 4000000`, `"dp_bits": null`, and `"beacon_wait_seconds": 3600`. The null distinguished-point setting lets the client choose for each curve; one high fixed value would starve small-curve collision collection. The 23-hour per-curve limit is also capped by the remaining time before UTC midnight. `--submit` is explicit: omit it to keep verified proofs local. The profile can be changed between rounds without losing the saved state, but keep its handle and state directory stable.
+Edit `daily.json` before starting: set `"gpu_threads": 131072`, `"max_points": 4000000`, `"dp_bits": null`, and `"beacon_wait_seconds": 3600`. The null distinguished-point setting lets the client choose for each curve; one high fixed value would starve small-curve collision collection. The initialized 23-hour default and any curve overrides are also capped by the remaining time before UTC midnight. `--submit` is explicit: omit it to keep verified proofs local. The profile can be changed between rounds without losing the saved state, but keep its handle and state directory stable.
 
-Development builds after v0.7.24 can give both long 48-bit searches time in one UTC round. For example, add `"curve_max_seconds": {"ecdlp-36": 600, "ss-36": 600, "ecdlp-52": 600, "ss-52": 600, "ecdlp-64": 600, "ss-68": 600, "ecdlp-80": 600, "ecdlp-96": 43200, "bn-96": 36000}`. This reserves at most 70 minutes for the seven shorter curves, 12 hours for ECDLP-96, and 10 hours for BN-96, leaving 50 minutes for startup and submission. A curve that finishes early passes its unused time to the next job. `daily status` shows the selected budget for each curve. Later curves still depend on the earlier jobs ending before UTC midnight, so adjust the allocations using measured signed solves. Changed budgets affect future launches; they do not interrupt an already-running child.
+Version 0.7.25 can give both long 48-bit searches time in one UTC round. For example, add `"curve_max_seconds": {"ecdlp-36": 600, "ss-36": 600, "ecdlp-52": 600, "ss-52": 600, "ecdlp-64": 600, "ss-68": 600, "ecdlp-80": 600, "ecdlp-96": 43200, "bn-96": 36000}`. This reserves at most 70 minutes for the seven shorter curves, 12 hours for ECDLP-96, and 10 hours for BN-96, leaving 50 minutes for startup and submission. A curve that finishes early passes its unused time to the next job. `daily status` shows the selected budget for each curve. Later curves still depend on the earlier jobs ending before UTC midnight, so adjust the allocations using measured signed solves. Changed budgets affect future launches; they do not interrupt an already-running child.
 
 The repository's [workstation supervisor](../scripts/workstation-daily.ps1) adds the NVRTC directory to the process path and restarts the native runner after a process failure. [Its installer](../scripts/install-workstation-daily.ps1) registers an unlimited-duration Windows startup task under SYSTEM, then starts it immediately. That account is suitable only on a workstation where CUDA has been tested from a SYSTEM task and the directory is protected from other users. The RTX 4090 validation workstation has run its CUDA tasks this way. Install with:
 
@@ -141,7 +141,7 @@ The v0.7.24 daily runner can use the verified `cuda-precomputed` route for selec
 
 The cache path is relative to `daily.json` unless absolute. The first run builds and atomically saves the public table if it is absent; later runs verify its identity and digest before loading it. A wrong or corrupt cache stops that curve without trusting its contents. The daily runner still verifies the signed beacon and proof, keeps the saved proof on submission failure, and advances to the next curve if a prepared search ends without a proof. The prepared job has a bounded search and no partial-search checkpoint; its reusable public table is the durable precomputation. ECDLP-96 and BN-96 continue to use checkpointed CUDA rho. The [full-size ECDLP-80 cache validation](validation-precomp80-cache-2026-12-14.json) confirms a complete signed solve after reload, but one repeated target does not establish a future daily time. A separate [signed daily integration check](validation-daily-prepared-2026-12-14.json) built and reloaded a small public table, reused a saved proof, and rejected a corrupt cache without submission.
 
-Development builds after v0.7.24 can select the experimental six-point BN-96 CUDA walk in the same profile with `"cuda_orbits": {"bn-96": "cubic"}`. The daily runner passes `--cuda-cubic-orbit` only for BN-96 and uses a distinct checkpoint, so a prior full-point search remains intact. ECDLP-80/96 may likewise opt into `"negation"`; they also receive separate checkpoints. The BN-96 orbit has passed device arithmetic and distinguished-point continuation checks, but it has no completed signed daily solve or measured end-to-end speedup yet. Leave the setting absent if you prefer the already-tested full-point route.
+Version 0.7.25 can select the experimental six-point BN-96 CUDA walk in the same profile with `"cuda_orbits": {"bn-96": "cubic"}`. The daily runner passes `--cuda-cubic-orbit` only for BN-96 and uses a distinct checkpoint, so a prior full-point search remains intact. ECDLP-80/96 may likewise opt into `"negation"`; they also receive separate checkpoints. The BN-96 orbit has passed device arithmetic and distinguished-point continuation checks, but it has no completed signed daily solve or measured end-to-end speedup yet. Leave the setting absent if you prefer the already-tested full-point route.
 
 The [prepared-table record sprint](record-sprint.md) remains a separate midnight path. Coordinate its GPU use with this profile before running both. The machine can run only one long GPU search at full speed. For a fresh machine, run [CUDA hardware checks](technical.md#nvidia-cuda-development) first, then start the daily task.
 

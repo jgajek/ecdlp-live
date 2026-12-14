@@ -1,6 +1,6 @@
 [package]
 name = "ecdlp-participant"
-version = "0.7.24"
+version = "0.7.25"
 edition = "2021"
 rust-version = "1.89"
 description = "Verified, proof-preserving CPU and NVIDIA CUDA participant for ecdlp.live"
