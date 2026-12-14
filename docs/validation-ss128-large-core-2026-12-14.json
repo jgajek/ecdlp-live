@@ -1,0 +1,81 @@
+{
+  "schema": "ecdlp-live/ss128-large-native-log-core-diagnostic/v1",
+  "date_utc": "2026-12-14",
+  "machine": "Windows 11 x64, Intel Core i9-14900K, RTX 4090",
+  "curve": "ss-128",
+  "selected_field_factor_base_bound": 100000,
+  "selected_field_factor_base_sha256": "0782a7ed5e46205b0b90bbdbdce020a3b15f385ea2ee57cb6bccc1ab5fff008b",
+  "unit_maps_sha256": "268c9c59cb393c1ae088f9b81ec6584c0c889483ee0c04402bdfe35aa8c943ea",
+  "target_protected_columns": 9596,
+  "collector_binary_sha256": "903ef7e70b05c8a9db2e11c70f05b11f03e3b688a32135d51395fc11440d07c5",
+  "large_artifact_binary_sha256": "0bb9b56836c96051e36db81947a350efd1fef5c8b969d8937d3c6ff9280c6c78",
+  "sources": {
+    "physical_grid": {
+      "jobs": 64,
+      "rows": 23806,
+      "plan_sha256": "9095030ddac71e373887acb3f64fee8ea3c59ec944874a2f4c59217440a1796c"
+    },
+    "quadratic_q1": {
+      "jobs": 4096,
+      "rows": 52814,
+      "plan_sha256": "0f42e62bbc8b8f062de4aaca654ae8ebe37304eb6f96bf2056ba2f07bd3e7cc0"
+    },
+    "quadratic_q2": {
+      "jobs": 4096,
+      "q_min": 197648,
+      "rows": 41774,
+      "plan_sha256": "0d94997ce6d052eb05f2204cce2580e7bdb17209de4798c460bab0a340489dfb"
+    },
+    "quadratic_q3": {
+      "jobs": 4096,
+      "q_min": 299702,
+      "rows": 35176,
+      "plan_sha256": "c512752e14c12b1c7577db9eb1932fdd375eac9bc3e41955cfb68d4f129cad3e"
+    }
+  },
+  "grid_plus_q1_plus_q2": {
+    "input_rows": 118394,
+    "retained_equations": 73626,
+    "matrix_entries": 1136112,
+    "columns": 52067,
+    "auxiliary_columns": 42471,
+    "exact_auxiliary_rank": 42471,
+    "observed_protected_columns": 9596,
+    "protected_rank_upper_bound": 9596,
+    "source_bytes": 72352421,
+    "system_bytes": 71196695,
+    "source_sha256": "bdcf3f4f4f646f3aa283dcfdaf76c8bd4f67a8489adb97657edde38c39ced5f3",
+    "system_sha256": "4de59862675fb8a53e31ccc244fb0d9cc2b822c3224eeb9c0a11adffb142f757",
+    "log_context_sha256": "52ed3152e8427ccf3b6e0bd663745ad3ae71d33183a62855b4cb8b96279ffc8e",
+    "native_verified": true,
+    "independent_audit_valid": true,
+    "full_rank_certified": true,
+    "rank_certificate": {
+      "binary_sha256": "ed3bf9dde649c5901178e8c96ccc1373db8b6fb204034c25415637fb479900f7",
+      "certificate_sha256": "851c4f49f369f9e1f2b766c0e191e6ffd9f4dca6db95bbaad7b83501f944911d",
+      "columns": 52067,
+      "filtered_pivots": 21175,
+      "core_columns": 30892,
+      "native_replay_valid": true
+    }
+  },
+  "grid_plus_q1_plus_q2_plus_q3": {
+    "input_rows": 153570,
+    "retained_equations": 105089,
+    "matrix_entries": 1626988,
+    "columns": 61476,
+    "auxiliary_columns": 51880,
+    "exact_auxiliary_rank": 51880,
+    "observed_protected_columns": 9596,
+    "protected_rank_upper_bound": 9596,
+    "source_bytes": 103420349,
+    "system_bytes": 101959824,
+    "source_sha256": "41cd46c79b129c5dd5cdd3de209587954f3891bc7e843cb52ef95faa75a130b3",
+    "system_sha256": "27ea9bf8ff5b4244069217bc3ea718dcb1d7e88aa9831eff8b656ac343ec0dcb",
+    "log_context_sha256": "9b4f59271da54f99a3518487b69158bd632141a96ffb401ba0e61566bdffa0ef",
+    "native_verified": true,
+    "independent_audit_valid": true,
+    "full_rank_certified": false
+  },
+  "scope": "Portable NFS relation/log-system capacity, exact auxiliary rank, and a replayed full-column-rank certificate for the two-batch system. No affine solution, full field logs, signed SS-128 proof or solve-time benchmark are claimed by this report."
+}
