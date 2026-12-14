@@ -199,6 +199,21 @@ class DailyProcessTests(unittest.TestCase):
         self.assertEqual(original, {p: p.read_bytes() for p in proofs})
         self.assertTrue(all(j["attempts"] == 1 for j in self.status()["jobs"]))
 
+    def test_curve_budget_is_reported_and_exhaustion_survives_restart(self):
+        self.init("p256", "native", seconds=10)
+        config = json.loads(self.config.read_text(encoding="utf-8"))
+        config["curve_max_seconds"] = {"p256": 1}
+        self.config.write_text(json.dumps(config), encoding="utf-8")
+        self.call(*self.run_args(), ok=False)
+        job = self.status()["jobs"][0]
+        self.assertEqual(job["budget_seconds"], 1)
+        self.assertEqual(job["attempts"], 1)
+        self.assertGreater(job["budget_used_ms"], 0)
+        self.call(*self.run_args(), ok=False)
+        job = self.status()["jobs"][0]
+        self.assertEqual(job["attempts"], 1)
+        self.assertEqual(job["status"], "stopped")
+
     def test_parent_crash_does_not_duplicate_a_live_worker_or_restore_budget(self):
         self.init("p256", "native", seconds=10)
         # These log handles and the Popen belong exclusively to this test.

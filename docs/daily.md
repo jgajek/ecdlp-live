@@ -84,6 +84,7 @@ Configuration fields:
 | `threads` | CPU workers, 1–1024; `null` lets the executable choose. |
 | `device`, `gpu_threads` | CUDA device index and launch size (128–131072). |
 | `max_seconds_per_curve` | Each curve's daily compute budget, 1–86400 seconds. |
+| `curve_max_seconds` | Optional time budget overrides by curve ID, 1–86400 seconds each. Available in development builds after v0.7.24. |
 | `max_points`, `dp_bits` | Distinguished-point limit (up to four million) and optional tuning (1–30); `null` uses the solver's DP default. |
 | `orbit` | Native symmetry mode: `none`, `negation`, `endomorphism`. |
 | `state_dir` | State location, relative to the configuration file unless absolute. |
@@ -109,6 +110,8 @@ New-Item -ItemType Directory -Force -Path $Daily | Out-Null
 ```
 
 Edit `daily.json` before starting: set `"gpu_threads": 131072`, `"max_points": 4000000`, `"dp_bits": null`, and `"beacon_wait_seconds": 3600`. The null distinguished-point setting lets the client choose for each curve; one high fixed value would starve small-curve collision collection. The 23-hour per-curve limit is also capped by the remaining time before UTC midnight. `--submit` is explicit: omit it to keep verified proofs local. The profile can be changed between rounds without losing the saved state, but keep its handle and state directory stable.
+
+Development builds after v0.7.24 can give both long 48-bit searches time in one UTC round. For example, add `"curve_max_seconds": {"ecdlp-36": 600, "ss-36": 600, "ecdlp-52": 600, "ss-52": 600, "ecdlp-64": 600, "ss-68": 600, "ecdlp-80": 600, "ecdlp-96": 43200, "bn-96": 36000}`. This reserves at most 70 minutes for the seven shorter curves, 12 hours for ECDLP-96, and 10 hours for BN-96, leaving 50 minutes for startup and submission. A curve that finishes early passes its unused time to the next job. `daily status` shows the selected budget for each curve. Later curves still depend on the earlier jobs ending before UTC midnight, so adjust the allocations using measured signed solves. Changed budgets affect future launches; they do not interrupt an already-running child.
 
 The repository's [workstation supervisor](../scripts/workstation-daily.ps1) adds the NVRTC directory to the process path and restarts the native runner after a process failure. [Its installer](../scripts/install-workstation-daily.ps1) registers an unlimited-duration Windows startup task under SYSTEM, then starts it immediately. That account is suitable only on a workstation where CUDA has been tested from a SYSTEM task and the directory is protected from other users. The RTX 4090 validation workstation has run its CUDA tasks this way. Install with:
 

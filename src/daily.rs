@@ -85,6 +85,8 @@ struct Config {
     device: usize,
     gpu_threads: u32,
     max_seconds_per_curve: u64,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    curve_max_seconds: BTreeMap<String, u64>,
     max_points: u32,
     dp_bits: Option<u32>,
     orbit: crate::native::Orbit,
@@ -201,6 +203,11 @@ impl Config {
         {
             return Err("invalid daily resource, beacon-wait or state-directory setting".into());
         }
+        for (curve, seconds) in &self.curve_max_seconds {
+            if !self.curves.contains(curve) || !(1..=86400).contains(seconds) {
+                return Err(format!("invalid daily time budget for {curve}").into());
+            }
+        }
         if !self.prepared.is_empty() && !matches!(self.backend, Backend::Cuda) {
             return Err("prepared daily jobs require the CUDA backend".into());
         }
@@ -237,6 +244,18 @@ impl Config {
             }
         }
         Ok(())
+    }
+    fn budget_seconds(&self, curve: &str) -> u64 {
+        self.curve_max_seconds
+            .get(curve)
+            .copied()
+            .unwrap_or(self.max_seconds_per_curve)
+    }
+    fn available_seconds(&self, curve: &str, used_ms: u64) -> u64 {
+        self.budget_seconds(curve)
+            .saturating_mul(1000)
+            .saturating_sub(used_ms)
+            / 1000
     }
     fn root(&self, config: &Path) -> PathBuf {
         let root = if self.state_dir.is_absolute() {
@@ -552,11 +571,7 @@ fn round(
                 continue;
             };
             drop(probe);
-            let available = config
-                .max_seconds_per_curve
-                .saturating_mul(1000)
-                .saturating_sub(state.jobs[index].budget_used_ms)
-                / 1000;
+            let available = config.available_seconds(curve, state.jobs[index].budget_used_ms);
             if available == 0 {
                 state.jobs[index].status = Status::Stopped;
                 state.jobs[index].process_id = None;
@@ -792,6 +807,7 @@ pub fn run(command: Command) -> Result<()> {
                 device: args.device,
                 gpu_threads: 32768,
                 max_seconds_per_curve: args.max_seconds,
+                curve_max_seconds: BTreeMap::new(),
                 max_points: 1000000,
                 dp_bits: None,
                 orbit: crate::native::Orbit::Endomorphism,
@@ -833,7 +849,9 @@ pub fn run(command: Command) -> Result<()> {
                     backend_name(config.backend)
                 };
                 let proof = proof_path(&dir, curve, state.round, &config.handle);
+                let budget_seconds = config.budget_seconds(curve);
                 job["method"] = method.into();
+                job["budget_seconds"] = budget_seconds.into();
                 job["process_lock_held"] =
                     runtime::JobLock::try_acquire(&runtime::proof_lock_path(&proof))?
                         .is_none()
@@ -933,6 +951,7 @@ mod tests {
             device: 0,
             gpu_threads: 32768,
             max_seconds_per_curve: 60,
+            curve_max_seconds: BTreeMap::new(),
             max_points: 1000000,
             dp_bits: None,
             orbit: crate::native::Orbit::Negation,
@@ -956,6 +975,25 @@ mod tests {
                 spec.id.as_str()
             );
         }
+    }
+    #[test]
+    fn curve_budgets_override_the_default_without_restoring_spent_time() {
+        let mut config = test_config();
+        config.curves.push("ss-36".into());
+        config.curve_max_seconds.insert("ecdlp-36".into(), 5);
+        config.validate().unwrap();
+        assert_eq!(config.available_seconds("ecdlp-36", 0), 5);
+        assert_eq!(config.available_seconds("ecdlp-36", 1_500), 3);
+        assert_eq!(config.available_seconds("ecdlp-36", 5_000), 0);
+        assert_eq!(config.available_seconds("ecdlp-36", 60_000), 0);
+        assert_eq!(config.available_seconds("ss-36", 0), 60);
+        config.curve_max_seconds.insert("ecdlp-36".into(), 0);
+        assert!(config.validate().is_err());
+        config.curve_max_seconds.insert("ecdlp-36".into(), 86_401);
+        assert!(config.validate().is_err());
+        config.curve_max_seconds.insert("ecdlp-36".into(), 86_400);
+        config.curve_max_seconds.insert("bn-96".into(), 60);
+        assert!(config.validate().is_err());
     }
     #[test]
     fn daily_cuda_orbits_use_the_matching_solver_flag_and_separate_checkpoints() {
