@@ -1,0 +1,22 @@
+{
+  "schema": "ecdlp-participant/cpu80-original-solve/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB (CPU solve)",
+  "curve": "ecdlp-80",
+  "effective_security_bits": 40,
+  "date": "2026-12-14",
+  "round": 34801012,
+  "client_version": "0.7.25",
+  "binary_sha256": "d12b5d2709205638112cf1aa44b96d1bc19f725f01d338650328180868e091c8",
+  "backend": "auto",
+  "engine_revision": "07a74e0560607149c665a9707ae038b182574a82+crandall-word-v2",
+  "threads": 20,
+  "proof_compute_ms": 11921334,
+  "search_ops": 1879402151936,
+  "proof": "proof.json",
+  "proof_sha256": "6ac3d441bf0d5da3ba048d68454603410f4e9fb3b8ea1f3799c75ac6b2a3ca54",
+  "native_verified": true,
+  "independent_ecdsa_verified": true,
+  "workstation_task_result": 0,
+  "submitted": false,
+  "timing_note": "One original signed daily target with 20 CPU threads. The 11,921.334-second monotonic solver timer is comparable to the same-target 14,400-second word-seeded-negation attempt, which produced no proof and is excluded from solve-time comparisons. A separate tagged CUDA ECDLP-80 proof for this round and handle was already accepted by the site as proof #3304, so this comparison proof was retained locally. ECDLP-96 CUDA search shared the workstation GPU. One random-walk outcome does not establish an expected method speed advantage."
+}
