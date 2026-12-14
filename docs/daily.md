@@ -96,7 +96,7 @@ Unknown configuration fields are rejected. Time limits are cooperative, with a p
 
 The CUDA release currently supports nine curves. A single ordered daily profile can attempt all nine on one GPU: `ecdlp-36`, `ss-36`, `ecdlp-52`, `ss-52`, `ecdlp-64`, `ss-68`, `ecdlp-80`, `ecdlp-96`, and `bn-96`. The first seven have completed workstation solves. ECDLP-96 has a 15.038-hour complete signed solve on the RTX 4090. BN-96 is included last as an opportunistic search; no complete workstation proof has been measured. The runner stops the current job at UTC rollover, so a long job cannot delay the next day's short curves. Each completed proof is verified before submission. A failed submission retains its proof for retry.
 
-Use a stable directory for the CUDA-enabled release executable, NVRTC 12.x DLLs, and daily state. In an elevated PowerShell session on the workstation, from a checkout of this repository:
+Use a stable directory for the CUDA-enabled release executable, NVRTC 12.x DLLs, and daily state. In an elevated PowerShell session on the workstation, from a checkout or extracted v0.7.23 Windows CUDA release:
 
 ```powershell
 $Binary = 'C:\path\to\cuda-release\ecdlp.exe'

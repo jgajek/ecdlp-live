@@ -135,7 +135,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The v0.7.22 build understands all 42 challenges listed by the live project on December 13, 2026, including the new `ss-68` and `ss-224` curves. The v0.7.17 release understood 40, v0.7.3 understood 34, and version 0.7.0 understood the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The v0.7.23 build understands all 42 challenges listed by the live project on December 13, 2026, including the new `ss-68` and `ss-224` curves. The v0.7.17 release understood 40, v0.7.3 understood 34, and version 0.7.0 understood the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -177,7 +177,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Baby-step/giant-step (`cuda-bsgs`) | ECDLP-36/52; SS-36/52 | — | **Solved:** all four, including prepared-table runs. |
 | Fixed-generator distinguished-point search (`cuda-precomputed`) | ECDLP-36/52/64/80; SS-36/52/68 | — | **Solved:** the six curves through 68 bits. **Development:** ECDLP-80 has wide coefficients and RTX 4090 kernel validation; a complete solve is pending. |
 
-Development `cuda-precomputed` builds can save and reload the public generator table with `--table-cache PATH`. A [two-process RTX 4090 check](docs/validation-precomp-cache.json) verified signed ECDLP-36 solves before and after reload and rejected an altered cache. The [full-size ECDLP-80 check](docs/validation-precomp80-cache-2026-12-14.json) built and reloaded a 16 GiB table, then independently verified a signed proof from the fresh reload. Its 30.424-second reload is public preparation; the repeated target does not establish an independent-target speedup. See the [technical guide](docs/technical.md#prepared-cuda-small-curve-tables) for setup.
+The v0.7.23 `cuda-precomputed` build can save and reload the public generator table with `--table-cache PATH`. A [two-process RTX 4090 check](docs/validation-precomp-cache.json) verified signed ECDLP-36 solves before and after reload and rejected an altered cache. The [full-size ECDLP-80 check](docs/validation-precomp80-cache-2026-12-14.json) built and reloaded a 16 GiB table, then independently verified a signed proof from the fresh reload. Its 30.424-second reload is public preparation; the repeated target does not establish an independent-target speedup. See the [technical guide](docs/technical.md#prepared-cuda-small-curve-tables) for setup.
 
 The [complete solve evidence and timings](docs/benchmarks.md) show which method
 finished each target. The [algorithm guide](docs/solvers.md) explains the curve
@@ -232,7 +232,7 @@ Only some search progress is saved; active paths restart when you resume. An abr
 
 ## 6. Try an NVIDIA GPU
 
-A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The v0.7.22 CUDA build supports `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, `ss-52`, `ss-68`, and `bn-96`. SS-68 passed RTX 4090 hardware validation, completed a [signed rho solve accepted as #3251](https://ecdlp.live/proof/3251), and has an [audited prepared-table solve](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json).
+A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The v0.7.23 CUDA build supports `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, `ss-52`, `ss-68`, and `bn-96`. SS-68 passed RTX 4090 hardware validation, completed a [signed rho solve accepted as #3251](https://ecdlp.live/proof/3251), and has an [audited prepared-table solve](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json).
 
 Version 0.7.11 also supports `bn-96` through the same GPU search engine, daily runner and cluster. It passed [RTX 4090 correctness checks](docs/validation-bn96-cuda.json). A complete BN-96 workstation solve remains unmeasured.
 
@@ -320,4 +320,4 @@ For sieve development, the client can divide a search into non-overlapping parts
 
 Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
 
-See the [v0.7.22 release notes](docs/releases/v0.7.22.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+See the [v0.7.23 release notes](docs/releases/v0.7.23.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
