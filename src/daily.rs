@@ -81,6 +81,8 @@ struct Config {
     handle: String,
     curves: Vec<String>,
     backend: Backend,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    curve_backends: BTreeMap<String, Backend>,
     threads: Option<u16>,
     device: usize,
     gpu_threads: u32,
@@ -146,14 +148,15 @@ impl Config {
         }
         for curve in &self.curves {
             crate::parse_curve(curve)?;
-            if matches!(self.backend, Backend::Native)
+            let backend = self.backend_for(curve);
+            if matches!(backend, Backend::Native)
                 && !crate::native::supported(
                     ecdlp_core::curves::CurveId::from_str(curve).ok_or("invalid curve")?,
                 )
             {
                 return Err(format!("{curve} requires the auto or generic CPU backend").into());
             }
-            if matches!(self.backend, Backend::Crandall)
+            if matches!(backend, Backend::Crandall)
                 && !crate::native::crandall_supported(
                     ecdlp_core::curves::CurveId::from_str(curve).ok_or("invalid curve")?,
                 )
@@ -161,7 +164,7 @@ impl Config {
                 return Err(format!("Crandall CPU does not support {curve}").into());
             }
             if matches!(
-                self.backend,
+                backend,
                 Backend::WordNegation | Backend::WordSeeded | Backend::WordSeededNegation
             ) && !matches!(curve.as_str(), "ecdlp-80" | "ecdlp-96")
             {
@@ -170,7 +173,7 @@ impl Config {
             if !seen.insert(curve) {
                 return Err(format!("duplicate daily curve {curve}").into());
             }
-            if matches!(self.backend, Backend::Mov)
+            if matches!(backend, Backend::Mov)
                 && !matches!(
                     curve.as_str(),
                     "ss-36"
@@ -187,12 +190,17 @@ impl Config {
             {
                 return Err("MOV requires supersingular curves".into());
             }
-            if matches!(self.backend, Backend::Cuda)
+            if matches!(backend, Backend::Cuda)
                 && !crate::walk96::supported(
                     ecdlp_core::curves::CurveId::from_str(curve).ok_or("invalid curve")?,
                 )
             {
                 return Err(format!("CUDA does not yet support {curve}").into());
+            }
+        }
+        for curve in self.curve_backends.keys() {
+            if !self.curves.contains(curve) {
+                return Err(format!("daily backend override for unselected curve {curve}").into());
             }
         }
         if self.threads.is_some_and(|n| !(1..=1024).contains(&n))
@@ -218,13 +226,13 @@ impl Config {
                 return Err(format!("invalid daily distinguished-point bits for {curve}").into());
             }
         }
-        if !self.prepared.is_empty() && !matches!(self.backend, Backend::Cuda) {
-            return Err("prepared daily jobs require the CUDA backend".into());
-        }
         for (curve, job) in &self.prepared {
             let id = ecdlp_core::curves::CurveId::from_str(curve)
                 .ok_or("unknown prepared daily curve")?;
-            if !self.curves.contains(curve) || !crate::walk96::precomputed_supported(id) {
+            if !self.curves.contains(curve)
+                || !matches!(self.backend_for(curve), Backend::Cuda)
+                || !crate::walk96::precomputed_supported(id)
+            {
                 return Err(format!("unsupported prepared daily curve {curve}").into());
             }
             if job.table_cache.as_os_str().is_empty()
@@ -239,11 +247,9 @@ impl Config {
                 return Err(format!("invalid prepared daily settings for {curve}").into());
             }
         }
-        if !self.cuda_orbits.is_empty() && !matches!(self.backend, Backend::Cuda) {
-            return Err("CUDA daily orbit jobs require the CUDA backend".into());
-        }
         for (curve, mode) in &self.cuda_orbits {
             if !self.curves.contains(curve)
+                || !matches!(self.backend_for(curve), Backend::Cuda)
                 || self.prepared.contains_key(curve)
                 || !match mode {
                     CudaOrbit::Cubic => curve == "bn-96",
@@ -254,6 +260,12 @@ impl Config {
             }
         }
         Ok(())
+    }
+    fn backend_for(&self, curve: &str) -> Backend {
+        self.curve_backends
+            .get(curve)
+            .copied()
+            .unwrap_or(self.backend)
     }
     fn budget_seconds(&self, curve: &str) -> u64 {
         self.curve_max_seconds
@@ -448,6 +460,7 @@ fn solver_command(
     seconds: u64,
 ) -> Result<Process> {
     let mut command = Process::new(std::env::current_exe()?);
+    let backend = config.backend_for(curve);
     if let Some(job) = config.prepared.get(curve) {
         command
             .args([
@@ -495,7 +508,7 @@ fn solver_command(
             .arg(beacon)
             .args([
                 "--backend",
-                backend_name(config.backend),
+                backend_name(backend),
                 "--max-seconds",
                 &seconds.to_string(),
                 "--max-points",
@@ -523,7 +536,7 @@ fn solver_command(
             command.args(["--dp-bits", &bits.to_string()]);
         }
         // Optimized small Auto engines are bounded by the parent watchdog.
-        if !matches!(config.backend, Backend::Auto)
+        if !matches!(backend, Backend::Auto)
             || !matches!(
                 curve,
                 "ecdlp-36" | "ecdlp-52" | "ecdlp-64" | "ss-36" | "ss-52"
@@ -531,7 +544,7 @@ fn solver_command(
         {
             command.arg("--checkpoint").arg(checkpoint_dir.join(format!(
                 "{curve}-{}-{:?}{}.checkpoint",
-                backend_name(config.backend),
+                backend_name(backend),
                 config.orbit,
                 cuda_orbit.map_or("", CudaOrbit::suffix)
             )));
@@ -813,6 +826,7 @@ pub fn run(command: Command) -> Result<()> {
                 handle: args.handle,
                 curves: args.curves,
                 backend: args.backend,
+                curve_backends: BTreeMap::new(),
                 threads: args.threads,
                 device: args.device,
                 gpu_threads: 32768,
@@ -857,7 +871,7 @@ pub fn run(command: Command) -> Result<()> {
                         CudaOrbit::Negation => "cuda-negation-orbit",
                     }
                 } else {
-                    backend_name(config.backend)
+                    backend_name(config.backend_for(curve))
                 };
                 let proof = proof_path(&dir, curve, state.round, &config.handle);
                 let budget_seconds = config.budget_seconds(curve);
@@ -958,6 +972,7 @@ mod tests {
             handle: "daily_test".into(),
             curves: vec!["ecdlp-36".into()],
             backend: Backend::Auto,
+            curve_backends: BTreeMap::new(),
             threads: Some(1),
             device: 0,
             gpu_threads: 32768,
@@ -1005,6 +1020,82 @@ mod tests {
         assert!(config.validate().is_err());
         config.curve_max_seconds.insert("ecdlp-36".into(), 86_400);
         config.curve_max_seconds.insert("bn-96".into(), 60);
+        assert!(config.validate().is_err());
+    }
+    #[test]
+    fn curve_backends_validate_capabilities_and_keep_checkpoints_separate() {
+        use clap::Parser;
+        let mut config = test_config();
+        config.curves = vec!["ss-128".into(), "ss-192".into()];
+        config.curve_backends.insert("ss-128".into(), Backend::Mov);
+        config
+            .curve_backends
+            .insert("ss-192".into(), Backend::Native);
+        config.validate().unwrap();
+        let date = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        for (curve, backend) in [("ss-128", "mov"), ("ss-192", "native")] {
+            let command = solver_command(
+                &config,
+                curve,
+                date,
+                Path::new("beacon.json"),
+                Path::new("proof.json"),
+                Path::new("state"),
+                60,
+            )
+            .unwrap();
+            let arguments: Vec<String> = command
+                .get_args()
+                .map(|value| value.to_string_lossy().into_owned())
+                .collect();
+            assert!(arguments
+                .windows(2)
+                .any(|pair| pair == ["--backend", backend]));
+            assert!(arguments.iter().any(|value| {
+                value.ends_with(&format!("{curve}-{backend}-Negation.checkpoint"))
+            }));
+            let mut parse = vec!["ecdlp".to_string()];
+            parse.extend(arguments);
+            assert!(crate::Cli::try_parse_from(parse).is_ok());
+        }
+        config.curve_backends.insert("ss-128".into(), Backend::Cuda);
+        assert!(config.validate().is_err());
+        config.curve_backends.insert("ss-128".into(), Backend::Mov);
+        config
+            .curve_backends
+            .insert("ecdlp-36".into(), Backend::Auto);
+        assert!(config.validate().is_err());
+    }
+    #[test]
+    fn mixed_cpu_cuda_overrides_validate_prepared_and_orbit_routes() {
+        let mut config = test_config();
+        config.curves = vec!["ecdlp-36".into(), "bn-96".into(), "ss-128".into()];
+        config
+            .curve_backends
+            .insert("ecdlp-36".into(), Backend::Cuda);
+        config.curve_backends.insert("bn-96".into(), Backend::Cuda);
+        config.curve_backends.insert("ss-128".into(), Backend::Mov);
+        config.prepared.insert(
+            "ecdlp-36".into(),
+            PreparedJob {
+                table_cache: PathBuf::from("table.bin"),
+                table_bits: 8,
+                dp_bits: 4,
+                gpu_threads: 32768,
+                build_seconds: 60,
+                search_seconds: 60,
+            },
+        );
+        config.cuda_orbits.insert("bn-96".into(), CudaOrbit::Cubic);
+        config.validate().unwrap();
+        config
+            .curve_backends
+            .insert("bn-96".into(), Backend::Native);
+        assert!(config.validate().is_err());
+        config.curve_backends.insert("bn-96".into(), Backend::Cuda);
+        config
+            .curve_backends
+            .insert("ecdlp-36".into(), Backend::Auto);
         assert!(config.validate().is_err());
     }
     #[test]

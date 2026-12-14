@@ -118,6 +118,28 @@ class DailyProcessTests(unittest.TestCase):
         self.assertTrue(self.call("--version").stdout.startswith("ecdlp "))
         self.assertIn("Usage: ecdlp", self.call("--help").stdout)
 
+    def test_per_curve_cpu_backends_launch_distinct_checkpoint_engines(self):
+        self.init('ss-128,ss-192', seconds=1)
+        config = json.loads(self.config.read_text(encoding='utf-8'))
+        config['curve_backends'] = {'ss-128': 'mov', 'ss-192': 'native'}
+        config['dp_bits'] = 10
+        config['max_points'] = 10000
+        self.config.write_text(json.dumps(config), encoding='utf-8')
+        self.assertEqual([job['method'] for job in self.status()['jobs']], ['mov', 'native'])
+        self.call(*self.run_args(), ok=False)
+        state = self.status()
+        self.assertEqual([job['attempts'] for job in state['jobs']], [1, 1])
+        directory = self.root / 'daily-state' / 'daily_test' / DATE
+        for curve, backend, representation in (
+            ('ss-128', 'mov', 'tate-fp2'),
+            ('ss-192', 'native', 'weierstrass'),
+        ):
+            checkpoint = directory / f'{curve}-{backend}-Endomorphism.checkpoint'
+            snapshot = json.loads(checkpoint.read_text(encoding='utf-8'))['snapshot']
+            self.assertEqual(snapshot['curve'], curve)
+            self.assertEqual(snapshot['representation'], representation)
+            self.assertGreater(snapshot['ops'], 0)
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="ecdlp daily ' literal ")
         self.addCleanup(self.temp.cleanup)

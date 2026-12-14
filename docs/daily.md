@@ -81,6 +81,7 @@ Configuration fields:
 | --- | --- |
 | `curves` | Ordered, unique curve IDs from `curves`; one to the current catalog size. |
 | `backend` | `auto`, `native`, `generic`, `mov` or `cuda`; MOV accepts only supersingular curves. |
+| `curve_backends` | Optional backend overrides by curve ID. Each route is validated for that curve and uses its own checkpoint; available in v0.7.28. |
 | `threads` | CPU workers, 1–1024; `null` lets the executable choose. |
 | `device`, `gpu_threads` | CUDA device index and launch size (128–131072). |
 | `max_seconds_per_curve` | Each curve's daily compute budget, 1–86400 seconds. |
@@ -165,6 +166,8 @@ New-Item -ItemType Directory -Force -Path $CpuDaily | Out-Null
 ```
 
 Before starting, add `"curve_max_seconds": {"ss-128": 7200, "ss-192": 72000}` to that JSON, and set `"max_points": 4000000` and `"beacon_wait_seconds": 3600`. Keep `"orbit": "endomorphism"`. This is still a CPU job even though the CUDA-capable executable and its supervisor are reused. Install it under a distinct task name:
+
+In v0.7.28 or later, `"curve_backends": {"ss-128": "mov", "ss-192": "native"}` lets each curve use a different native method in the same profile. The runner validates both selections, reports them in `daily status`, and stores their checkpoints separately. The reference workstation starts with `auto` on both curves until completed signed solves provide a sound method comparison; a short arithmetic-rate check alone does not establish the faster complete solve.
 
 ```powershell
 Copy-Item scripts/workstation-daily.ps1 (Join-Path $CpuDaily 'workstation-daily.ps1')
