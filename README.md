@@ -76,7 +76,7 @@ There are three separate commands:
 
 Running `solve` does **not** submit anything. You choose when to publish your proof and handle by running `submit`.
 
-The optional [daily runner](docs/daily.md) remembers your handle and resource preferences, then attempts puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run.
+The optional [daily runner](docs/daily.md) remembers your handle and resource preferences, then attempts puzzles each midnight UTC. Automatic submission requires an explicit opt-in. The guide explains setup, progress, startup scheduling and an offline practice run. On an RTX 4090 workstation, its [nine-curve CUDA profile](docs/daily.md#run-all-supported-cuda-curves-on-a-windows-workstation) covers the seven shorter GPU challenges, ECDLP-96, and BN-96 in that order, retaining checkpoints and submitting verified proofs. ECDLP-96 has a completed 15.038-hour workstation solve; BN-96 remains an opportunistic search with no completed workstation proof.
 
 For an all-time record attempt, the [midnight record sprint](docs/record-sprint.md) waits for the next UTC day and submits every verified live proof, whether or not it beats the record. Run it on the solving workstation: it posts directly to the site from that machine. It defaults to the two 36-bit CPU curves. Optional CUDA tables prepared before midnight cover all four 36/52-bit curves; separate fixed-generator modes target `ecdlp-64` and `ss-68`. The site's arrival timestamp determines whether an attempt sets a record.
 
@@ -177,7 +177,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Baby-step/giant-step (`cuda-bsgs`) | ECDLP-36/52; SS-36/52 | — | **Solved:** all four, including prepared-table runs. |
 | Fixed-generator distinguished-point search (`cuda-precomputed`) | ECDLP-36/52/64/80; SS-36/52/68 | — | **Solved:** the six curves through 68 bits. **Development:** ECDLP-80 has wide coefficients and RTX 4090 kernel validation; a complete solve is pending. |
 
-Development `cuda-precomputed` builds can save and reload the public generator table with `--table-cache PATH`. A [two-process RTX 4090 check](docs/validation-precomp-cache.json) verified signed ECDLP-36 solves before and after reload and rejected an altered cache. See the [technical guide](docs/technical.md#prepared-cuda-small-curve-tables) for limits and setup; an ECDLP-80 cached solve is still pending.
+Development `cuda-precomputed` builds can save and reload the public generator table with `--table-cache PATH`. A [two-process RTX 4090 check](docs/validation-precomp-cache.json) verified signed ECDLP-36 solves before and after reload and rejected an altered cache. The [full-size ECDLP-80 check](docs/validation-precomp80-cache-2026-12-14.json) built and reloaded a 16 GiB table, then independently verified a signed proof from the fresh reload. Its 30.424-second reload is public preparation; the repeated target does not establish an independent-target speedup. See the [technical guide](docs/technical.md#prepared-cuda-small-curve-tables) for setup.
 
 The [complete solve evidence and timings](docs/benchmarks.md) show which method
 finished each target. The [algorithm guide](docs/solvers.md) explains the curve

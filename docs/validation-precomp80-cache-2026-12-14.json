@@ -1,0 +1,33 @@
+{
+  "schema": "ecdlp-participant/precomp-cache-full-size-validation/v1",
+  "date_utc": "2026-12-14",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "curve": "ecdlp-80",
+  "signed_round": 34801012,
+  "binary_sha256": "98f38ba00c7cdfa090a9d508577541d66891f795a529cc4badd4735f8cd529f1",
+  "table_bits": 29,
+  "dp_bits": 12,
+  "gpu_threads": 65536,
+  "cache_bytes": 17179869268,
+  "cache_location": "C:\\Users\\jgaje\\ecdlp-live-runtime\\public-tables\\ecdlp-80-b29-dp12.bin",
+  "build_process": {
+    "public_preparation_seconds": 394.3376112,
+    "online_complete_seconds": 56.8741226,
+    "proof": "validation-precomp80-cache-build-proof.json",
+    "proof_sha256": "319bd16888d9425e2e55a15064f9854be26e805065c31e59d5fbf92f4dc548fd",
+    "native_verified": true,
+    "independent_ecdsa_verified": true
+  },
+  "fresh_reload_process": {
+    "public_preparation_seconds": 30.423894,
+    "online_complete_seconds": 56.7749591,
+    "cache_loaded": true,
+    "table_reused": true,
+    "proof": "validation-precomp80-cache-reload-proof.json",
+    "proof_sha256": "cc76e53f15dba3a969923bc8c0ebd83b592a8c1fcbb3d81c7a9e0dfb71ff707d",
+    "native_verified": true,
+    "independent_ecdsa_verified": true
+  },
+  "submitted": false,
+  "claim_limit": "Both full-size cache processes solved the same signed target; this validates durable reload and proof correctness, not a median or independent-target speedup. The separately submitted v0.7.22 proof is site #3304."
+}
