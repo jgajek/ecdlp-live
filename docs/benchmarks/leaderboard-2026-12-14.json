@@ -1,7 +1,7 @@
 {
   "source": "https://ecdlp.live/api/overview",
   "snapshot_utc_date": "2026-12-14",
-  "snapshot_utc_timestamp": "2026-12-14T00:22:08.427000Z",
+  "snapshot_utc_timestamp": "2026-12-14T10:55:08.723Z",
   "round": 34801012,
   "metric": "allTimeRecord.solveMs: milliseconds from 00:00 UTC beacon to submission receipt, not local compute time",
   "curves": [
@@ -246,10 +246,10 @@
       "effective_security_bits": 46,
       "auxiliary": true,
       "record": {
-        "proof_id": 3254,
+        "proof_id": 3305,
         "handle": "grittygrease",
-        "solve_ms": 20722685,
-        "utc_date": "2026-12-13"
+        "solve_ms": 2898742,
+        "utc_date": "2026-12-14"
       }
     },
     {

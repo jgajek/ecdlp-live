@@ -360,6 +360,12 @@ class BenchmarkTests(unittest.TestCase):
             if record:
                 self.assertIn(f'https://ecdlp.live/proof/{record["proof_id"]}',catalog)
         self.assertIn('midnight UTC drand anchor to submission arrival',catalog)
+        live=json.loads((bench.ROOT/'docs/benchmarks/record-sprint-2026-12-14/audited-results.json').read_text(encoding='utf-8'))
+        for row in live['results']+[live['additional_live_solve']]:
+            self.assertIn(f'https://ecdlp.live/proof/{row["site_proof_id"]}',page)
+        readme=(bench.ROOT/'README.md').read_text(encoding='utf-8')
+        self.assertIn('docs/benchmarks/record-sprint-2026-12-14/audited-results.json',readme)
+        self.assertIn(f'https://ecdlp.live/proof/{live["additional_live_solve"]["site_proof_id"]}',readme)
 
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
