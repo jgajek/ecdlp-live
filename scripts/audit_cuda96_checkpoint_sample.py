@@ -1,11 +1,11 @@
 """Independently sample-check checkpoint walk coefficients against A*G+B*Q."""
 
+import argparse
 import json
 import random
-import sys
 from pathlib import Path
 
-from merge_cuda96_checkpoints import A, B, N, P, R_INV, integer, load
+from merge_cuda96_checkpoints import A, B, N, P, R_INV, integer, load, validate_entry
 
 GX, GY = 2, 0x6EAAD194BD901851B2F6CFAA
 
@@ -52,24 +52,34 @@ def point(raw):
 
 
 def main():
-    for filename in sys.argv[1:]:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", nargs="+", type=Path)
+    parser.add_argument("--samples", type=int, default=14,
+                        help="random records per checkpoint, in addition to first and last")
+    args = parser.parse_args()
+    if not 1 <= args.samples <= 10000:
+        parser.error("--samples must be 1..10000")
+    for filename in args.files:
         snapshot, digest = load(Path(filename))
         q = point(snapshot["target"])
         if mul(N, q) is not None or mul(N, (GX, GY)) is not None:
             raise ValueError(f"{filename}: target or generator outside subgroup")
         rng = random.Random(0xEC96)
         entries = snapshot["entries"]
+        if not entries:
+            raise ValueError(f"{filename}: empty checkpoint")
         indices = sorted(set([0, len(entries) - 1] +
-                             [rng.randrange(len(entries)) for _ in range(14)]))
+                             [rng.randrange(len(entries)) for _ in range(args.samples)]))
         for i in indices:
             entry = entries[i]
+            validate_entry(entry, snapshot["dp_bits"])
             a, b = integer(entry["a"]), integer(entry["b"])
             expected = add(mul(a, (GX, GY)), mul(b, q))
             observed = (integer(entry["x"]) * R_INV % P,
                         integer(entry["y"]) * R_INV % P)
             if expected != observed:
                 raise ValueError(f"{filename}: coefficient mismatch at entry {i}")
-        print(json.dumps({"file": filename, "sha256": digest,
+        print(json.dumps({"file": str(filename), "sha256": digest,
                           "entries": len(entries), "sampled": len(indices),
                           "coefficients": "valid"}))
 
