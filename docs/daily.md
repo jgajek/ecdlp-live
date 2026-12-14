@@ -86,6 +86,7 @@ Configuration fields:
 | `max_seconds_per_curve` | Each curve's daily compute budget, 1–86400 seconds. |
 | `curve_max_seconds` | Optional time budget overrides by curve ID, 1–86400 seconds each. Available in v0.7.25. |
 | `max_points`, `dp_bits` | Distinguished-point limit (up to four million) and optional tuning (1–30); `null` uses the solver's DP default. |
+| `curve_dp_bits` | Optional distinguished-point tuning by curve ID for checkpointed jobs; each value is 1–30 and overrides `dp_bits`. A prepared-table job uses its own `prepared` setting instead. Available in v0.7.26. |
 | `orbit` | Native symmetry mode: `none`, `negation`, `endomorphism`. |
 | `state_dir` | State location, relative to the configuration file unless absolute. |
 | `submit` | Whether verified saved proofs may be published automatically. |
@@ -99,7 +100,7 @@ Unknown configuration fields are rejected. Time limits are cooperative, with a p
 
 The CUDA release currently supports nine curves. A single ordered daily profile can attempt all nine on one GPU: `ecdlp-36`, `ss-36`, `ecdlp-52`, `ss-52`, `ecdlp-64`, `ss-68`, `ecdlp-80`, `ecdlp-96`, and `bn-96`. The first seven have completed workstation solves. ECDLP-96 has a 15.038-hour complete signed solve on the RTX 4090. BN-96 is included last as an opportunistic search; no complete workstation proof has been measured. The runner stops the current job at UTC rollover, so a long job cannot delay the next day's short curves. Each completed proof is verified before submission. A failed submission retains its proof for retry.
 
-Use a stable directory for the CUDA-enabled release executable, NVRTC 12.x DLLs, and daily state. In an elevated PowerShell session on the workstation, from a checkout or extracted v0.7.25 Windows CUDA release:
+Use a stable directory for the CUDA-enabled release executable, NVRTC 12.x DLLs, and daily state. In an elevated PowerShell session on the workstation, from a checkout or extracted v0.7.26 Windows CUDA release:
 
 ```powershell
 $Binary = 'C:\path\to\cuda-release\ecdlp.exe'
@@ -110,6 +111,8 @@ New-Item -ItemType Directory -Force -Path $Daily | Out-Null
 ```
 
 Edit `daily.json` before starting: set `"gpu_threads": 131072`, `"max_points": 4000000`, `"dp_bits": null`, and `"beacon_wait_seconds": 3600`. The null distinguished-point setting lets the client choose for each curve; one high fixed value would starve small-curve collision collection. The initialized 23-hour default and any curve overrides are also capped by the remaining time before UTC midnight. `--submit` is explicit: omit it to keep verified proofs local. The profile can be changed between rounds without losing the saved state, but keep its handle and state directory stable.
+
+Starting in v0.7.26, add `"curve_dp_bits": {"ecdlp-96": 27, "bn-96": 27}` for this four-million-point workstation profile. This preserves the short curves' individual defaults while recording long-search distinguished points eight times as often as their conservative 30-bit default. At the observed RTX 4090 rates, the 12-hour ECDLP-96 and 10-hour BN-96 limits below would produce roughly two million and one million records respectively if neither solves, below the configured point cap and the one-gibibyte checkpoint-file limit. Denser records can shorten the delay between a collision and its detection, at the cost of larger checkpoints and more host work; a completed signed solve at this setting has not yet been measured. Keep the same setting when resuming an existing checkpoint: the solver rejects a changed distinguished-point mask rather than mixing incompatible records.
 
 Version 0.7.25 can give both long 48-bit searches time in one UTC round. For example, add `"curve_max_seconds": {"ecdlp-36": 600, "ss-36": 600, "ecdlp-52": 600, "ss-52": 600, "ecdlp-64": 600, "ss-68": 600, "ecdlp-80": 600, "ecdlp-96": 43200, "bn-96": 36000}`. This reserves at most 70 minutes for the seven shorter curves, 12 hours for ECDLP-96, and 10 hours for BN-96, leaving 50 minutes for startup and submission. A curve that finishes early passes its unused time to the next job. `daily status` shows the selected budget for each curve. Later curves still depend on the earlier jobs ending before UTC midnight, so adjust the allocations using measured signed solves. Changed budgets affect future launches; they do not interrupt an already-running child.
 
