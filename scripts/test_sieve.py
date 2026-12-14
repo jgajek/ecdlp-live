@@ -1055,8 +1055,8 @@ class SieveTests(unittest.TestCase):
     def test_stream_filter_crosses_raw_row_and_source_caps_without_skipping_verification(self):
         original=self.stream_fixture();source=json.loads((original/'source.json').read_text())
         smooth=next(r for r in source['rows'] if all(p['prime']<=10000 for side in r['powers'] for p in side))
-        rows=sorted([smooth]+[r for r in source['rows'] if r['index']!=smooth['index']][:12],key=lambda r:r['index'])
-        self.assertEqual(len(rows),13)
+        rows=sorted([smooth]+[r for r in source['rows'] if r['index']!=smooth['index']][:24],key=lambda r:r['index'])
+        self.assertEqual(len(rows),25)
         manifest=dict(source['manifest']);base=manifest['factor_base'];manifest['factor_base']=0
         full=self.root/'large-stream-input.json'
         full.write_text(json.dumps(dict(schema='ecdlp-participant/sieve-relation-sources/v2',factor_bases=[base],
@@ -1068,8 +1068,8 @@ class SieveTests(unittest.TestCase):
         self.assertFalse(legacy.exists())
         out=self.root/'large-stream-core'
         result=json.loads(self.call('sieve','filter-relations',*common,'--directory',out,'--seconds','180',timeout=180).stdout)
-        stats=result['stream_filter'];self.assertEqual(stats['input_rows'],106496);self.assertEqual(stats['input_sources'],8192)
-        self.assertLessEqual(stats['unique_equations'],13);self.assertGreater(stats['duplicate_equations'],100000)
+        stats=result['stream_filter'];self.assertEqual(stats['input_rows'],204800);self.assertEqual(stats['input_sources'],8192)
+        self.assertLessEqual(stats['unique_equations'],25);self.assertGreater(stats['duplicate_equations'],200000)
         self.call('sieve','verify-log-system',out);self.assertTrue(audit_log_system(out)['valid'])
         self.assertFalse(list(self.root.glob('ecdlp-filter-*.tmp')))
 
@@ -2951,7 +2951,7 @@ class SieveTests(unittest.TestCase):
     def test_invalid_system_and_exhaustion_write_nothing(self):
         original = dict(schema="ecdlp-participant/sieve-linear-system/v1", curve="ss-128",
                         columns=2, rows=[[[0, 1]], [[1, 1]]], rhs=["1", "2"])
-        for field, value in [("schema", "future"), ("columns", 100001),
+        for field, value in [("schema", "future"), ("columns", 200001),
                              ("rows", [[[2, 1]], []]), ("rhs", ["01", "2"]),
                              ("rhs", [format(ORDER, "x"), "2"]), ("rhs", ["1"])]:
             bad = original | {field: value}
