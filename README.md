@@ -35,6 +35,8 @@ An opt-in [CUDA negation-quotient ECDLP-80 solve](docs/benchmarks/cuda-negation-
 
 The [December 13 live sprint](docs/benchmarks/record-sprint-2026-12-13/audited-results.json) solved five original signed targets on the RTX 4090. Local proof-ready times were 269–299 ms, including fresh-beacon delivery. All five proofs passed native and independent verification and were accepted by the site as [#3238](https://ecdlp.live/proof/3238)–[#3242](https://ecdlp.live/proof/3242) after the sprint; none set an all-time record. The site receipt times include the delay before manual submission and are distinct from local proof-ready times.
 
+The [December 14 live sprint](docs/benchmarks/record-sprint-2026-12-14/audited-results.json) solved and directly submitted six original signed targets: ECDLP-36/52/64 and SS-36/52/68. All six proofs passed the released client, an independent ECDSA audit and site verification. Local proof-ready times were 300–345 ms after the signed beacon; the site's separate midnight-to-arrival times were 328–597 ms. None displaced the all-time records or their credited holders in the table above.
+
 ## What are we trying to solve?
 
 An elliptic curve is a mathematical system with its own rules for adding values called **points**. Pick a starting point and a whole number: that number tells you how many copies of the starting point to add together. The result is another point. Computers can calculate this efficiently using shortcuts, even when the number is very large.
