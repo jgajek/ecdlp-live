@@ -28,6 +28,34 @@
       "errors": [],
       "plan_sha256": "a62af460849cedca5820d96f9d819ad931015c6624e3f8a0cdab1de0b932601d"
     },
+    "scaled_quadratic_special_q": {
+      "jobs": 2048,
+      "finished_jobs": 2048,
+      "q_min": 100001,
+      "q_max": 500000,
+      "radius": 512,
+      "b_max": 2048,
+      "large_primes_per_side": 2,
+      "large_prime_bound": 1000000,
+      "rows": 28196,
+      "journals_verified": true,
+      "errors": [],
+      "plan_sha256": "cba8833226550ceed94a1621ee25c325661c22cfa6cd65059de0eaaad945865e"
+    },
+    "maximum_batch_quadratic_special_q": {
+      "jobs": 4096,
+      "finished_jobs": 4096,
+      "q_min": 100001,
+      "q_max": 500000,
+      "radius": 512,
+      "b_max": 2048,
+      "large_primes_per_side": 2,
+      "large_prime_bound": 1000000,
+      "rows": 52814,
+      "journals_verified": true,
+      "errors": [],
+      "plan_sha256": "0f42e62bbc8b8f062de4aaca654ae8ebe37304eb6f96bf2056ba2f07bd3e7cc0"
+    },
     "quartic_special_q": {
       "jobs": 512,
       "rows": 1848,
@@ -56,18 +84,44 @@
     "system_sha256": "c25844eb7764f87b0c4e7434c12080d249ab52d55c8685f5c19cea88b14564b3",
     "log_context_sha256": "4e634bc6b6d67e29ba39ab9d03872cdcf50f812ac64e79e5c9ff1def305c9845"
   },
+  "grid_plus_scaled_quadratic": {
+    "equations": 6124,
+    "columns": 12968,
+    "row_rank": 6124,
+    "auxiliary_rank": 4509,
+    "independent_protected_constraints": 1615,
+    "target_columns_minus_analyzed_rank": 7981,
+    "source_sha256": "3f7b7b4257b62e686b677bd9716167be33f8e524ab49e80d666b65049702d651",
+    "system_sha256": "ed399aed52f634ae010e8ac9d6f4602f870d7dd25fee24c7f795e2f3ab5c62dd",
+    "log_context_sha256": "91d611f9c562080d0d3819106f0f8359d0bdcd24e744e0f9129f79a60b23f96d"
+  },
+  "grid_plus_maximum_batch_quadratic": {
+    "equations": 30509,
+    "columns": 31569,
+    "observed_protected_columns": 9587,
+    "auxiliary_columns": 21982,
+    "auxiliary_rank": 21982,
+    "independent_protected_constraints_upper_bound": 8527,
+    "target_columns_deficit_lower_bound": 1069,
+    "full_rank_diagnostic": "not completed; default pivot-entry budget exceeded",
+    "source_sha256": "808ee3da16894b6ab139ef5209c6a97dd26bacf34e0c9effbfe18d9585b16b78",
+    "system_sha256": "1152ee3ebe95d6229a66c4b4464c8c96a77f3f5b527c9ec9520cf51f506d4add",
+    "log_context_sha256": "668b4b60bd9c47f86256f5415dc84751f2ad89d40e707804d95c1c277e9be821"
+  },
   "comparison": {
     "previous_quadratic_rows": 2195,
     "previous_grid_plus_quadratic_protected_constraints": 346,
     "additional_protected_constraints_from_wider_quadratic_region": 116,
     "additional_protected_constraints_from_quartic_batch": 24,
+    "additional_protected_constraints_from_2048_job_scale_vs_512_job_wide_batch": 1153,
     "separately_filtered_larger_selected_field_grid_protected_constraints": 849
   },
   "verification": [
-    "All three stopped source batches replayed with their saved plan hashes, verified journals and no errors",
-    "sieve verify-log-system: both new filtered systems valid",
-    "python scripts/audit_log_system.py: both new filtered systems valid",
-    "python scripts/diagnose_log_rank.py --core-bound 100000 --target-columns 9596 --max-rows 100000 --seconds 180: both exact diagnostics complete"
+    "All stopped source batches replayed with their saved plan hashes, verified journals and no errors",
+    "sieve verify-log-system: all new filtered systems valid",
+    "python scripts/audit_log_system.py: all new filtered systems valid",
+    "python scripts/diagnose_log_rank.py --core-bound 100000 --target-columns 9596 --max-rows 100000 --seconds 180: exact diagnostics complete through 2048 jobs",
+    "python scripts/diagnose_log_rank.py --core-bound 100000 --target-columns 9596 --max-rows 100000 --seconds 180 --upper-bound-only: exact 4096-job auxiliary rank and rigorous protected-rank upper bound"
   ],
   "scope": "Public relation collection and rank components only; no certified full field logs, signed SS-128 solve, or solve-time benchmark. The interrupted first supervisor attempt was resumed against the same immutable batch; no collection-speed claim is made."
 }
