@@ -1,0 +1,50 @@
+{
+  "schema": "ecdlp-live/ss128-relation-geometry-diagnostic/v1",
+  "date_utc": "2026-12-14",
+  "machine": "Windows 11 x64, Intel Core i9-14900K, RTX 4090; native v0.7.27 client",
+  "curve": "ss-128",
+  "selected_field_factor_base_bound": 100000,
+  "target_columns": 9596,
+  "physical_grid": {
+    "jobs": 64,
+    "radius": 65536,
+    "b_max": 65536,
+    "raw_rows": 23806,
+    "verified_batch_plan_sha256": "9095030ddac71e373887acb3f64fee8ea3c59ec944874a2f4c59217440a1796c",
+    "filtered_equations": 349,
+    "row_rank": 349,
+    "auxiliary_rank": 36,
+    "independent_protected_constraints": 313,
+    "filtered_system_sha256": "1df22249bf1fbd458eba5af106a3464f3df99367a1e8a23c048528d0fba8d51c"
+  },
+  "special_q_addition": {
+    "side": "quadratic",
+    "q_min": 100001,
+    "q_max": 500000,
+    "jobs": 512,
+    "radius": 128,
+    "b_max": 512,
+    "raw_rows": 2195,
+    "verified_batch_plan_sha256": "c7702e077df3a4000b88b199192b68c6a5b99512a138536685c9aab9334319c9"
+  },
+  "combined_filter": {
+    "input_rows": 26001,
+    "unique_equations": 13635,
+    "retained_equations": 429,
+    "mathematical_input_sha256": "fbc8d594bbfab18cc42a49a417cffa92d8ded88117766ab77c6bf11861b95542",
+    "row_rank": 429,
+    "auxiliary_rank": 83,
+    "independent_protected_constraints": 346,
+    "target_columns_minus_analyzed_rank": 9250,
+    "system_sha256": "10df030d72bf710dd7972d18da1c735acc414bbd829656743827bdb49dc48981",
+    "source_sha256": "d40016e39d8bef5d7edc78ded643efba8aef54724c474fefc2584a001dc2b100",
+    "log_context_sha256": "b05bcb17e6d3cd775be5d490a69ccf506d5229d37abf50012486b12b5acb14a6"
+  },
+  "verification": [
+    "sieve batch-status: both stopped input batches have verified journals and no errors",
+    "sieve verify-log-system: combined filter valid",
+    "python scripts/audit_log_system.py: combined filter valid",
+    "python scripts/diagnose_log_rank.py --core-bound 100000 --target-columns 9596 --max-rows 100000: complete exact diagnostic"
+  ],
+  "scope": "Public relation collection and rank component only; no field-logarithm bundle or signed curve solve"
+}
