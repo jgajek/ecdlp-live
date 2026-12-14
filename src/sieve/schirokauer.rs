@@ -289,7 +289,11 @@ enum Width {
     Two(Box<Context<2>>),
     Four(Box<Context<4>>),
     Six(Box<Context<6>>),
+    Seven(Box<Context<7>>),
     Eight(Box<Context<8>>),
+    Ten(Box<Context<10>>),
+    Twelve(Box<Context<12>>),
+    Sixteen(Box<Context<16>>),
 }
 impl Evaluator {
     pub(super) fn new(polynomial: &Polynomial) -> Result<Self> {
@@ -302,7 +306,11 @@ impl Evaluator {
             2 => Width::Two(Box::new(Context::new(plan)?)),
             4 => Width::Four(Box::new(Context::new(plan)?)),
             6 => Width::Six(Box::new(Context::new(plan)?)),
+            7 => Width::Seven(Box::new(Context::new(plan)?)),
             8 => Width::Eight(Box::new(Context::new(plan)?)),
+            10 => Width::Ten(Box::new(Context::new(plan)?)),
+            12 => Width::Twelve(Box::new(Context::new(plan)?)),
+            16 => Width::Sixteen(Box::new(Context::new(plan)?)),
             _ => return Err("unsupported Schirokauer modular width".into()),
         };
         Ok(Self(width))
@@ -313,7 +321,11 @@ impl Evaluator {
             Width::Two(ctx) => ctx.evaluate(input),
             Width::Four(ctx) => ctx.evaluate(input),
             Width::Six(ctx) => ctx.evaluate(input),
+            Width::Seven(ctx) => ctx.evaluate(input),
             Width::Eight(ctx) => ctx.evaluate(input),
+            Width::Ten(ctx) => ctx.evaluate(input),
+            Width::Twelve(ctx) => ctx.evaluate(input),
+            Width::Sixteen(ctx) => ctx.evaluate(input),
         }
     }
     pub(super) fn vectors(&self, a: i32, b: u32) -> Result<[Vec<String>; 2]> {
@@ -323,7 +335,11 @@ impl Evaluator {
             Width::Two(ctx) => ctx.vectors(&input),
             Width::Four(ctx) => ctx.vectors(&input),
             Width::Six(ctx) => ctx.vectors(&input),
+            Width::Seven(ctx) => ctx.vectors(&input),
             Width::Eight(ctx) => ctx.vectors(&input),
+            Width::Ten(ctx) => ctx.vectors(&input),
+            Width::Twelve(ctx) => ctx.vectors(&input),
+            Width::Sixteen(ctx) => ctx.vectors(&input),
         }
     }
     pub(super) fn side_vector(&self, side: usize, input: &[BigInt]) -> Result<Vec<String>> {
@@ -346,7 +362,11 @@ impl Evaluator {
             Width::Two(ctx) => vector(ctx, side, input),
             Width::Four(ctx) => vector(ctx, side, input),
             Width::Six(ctx) => vector(ctx, side, input),
+            Width::Seven(ctx) => vector(ctx, side, input),
             Width::Eight(ctx) => vector(ctx, side, input),
+            Width::Ten(ctx) => vector(ctx, side, input),
+            Width::Twelve(ctx) => vector(ctx, side, input),
+            Width::Sixteen(ctx) => vector(ctx, side, input),
         }
     }
 }

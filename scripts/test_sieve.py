@@ -3198,7 +3198,7 @@ class SieveTests(unittest.TestCase):
         fixture = ROOT / "fixtures/sieve-schirokauer-ss128.json"
         self.call("sieve", "verify-schirokauer", fixture)
         self.assertTrue(audit_schirokauer(json.loads(fixture.read_text(encoding="utf-8")))["valid"])
-        for curve in ("ss-36", "ss-52", "ss-128", "ss-192", "ss-256"):
+        for curve in ("ss-36", "ss-52", "ss-68", "ss-128", "ss-192", "ss-224", "ss-256", "ss-320", "ss-384", "ss-512"):
             polynomial = self.root / (curve+"-polynomial.json")
             path = self.root / (curve+"-maps.json")
             self.call("sieve", "select-fp2", "--curve", curve, "--out", polynomial)
@@ -3212,6 +3212,22 @@ class SieveTests(unittest.TestCase):
             self.call("sieve", "schirokauer", "--polynomial", polynomial, "--coefficients=1,-2", "--out", path, ok=False)
             self.assertEqual(path.read_bytes(), original)
             self.call("verify", path, ok=False)
+
+    def test_ss224_wide_schirokauer_relations_replay_independently(self):
+        _, base, _ = self.make_factor_base(curve="ss-224", bound=100000)
+        directory = self.root / "ss224-relations"
+        output = self.call(
+            "sieve", "collect-relations", "--factor-base", base,
+            "--directory", directory, "--radius", "32", "--b-max", "32",
+            "--large-primes", "3", "--large-prime-bound", "1000000000000",
+            "--quadratic-exceptions", "--sieve-first", "quadratic",
+            "--seconds", "30", "--rows", "1000", timeout=60,
+        )
+        status = json.loads(output.stdout.splitlines()[-1])
+        self.assertEqual(status["curve"], "ss-224")
+        self.assertGreater(status["rows"], 0)
+        self.assertTrue(audit_relations(directory)["valid"])
+        self.call("sieve", "verify-relations", directory)
 
     def test_schirokauer_nonunits_and_malformed_vectors_fail_without_saving(self):
         polynomial = self.root / "polynomial.json"
