@@ -93,5 +93,17 @@
     "independent_audit_valid": true,
     "full_rank_certified": false
   },
-  "scope": "Portable NFS relation/log-system capacity, exact auxiliary rank, a replayed full-column-rank certificate, an independently checked affine solution, and native-replayed factor-base logs for the two-batch system. Individual descent, a signed SS-128 proof, and a solve-time benchmark are not established by this report."
+  "curve_solve": {
+    "date_utc": "2026-12-14",
+    "round": 34801012,
+    "method": "certified dual-side smooth-lift target search",
+    "proof_sha256": "8d5d94ac94ebbaeb7a5f25edae858d775b779bdb746faf067e220186f26e2e58",
+    "proof_compute_ms": 287416,
+    "tagged_v0_7_31_verified": true,
+    "independent_ecdsa_verified": true,
+    "site_proof_id": 3314,
+    "site_accepted": true,
+    "evidence": "benchmarks/ss128-nfs-2026-12-14/audited-result.json"
+  },
+  "scope": "Portable NFS relation/log-system capacity, exact auxiliary rank, a replayed full-column-rank certificate, an independently checked affine solution, native-replayed factor-base logs, and one signed SS-128 target solve. The target-run timer excludes earlier precomputation. General individual descent and representative solve-time benchmarking remain unfinished."
 }
