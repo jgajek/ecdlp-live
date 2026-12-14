@@ -36,6 +36,9 @@ pub struct Args {
     /// Use prepared CUDA for all four 36/52-bit curves (about 6 GiB VRAM)
     #[arg(long, conflicts_with = "cuda_52")]
     cuda_small_curves: bool,
+    /// Baby-table exponent for the two 52-bit curves; 26 roughly halves their VRAM use
+    #[arg(long, value_parser=clap::value_parser!(u32).range(8..=28))]
+    cuda_52_baby_bits: Option<u32>,
     /// Precompute the fixed generator for an ECDLP-64 record attempt (about 12 GiB VRAM at 2^29)
     #[arg(long, conflicts_with_all = ["cuda_52", "cuda_small_curves", "cuda_precomputed_68"])]
     cuda_precomputed_64: bool,
@@ -143,7 +146,11 @@ fn prepare(args: &Args, ids: &[CurveId]) -> Result<Vec<Solver>> {
                     return Ok(Solver::Cuda(Box::new(cuda::bsgs::Prepared::new(
                         id,
                         args.device,
-                        None,
+                        if matches!(id, CurveId::Ecdlp52 | CurveId::Ss52) {
+                            args.cuda_52_baby_bits
+                        } else {
+                            None
+                        },
                         args.gpu_threads,
                     )?)));
                 }
@@ -648,6 +655,9 @@ fn save_outcomes(args: &Args, directory: &Path, outcomes: &[Outcome]) -> Result<
     Ok(failed)
 }
 pub fn run(args: Args) -> Result<()> {
+    if args.cuda_52_baby_bits.is_some() && !(args.cuda_52 || args.cuda_small_curves) {
+        return Err("--cuda-52-baby-bits requires --cuda-52 or --cuda-small-curves".into());
+    }
     if args.precomp_table_bits.is_some() && !(args.cuda_precomputed_64 || args.cuda_precomputed_68)
     {
         return Err("--precomp-table-bits requires a prepared CUDA mode".into());
@@ -910,6 +920,20 @@ mod tests {
             parse_args(&["--cuda-precomputed-64", "--precomp-table-bits", "28"]).precomp_table_bits,
             Some(28)
         );
+        assert_eq!(
+            parse_args(&["--cuda-small-curves", "--cuda-52-baby-bits", "26"]).cuda_52_baby_bits,
+            Some(26)
+        );
+        assert!(run(parse_args(&["--cuda-52-baby-bits", "26"])).is_err());
+        assert!(crate::Cli::try_parse_from([
+            "ecdlp",
+            "record-sprint",
+            "--handle",
+            "TEST",
+            "--cuda-52-baby-bits",
+            "29"
+        ])
+        .is_err());
         assert!(crate::Cli::try_parse_from([
             "ecdlp",
             "record-sprint",
