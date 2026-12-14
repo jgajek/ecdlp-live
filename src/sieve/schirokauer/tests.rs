@@ -123,9 +123,14 @@ fn check<const L: usize>(curve: &str) {
 fn all_ss_maps_match_independent_arithmetic_additivity_and_a_real_unit_witness() {
     check::<2>("ss-36");
     check::<2>("ss-52");
+    check::<2>("ss-68");
     check::<4>("ss-128");
     check::<6>("ss-192");
+    check::<7>("ss-224");
     check::<8>("ss-256");
+    check::<10>("ss-320");
+    check::<12>("ss-384");
+    check::<16>("ss-512");
 }
 
 #[test]

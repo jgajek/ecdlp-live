@@ -135,7 +135,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The v0.7.26 build understands all 42 challenges listed by the live project on December 13, 2026, including the new `ss-68` and `ss-224` curves. The v0.7.17 release understood 40, v0.7.3 understood 34, and version 0.7.0 understood the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The v0.7.27 build understands all 42 challenges listed by the live project on December 13, 2026, including the new `ss-68` and `ss-224` curves. The v0.7.17 release understood 40, v0.7.3 understood 34, and version 0.7.0 understood the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -170,7 +170,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Two-point negation quotient rho (`--backend cuda --cuda-negation-orbit`) | ECDLP-80/96 | — | **Solved (development):** one original signed ECDLP-80 target with a concurrent BN-96 workload; ECDLP-96 and matched speed comparison remain unmeasured. |
 | Reduced Tate pairing, then rho in Fp² (`--backend mov`; default for fresh SS-68 CPU runs) | SS-36/52/68/128/192/224/256/320/384/512 | **Solved:** SS-36/52/68; larger SS curves remain without a complete workstation proof. Existing SS-68 native checkpoints continue through the native route. | — |
 | FourQ negation-aware batched GF(p²) rho (default) | FourQ | **Implemented:** correctness-tested; no complete signed solve. | — |
-| Native sieve and certified smooth-lift components (`sieve`; `solve --field-logs`) | SS-36/52/128/192/256; polynomial and ordinary factor-base setup also SS-68/224/320/384/512 | **Partial:** independently checked setup on all ten SS curves, plus small-field certificates and recovery checks; no complete large-field NFS solve. | — |
+| Native sieve and certified smooth-lift components (`sieve`; `solve --field-logs`) | SS-36/52/128/192/256; polynomial, ordinary factor-base and Schirokauer-map setup also SS-68/224/320/384/512 | **Partial:** independently checked setup on all ten SS curves and bounded SS-224 relation collection; no complete large-field NFS solve. | — |
 | Tate/ate reduction to Fp⁴ (`sieve mnt4-pairing`) | MNT4-126 | **Partial:** certified reduction; field logarithm/TNFS search unfinished. | — |
 | Full-point Pollard rho, L2 kernel (`--backend cuda`, default kernel) | ECDLP-36/52/64/80/96; SS-36/52/68; BN-96 | — | **Solved:** five ECDLP curves plus SS-36/52/68; BN-96 has no completed proof in this record. Opposite-point collision recovery runs on the host. |
 | Full-point Pollard rho, legacy kernel (`--backend cuda --gpu-kernel legacy`) | ECDLP-36/52/64/80/96; SS-36/52/68; BN-96 | — | **Implemented:** device equivalence checked for supported curves; the pre-L2 CUDA release solved ECDLP-36/52/64/80 and SS-36/52, but this explicit kernel switch has no separate archived full-solve series. |
@@ -232,7 +232,7 @@ Only some search progress is saved; active paths restart when you resume. An abr
 
 ## 6. Try an NVIDIA GPU
 
-A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The v0.7.26 CUDA build supports `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, `ss-52`, `ss-68`, and `bn-96`. SS-68 passed RTX 4090 hardware validation, completed a [signed rho solve accepted as #3251](https://ecdlp.live/proof/3251), and has an [audited prepared-table solve](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json).
+A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The v0.7.27 CUDA build supports `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, `ss-52`, `ss-68`, and `bn-96`. SS-68 passed RTX 4090 hardware validation, completed a [signed rho solve accepted as #3251](https://ecdlp.live/proof/3251), and has an [audited prepared-table solve](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json).
 
 Version 0.7.11 also supports `bn-96` through the same GPU search engine, daily runner and cluster. It passed [RTX 4090 correctness checks](docs/validation-bn96-cuda.json). A complete BN-96 workstation solve remains unmeasured.
 
@@ -320,4 +320,4 @@ For sieve development, the client can divide a search into non-overlapping parts
 
 Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
 
-See the [v0.7.26 release notes](docs/releases/v0.7.26.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+See the [v0.7.27 release notes](docs/releases/v0.7.27.md) for changes and validation limits. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
