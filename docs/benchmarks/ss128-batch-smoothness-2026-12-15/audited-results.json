@@ -1,0 +1,202 @@
+{
+  "schema": "ecdlp-participant/ss128-batched-smoothness-solves/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; RTX 4090 running BN-96 CUDA concurrently",
+  "threads": 16,
+  "certified_field_logs_sha256": "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
+  "timer": "fresh child process, including certified-log replay and signed solve; earlier log construction excluded",
+  "submitted": false,
+  "runs": [
+    {
+      "date_utc": "2026-12-13",
+      "round": 34772212,
+      "accepted_proof_id": 3367,
+      "variants": {
+        "baseline": {
+          "binary_sha256": "3af37e143534d69a21a19f5f315c07ade72dae72e722f0a3b3a88a72c7bc02be",
+          "wall_ms": 545789,
+          "post_preload_compute_ms": 382995,
+          "smooth_lift_trials": [
+            0,
+            1215954
+          ],
+          "files": {
+            "proof": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec13/baseline/proof.json",
+              "sha256": "267e7e334ac5d93f44b0805f65483e5351026eec0327a1c17e2621e100dc4d38"
+            },
+            "stdout": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec13/baseline/stdout.log",
+              "sha256": "a5802ca70e3a5935cf4b18ff4f23230b27e0dfced9d83235ff15bb6a23ac5c89"
+            },
+            "stderr": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec13/baseline/stderr.log",
+              "sha256": "a0b5bac872820e51b47cfbb51a1d4b5d7fdbdde8f4153d59b23aaa3f7d7c932c"
+            },
+            "shift_progress": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec13/baseline/shift-progress.json",
+              "sha256": "cd78c88513b1068233c12176cc60c1c1be09e7f0bc33a0556b4178db8efe284e"
+            }
+          }
+        },
+        "batch": {
+          "binary_sha256": "31d4a407a9e73fe99fd4d206f71ef226149ec98df2f448d2ca936327498b8e77",
+          "wall_ms": 499357,
+          "post_preload_compute_ms": 336747,
+          "smooth_lift_trials": [
+            0,
+            1091154
+          ],
+          "files": {
+            "proof": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec13/batch/proof.json",
+              "sha256": "c24c40fd5d0c3fc446f4840dd45596a571469bba259230adfee4d146d66f27bc"
+            },
+            "stdout": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec13/batch/stdout.log",
+              "sha256": "f5361abf7ed3c1f2177d10eae23b6e1a6678f9763d2173d95fa67b3726915f55"
+            },
+            "stderr": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec13/batch/stderr.log",
+              "sha256": "3aac6527d2e723a124dd08eb9f5868d34d7fefeb9daa81ec85c19a3995a0838c"
+            },
+            "shift_progress": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec13/batch/shift-progress.json",
+              "sha256": "f85499f1bdbec0ca090311dd31521ea364632cc8a53607eaa29bea49506f7e76"
+            }
+          }
+        }
+      }
+    },
+    {
+      "date_utc": "2026-12-14",
+      "round": 34801012,
+      "accepted_proof_id": 3314,
+      "variants": {
+        "baseline": {
+          "binary_sha256": "3af37e143534d69a21a19f5f315c07ade72dae72e722f0a3b3a88a72c7bc02be",
+          "wall_ms": 207370,
+          "post_preload_compute_ms": 44844,
+          "smooth_lift_trials": [
+            0,
+            137218
+          ],
+          "files": {
+            "proof": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec14/baseline/proof.json",
+              "sha256": "3b70bf2728193e1702de646869fece79bddbca0472eae12fe28f6d1f543888a7"
+            },
+            "stdout": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec14/baseline/stdout.log",
+              "sha256": "1b985bf016a4fd2d6fba832b38b1b3b8273c460a5ae7180b29a3a7cd44e4a0e2"
+            },
+            "stderr": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec14/baseline/stderr.log",
+              "sha256": "b7795bf6f460f2e79164962aa16142f8709a866a74a51712f05f4fc293395156"
+            },
+            "shift_progress": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec14/baseline/shift-progress.json",
+              "sha256": "0e849dd1ac0141bc39fb6fe895ecc87f748e66bbd1af6fc35e1c59bd44952326"
+            }
+          }
+        },
+        "batch": {
+          "binary_sha256": "31d4a407a9e73fe99fd4d206f71ef226149ec98df2f448d2ca936327498b8e77",
+          "wall_ms": 211171,
+          "post_preload_compute_ms": 48544,
+          "smooth_lift_trials": [
+            0,
+            152183
+          ],
+          "files": {
+            "proof": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec14/batch/proof.json",
+              "sha256": "7c63f7eba08515a43841d111535f3f87b26c7dffbc57a85a95dc24fd5b0dbef6"
+            },
+            "stdout": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec14/batch/stdout.log",
+              "sha256": "4ba96bd7f46c6a9d41f4311ff1cf82416a78edbca1becc7b9fa96d366d2ecf90"
+            },
+            "stderr": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec14/batch/stderr.log",
+              "sha256": "37df0e4eb27ba194e5e65a99487deb13129595bfc52938b792cca3e82e8d3b70"
+            },
+            "shift_progress": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec14/batch/shift-progress.json",
+              "sha256": "4c1aebc4b9444d88594c8059e81c26a2b141cce489c479148d2d70010d223a9f"
+            }
+          }
+        }
+      }
+    },
+    {
+      "date_utc": "2026-12-15",
+      "round": 34829812,
+      "accepted_proof_id": 3357,
+      "variants": {
+        "baseline": {
+          "binary_sha256": "3af37e143534d69a21a19f5f315c07ade72dae72e722f0a3b3a88a72c7bc02be",
+          "wall_ms": 472251,
+          "post_preload_compute_ms": 309803,
+          "smooth_lift_trials": [
+            0,
+            980480
+          ],
+          "files": {
+            "proof": {
+              "path": "docs/benchmarks/ss128-fresh-target-2026-12-15/t16/ss-128-34829812-jgajek.json",
+              "sha256": "b6bad9bf24fcdd16483f13c87f192eccef631af786fe336f4912fc544d5fe480"
+            },
+            "stdout": {
+              "path": "docs/benchmarks/ss128-fresh-target-2026-12-15/t16/stdout.log",
+              "sha256": "eb34a68b75b0c10e7fe88d209c7975f1c7bd0de444260c69d6db936ba677a62a"
+            },
+            "stderr": {
+              "path": "docs/benchmarks/ss128-fresh-target-2026-12-15/t16/stderr.log",
+              "sha256": "7f41d52aaaf664747a26cb1d1690c9985b916a12c5b043fff268eb507ce8c9bb"
+            },
+            "shift_progress": {
+              "path": "docs/benchmarks/ss128-fresh-target-2026-12-15/t16/shift-progress.json",
+              "sha256": "ed498660fb117cbdb06013e457fc4263702478e7aa715e664a3f9865ac791d9e"
+            }
+          }
+        },
+        "batch": {
+          "binary_sha256": "31d4a407a9e73fe99fd4d206f71ef226149ec98df2f448d2ca936327498b8e77",
+          "wall_ms": 435645,
+          "post_preload_compute_ms": 272701,
+          "smooth_lift_trials": [
+            0,
+            883520
+          ],
+          "files": {
+            "proof": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec15/batch/proof.json",
+              "sha256": "e9db2df0e81507394f92d2d76697323bf09229ccd939094db988e86f6c128690"
+            },
+            "stdout": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec15/batch/stdout.log",
+              "sha256": "fa363617d662e91d377c7657c2e60f4351a5af338e6cabb17c7198808d887d21"
+            },
+            "stderr": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec15/batch/stderr.log",
+              "sha256": "2747ef7aa005f1265acc603b710f62fa3167be4663bf1e6bea906facdc13a096"
+            },
+            "shift_progress": {
+              "path": "docs/benchmarks/ss128-batch-smoothness-2026-12-15/dec15/batch/shift-progress.json",
+              "sha256": "e0b998ac30ecd57ce30db27972fcff678e387f5213cf950c99cd7fb8e1d41da0"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "support_files_sha256": {
+    "dec13/results.json": "a5e3c8f7c15452c0f45f1e5d5730f8b61f5f8229c96821350fa5107dcca6c04c",
+    "dec13/run.ps1": "f73a6e78f475e8d6380f458bbb66e3243ebcd0878114b72fb48af4b25d9fd3e2",
+    "dec14/baseline-results.json": "4f975e4dcb2230564589f505f0d2a9fff593b0f4481981edca1c8eac790e5489",
+    "dec14/batch-results.json": "98e9f95772646ae1ecb57c748253f7de58d893903f5d39be2bf2573806f87917",
+    "dec14/run-batch.ps1": "2dc682382b6a81cda974c9b06f0a6bac2e35a14924082a412c54b871a508db8f",
+    "dec15/batch-results.json": "5054548ac4115ad193cdfa43f5f046b960f758a6db61a65cb71ab70687f15eb6",
+    "dec15/run-batch.ps1": "1a095e0d358018ffe39e3611d7eeb8cc5a520baf3d521126eb75e82cf5fb4cdd"
+  }
+}

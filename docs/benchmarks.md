@@ -96,6 +96,18 @@ A separate v0.7.37 CPU run solved that same signed December 15 target with a fre
 
 The pilot took 74.551 s longer in this one pair and used 1,392 more target trials. Its separate forest preparation took 162.968 s and is excluded from both solve rows, as is the earlier field-log construction. This bounded setting did not improve this target, so the daily configuration remains the zero-node parallel search. Other forest sizes or targets could behave differently; this is a completed-solve comparison, not a general throughput measurement.
 
+### SS-128 batched smoothness screening on three signed targets
+
+The same 16-thread generator-only search was run with the released v0.7.37 baseline and a development binary that batches the norm smoothness screen for each shift. All six runs began from separate forests with the same certified logs and no saved target answer. Each proof passed native verification and an independent ECDSA audit, and each pair reproduces the corresponding accepted site signature. [Exact scripts, proofs, search checkpoints, telemetry, binary and file hashes](benchmarks/ss128-batch-smoothness-2026-12-15/audited-results.json) are archived.
+
+| Signed target | Baseline complete wall | Batch complete wall | Baseline trials/s | Batch trials/s |
+| --- | ---: | ---: | ---: | ---: |
+| 2026-12-13 | 545.789 s | 499.357 s | 3,174.9 | 3,240.3 |
+| 2026-12-14 | 207.370 s | 211.171 s | 3,059.9 | 3,134.9 |
+| 2026-12-15 | 472.251 s | 435.645 s | 3,164.8 | 3,239.9 |
+
+Candidate throughput rose by 2.06%, 2.45% and 2.37% on the three targets, respectively. Complete wall time improved on December 13 and 15 but regressed slightly on December 14. The different parallel search paths needed different trial counts, so complete wall time cannot isolate the screening cost. These are retrospective completed solves, excluding earlier certified-log construction and network submission; no duplicate proof was submitted.
+
 ## CPU algorithm versus CUDA comparison
 
 CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.

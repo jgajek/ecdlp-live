@@ -1,0 +1,30 @@
+[
+    {
+        "Variant":  "baseline",
+        "BinarySha256":  "3AF37E143534D69A21A19F5F315C07ADE72DAE72E722F0A3B3A88A72C7BC02BE",
+        "WallMs":  207370,
+        "ComputeMs":  44844,
+        "Trials":  [
+                       0,
+                       137218
+                   ],
+        "ProofSha256":  "3B70BF2728193E1702DE646869FECE79BDDBCA0472EAE12FE28F6D1F543888A7",
+        "Signature":  "04cdbed13229279da9771fe3804f491305b3e74b0d19c3541b49688911e2055d",
+        "PublicKey":  "034d1d3b12919e4242551b15d40d817c5f",
+        "Proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\benchmarks\\ss128-ternary-pair-2026-12-14\\baseline\\proof.json"
+    },
+    {
+        "Variant":  "ternary",
+        "BinarySha256":  "21E8A58B5A4AD072D690152135F7056D11C6B6834F0449D3378541E2DD58F6DA",
+        "WallMs":  208498,
+        "ComputeMs":  44919,
+        "Trials":  [
+                       0,
+                       136856
+                   ],
+        "ProofSha256":  "DB4E4CB60F5E5F189F82829929FBC2629AB1D3AC90909AE523C67DD74BEC64FD",
+        "Signature":  "04cdbed13229279da9771fe3804f491305b3e74b0d19c3541b49688911e2055d",
+        "PublicKey":  "034d1d3b12919e4242551b15d40d817c5f",
+        "Proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\benchmarks\\ss128-ternary-pair-2026-12-14\\ternary\\proof.json"
+    }
+]

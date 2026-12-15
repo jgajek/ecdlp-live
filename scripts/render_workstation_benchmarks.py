@@ -10,6 +10,7 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 from audit_ecdsa import audit
 from audit_field_target import audit as audit_field_target
+from audit_ss128_batch import verify as verify_ss128_batch
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,6 +50,7 @@ SS128_PRELOAD = DOCS / 'benchmarks/ss128-preload-2026-12-15/audited-result.json'
 SS128_THREADS = DOCS / 'benchmarks/ss128-threads-2026-12-15/audited-results.json'
 SS128_FRESH = DOCS / 'benchmarks/ss128-fresh-target-2026-12-15/audited-results.json'
 SS128_RECURSIVE = DOCS / 'benchmarks/ss128-recursive-pilot-2026-12-15/audited-result.json'
+SS128_BATCH = DOCS / 'benchmarks/ss128-batch-smoothness-2026-12-15/audited-results.json'
 CPU80_AUTO = DOCS / 'benchmarks/cpu80-auto-2026-12-14/audited-result.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
            'ss-36': 4, 'ss-52': 12}
@@ -1288,6 +1290,7 @@ def main():
     ss128_fresh = ss128_fresh_result()
     ss128_fresh_by_count = {row['threads']: row for row in ss128_fresh['results']}
     ss128_recursive = ss128_recursive_result(ss128_fresh)
+    ss128_batch = verify_ss128_batch(load(SS128_BATCH))
     ss128_nfs = load(SS128_NFS)
     if (ss128_nfs['curve'] != 'ss-128' or
             ss128_nfs['schema'] != 'ecdlp-participant/ss128-native-nfs-original-solve/v1' or
@@ -1465,6 +1468,12 @@ def main():
         f'| Zero-node closed-roster baseline | {seconds(ss128_recursive["baseline_solve_wall_ms"] / 1000)} | {ss128_recursive["baseline_smooth_lift_trials"][1]:,} |',
         f'| Eight-node recursive-descent pilot | {seconds(ss128_recursive["solve_wall_ms"] / 1000)} | {ss128_recursive["smooth_lift_trials"][1]:,} |', '',
         f'The pilot took {seconds((ss128_recursive["solve_wall_ms"] - ss128_recursive["baseline_solve_wall_ms"]) / 1000)} longer in this one pair and used {ss128_recursive["smooth_lift_trials"][1] - ss128_recursive["baseline_smooth_lift_trials"][1]:,} more target trials. Its separate forest preparation took {seconds(ss128_recursive["preparation_wall_ms"] / 1000)} and is excluded from both solve rows, as is the earlier field-log construction. This bounded setting did not improve this target, so the daily configuration remains the zero-node parallel search. Other forest sizes or targets could behave differently; this is a completed-solve comparison, not a general throughput measurement.', '',
+        '### SS-128 batched smoothness screening on three signed targets', '',
+        'The same 16-thread generator-only search was run with the released v0.7.37 baseline and a development binary that batches the norm smoothness screen for each shift. All six runs began from separate forests with the same certified logs and no saved target answer. Each proof passed native verification and an independent ECDSA audit, and each pair reproduces the corresponding accepted site signature. [Exact scripts, proofs, search checkpoints, telemetry, binary and file hashes](benchmarks/ss128-batch-smoothness-2026-12-15/audited-results.json) are archived.', '',
+        '| Signed target | Baseline complete wall | Batch complete wall | Baseline trials/s | Batch trials/s |',
+        '| --- | ---: | ---: | ---: | ---: |',
+        *[f'| {row["date_utc"]} | {seconds(row["variants"]["baseline"]["wall_ms"] / 1000)} | {seconds(row["variants"]["batch"]["wall_ms"] / 1000)} | {row["variants"]["baseline"]["smooth_lift_trials"][1] * 1000 / row["variants"]["baseline"]["post_preload_compute_ms"]:,.1f} | {row["variants"]["batch"]["smooth_lift_trials"][1] * 1000 / row["variants"]["batch"]["post_preload_compute_ms"]:,.1f} |' for row in ss128_batch['runs']], '',
+        'Candidate throughput rose by 2.06%, 2.45% and 2.37% on the three targets, respectively. Complete wall time improved on December 13 and 15 but regressed slightly on December 14. The different parallel search paths needed different trial counts, so complete wall time cannot isolate the screening cost. These are retrospective completed solves, excluding earlier certified-log construction and network submission; no duplicate proof was submitted.', '',
     ]
     ss128_line = ('The experimental native NFS path also solved the original signed December 14 SS-128 target on the workstation CPU with eight threads. Certified factor-base logs came from 73,626 filtered equations and a full-rank 52,067-column system; the native target search then found a smooth lift. The saved proof passed the development binary, tagged v0.7.31 and an independent curve/ECDSA audit, and the site accepted [proof #3314](https://ecdlp.live/proof/3314). Its 287.416-second native target-run timer includes precomputation replay but excludes the earlier relation campaign, linear algebra and log construction. The site reported 79,448.464 seconds from midnight UTC to arrival. The [proof, receipt and exact binary hash](benchmarks/ss128-nfs-2026-12-14/audited-result.json) are retained. This is one successful target solve using bounded smooth-lift search, not a measured general descent method or a claim to the standing [0.254-second record](https://ecdlp.live/proof/3276).')
     intro[4:4] = live14_lines + [ss128_line, ''] + live15_lines
@@ -1633,6 +1642,7 @@ def main():
         f'A [six-run SS-128 CPU thread sweep](docs/benchmarks/ss128-threads-2026-12-15/audited-results.json) replayed those certified logs and completed the same signed historical target at 8, 12, 16, 20, 24 and 32 threads on the RTX workstation. Complete wall times were {", ".join(seconds(ss128_threads_by_count[t]["wall_ms"] / 1000) for t in (8, 12, 16, 20, 24, 32))}, respectively; every proof passed native and independent ECDSA checks. The next live preloader uses the fastest observed 16-thread setting, though its margin over 20 threads is only {seconds((ss128_threads_by_count[20]["wall_ms"] - ss128_threads_by_count[16]["wall_ms"]) / 1000)} in this sample. This is one repeated target, excluding earlier log construction, rather than a representative daily solve-time distribution.', '',
         f'A [separate fresh-target SS-128 comparison](docs/benchmarks/ss128-fresh-target-2026-12-15/audited-results.json) used independent generator-only forests on the signed December 15 target. At 16 and 20 CPU threads, complete process times were {seconds(ss128_fresh_by_count[16]["wall_ms"] / 1000)} and {seconds(ss128_fresh_by_count[20]["wall_ms"] / 1000)}; both proofs passed native and independent checks. Their target searches needed {ss128_fresh_by_count[16]["smooth_lift_trials"][1]:,} and {ss128_fresh_by_count[20]["smooth_lift_trials"][1]:,} trials, so this one pair does not isolate a throughput difference. These retrospective proofs were not resubmitted.', '',
         f'An [eight-node SS-128 recursive-descent pilot](docs/benchmarks/ss128-recursive-pilot-2026-12-15/audited-result.json) completed the same signed target in {seconds(ss128_recursive["solve_wall_ms"] / 1000)} with 16 CPU threads, versus {seconds(ss128_recursive["baseline_solve_wall_ms"] / 1000)} for the zero-node parallel baseline. It registered eight ideal jobs but produced no new certified extension; the proof passed native and independent audits. The separate {seconds(ss128_recursive["preparation_wall_ms"] / 1000)} forest preparation and earlier field-log construction are excluded. The current daily setting remains zero-node.', '',
+        'A [three-target SS-128 paired comparison](docs/benchmarks/ss128-batch-smoothness-2026-12-15/audited-results.json) found that batching the norm smoothness screen raised CPU candidate throughput by 2.06%, 2.45% and 2.37% on the signed December 13–15 targets. All six complete solves passed native and independent proof checks. Total solve times varied with each parallel search path; earlier certified-log construction and network submission are excluded.', '',
     ]
     readme_path = ROOT / 'README.md'
     readme = readme_path.read_text(encoding='utf-8')

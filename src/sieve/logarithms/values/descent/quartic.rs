@@ -109,6 +109,44 @@ impl Product {
         control.check()?;
         Ok(!norm.is_zero() && self.cofactor(norm, control)?.is_one())
     }
+    fn cofactors(&self, norms: &[BigUint], control: &linear::Control) -> Result<Vec<BigUint>> {
+        control.check()?;
+        if norms.len() <= 1 {
+            return norms
+                .iter()
+                .map(|norm| self.cofactor(norm, control))
+                .collect();
+        }
+        // P is a squarefree product of allowed primes. One gcd with the
+        // product of this shift's norms finds every allowed prime needed by
+        // any candidate. Each norm then strips just its own small divisor.
+        let mut combined = BigUint::one();
+        for norm in norms.iter().filter(|norm| !norm.is_zero()) {
+            control.check()?;
+            combined *= norm;
+        }
+        let allowed = gcd(combined.clone(), &self.0 % &combined);
+        norms
+            .iter()
+            .map(|norm| {
+                control.check()?;
+                if norm.is_zero() {
+                    return Ok(BigUint::zero());
+                }
+                let divisors = gcd(norm.clone(), allowed.clone());
+                let mut remaining = norm / &divisors;
+                while !remaining.is_one() {
+                    control.check()?;
+                    let factor = gcd(remaining.clone(), divisors.clone());
+                    if factor.is_one() {
+                        break;
+                    }
+                    remaining /= factor;
+                }
+                Ok(remaining)
+            })
+            .collect()
+    }
 }
 enum LiftLog {
     Complete(BigUint),
@@ -333,6 +371,7 @@ impl Prepared {
         control.check()?;
         Ok(Some(value))
     }
+    #[cfg(test)]
     fn leaf_candidate(
         &self,
         runtime: &ReadOnly<'_>,
@@ -343,6 +382,18 @@ impl Prepared {
         control.check()?;
         debug_assert_eq!(*exact_norm, norm(lift));
         let cofactor = self.products[0].cofactor(exact_norm, control)?;
+        self.leaf_candidate_screened(runtime, lift, exact_norm, &cofactor, control)
+    }
+    fn leaf_candidate_screened(
+        &self,
+        runtime: &ReadOnly<'_>,
+        lift: &Vector,
+        exact_norm: &BigUint,
+        cofactor: &BigUint,
+        control: &linear::Control,
+    ) -> Result<Option<LiftLog>> {
+        control.check()?;
+        debug_assert_eq!(*exact_norm, norm(lift));
         if cofactor.is_zero() {
             return Ok(None);
         }
@@ -352,7 +403,7 @@ impl Prepared {
             };
             if q > MAX_SINGLE_MISSING_PRIME
                 || q % 8 != 1
-                || !crate::sieve::cofactor::prime64_reference(&cofactor)
+                || !crate::sieve::cofactor::prime64_reference(cofactor)
             {
                 return Ok(None);
             }

@@ -419,7 +419,15 @@ pub(super) fn search_workers(
                     break;
                 }
                 let basis = lattice::basis(view.alpha, &family_target, p, control)?;
-                for (exact_norm, lift) in candidates(basis, p) {
+                let candidates = candidates(basis, p);
+                let cofactors = setup.products[0].cofactors(
+                    &candidates
+                        .iter()
+                        .map(|(norm, _)| norm.clone())
+                        .collect::<Vec<_>>(),
+                    control,
+                )?;
+                for ((exact_norm, lift), cofactor) in candidates.into_iter().zip(cofactors) {
                     if found.load(Ordering::Acquire) {
                         break 'families;
                     }
@@ -452,11 +460,19 @@ pub(super) fn search_workers(
                     // checkpoint. Keep the ordinary target-search hot path
                     // on the original fully-known-ideal test.
                     let candidate = if checkpoint.is_some() {
-                        setup.leaf_candidate(view, &lift, &exact_norm, control)?
-                    } else {
+                        setup.leaf_candidate_screened(
+                            view,
+                            &lift,
+                            &exact_norm,
+                            &cofactor,
+                            control,
+                        )?
+                    } else if cofactor.is_one() {
                         setup
                             .leaf_view(view, &lift, &exact_norm, control)?
                             .map(LiftLog::Complete)
+                    } else {
+                        None
                     };
                     match candidate {
                         Some(LiftLog::Complete(log)) => {
