@@ -20,32 +20,41 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
-    def test_submitted_ss128_nfs_benchmark_is_a_signed_curve_solve(self):
-        root = bench.ROOT / 'docs/benchmarks/ss128-nfs-2026-12-14'
-        report = json.loads((root / 'audited-result.json').read_text(encoding='utf-8'))
-        receipt = json.loads((root / report['site_receipt']).read_text(encoding='utf-8'))
-        proof_path = root / report['proof']
-        proof_bytes = proof_path.read_bytes()
-        proof = json.loads(proof_bytes)
-        submission = receipt['submission']
-        self.assertEqual(hashlib.sha256(proof_bytes).hexdigest(), report['proof_sha256'])
-        self.assertEqual((proof['curve_id'], proof['beacon']['round'], proof['compute_ms']),
-                         (report['curve'], report['round'], report['proof_compute_ms']))
-        self.assertEqual((submission['curveId'], submission['round'], submission['computeMs']),
-                         (report['curve'], report['round'], report['proof_compute_ms']))
-        self.assertEqual((submission['publicKeyHex'], submission['signatureHex']),
-                         (proof['public_key_compressed'], proof['signature_hex']))
-        self.assertTrue(receipt['ok'] and report['site_accepted'])
-        self.assertEqual(submission['id'], report['site_proof_id'])
-        self.assertGreater(report['site_solve_ms'], report['proof_compute_ms'])
-        independent = subprocess.run(
-            [sys.executable, str(bench.ROOT / 'scripts/audit_ecdsa.py'), str(proof_path)],
-            capture_output=True, text=True, timeout=15)
-        self.assertEqual(independent.returncode, 0, independent.stdout + independent.stderr)
-        if BINARY is not None:
-            native = subprocess.run([str(BINARY), 'verify', str(proof_path)],
-                                    capture_output=True, text=True, timeout=15)
-            self.assertEqual(native.returncode, 0, native.stdout + native.stderr)
+    def test_submitted_ss128_nfs_benchmarks_are_signed_curve_solves(self):
+        for date in ('2026-12-14', '2026-12-15'):
+            with self.subTest(date=date):
+                root = bench.ROOT / f'docs/benchmarks/ss128-nfs-{date}'
+                report = json.loads((root / 'audited-result.json').read_text(encoding='utf-8'))
+                receipt_path = root / report['site_receipt']
+                receipt_bytes = receipt_path.read_bytes()
+                receipt = json.loads(receipt_bytes)
+                if 'site_receipt_sha256' in report:
+                    self.assertEqual(hashlib.sha256(receipt_bytes).hexdigest(),
+                                     report['site_receipt_sha256'])
+                proof_path = root / report['proof']
+                proof_bytes = proof_path.read_bytes()
+                proof = json.loads(proof_bytes)
+                submission = receipt['submission']
+                self.assertEqual(report['date_utc'], date)
+                self.assertEqual(hashlib.sha256(proof_bytes).hexdigest(), report['proof_sha256'])
+                self.assertEqual((proof['curve_id'], proof['beacon']['round'], proof['compute_ms']),
+                                 (report['curve'], report['round'], report['proof_compute_ms']))
+                self.assertEqual((submission['curveId'], submission['round'], submission['computeMs']),
+                                 (report['curve'], report['round'], report['proof_compute_ms']))
+                self.assertEqual((submission['publicKeyHex'], submission['signatureHex']),
+                                 (proof['public_key_compressed'], proof['signature_hex']))
+                self.assertTrue(receipt['ok'] and report['site_accepted'])
+                self.assertEqual(submission['id'], report['site_proof_id'])
+                self.assertEqual(submission['solveMs'], report['site_solve_ms'])
+                self.assertGreater(report['site_solve_ms'], report['proof_compute_ms'])
+                independent = subprocess.run(
+                    [sys.executable, str(bench.ROOT / 'scripts/audit_ecdsa.py'), str(proof_path)],
+                    capture_output=True, text=True, timeout=15)
+                self.assertEqual(independent.returncode, 0, independent.stdout + independent.stderr)
+                if BINARY is not None:
+                    native = subprocess.run([str(BINARY), 'verify', str(proof_path)],
+                                            capture_output=True, text=True, timeout=15)
+                    self.assertEqual(native.returncode, 0, native.stdout + native.stderr)
 
     def test_ss68_table29_uses_complete_signed_proofs(self):
         import render_workstation_benchmarks as render
