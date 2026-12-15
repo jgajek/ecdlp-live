@@ -141,14 +141,80 @@ pub fn fetch_beacon_racing_with_agent_for(
     agent: &ureq::Agent,
     budget: Duration,
 ) -> Result<Beacon> {
-    let urls = DRAND_HOSTS.map(|host| format!("https://{host}/{DRAND_CHAIN_HASH}/public/{round}"));
-    race_beacon_urls(round, agent, &urls, budget.min(Duration::from_secs(4)))
+    let mut sources = DRAND_HOSTS
+        .map(|host| BeaconSource {
+            url: format!("https://{host}/{DRAND_CHAIN_HASH}/public/{round}"),
+            format: BeaconFormat::Drand,
+        })
+        .to_vec();
+    sources.push(BeaconSource {
+        url: SITE_BEACON_URL.into(),
+        format: BeaconFormat::SiteOverview,
+    });
+    race_beacon_sources(round, agent, &sources, budget.min(Duration::from_secs(4)))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BeaconFormat {
+    Drand,
+    SiteOverview,
+}
+
+#[derive(Clone)]
+struct BeaconSource {
+    url: String,
+    format: BeaconFormat,
+}
+
+#[derive(Deserialize)]
+struct SiteOverview {
+    beacon: Option<SiteOverviewBeacon>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SiteOverviewBeacon {
+    round: u64,
+    randomness_hex: String,
+    signature_hex: String,
+}
+
+fn parse_beacon_source(body: &str, format: BeaconFormat) -> Result<Beacon> {
+    match format {
+        BeaconFormat::Drand => Ok(serde_json::from_str(body)?),
+        BeaconFormat::SiteOverview => {
+            let site: SiteOverview = serde_json::from_str(body)?;
+            let beacon = site.beacon.ok_or("site has not published a beacon")?;
+            Ok(Beacon {
+                round: beacon.round,
+                randomness: beacon.randomness_hex,
+                signature: beacon.signature_hex,
+            })
+        }
+    }
+}
+
+#[cfg(test)]
 fn race_beacon_urls(
     round: u64,
     agent: &ureq::Agent,
     urls: &[String],
+    budget: Duration,
+) -> Result<Beacon> {
+    let sources = urls
+        .iter()
+        .map(|url| BeaconSource {
+            url: url.clone(),
+            format: BeaconFormat::Drand,
+        })
+        .collect::<Vec<_>>();
+    race_beacon_sources(round, agent, &sources, budget)
+}
+
+fn race_beacon_sources(
+    round: u64,
+    agent: &ureq::Agent,
+    sources: &[BeaconSource],
     budget: Duration,
 ) -> Result<Beacon> {
     if budget.is_zero() {
@@ -159,17 +225,17 @@ fn race_beacon_urls(
     let (send, receive) = mpsc::channel();
     // Keep each mirror's most recent error visible even if its request is
     // still unwinding when the caller's deadline expires.
-    let last_errors: Vec<_> = urls
+    let last_errors: Vec<_> = sources
         .iter()
         .map(|_| Arc::new(Mutex::new(None::<String>)))
         .collect();
-    for (url, last_error_slot) in urls.iter().zip(&last_errors) {
+    for (source, last_error_slot) in sources.iter().zip(&last_errors) {
         let Some(permit) = try_http_worker() else {
-            let _ = send.send(Err(format!("{url}: HTTP helper limit reached")));
+            let _ = send.send(Err(format!("{}: HTTP helper limit reached", source.url)));
             continue;
         };
-        let (agent, worker_send, cancelled, url) =
-            (agent.clone(), send.clone(), stop.0.clone(), url.clone());
+        let (agent, worker_send, cancelled, source) =
+            (agent.clone(), send.clone(), stop.0.clone(), source.clone());
         let last_error_slot = Arc::clone(last_error_slot);
         if let Err(error) = thread::Builder::new()
             .name("beacon-mirror".into())
@@ -192,14 +258,14 @@ fn race_beacon_urls(
                     }
                     let attempt = || -> Result<Beacon> {
                         let response = agent
-                            .get(&url)
+                            .get(&source.url)
                             .timeout(
                                 deadline
                                     .saturating_duration_since(Instant::now())
                                     .min(Duration::from_millis(500)),
                             )
                             .call()?;
-                        let beacon: Beacon = serde_json::from_str(&read_response(response)?)?;
+                        let beacon = parse_beacon_source(&read_response(response)?, source.format)?;
                         if beacon.round != round {
                             return Err("beacon mirror returned a different round".into());
                         }
@@ -213,7 +279,8 @@ fn race_beacon_urls(
                         }
                         Err(error) => {
                             last_error = error.to_string();
-                            *last_error_slot.lock().unwrap() = Some(format!("{url}: {error}"));
+                            *last_error_slot.lock().unwrap() =
+                                Some(format!("{}: {error}", source.url));
                             unpublished = matches!(
                                 error.downcast_ref::<ureq::Error>(),
                                 Some(ureq::Error::Status(404 | 425, _))
@@ -226,7 +293,7 @@ fn race_beacon_urls(
                                 _ => true,
                             };
                             if !retry {
-                                let _ = worker_send.send(Err(format!("{url}: {error}")));
+                                let _ = worker_send.send(Err(format!("{}: {error}", source.url)));
                                 return;
                             }
                         }
@@ -250,7 +317,7 @@ fn race_beacon_urls(
                             .min(pause),
                     );
                 }
-                let _ = worker_send.send(Err(format!("{url}: {last_error}")));
+                let _ = worker_send.send(Err(format!("{}: {last_error}", source.url)));
             })
         {
             let _ = send.send(Err(format!("cannot start beacon helper: {error}")));
@@ -317,6 +384,7 @@ pub fn fetch_beacon(round: u64) -> Result<Beacon> {
 }
 pub(super) const DRAND_CHAIN_HASH: &str =
     "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971";
+pub(super) const SITE_BEACON_URL: &str = "https://ecdlp.live/api/overview";
 // All four are official HTTP relays for the same pinned quicknet chain. The
 // first result is still accepted only after its round and BLS signature pass.
 pub(super) const DRAND_HOSTS: [&str; 4] = [
@@ -510,6 +578,57 @@ pub(super) mod test_network {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn site_overview(beacon: &Beacon) -> String {
+        serde_json::json!({
+            "beacon": {
+                "round": beacon.round,
+                "randomnessHex": beacon.randomness,
+                "signatureHex": beacon.signature,
+                "blsVerified": true
+            },
+            "curves": []
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn site_overview_beacon_is_verified_against_the_pinned_drand_key() {
+        let beacon = crate::tests::fixture().beacon;
+        let parsed =
+            parse_beacon_source(&site_overview(&beacon), BeaconFormat::SiteOverview).unwrap();
+        assert_eq!(parsed.round, beacon.round);
+        assert_eq!(parsed.randomness, beacon.randomness);
+        verify_beacon(&parsed).unwrap();
+        let mut forged: serde_json::Value = serde_json::from_str(&site_overview(&beacon)).unwrap();
+        forged["beacon"]["signatureHex"] = serde_json::json!("00".repeat(48));
+        let parsed = parse_beacon_source(&forged.to_string(), BeaconFormat::SiteOverview).unwrap();
+        assert!(verify_beacon(&parsed).is_err());
+        assert!(parse_beacon_source("{\"beacon\":null}", BeaconFormat::SiteOverview).is_err());
+    }
+
+    #[test]
+    fn stale_site_overview_retries_until_the_requested_signed_round() {
+        let beacon = crate::tests::fixture().beacon;
+        let mut stale = beacon.clone();
+        stale.round -= 1;
+        let (url, server) = test_network::serve(vec![
+            (200, site_overview(&stale)),
+            (200, site_overview(&beacon)),
+        ]);
+        let result = race_beacon_sources(
+            beacon.round,
+            &http_agent(),
+            &[BeaconSource {
+                url,
+                format: BeaconFormat::SiteOverview,
+            }],
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        assert_eq!(result.signature, beacon.signature);
+        server.join().unwrap();
+    }
 
     #[test]
     fn a_fast_mirror_retries_without_waiting_for_its_blocked_peer() {

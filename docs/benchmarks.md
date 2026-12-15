@@ -33,6 +33,8 @@ The tagged v0.7.31 CUDA executable prepared four small-curve BSGS tables and an 
 | `ss-52` | BSGS | 316 ms | [494 ms, #3315](https://ecdlp.live/proof/3315) |
 | `ss-68` | Fixed generator | 320 ms | [626 ms, #3325](https://ecdlp.live/proof/3325) |
 
+The verified-beacon-to-durable-proof interval was 9.9–26.9 ms. Beacon acquisition took 293.8 ms, the main measured local delay. The additional signed site feed in v0.7.34 is an unmeasured attempt to shorten it.
+
 The persistent CUDA daily runner then completed two more original signed December 15 targets on the same workstation, using tagged v0.7.26 CUDA rho. Both [proofs and accepted site receipts](benchmarks/daily-extra-2026-12-15/audited-results.json) passed the native verifier and an independent ECDSA/curve audit. These later site times include the delay after midnight and are distinct from native solve timers. Neither set an all-time record.
 
 | Additional curve | Native solve timer | Site accepted |
@@ -168,7 +170,7 @@ The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/au
 
 This table includes the 34 main-ladder curves and eight auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 14, 2026 at 10:55:08 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-14.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 15, 2026 at 04:00:49 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-15.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
@@ -203,14 +205,14 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 | --- | ---: | --- | --- |
 | `ss-36` | 18 | CPU + CUDA | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
 | `ss-52` | 26 | CPU + CUDA | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
-| `ss-68` (aux) | 30 | CPU + CUDA | [0.322 s](https://ecdlp.live/proof/3230) · grittygrease |
-| `ss-128` | 34 | CPU (prepared NFS) | [0.254 s](https://ecdlp.live/proof/3276) · grittygrease |
-| `ss-192` | 42 | — | [0.349 s](https://ecdlp.live/proof/3290) · grittygrease |
-| `ss-224` (aux) | 46 | — | [2,898.742 s](https://ecdlp.live/proof/3305) · grittygrease |
+| `ss-68` (aux) | 30 | CPU + CUDA | [0.223 s](https://ecdlp.live/proof/3334) · gunnar |
+| `ss-128` | 34 | CPU (prepared NFS) | [0.243 s](https://ecdlp.live/proof/3328) · grittygrease |
+| `ss-192` | 42 | — | [0.276 s](https://ecdlp.live/proof/3331) · grittygrease |
+| `ss-224` (aux) | 46 | — | [5.347 s](https://ecdlp.live/proof/3341) · lockbox |
 | `bn-96` | 47 | — | [217.744 s](https://ecdlp.live/proof/2996) · gunnar |
 | `ss-256` (aux) | 49 | — | [1.204 s](https://ecdlp.live/proof/3104) · zkgbo |
-| `mnt4-126` | 52 | — | [4.729 s](https://ecdlp.live/proof/3294) · mjos |
-| `mnt6-124` | 54 | — | — |
+| `mnt4-126` | 52 | — | [3.804 s](https://ecdlp.live/proof/3338) · lockbox |
+| `mnt6-124` | 54 | — | [924.963 s](https://ecdlp.live/proof/3355) · mjos |
 | `ss-320` (aux) | 55 | — | [2.984 s](https://ecdlp.live/proof/3232) · lockbox |
 | `cp3-240` | 57 | — | — |
 | `mnt6-159` | 58 | — | — |
