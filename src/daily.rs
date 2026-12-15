@@ -493,16 +493,29 @@ fn error_tail(path: &Path) -> String {
     };
     read().unwrap_or_else(|e| e.to_string())
 }
-fn obtain_beacon(round: u64, seconds: u64) -> Result<Beacon> {
+pub(crate) fn obtain_beacon(round: u64, seconds: u64) -> Result<Beacon> {
+    obtain_beacon_checked(round, seconds, || false)
+}
+pub(crate) fn obtain_beacon_checked(
+    round: u64,
+    seconds: u64,
+    stopped: impl Fn() -> bool,
+) -> Result<Beacon> {
     // Each race is capped at 4 s; keep every race and pause inside the
     // configured wait, and reuse one agent so retries keep TLS sessions warm.
     let deadline = Instant::now() + Duration::from_secs(seconds);
     let agent = beacon_race_agent();
     loop {
+        if stopped() {
+            return Err("signed-beacon wait interrupted".into());
+        }
         let remaining = deadline.saturating_duration_since(Instant::now());
         match fetch_beacon_racing_with_agent_for(round, &agent, remaining) {
             Ok(beacon) => return Ok(beacon),
             Err(e) if Instant::now() < deadline => {
+                if stopped() {
+                    return Err("signed-beacon wait interrupted".into());
+                }
                 eprintln!("Waiting for verified beacon {round}: {e}");
                 thread::sleep(
                     deadline
@@ -916,6 +929,34 @@ fn reconcile_pending(
     Ok(successful)
 }
 
+fn abandoned_preloader(config: &Config, root: &Path, date: NaiveDate) -> Result<bool> {
+    if config.field_logs.is_empty() {
+        return Ok(false);
+    }
+    let dir = root.join(date.to_string());
+    let state_path = dir.join("status.json");
+    if !state_path.exists() {
+        return Ok(false);
+    }
+    let state = State::load_or_new(&state_path, config, date)?;
+    for job in &state.jobs {
+        if !config.field_logs.contains_key(&job.curve)
+            || job.status != Status::Running
+            || job.process_id.is_some()
+        {
+            continue;
+        }
+        let proof = proof_path(&dir, &job.curve, state.round, &config.handle);
+        if proof.exists() {
+            continue;
+        }
+        if runtime::JobLock::try_acquire(&runtime::proof_lock_path(&proof))?.is_some() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub fn run(command: Command) -> Result<()> {
     match command {
         Command::Schedule(args) => schedule::run(args),
@@ -1054,6 +1095,16 @@ pub fn run(command: Command) -> Result<()> {
                         if let Err(error) = reconcile_pending(&config, &root, None, false) {
                             eprintln!("Saved-proof reconciliation failed: {error}");
                         }
+                        match abandoned_preloader(&config, &root, date) {
+                            Ok(true) => {
+                                eprintln!("Preloaded field-log solver released its lock without a proof; starting the daily fallback");
+                                break;
+                            }
+                            Ok(false) => (),
+                            Err(error) => {
+                                eprintln!("Preloaded-solver recovery check failed: {error}")
+                            }
+                        }
                         retry = Instant::now();
                     }
                     let remaining = (midnight - Utc::now()).num_milliseconds().max(1) as u64;
@@ -1068,6 +1119,45 @@ pub fn run(command: Command) -> Result<()> {
 mod tests {
     use super::*;
     use chrono::TimeZone;
+    #[test]
+    fn stopped_prebeacon_wait_exits_before_network_fetch() {
+        let error = obtain_beacon_checked(34801012, 1, || true).unwrap_err();
+        assert!(error.to_string().contains("interrupted"));
+    }
+    #[test]
+    fn released_preloader_lock_restarts_daily_fallback() {
+        let root = std::env::temp_dir().join(format!(
+            "ecdlp-daily-preloader-recovery-{}",
+            std::process::id()
+        ));
+        let date = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        let dir = root.join(date.to_string());
+        fs::create_dir_all(&dir).unwrap();
+        let mut config = test_config();
+        config.curves = vec!["ss-36".into()];
+        config.field_logs.insert(
+            "ss-36".into(),
+            FieldLogJob {
+                logs: PathBuf::from("unused"),
+                descent_directory: None,
+                trials: 1,
+                attempt_seconds: 60,
+            },
+        );
+        let state_path = dir.join("status.json");
+        let mut state = State::load_or_new(&state_path, &config, date).unwrap();
+        state.jobs[0].status = Status::Running;
+        state.save(&state_path).unwrap();
+        let proof = proof_path(&dir, "ss-36", state.round, &config.handle);
+        let lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&proof)).unwrap();
+        assert!(!abandoned_preloader(&config, &root, date).unwrap());
+        drop(lock);
+        assert!(abandoned_preloader(&config, &root, date).unwrap());
+        state.jobs[0].process_id = Some(std::process::id());
+        state.save(&state_path).unwrap();
+        assert!(!abandoned_preloader(&config, &root, date).unwrap());
+        fs::remove_dir_all(root).unwrap();
+    }
     pub(super) fn test_config() -> Config {
         Config {
             schema: SCHEMA.into(),

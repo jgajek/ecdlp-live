@@ -1,0 +1,10 @@
+Field-log replay read source: 710 ms
+Field-log replay verify source: 3781 ms
+Field-log replay read equations: 899 ms
+Field-log replay reconstruct equations: 2423 ms
+Field-log replay compare equations: 485 ms
+Field-log replay source and equations total: 8382 ms
+Field-log replay rank certificate: 185977 ms
+Field-log replay total: 195858 ms
+Verified beacon. Solving ss-128, round 34801012, handle jgajek, native certified smooth-lift search.
+Curve-log search: {"field_logs_sha256":"59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283","method":"tate-dual-side-smooth-lift/v1","trials":[0,0]}

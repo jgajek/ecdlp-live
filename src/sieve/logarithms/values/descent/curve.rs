@@ -176,11 +176,44 @@ fn recover_target(
     control.check()?;
     Ok((proof, [base_trials, target_trials]))
 }
-pub(in crate::sieve) fn solve(
+pub(crate) struct PreparedCurve {
+    verified: Verified,
+    record_digest: String,
+    extension: Option<std::path::PathBuf>,
+    descent_directory: Option<std::path::PathBuf>,
+    trials: u64,
+    seed: u64,
+    control: linear::Control,
+}
+impl PreparedCurve {
+    pub(crate) fn stopped(&self) -> bool {
+        self.control
+            .stop_flag()
+            .load(std::sync::atomic::Ordering::Relaxed)
+    }
+    pub(crate) fn solve(mut self, point: &Point, fresh_seconds: Option<u64>) -> Result<BigUint> {
+        if let Some(seconds) = fresh_seconds {
+            if !(1..=86400).contains(&seconds) {
+                return Err("invalid post-beacon sieve search budget".into());
+            }
+            self.control.reset_deadline(seconds)?;
+        }
+        let runtime = Runtime::configured(
+            self.verified,
+            self.extension.as_deref(),
+            self.descent_directory.as_deref(),
+            &self.control,
+        )?;
+        let (proof, counts) =
+            recover_target(&runtime, point, self.trials, self.seed, &self.control)?;
+        telemetry(&self.record_digest, counts);
+        crate::sieve::number(&proof.scalar, &runtime.group.n)
+    }
+}
+pub(in crate::sieve) fn prepare(
     id: CurveId,
-    point: &Point,
     search: crate::sieve::FieldSearch<'_>,
-) -> Result<BigUint> {
+) -> Result<PreparedCurve> {
     let crate::sieve::FieldSearch {
         logs: directory,
         extension,
@@ -200,10 +233,22 @@ pub(in crate::sieve) fn solve(
     if verified.record.curve != id.as_str() {
         return Err("field-log precomputation belongs to a different curve".into());
     }
-    let runtime = Runtime::configured(verified, extension, descent_directory, &control)?;
-    let (proof, counts) = recover_target(&runtime, point, trials, seed, &control)?;
-    telemetry(&record_digest, counts);
-    crate::sieve::number(&proof.scalar, &runtime.group.n)
+    Ok(PreparedCurve {
+        verified,
+        record_digest,
+        extension: extension.map(Path::to_path_buf),
+        descent_directory: descent_directory.map(Path::to_path_buf),
+        trials,
+        seed,
+        control,
+    })
+}
+pub(in crate::sieve) fn solve(
+    id: CurveId,
+    point: &Point,
+    search: crate::sieve::FieldSearch<'_>,
+) -> Result<BigUint> {
+    prepare(id, search)?.solve(point, None)
 }
 pub(in crate::sieve) fn verify_file(path: &Path) -> Result<()> {
     let proof: Proof = serde_json::from_str(&crate::protocol::read_bounded(path)?)?;

@@ -62,6 +62,12 @@ impl Control {
     pub(in crate::sieve) fn deadline(&self) -> Instant {
         self.deadline
     }
+    /// Start a fresh bounded target budget after a verified precomputation
+    /// was intentionally loaded before the signed beacon became available.
+    pub(in crate::sieve) fn reset_deadline(&mut self, seconds: u64) -> Result<()> {
+        self.deadline = Instant::now() + std::time::Duration::from_secs(seconds);
+        self.check()
+    }
     pub(in crate::sieve) fn stop_flag(&self) -> Arc<AtomicBool> {
         self.stop.clone()
     }

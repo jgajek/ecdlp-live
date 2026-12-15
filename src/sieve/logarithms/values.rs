@@ -54,7 +54,14 @@ fn assemble(
     {
         return Err("field-log context and system identity mismatch".into());
     }
+    let rank_start = Instant::now();
     rank::verify_certificate(system, rank, control)?;
+    if std::env::var_os("ECDLP_PROFILE_FIELD_LOG_REPLAY").is_some() {
+        eprintln!(
+            "Field-log replay rank certificate: {} ms",
+            rank_start.elapsed().as_millis()
+        );
+    }
     control.check()?;
     let group =
         Supersingular::new(CurveId::from_str(&system.curve).ok_or("unknown field-log curve")?)?;
@@ -195,7 +202,14 @@ fn exceptional_primes(sources: &[Snapshot]) -> Vec<u64> {
     primes.into_iter().collect()
 }
 fn load(directory: &Path, control: &mut linear::Control) -> Result<Verified> {
+    let started = Instant::now();
     let (sources, system, context) = load_verified_controlled(directory, control)?;
+    if std::env::var_os("ECDLP_PROFILE_FIELD_LOG_REPLAY").is_some() {
+        eprintln!(
+            "Field-log replay source and equations total: {} ms",
+            started.elapsed().as_millis()
+        );
+    }
     let exceptional_primes = exceptional_primes(sources.sources());
     // Keep the same memory lifetime as the old loader: rank replay needs the
     // exported system, not the much larger relation snapshots behind it.
@@ -206,6 +220,12 @@ fn load(directory: &Path, control: &mut linear::Control) -> Result<Verified> {
     let expected = assemble(&system, &context, &solution, &rank, control)?;
     if serde_json::to_value(&record)? != serde_json::to_value(&expected)? {
         return Err("field-log values, witnesses, bindings or normalization mismatch".into());
+    }
+    if std::env::var_os("ECDLP_PROFILE_FIELD_LOG_REPLAY").is_some() {
+        eprintln!(
+            "Field-log replay total: {} ms",
+            started.elapsed().as_millis()
+        );
     }
     Ok(Verified {
         exceptional_primes,

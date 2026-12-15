@@ -48,6 +48,10 @@ pub(crate) fn solve_curve(
 ) -> Result<BigUint> {
     logarithms::values::descent::curve::solve(id, target, search)
 }
+pub(crate) use logarithms::values::descent::curve::PreparedCurve;
+pub(crate) fn prepare_curve(id: CurveId, search: FieldSearch<'_>) -> Result<PreparedCurve> {
+    logarithms::values::descent::curve::prepare(id, search)
+}
 
 #[derive(Subcommand)]
 pub enum Command {

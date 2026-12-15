@@ -145,6 +145,25 @@ class SieveTests(unittest.TestCase):
         self.assertEqual(proof['total_ops'], 0)
         self.call('verify', proof_path)
         audit_signature(proof)
+        warm_path = self.root/'daily-proof-preloaded.json'
+        self.call('solve', '--curve', 'ss-36', '--handle', 'CPU_BENCH',
+                  '--date', '2026-12-08', '--beacon', ROOT/'fixtures/beacon-2026-12-08.json',
+                  '--field-logs', logs, '--preload-field-logs', '--preload-seconds', '600',
+                  '--beacon-wait-seconds', '30', '--threads', '3', '--max-seconds', '600',
+                  '--out', warm_path, timeout=630)
+        warm = json.loads(warm_path.read_text())
+        self.assertEqual(warm['total_ops'], 0)
+        for field in ('curve_id', 'handle', 'beacon', 'public_key_compressed',
+                      'message', 'signature_hex'):
+            self.assertEqual(warm[field], proof[field], field)
+        self.call('verify', warm_path)
+        audit_signature(warm)
+        invalid_path = self.root/'preload-without-date.json'
+        self.call('solve', '--curve', 'ss-36', '--handle', 'CPU_BENCH',
+                  '--beacon', ROOT/'fixtures/beacon-2026-12-08.json',
+                  '--field-logs', logs, '--preload-field-logs', '--out', invalid_path,
+                  ok=False)
+        self.assertFalse(invalid_path.exists())
         for name in names:
             self.assertEqual(hashlib.sha256((logs/name).read_bytes()).hexdigest(),
                              manifest['files'][name]['sha256'])
