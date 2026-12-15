@@ -40,6 +40,8 @@ The persistent CUDA daily runner then completed two more original signed Decembe
 | `ecdlp-64` | 2.849 s | [172.540 s, #3351](https://ecdlp.live/proof/3351) |
 | `ecdlp-80` | 189.413 s | [456.696 s, #3353](https://ecdlp.live/proof/3353) |
 
+The same certified SS-128 factor-base logs supported a second original signed target on December 15. A bounded eight-thread native CPU smooth-lift search found a proof in 2740.482 s of target-run time, including log replay; the earlier relation and linear-algebra campaign is excluded. The site accepted [proof #3357](https://ecdlp.live/proof/3357) at 3643.381 s after midnight. The [proof, receipt, binary hash and independent audit record](benchmarks/ss128-nfs-2026-12-15/audited-result.json) are retained. Two successful signed targets show reuse of the prepared logs, but do not establish a general descent method or a representative solve-time distribution.
+
 ## CPU algorithm versus CUDA comparison
 
 CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.
@@ -195,7 +197,7 @@ The site column is the **all-time official leaderboard record**, as captured fro
 
 ### Pairing-friendly curves
 
-The work-bit column below uses the project's best-known algorithm estimates, which are **not** estimates for every method implemented here. SS-128 and SS-192 are listed at about 34 and 42 bits for finite-field NFS. The client has one complete signed SS-128 solve with certified precomputation and bounded smooth-lift search, but no general large-field descent and no complete SS-192 solve. Native curve and MOV rho on SS-128 instead have roughly 63-bit work exponents, as reported by `ecdlp curves`. A dash in the proof column means no completed signed workstation solve.
+The work-bit column below uses the project's best-known algorithm estimates, which are **not** estimates for every method implemented here. SS-128 and SS-192 are listed at about 34 and 42 bits for finite-field NFS. The client has two complete signed SS-128 solves with the same certified precomputation and bounded smooth-lift search, but no general large-field descent and no complete SS-192 solve. Native curve and MOV rho on SS-128 instead have roughly 63-bit work exponents, as reported by `ecdlp curves`. A dash in the proof column means no completed signed workstation solve.
 
 | Curve | Effective work bits | Workstation proof | Site all-time record |
 | --- | ---: | --- | --- |
@@ -224,7 +226,7 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 
 ## Reading and updating this record
 
-Only full solves of original, signed daily targets earn a time. Kernel rates, known-key tests, timed-out searches and extrapolations stay out of these tables. A sample median describes these three targets and this machine; it is not a guaranteed future solve time. The SS-128 prepared NFS result is one target, while general large-field descent and competitive solvers for the remaining large pairing-friendly curves are incomplete.
+Only full solves of original, signed daily targets earn a time. Kernel rates, known-key tests, timed-out searches and extrapolations stay out of these tables. A sample median describes these three targets and this machine; it is not a guaranteed future solve time. The two SS-128 prepared NFS results reuse one factor-base-log campaign; general large-field descent and competitive solvers for the remaining large pairing-friendly curves are incomplete.
 
 The 48-bit-effective ECDLP-96 CUDA campaign used the tagged v0.7.13 Windows CUDA binary and [`scripts/run-cuda-96.ps1`](../scripts/run-cuda-96.ps1) on the RTX workstation. The runner kept a fixed UTC date and handle, checkpointed every five minutes, recovered across sessions, and natively verified the completed proof. `status.json`, per-attempt logs, the [audited result](benchmarks/cuda96-2026-12-11/audited-result.json) and the signed proof distinguish this completed solve from a timed-out search. The runner did not submit.
 

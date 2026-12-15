@@ -1,0 +1,31 @@
+{
+  "schema": "ecdlp-participant/ss128-native-nfs-original-solve/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB (CPU solve)",
+  "curve": "ss-128",
+  "date_utc": "2026-12-15",
+  "round": 34829812,
+  "method": "native certified Tate/Fp2 dual-side smooth-lift with precomputed virtual ideal logs",
+  "binary_sha256": "ed3bf9dde649c5901178e8c96ccc1373db8b6fb204034c25415637fb479900f7",
+  "binary_kind": "development CPU-only build from PR 137",
+  "threads": 8,
+  "proof_compute_ms": 2740482,
+  "proof_compute_scope": "Native solver-reported target run, including certified precomputation replay, beacon verification, target search, proof creation and verification. Earlier relation collection, filtering, rank certification, affine solve and field-log construction are excluded.",
+  "precomputation": "../../validation-ss128-large-core-2026-12-14.json",
+  "field_logs_sha256": "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
+  "smooth_lift_trials": [
+    3431555,
+    941072
+  ],
+  "proof": "proof.json",
+  "proof_sha256": "7291f37ff56e11b1ac5fb68552552826d15081cb9ffce99624cf6a6c39345692",
+  "native_verified": true,
+  "tagged_v0_7_31_verified": true,
+  "independent_ecdsa_verified": true,
+  "site_receipt": "receipt.json",
+  "site_receipt_sha256": "7dc99b252aaf0cab423100bfa976208294244894fc8282183a1ea68df43aaf82",
+  "site_proof_id": 3357,
+  "site_accepted": true,
+  "site_solve_ms": 3643381,
+  "site_all_time_record": false,
+  "timing_note": "One original signed daily target. The site clock starts at midnight UTC. The native target-run timer includes factor-base log replay but excludes the earlier relation and linear algebra campaign; neither timer is an end-to-end precomputation measurement. ECDLP-96 CUDA search shared the workstation."
+}
