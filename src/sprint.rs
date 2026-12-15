@@ -366,6 +366,10 @@ fn session_requests(
             format!("https://{host}/{DRAND_CHAIN_HASH}/public/{}", round - 1),
         )
     }));
+    requests.push((
+        beacon_agent.clone(),
+        crate::protocol::SITE_BEACON_URL.into(),
+    ));
     requests
 }
 

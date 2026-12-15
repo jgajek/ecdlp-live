@@ -16,6 +16,7 @@ AUTO = DOCS / 'benchmarks/cpu-workstation-2026-12-11-v0.7.9-release/results.json
 METHODS = DOCS / 'benchmarks/cpu-methods-2026-12-11-v0.7.9-release/results.json'
 GPU = DOCS / 'benchmarks/gpu-2026-12-11-v0.7.9-release/results.json'
 SITE = max((DOCS / 'benchmarks').glob('leaderboard-20??-??-??.json'))
+SITE_14 = DOCS / 'benchmarks/leaderboard-2026-12-14.json'
 BSGS_COLD = DOCS / 'benchmarks/bsgs-2026-12-11/cold/results.json'
 BSGS_PREPARED = DOCS / 'benchmarks/bsgs-2026-12-11/prepared/results.json'
 PRECOMP_64 = DOCS / 'benchmarks/precomp-64-2026-12-11/audited-results.json'
@@ -50,6 +51,33 @@ EXPECTED_SHA256 = 'fb5ecf4495ea6f6812cad0be8aa98e488ad49dc73160337bdab1965ca2718
 
 def load(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def verify_site_snapshot(site):
+    if 'source_sha256' not in site:
+        return
+    source = SITE.with_name(SITE.stem + '-source.json').read_bytes()
+    if hashlib.sha256(source).hexdigest() != site['source_sha256']:
+        raise ValueError('leaderboard source hash mismatch')
+    overview = json.loads(source)
+    if (overview['beacon']['round'] != site['round'] or
+            len(overview['curves']) != len(site['curves'])):
+        raise ValueError('leaderboard source round or curve count mismatch')
+    current = {row['id']: row for row in overview['curves']}
+    if len(current) != len(site['curves']):
+        raise ValueError('duplicate source curve')
+    for row in site['curves']:
+        original = current.get(row['id'])
+        if original is None or (original['track'], original['effectiveSecurityBits']) != (
+                row['track'], row['effective_security_bits']):
+            raise ValueError('leaderboard source curve metadata mismatch')
+        record = original['allTimeRecord']
+        expected = None if record is None else {
+            'proof_id': record['id'], 'handle': record['handle'],
+            'solve_ms': record['solveMs'], 'utc_date': record['utcDate'],
+        }
+        if row['record'] != expected:
+            raise ValueError('leaderboard source record mismatch')
 
 
 def ss68_thread_sweep():
@@ -795,6 +823,8 @@ def live_sprint_15_result():
         if (proof['curve_id'] != row['curve'] or
                 proof['beacon']['round'] != report['round'] or
                 proof['compute_ms'] != row['proof_compute_ms'] or
+                not 0.009 <= outcome['post_beacon_proof_seconds'] <= 0.027 or
+                not 0.293 <= outcome['beacon_elapsed_seconds'] <= 0.295 or
                 row['native_verify'] != 'passed' or
                 row['independent_ecdsa_audit'] != 'passed' or
                 not row['site_accepted'] or not outcome['receipt']['ok'] or
@@ -885,8 +915,13 @@ def main():
     methods = verified_rows(load(METHODS))
     gpu = verified_rows(load(GPU))
     site = load(SITE)
+    verify_site_snapshot(site)
+    site14 = load(SITE_14)
     live14 = live_sprint_14_result()
     live15 = live_sprint_15_result()
+    live15_outcomes = [load(LIVE_SPRINT_15.parent / row['outcome']) for row in live15['results']]
+    post_beacon_ms = [row['post_beacon_proof_seconds'] * 1000 for row in live15_outcomes]
+    beacon_ms = statistics.median(row['beacon_elapsed_seconds'] * 1000 for row in live15_outcomes)
     daily15 = daily_extra_15_result()
     ss128_nfs15 = ss128_nfs_15_result()
     ss128_nfs = load(SS128_NFS)
@@ -975,6 +1010,9 @@ def main():
         raise ValueError('unexpected method case count')
 
     site_by_id = {c['id']: c for c in site['curves']}
+    if site14['snapshot_utc_date'] != '2026-12-14':
+        raise ValueError('invalid historical December 14 leaderboard snapshot')
+    site14_by_id = {c['id']: c for c in site14['curves']}
     intro = [
         '# Current actual-curve benchmarks', '',
         '**Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). The original five-curve CPU and baseline CUDA rho comparisons use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); SS-68 single-target CPU uses published v0.7.18; the newer matched ECDLP-64 and repeated SS-68 CPU comparisons use [v0.7.20](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.20). L2 CUDA rho, BSGS, earlier fixed-generator preprocessing, SS-68 CUDA rho and CPU word-negation, word-seeded and word-seeded-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13; the latest table-size and thread-count comparisons use tagged v0.7.19. Every timed case is a complete signed beacon-derived solve, checked by the native verifier and an independent curve/subgroup/signature audit. SS-68 examples before the site’s December 13 launch are retrospective, as noted below. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. The December 12 ECDLP-80 word-seeded proof was submitted as [site proof #3215](https://ecdlp.live/proof/3215), and the December 13 SS-68 proof as [#3251](https://ecdlp.live/proof/3251); other historical benchmark proofs were saved locally.', '',
@@ -991,7 +1029,7 @@ def main():
     ]
     for row in live14['results']:
         method = 'BSGS' if row['backend'] == 'cuda-bsgs' else 'Fixed generator'
-        record = site_by_id[row['curve']]['record']
+        record = site14_by_id[row['curve']]['record']
         record_link = (f'[{record["solve_ms"]} ms, {record["handle"]}]'
                        f'(https://ecdlp.live/proof/{record["proof_id"]})')
         live14_lines.append(
@@ -1018,7 +1056,9 @@ def main():
             f'[{row["site_solve_ms"]} ms, #{row["site_proof_id"]}]'
             f'(https://ecdlp.live/proof/{row["site_proof_id"]}) |'
         )
-    live15_lines += ['']
+    live15_lines += ['',
+        f'The verified-beacon-to-durable-proof interval was {min(post_beacon_ms):.1f}–{max(post_beacon_ms):.1f} ms. Beacon acquisition took {beacon_ms:.1f} ms, the main measured local delay. The additional signed site feed in v0.7.34 is an unmeasured attempt to shorten it.',
+        '']
     live15_lines += [
         'The persistent CUDA daily runner then completed two more original signed December 15 targets on the same workstation, using tagged v0.7.26 CUDA rho. Both [proofs and accepted site receipts](benchmarks/daily-extra-2026-12-15/audited-results.json) passed the native verifier and an independent ECDSA/curve audit. These later site times include the delay after midnight and are distinct from native solve timers. Neither set an all-time record.', '',
         '| Additional curve | Native solve timer | Site accepted |',
@@ -1193,7 +1233,7 @@ def main():
         'The [December 13 live sprint](docs/benchmarks/record-sprint-2026-12-13/audited-results.json) solved five original signed targets on the RTX 4090. Local proof-ready times were 269–299 ms, including fresh-beacon delivery. All five proofs passed native and independent verification and were accepted by the site as [#3238](https://ecdlp.live/proof/3238)–[#3242](https://ecdlp.live/proof/3242) after the sprint; none set an all-time record. The site receipt times include the delay before manual submission and are distinct from local proof-ready times.', '',
         f'The [December 14 live sprint](docs/benchmarks/record-sprint-2026-12-14/audited-results.json) solved and directly submitted six original signed targets: ECDLP-36/52/64 and SS-36/52/68. All six proofs passed the released client, an independent ECDSA audit and site verification. Local proof-ready times were 300–345 ms after the signed beacon; the site\'s separate midnight-to-arrival times were 328–597 ms. A seventh [live ECDLP-80 proof](https://ecdlp.live/proof/{extra["site_proof_id"]}) used tagged {extra["client_version"]}, with {seconds(extra["preparation_seconds"])} public preparation and {seconds(extra["online_complete_seconds"])} signed-beacon-to-proof online time. The site accepted it at {extra["site_solve_ms"] / 1000:,.3f} s after midnight. None displaced the all-time records or their credited holders in the table above.', '',
         'A later [SS-128 CPU solve](docs/benchmarks/ss128-nfs-2026-12-14/audited-result.json) used certified native NFS factor-base logs and a smooth-lift target search. Its signed proof took 287.416 s for the target run, including precomputation replay; the earlier relation, matrix and log construction took additional unmeasured time. The tagged v0.7.31 verifier and an independent ECDSA audit passed, and the site accepted [proof #3314](https://ecdlp.live/proof/3314). The site\'s separate midnight-to-arrival time was 79,448.464 s. This first successful target was not an all-time record.', '',
-        'The [December 15 live sprint](docs/benchmarks/record-sprint-2026-12-15/audited-results.json) prepared five CUDA challenges before midnight and directly submitted all five signed proofs: ECDLP-36/52 and SS-36/52/68. The released v0.7.31 verifier, an independent ECDSA audit and site receipts agree for every proof. Local beacon-to-proof times were 303–320 ms; the site\'s midnight-to-arrival times were 323–626 ms. The accepted proofs are [#3315](https://ecdlp.live/proof/3315), [#3317](https://ecdlp.live/proof/3317), [#3322](https://ecdlp.live/proof/3322), [#3325](https://ecdlp.live/proof/3325) and [#3330](https://ecdlp.live/proof/3330). These five same-round observations do not replace the multi-day method comparisons in the table.', '',
+        f'The [December 15 live sprint](docs/benchmarks/record-sprint-2026-12-15/audited-results.json) prepared five CUDA challenges before midnight and directly submitted all five signed proofs: ECDLP-36/52 and SS-36/52/68. The released v0.7.31 verifier, an independent ECDSA audit and site receipts agree for every proof. Local proof-ready times were 303–320 ms; the site\'s midnight-to-arrival times were 323–626 ms. The verified-beacon-to-durable-proof interval was {min(post_beacon_ms):.1f}–{max(post_beacon_ms):.1f} ms, versus {beacon_ms:.1f} ms spent acquiring the signed beacon. The accepted proofs are [#3315](https://ecdlp.live/proof/3315), [#3317](https://ecdlp.live/proof/3317), [#3322](https://ecdlp.live/proof/3322), [#3325](https://ecdlp.live/proof/3325) and [#3330](https://ecdlp.live/proof/3330). The extra signed site feed in v0.7.34 has not yet been measured at midnight.', '',
         'The [persistent daily runner](docs/benchmarks/daily-extra-2026-12-15/audited-results.json) added two verified CUDA rho solves from the same round: [ECDLP-64 #3351](https://ecdlp.live/proof/3351) and [ECDLP-80 #3353](https://ecdlp.live/proof/3353). Native solve timers were 2.849 s and 189.413 s; the later site midnight-to-arrival times were 172.540 s and 456.696 s. These are additional single-target results, not matched comparisons with the prepared sprint.', '',
         f'A second [SS-128 CPU solve](docs/benchmarks/ss128-nfs-2026-12-15/audited-result.json) reused the certified logs on the December 15 signed target. Its native target-run timer was {seconds(ss128_nfs15["proof_compute_ms"] / 1000)}, versus {seconds(ss128_nfs15["site_solve_ms"] / 1000)} from midnight to site arrival; the earlier log-building campaign is excluded. The proof passed the released verifier and independent ECDSA audit, and the site accepted [#{ss128_nfs15["site_proof_id"]}](https://ecdlp.live/proof/{ss128_nfs15["site_proof_id"]}). Two targets do not establish a general descent route or a representative latency.', '',
     ]
