@@ -141,16 +141,24 @@ pub fn fetch_beacon_racing_with_agent_for(
     agent: &ureq::Agent,
     budget: Duration,
 ) -> Result<Beacon> {
-    let mut sources = DRAND_HOSTS
-        .map(|host| BeaconSource {
-            url: format!("https://{host}/{DRAND_CHAIN_HASH}/public/{round}"),
-            format: BeaconFormat::Drand,
-        })
-        .to_vec();
+    // Start the two lowest-latency workstation paths first; the remaining
+    // official relays still race independently as publication fallbacks.
+    let mut sources = Vec::with_capacity(DRAND_HOSTS.len() + 1);
+    sources.push(BeaconSource {
+        url: format!(
+            "https://{}/{DRAND_CHAIN_HASH}/public/{round}",
+            DRAND_HOSTS[0]
+        ),
+        format: BeaconFormat::Drand,
+    });
     sources.push(BeaconSource {
         url: SITE_BEACON_URL.into(),
         format: BeaconFormat::SiteOverview,
     });
+    sources.extend(DRAND_HOSTS[1..].iter().map(|host| BeaconSource {
+        url: format!("https://{host}/{DRAND_CHAIN_HASH}/public/{round}"),
+        format: BeaconFormat::Drand,
+    }));
     race_beacon_sources(round, agent, &sources, budget.min(Duration::from_secs(4)))
 }
 
@@ -388,10 +396,10 @@ pub(super) const SITE_BEACON_URL: &str = "https://ecdlp.live/api/overview";
 // All four are official HTTP relays for the same pinned quicknet chain. The
 // first result is still accepted only after its round and BLS signature pass.
 pub(super) const DRAND_HOSTS: [&str; 4] = [
+    "drand.cloudflare.com",
     "api.drand.sh",
     "api2.drand.sh",
     "api3.drand.sh",
-    "drand.cloudflare.com",
 ];
 const DRAND_QUICKNET_PUBKEY_HEX: &str = "83cf0f2896adee7eb8b5f01fcad3912212c437e0073e911fb90022d3e760183c8c4b450b6a0a6c3ac6a5776a2d1064510d1fec758c921cc22b0e17e63aaf4bcb5ed66304de9cf809bd274ca73bab4af5a6e9c76a4bc09e76eae8991ef5ece45a";
 const DRAND_QUICKNET_DST: &[u8] = b"BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_";
