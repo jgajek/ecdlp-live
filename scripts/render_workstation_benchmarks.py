@@ -45,6 +45,7 @@ SS128_NFS_15 = DOCS / 'benchmarks/ss128-nfs-2026-12-15/audited-result.json'
 SS128_NFS_13 = DOCS / 'benchmarks/ss128-nfs-2026-12-13/audited-result.json'
 SS128_CACHE = DOCS / 'benchmarks/ss128-cache-only-2026-12-15/audited-result.json'
 SS128_PRELOAD = DOCS / 'benchmarks/ss128-preload-2026-12-15/audited-result.json'
+SS128_THREADS = DOCS / 'benchmarks/ss128-threads-2026-12-15/audited-results.json'
 CPU80_AUTO = DOCS / 'benchmarks/cpu80-auto-2026-12-14/audited-result.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
            'ss-36': 4, 'ss-52': 12}
@@ -1072,6 +1073,48 @@ def ss128_preload_result():
     return report
 
 
+def ss128_threads_result():
+    report = load(SS128_THREADS)
+    root = SS128_THREADS.parent.resolve()
+    if (report['schema'] != 'ecdlp-participant/ss128-thread-sweep-signed-solves/v1' or
+            (report['curve'], report['date_utc'], report['round']) !=
+            ('ss-128', '2026-12-14', 34801012) or
+            report['binary_sha256'] !=
+            '3af37e143534d69a21a19f5f315c07ade72dae72e722f0a3b3a88a72c7bc02be' or
+            report['field_logs_sha256'] !=
+            '59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283' or
+            report['submitted'] or not report['all_signatures_equal'] or
+            [row['threads'] for row in report['results']] != [8, 16, 24, 32]):
+        raise ValueError('invalid SS-128 thread sweep identity')
+    identities = set()
+    for row in report['results']:
+        files = {}
+        for kind in ('proof', 'stdout', 'stderr'):
+            path = (root / row[kind]).resolve()
+            if (not path.is_relative_to(root) or
+                    hashlib.sha256(path.read_bytes()).hexdigest() != row[f'{kind}_sha256']):
+                raise ValueError(f'invalid SS-128 thread sweep {kind}')
+            files[kind] = path
+        proof = load(files['proof'])
+        audit(proof)
+        stderr = files['stderr'].read_text()
+        stdout = files['stdout'].read_text()
+        telemetry = json.loads(stderr.split('Curve-log search: ', 1)[1])
+        if ((proof['curve_id'], proof['beacon']['round'], proof['threads'],
+             proof['compute_ms'], proof['handle'], proof['message']) !=
+                ('ss-128', 34801012, row['threads'], row['post_preload_compute_ms'],
+                 'jgajek', 'ecdlp.live|v1|ss-128|34801012|jgajek') or
+                telemetry['field_logs_sha256'] != report['field_logs_sha256'] or
+                telemetry['trials'] != [0, 0] or
+                row['wall_ms'] <= proof['compute_ms'] or
+                f'({proof["compute_ms"] / 1000:.3f}s,' not in stdout):
+            raise ValueError('invalid SS-128 thread sweep signed solve or telemetry')
+        identities.add((proof['public_key_compressed'], proof['signature_hex']))
+    if len(identities) != 1:
+        raise ValueError('SS-128 thread sweep proofs differ in target or signature')
+    return report
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
@@ -1091,6 +1134,8 @@ def main():
     ss128_cache = ss128_cache_only_result()
     ss128_cache_by_day = {row['date_utc']: row for row in ss128_cache['cases']}
     ss128_preload = ss128_preload_result()
+    ss128_threads = ss128_threads_result()
+    ss128_threads_by_count = {row['threads']: row for row in ss128_threads['results']}
     ss128_nfs = load(SS128_NFS)
     if (ss128_nfs['curve'] != 'ss-128' or
             ss128_nfs['schema'] != 'ecdlp-participant/ss128-native-nfs-original-solve/v1' or
@@ -1249,6 +1294,12 @@ def main():
         f'| December 13 | {seconds(ss128_cache_by_day["2026-12-13"]["baseline_compute_ms"] / 1000)} | {seconds(ss128_cache_by_day["2026-12-13"]["compute_ms"] / 1000)} | 1,634,541 → {ss128_cache_by_day["2026-12-13"]["smooth_lift_trials"][0]:,} | 1,162,770 → {ss128_cache_by_day["2026-12-13"]["smooth_lift_trials"][1]:,} |', '',
         f'The December 14 run populated the cache; its timing was effectively unchanged. On the December 13 target, the generator answer was a verified cache hit and the native target run saved 948.200 s in this one paired observation. An offline daily run then reproduced the signed December 14 proof with both field answers cached, using zero search trials but still taking {seconds(ss128_cache["daily_offline"]["compute_ms"] / 1000)} for certified-log replay and proof creation. Every target-run timer excludes the earlier factor-base-log campaign and the one-time zero-node workspace preparation. Different executable builds and randomized parallel scheduling limit any general speed claim.', '',
         f'An opt-in [pre-beacon SS-128 validation](benchmarks/ss128-preload-2026-12-15/audited-result.json) replayed the exact certified logs before reading the archived signed December 14 beacon. The same fully cached target and signature then produced a verified proof in {seconds(ss128_preload["post_beacon_compute_ms"] / 1000)} of post-beacon native compute time. Its complete wall time was {seconds(ss128_preload["wall_ms"] / 1000)}, including {seconds(ss128_preload["certified_replay_ms"] / 1000)} of prior certificate replay; rank replay accounted for {seconds(ss128_preload["rank_replay_ms"] / 1000)}. The published v0.7.36 verifier and independent ECDSA audit passed. This repeated historical target was not submitted and does not measure a live midnight result or reduce the total CPU work.', '',
+        '### SS-128 CPU thread count with full signed solves', '',
+        'The published v0.7.37 Windows CPU executable solved that **same archived, signed December 14 target** four more times, with both field answers already certified in the reusable cache. Each fresh child process replayed the full field-log certificate, read and verified the signed beacon, recovered the curve scalar, and wrote a handle-bound proof. All four proofs passed the released native verifier and independent ECDSA audit. The RTX 4090 continued a BN-96 search during these CPU runs. [Proofs, logs, hashes and exact timings](benchmarks/ss128-threads-2026-12-15/audited-results.json) are archived.', '',
+        '| CPU threads | Complete child-process wall | Native compute after preload |',
+        '| ---: | ---: | ---: |',
+        *[f'| {row["threads"]} | {seconds(row["wall_ms"] / 1000)} | {seconds(row["post_preload_compute_ms"] / 1000)} |' for row in ss128_threads['results']], '',
+        f'Sixteen threads was fastest in this one-target sweep and cut {seconds((ss128_threads_by_count[8]["wall_ms"] - ss128_threads_by_count[16]["wall_ms"]) / 1000)} from the eight-thread complete wall time. The certified-log construction happened earlier and is excluded from every row. Repeated deterministic answers and signatures make this a replay/thread-tuning comparison, not four independent daily targets or a representative speedup distribution. The December 16 SS-128 preloader and its daily fallback profile now use 16 threads; a live midnight result remains unmeasured.', '',
     ]
     ss128_line = ('The experimental native NFS path also solved the original signed December 14 SS-128 target on the workstation CPU with eight threads. Certified factor-base logs came from 73,626 filtered equations and a full-rank 52,067-column system; the native target search then found a smooth lift. The saved proof passed the development binary, tagged v0.7.31 and an independent curve/ECDSA audit, and the site accepted [proof #3314](https://ecdlp.live/proof/3314). Its 287.416-second native target-run timer includes precomputation replay but excludes the earlier relation campaign, linear algebra and log construction. The site reported 79,448.464 seconds from midnight UTC to arrival. The [proof, receipt and exact binary hash](benchmarks/ss128-nfs-2026-12-14/audited-result.json) are retained. This is one successful target solve using bounded smooth-lift search, not a measured general descent method or a claim to the standing [0.254-second record](https://ecdlp.live/proof/3276).')
     intro[4:4] = live14_lines + [ss128_line, ''] + live15_lines
@@ -1414,6 +1465,7 @@ def main():
         f'A second [SS-128 CPU solve](docs/benchmarks/ss128-nfs-2026-12-15/audited-result.json) reused the certified logs on the December 15 signed target. Its native target-run timer was {seconds(ss128_nfs15["proof_compute_ms"] / 1000)}, versus {seconds(ss128_nfs15["site_solve_ms"] / 1000)} from midnight to site arrival; the earlier log-building campaign is excluded. The proof passed the released verifier and independent ECDSA audit, and the site accepted [#{ss128_nfs15["site_proof_id"]}](https://ecdlp.live/proof/{ss128_nfs15["site_proof_id"]}). A third [signed December 13 target](docs/benchmarks/ss128-nfs-2026-12-13/audited-result.json) finished in {seconds(ss128_nfs13["proof_compute_ms"] / 1000)} with tagged v0.7.35 and was accepted after the round as [#{ss128_nfs13["site_proof_id"]}](https://ecdlp.live/proof/{ss128_nfs13["site_proof_id"]}). All three runs exclude the earlier log-building work; they do not establish a general descent route or a representative latency.', '',
         f'An experimental [certified generator cache](docs/benchmarks/ss128-cache-only-2026-12-15/audited-result.json) completed the same signed December 13 target in {seconds(ss128_cache_by_day["2026-12-13"]["compute_ms"] / 1000)} after the generator was saved on a separate December 14 solve. The uncached December 13 run took {seconds(ss128_cache_by_day["2026-12-13"]["baseline_compute_ms"] / 1000)}; the cached run used zero generator trials and similar target trials. An offline daily run with both answers cached still took {seconds(ss128_cache["daily_offline"]["compute_ms"] / 1000)} for certified-log replay and proof creation. These are individual repeated-target results, excluding the earlier precomputation, and do not predict a daily solve time.', '',
         f'An opt-in [pre-beacon validation](docs/benchmarks/ss128-preload-2026-12-15/audited-result.json) moved {seconds(ss128_preload["certified_replay_ms"] / 1000)} of certified SS-128 replay before reading the archived signed December 14 beacon. The same fully cached target then took {seconds(ss128_preload["post_beacon_compute_ms"] / 1000)} after beacon delivery, versus {seconds(ss128_preload["wall_ms"] / 1000)} total wall time. The released verifier and independent audit passed. This is one repeated historical target, not a live midnight result or a reduction in total CPU work.', '',
+        f'A [four-run SS-128 CPU thread sweep](docs/benchmarks/ss128-threads-2026-12-15/audited-results.json) replayed those certified logs and completed the same signed historical target at 8, 16, 24 and 32 threads on the RTX workstation. Complete wall times were {", ".join(seconds(ss128_threads_by_count[t]["wall_ms"] / 1000) for t in (8, 16, 24, 32))}, respectively; every proof passed native and independent ECDSA checks. The next live preloader uses the fastest observed 16-thread setting. This is one repeated target, excluding earlier log construction, rather than a representative daily solve-time distribution.', '',
     ]
     readme_path = ROOT / 'README.md'
     readme = readme_path.read_text(encoding='utf-8')

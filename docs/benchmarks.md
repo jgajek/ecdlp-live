@@ -59,6 +59,19 @@ The December 14 run populated the cache; its timing was effectively unchanged. O
 
 An opt-in [pre-beacon SS-128 validation](benchmarks/ss128-preload-2026-12-15/audited-result.json) replayed the exact certified logs before reading the archived signed December 14 beacon. The same fully cached target and signature then produced a verified proof in 1.647 s of post-beacon native compute time. Its complete wall time was 198.417 s, including 195.858 s of prior certificate replay; rank replay accounted for 185.977 s. The published v0.7.36 verifier and independent ECDSA audit passed. This repeated historical target was not submitted and does not measure a live midnight result or reduce the total CPU work.
 
+### SS-128 CPU thread count with full signed solves
+
+The published v0.7.37 Windows CPU executable solved that **same archived, signed December 14 target** four more times, with both field answers already certified in the reusable cache. Each fresh child process replayed the full field-log certificate, read and verified the signed beacon, recovered the curve scalar, and wrote a handle-bound proof. All four proofs passed the released native verifier and independent ECDSA audit. The RTX 4090 continued a BN-96 search during these CPU runs. [Proofs, logs, hashes and exact timings](benchmarks/ss128-threads-2026-12-15/audited-results.json) are archived.
+
+| CPU threads | Complete child-process wall | Native compute after preload |
+| ---: | ---: | ---: |
+| 8 | 199.007 s | 1.706 s |
+| 16 | 164.012 s | 1.645 s |
+| 24 | 172.023 s | 1.651 s |
+| 32 | 178.105 s | 1.634 s |
+
+Sixteen threads was fastest in this one-target sweep and cut 34.995 s from the eight-thread complete wall time. The certified-log construction happened earlier and is excluded from every row. Repeated deterministic answers and signatures make this a replay/thread-tuning comparison, not four independent daily targets or a representative speedup distribution. The December 16 SS-128 preloader and its daily fallback profile now use 16 threads; a live midnight result remains unmeasured.
+
 ## CPU algorithm versus CUDA comparison
 
 CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.

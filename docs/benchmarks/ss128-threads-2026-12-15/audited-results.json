@@ -1,0 +1,64 @@
+{
+  "schema": "ecdlp-participant/ss128-thread-sweep-signed-solves/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K (32 logical CPUs); RTX 4090 running the December 15 BN-96 CUDA search concurrently",
+  "binary": "published v0.7.37 Windows CPU ecdlp.exe",
+  "binary_sha256": "3af37e143534d69a21a19f5f315c07ade72dae72e722f0a3b3a88a72c7bc02be",
+  "curve": "ss-128",
+  "date_utc": "2026-12-14",
+  "round": 34801012,
+  "field_logs_sha256": "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
+  "method": "preload certified Tate/Fp2 field logs, reuse verified generator and target answers, then read the archived signed beacon and create a handle-bound proof",
+  "comparison": "one complete repeated historical target per thread count; sequential 8, 16, 24, 32; same executable, log bundle, answer cache and beacon",
+  "timer": "fresh solve child process start through exit, including full certificate replay, beacon verification, target derivation, cached field-answer checks, signing and proof output; excludes earlier field-log construction, network and wrapper startup",
+  "results": [
+    {
+      "threads": 8,
+      "wall_ms": 199007,
+      "post_preload_compute_ms": 1706,
+      "proof": "t8/ss-128-34801012-jgajek.json",
+      "proof_sha256": "7d0d609c2ae52ee04200b4fcdd58839a01fc9e26ee0b080045bb266eb9767bfc",
+      "stdout": "t8/stdout.log",
+      "stdout_sha256": "2d74cab76c653aa2442b74da685659e8387fd5574521060f95f78f93fe72ab34",
+      "stderr": "t8/stderr.log",
+      "stderr_sha256": "e3b0173968fff54ab2ba6b8a807bd7c1f13cecb659d4a8e1219f048fa574cdb1"
+    },
+    {
+      "threads": 16,
+      "wall_ms": 164012,
+      "post_preload_compute_ms": 1645,
+      "proof": "t16/ss-128-34801012-jgajek.json",
+      "proof_sha256": "aa3923031ec51ff5b00e34795234a8a295973b21a3d5328380cc4109f5a9e31f",
+      "stdout": "t16/stdout.log",
+      "stdout_sha256": "0355642e9b3f67fbfff5d48ea0fc77603735151d1f500c03914a212553c3ccee",
+      "stderr": "t16/stderr.log",
+      "stderr_sha256": "e3b0173968fff54ab2ba6b8a807bd7c1f13cecb659d4a8e1219f048fa574cdb1"
+    },
+    {
+      "threads": 24,
+      "wall_ms": 172023,
+      "post_preload_compute_ms": 1651,
+      "proof": "t24/ss-128-34801012-jgajek.json",
+      "proof_sha256": "a7236fcdf58dae811bfbfb0680fe8c43f495e52699705bce6948cf70cda90881",
+      "stdout": "t24/stdout.log",
+      "stdout_sha256": "4fe4235fb5304fd45c4d06e0b1d9fb4bd5ac4cd047f4e9847f4519e6a4f50079",
+      "stderr": "t24/stderr.log",
+      "stderr_sha256": "e3b0173968fff54ab2ba6b8a807bd7c1f13cecb659d4a8e1219f048fa574cdb1"
+    },
+    {
+      "threads": 32,
+      "wall_ms": 178105,
+      "post_preload_compute_ms": 1634,
+      "proof": "t32/ss-128-34801012-jgajek.json",
+      "proof_sha256": "23ff694cd569aa5e64b1bc9619c3b62d32ca614ef1caa76fd3a645374e949d55",
+      "stdout": "t32/stdout.log",
+      "stdout_sha256": "1050687f08de0ce2a2a5b611b801106affa37cb98ed8e4b8bc8a77f46e6b0a9b",
+      "stderr": "t32/stderr.log",
+      "stderr_sha256": "e3b0173968fff54ab2ba6b8a807bd7c1f13cecb659d4a8e1219f048fa574cdb1"
+    }
+  ],
+  "native_verification": "all four proofs passed the published v0.7.37 creator and the local v0.7.38 verifier, including signed drand beacon and derived public key",
+  "independent_audit": "all four passed scripts/audit_ecdsa.py for original-curve subgroup membership, canonical handle-bound message, P1363 low-s signature and ECDSA equation",
+  "all_signatures_equal": true,
+  "submitted": false,
+  "interpretation": "Sixteen threads was fastest in this single repeated-target sample. The 8-to-16 improvement is 34.995 seconds; the 16-to-24 difference is 8.011 seconds. The experiment tunes the next SS-128 preloader, but does not establish a population-wide speed ratio or a live midnight record."
+}

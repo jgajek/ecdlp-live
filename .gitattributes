@@ -14,6 +14,7 @@ docs/benchmarks/record-sprint-2026-12-15/sprint.log text eol=lf
 docs/benchmarks/ss128-cache-only-2026-12-15/*.log text eol=lf
 docs/benchmarks/ss128-cache-only-2026-12-15/*.sha256 text eol=lf
 docs/benchmarks/ss128-preload-2026-12-15/*.log text eol=lf
+docs/benchmarks/ss128-threads-2026-12-15/**/*.log text eol=lf
 docs/validation/**/*.json text eol=lf
 docs/validation-precomp80-hardware-proof.json text eol=lf
 docs/validation-precomp80-cache-*.json text eol=lf
