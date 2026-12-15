@@ -36,6 +36,9 @@ CPU80_SEEDED = DOCS / 'benchmarks/cpu80-seeded-2026-12-12/audited-result.json'
 CPU80_SEEDED_NEGATION = DOCS / 'benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json'
 CPU80_WORD_NEGATION_MATCHED = DOCS / 'benchmarks/cpu80-word-negation-matched-2026-12-12/audited-result.json'
 LIVE_SPRINT_14 = DOCS / 'benchmarks/record-sprint-2026-12-14/audited-results.json'
+LIVE_SPRINT_15 = DOCS / 'benchmarks/record-sprint-2026-12-15/audited-results.json'
+SS128_NFS = DOCS / 'benchmarks/ss128-nfs-2026-12-14/audited-result.json'
+CPU80_AUTO = DOCS / 'benchmarks/cpu80-auto-2026-12-14/audited-result.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
            'ss-36': 4, 'ss-52': 12}
 CURVES = ('ecdlp-36', 'ecdlp-52', 'ecdlp-64', 'ecdlp-80', 'ss-36', 'ss-52')
@@ -764,12 +767,67 @@ def live_sprint_14_result():
     return report
 
 
+def live_sprint_15_result():
+    report = load(LIVE_SPRINT_15)
+    root = LIVE_SPRINT_15.parent.resolve()
+    if (report['schema'] != 'ecdlp-participant/actual-live-record-sprint/v1' or
+            report['utc_date'] != '2026-12-15' or report['round'] != 34829812 or
+            len(report['results']) != 5 or
+            {row['curve'] for row in report['results']} !=
+            {'ecdlp-36', 'ecdlp-52', 'ss-36', 'ss-52', 'ss-68'}):
+        raise ValueError('invalid December 15 live sprint identity')
+    log = (root / report['sprint_log']).resolve()
+    if (not log.is_relative_to(root) or
+            hashlib.sha256(log.read_bytes()).hexdigest() != report['sprint_log_sha256']):
+        raise ValueError('invalid December 15 sprint log')
+    for row in report['results']:
+        files = {}
+        for kind in ('proof', 'outcome'):
+            path = (root / row[kind]).resolve()
+            if (not path.is_relative_to(root) or
+                    hashlib.sha256(path.read_bytes()).hexdigest() != row[f'{kind}_sha256']):
+                raise ValueError(f'invalid December 15 {row["curve"]} {kind}')
+            files[kind] = load(path)
+        proof, outcome = files['proof'], files['outcome']
+        receipt = outcome['receipt']['submission']
+        if (proof['curve_id'] != row['curve'] or
+                proof['beacon']['round'] != report['round'] or
+                proof['compute_ms'] != row['proof_compute_ms'] or
+                row['native_verify'] != 'passed' or
+                row['independent_ecdsa_audit'] != 'passed' or
+                not row['site_accepted'] or not outcome['receipt']['ok'] or
+                outcome['status'] != 'accepted-outside-record' or
+                (receipt['id'], receipt['curveId'], receipt['round'],
+                 receipt['computeMs'], receipt['solveMs']) !=
+                (row['site_proof_id'], row['curve'], report['round'],
+                 row['proof_compute_ms'], row['site_solve_ms']) or
+                (receipt['publicKeyHex'], receipt['signatureHex']) !=
+                (proof['public_key_compressed'], proof['signature_hex'])):
+            raise ValueError(f'invalid December 15 {row["curve"]} site receipt')
+        audit(proof)
+    return report
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
     gpu = verified_rows(load(GPU))
     site = load(SITE)
     live14 = live_sprint_14_result()
+    live15 = live_sprint_15_result()
+    ss128_nfs = load(SS128_NFS)
+    if (ss128_nfs['curve'] != 'ss-128' or
+            ss128_nfs['schema'] != 'ecdlp-participant/ss128-native-nfs-original-solve/v1' or
+            not ss128_nfs['native_verified'] or
+            not ss128_nfs['tagged_v0_7_31_verified'] or
+            not ss128_nfs['independent_ecdsa_verified'] or
+            not ss128_nfs['site_accepted']):
+        raise ValueError('invalid December 14 SS-128 evidence')
+    cpu80_auto = load(CPU80_AUTO)
+    if (cpu80_auto['curve'] != 'ecdlp-80' or cpu80_auto['date'] != '2026-12-14' or
+            cpu80_auto['backend'] != 'auto' or not cpu80_auto['native_verified'] or
+            not cpu80_auto['independent_ecdsa_verified']):
+        raise ValueError('invalid December 14 ECDLP-80 CPU evidence')
     bsgs_cold = bsgs_rows(BSGS_COLD, '827d97f979fefe53cb30bb68786314111e2724811609b12411934afae931ddff', 'fresh_process_wall_seconds')
     bsgs_prepared = bsgs_rows(BSGS_PREPARED, 'aaff67cf798ea6ffff1a815d210620656c4dea5788760e8df9e4b8035176c917', 'online_complete_seconds')
     precomp = precomp_rows()
@@ -873,7 +931,22 @@ def main():
         'The SS-68 site result was 6 ms outside the standing all-time record. Receipt-time daily ranks and first-blood flags can change as earlier submissions are verified, so this record uses accepted proof IDs and the archived all-time leaderboard snapshot rather than claiming a lasting daily rank.', '',
         f'After the sprint, tagged {extra["client_version"]} prepared a 2²⁹-endpoint ECDLP-80 generator table on the same RTX 4090 and solved the original signed daily target. Public preparation took {seconds(extra["preparation_seconds"])}; the complete signed-beacon-read-to-saved-proof interval after preparation took {seconds(extra["online_complete_seconds"])}. The site accepted [proof #{extra["site_proof_id"]}](https://ecdlp.live/proof/{extra["site_proof_id"]}) at {extra["site_solve_ms"] / 1000:,.3f} s after midnight. The [proof, receipt and timing record](benchmarks/record-sprint-2026-12-14/audited-results.json) passed the released verifier and independent ECDSA audit. It is one complete solve, not a median, and the public table was built after midnight; its online interval must not be mistaken for the full session or the site clock. The standing [0.385 s ECDLP-80 record](https://ecdlp.live/proof/2914) remains credited to rossng.', '',
     ]
-    intro[4:4] = live14_lines
+    live15_lines = [
+        '## December 15 live sprint: five accepted CUDA proofs', '',
+        'The tagged v0.7.31 CUDA executable prepared four small-curve BSGS tables and an SS-68 fixed-generator table before the signed midnight beacon. It solved and directly submitted five original daily targets on the RTX 4090 workstation. Every archived proof passed the released native verifier and an independent curve/ECDSA audit; each matches its site receipt. The [proofs, outcomes, executable hash and audited result](benchmarks/record-sprint-2026-12-15/audited-results.json) are archived. The site clock includes submission arrival, while local proof-ready time starts at the signed beacon. These are five same-round observations, not method medians.', '',
+        '| Curve | CUDA method | Local proof ready | Site accepted |',
+        '| --- | --- | ---: | ---: |',
+    ]
+    for row in live15['results']:
+        method = 'BSGS' if row['backend'] == 'cuda-bsgs' else 'Fixed generator'
+        live15_lines.append(
+            f'| `{row["curve"]}` | {method} | {row["local_ready_ms"]} ms | '
+            f'[{row["site_solve_ms"]} ms, #{row["site_proof_id"]}]'
+            f'(https://ecdlp.live/proof/{row["site_proof_id"]}) |'
+        )
+    live15_lines += ['']
+    ss128_line = ('The experimental native NFS path also solved the original signed December 14 SS-128 target on the workstation CPU with eight threads. Certified factor-base logs came from 73,626 filtered equations and a full-rank 52,067-column system; the native target search then found a smooth lift. The saved proof passed the development binary, tagged v0.7.31 and an independent curve/ECDSA audit, and the site accepted [proof #3314](https://ecdlp.live/proof/3314). Its 287.416-second native target-run timer includes precomputation replay but excludes the earlier relation campaign, linear algebra and log construction. The site reported 79,448.464 seconds from midnight UTC to arrival. The [proof, receipt and exact binary hash](benchmarks/ss128-nfs-2026-12-14/audited-result.json) are retained. This is one successful target solve using bounded smooth-lift search, not a measured general descent method or a claim to the standing [0.254-second record](https://ecdlp.live/proof/3276).')
+    intro[4:4] = live14_lines + [ss128_line, ''] + live15_lines
     for curve in CURVES:
         values = [seconds(method_times[(curve, method)]) if (curve, method) in method_times else '—'
                   for method in ('auto', 'native', 'crandall', 'mov')]
@@ -947,31 +1020,35 @@ def main():
         f'| CUDA fixed-generator, prepared | {seconds(ss68_prepared["fresh_process_wall_seconds"])} including setup | {ss68_prepared["online_complete_seconds"] * 1000:.3f} ms after setup | Not reported | [Proof, process and sprint outcome](benchmarks/ss68-2026-12-13/prepared-audited-result.json) |', '',
         'All four proofs passed the native verifier and an independent curve/ECDSA audit. The site accepted the CUDA rho [proof #3251](https://ecdlp.live/proof/3251), daily rank 2 at receipt; the later CPU and prepared CUDA proofs were saved locally because they reproduce the same signed target and handle. The all-time record remained 0.322 seconds. These are randomized single-target solves, not method medians. The prepared online time excludes public setup, beacon download and site submission; it cannot be read as an official record time.', '',
         '## 40-bit CPU single-target solve', '',
-        'Four complete solves of two original signed `ecdlp-80` targets ran on the i9-14900K using 20 CPU threads. Each result has its own proof, exact executable hash and independent ECDSA/curve audit:', '',
+        'Five complete solves of three original signed `ecdlp-80` targets ran on the i9-14900K using 20 CPU threads. Each result has its own proof, exact executable hash and independent ECDSA/curve audit:', '',
         '| UTC target | CPU method | Solver elapsed | Group operations | Submission |',
         '| --- | --- | ---: | ---: | --- |',
         f'| December 11 | `word-negation` | {seconds(cpu80["proof_compute_ms"] / 1000)} | {cpu80["search_ops"]:,} | Saved locally |',
         f'| December 12 | `word-seeded` | {seconds(cpu80_seeded["proof_compute_ms"] / 1000)} | {cpu80_seeded["search_ops"]:,} | [Accepted #3215](https://ecdlp.live/proof/{cpu80_seeded["submission_id"]}); daily rank {cpu80_seeded["daily_rank_at_submission"]} at receipt |',
         f'| December 12 | `word-seeded-negation` | {seconds(cpu80_seeded_negation["proof_compute_ms"] / 1000)} | {cpu80_seeded_negation["search_ops"]:,} | Saved locally; same handle and target as #3215 |',
-        f'| December 12 | `word-negation` | {seconds(cpu80_word_negation_matched["proof_compute_ms"] / 1000)} | {cpu80_word_negation_matched["search_ops"]:,} | Saved locally; same handle and target as #3215 |', '',
-        'The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/audited-result.json), [word-seeded evidence and site receipt](benchmarks/cpu80-seeded-2026-12-12/audited-result.json), [combined-method evidence](benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json), and [matched word-negation evidence](benchmarks/cpu80-word-negation-matched-2026-12-12/audited-result.json) passed native verification. The three December 12 runs used the same original signed target, handle and signature. Both negation methods finished in about 4,400 seconds, versus 10,927 seconds for `word-seeded` without negation. The combined method used 4.5% fewer operations than `word-negation` while their solver times differed by just 0.2%. These are single random-walk outcomes, so they do not establish expected method speed or rank. The table uses each proof\'s monotonic solver timer because host-clock adjustment affected some file timestamps. A BN-96 CUDA search was active during these CPU solves. The site\'s midnight-to-arrival clock for #3215 was 67,643.124 seconds and is a different metric.', '',
+        f'| December 12 | `word-negation` | {seconds(cpu80_word_negation_matched["proof_compute_ms"] / 1000)} | {cpu80_word_negation_matched["search_ops"]:,} | Saved locally; same handle and target as #3215 |',
+        f'| December 14 | `auto` (`crandall-word-v2`) | {seconds(cpu80_auto["proof_compute_ms"] / 1000)} | {cpu80_auto["search_ops"]:,} | Saved locally; same handle and target as [CUDA #3304](https://ecdlp.live/proof/3304) |', '',
+        'The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/audited-result.json), [word-seeded evidence and site receipt](benchmarks/cpu80-seeded-2026-12-12/audited-result.json), [combined-method evidence](benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json), [matched word-negation evidence](benchmarks/cpu80-word-negation-matched-2026-12-12/audited-result.json), and [December 14 auto proof](benchmarks/cpu80-auto-2026-12-14/audited-result.json) passed native and independent verification. The three December 12 runs used the same original signed target, handle and signature. Both negation methods finished in about 4,400 seconds, versus 10,927 seconds for `word-seeded` without negation. The combined method used 4.5% fewer operations than `word-negation` while their solver times differed by just 0.2%. On the December 14 target, a separate `word-seeded-negation` attempt reached its 14,400-second budget without a proof, while `auto` solved in 11,921.334 seconds. An unfinished run is not a solve-time benchmark. These are single random-walk outcomes, so they do not establish expected method speed or rank. The table uses each proof\'s monotonic solver timer because host-clock adjustment affected some file timestamps. A CUDA search shared the GPU during the CPU solves. The site\'s midnight-to-arrival clock for #3215 was 67,643.124 seconds and is a different metric.', '',
         '## All 42 daily curves and live-site records', '',
         'This table includes the 34 main-ladder curves and eight auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.', '',
         f'The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **{site_date.strftime("%B")} {site_date.day}, {site_date.year} at {site["snapshot_utc_timestamp"][11:19]} UTC** ([archived snapshot](benchmarks/{SITE.name})). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.', '',
     ]
     for track, title in (('prime', 'Prime-field curves'), ('pairing', 'Pairing-friendly curves')):
-        intro += [f'### {title}', '', '| Curve | Effective work bits | Workstation proof | Site all-time record |', '| --- | ---: | --- | --- |']
+        intro += [f'### {title}', '']
+        if track == 'pairing':
+            intro += ['The work-bit column below uses the project\'s best-known algorithm estimates, which are **not** estimates for every method implemented here. SS-128 and SS-192 are listed at about 34 and 42 bits for finite-field NFS. The client has one complete signed SS-128 solve with certified precomputation and bounded smooth-lift search, but no general large-field descent and no complete SS-192 solve. Native curve and MOV rho on SS-128 instead have roughly 63-bit work exponents, as reported by `ecdlp curves`. A dash in the proof column means no completed signed workstation solve.', '']
+        intro += ['| Curve | Effective work bits | Workstation proof | Site all-time record |', '| --- | ---: | --- | --- |']
         for c in site['curves']:
             if c['track'] != track:
                 continue
             curve = c['id']
             label = f'`{curve}`' + (' (aux)' if c['auxiliary'] else '')
-            local = 'CPU + CUDA' if curve in THREADS or curve in ('ecdlp-80', 'ss-68') else 'CUDA' if curve == 'ecdlp-96' else '—'
+            local = 'CPU + CUDA' if curve in THREADS or curve in ('ecdlp-80', 'ss-68') else 'CPU (prepared NFS)' if curve == 'ss-128' else 'CUDA' if curve == 'ecdlp-96' else '—'
             intro.append(f'| {label} | {c["effective_security_bits"]} | {local} | {site_record(c)} |')
         intro.append('')
     intro += [
         '## Reading and updating this record', '',
-        'Only full solves of original, signed daily targets earn a time. Kernel rates, known-key tests, timed-out searches and extrapolations stay out of these tables. A sample median describes these three targets and this machine; it is not a guaranteed future solve time. For large pairing-friendly curves, native rho support does not supply the NFS/TNFS machinery needed for competitive solves.', '',
+        'Only full solves of original, signed daily targets earn a time. Kernel rates, known-key tests, timed-out searches and extrapolations stay out of these tables. A sample median describes these three targets and this machine; it is not a guaranteed future solve time. The SS-128 prepared NFS result is one target, while general large-field descent and competitive solvers for the remaining large pairing-friendly curves are incomplete.', '',
         'The 48-bit-effective ECDLP-96 CUDA campaign used the tagged v0.7.13 Windows CUDA binary and [`scripts/run-cuda-96.ps1`](../scripts/run-cuda-96.ps1) on the RTX workstation. The runner kept a fixed UTC date and handle, checkpointed every five minutes, recovered across sessions, and natively verified the completed proof. `status.json`, per-attempt logs, the [audited result](benchmarks/cuda96-2026-12-11/audited-result.json) and the signed proof distinguish this completed solve from a timed-out search. The runner did not submit.', '',
         'Keep the dated signed-proof evidence and leaderboard snapshot, then run `python scripts/render_workstation_benchmarks.py` to regenerate this page and the README headline. Earlier [laptop method comparisons and solve history](benchmarks-laptop-history.md) are background information. The [technical guide](technical.md) explains the engines and validation in detail.', '',
         'For further actual CPU method comparisons, `scripts/benchmark_cpu.py` accepts the 30 Weierstrass curves with an independent Python ECDSA/group auditor, including SS-68 and SS-224. It skips methods that do not apply to a selected curve. The other 12 catalog curves remain in the all-curve table but require their own independent proof auditor before this collector can publish a result for them.', '',
@@ -1018,13 +1095,16 @@ def main():
         if curve == 'ecdlp-80':
             headline.append(f'| `ecdlp-96` | — | {cuda96["cumulative_solver_elapsed_ms"] / 3_600_000:.3f} h (rho, resumed) | — | {site_record(site_by_id["ecdlp-96"])} |')
     headline.append(f'| `ss-68` | {seconds(ss68_cpu_repeat["methods"]["mov"]["median_wall_seconds"])} (`mov`, 20 threads; 7 same-target solves) | {seconds(ss68["fresh_process_wall_seconds"])} (rho L2, single solve) | {ss68_t29["median_online_ms"]:.3f} ms (fixed generator; 7 solves) | {site_record(site_by_id["ss-68"])} |')
+    headline.append(f'| `ss-128` | [{ss128_nfs["proof_compute_ms"] / 1000:.3f} s](docs/benchmarks/ss128-nfs-2026-12-14/audited-result.json) (prepared native NFS, {ss128_nfs["threads"]} threads; one solve) | — | — | {site_record(site_by_id["ss-128"])} |')
     headline += ['',
-        '*Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow. Earlier comparisons used a beacon file; the live ECDLP-80 run fetched the signed beacon after preparation. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The [matched ECDLP-64 CPU comparison](docs/benchmarks/cpu64-matched-2026-12-13/results.json) favors `auto` on six of seven original signed targets, retaining the current default. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. The [full algorithm comparison, setup costs and all 42 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.', '',
+        '*Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow. Earlier comparisons used a beacon file; the live ECDLP-80 run fetched the signed beacon after preparation. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The [matched ECDLP-64 CPU comparison](docs/benchmarks/cpu64-matched-2026-12-13/results.json) favors `auto` on six of seven original signed targets, retaining the current default. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. A [December 14 `auto` CPU proof](docs/benchmarks/cpu80-auto-2026-12-14/audited-result.json) took 11,921.334 s on another signed target; the same-target negation attempt did not finish within 14,400 s. The [full algorithm comparison, setup costs and all 42 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.', '',
         f'The [seven paired SS-68 CPU repeats](docs/benchmarks/ss68-cpu-repeated-2026-12-13/results.json) each solved the same active signed December 13 target in fresh v0.7.20 processes. `mov` took {seconds(ss68_cpu_repeat["methods"]["mov"]["median_wall_seconds"])} median versus {seconds(ss68_cpu_repeat["methods"]["auto"]["median_wall_seconds"])} for v0.7.20 `auto` (then native), and won {ss68_cpu_repeat["mov_faster_on_paired_repeats"]} pairs. All fourteen proofs passed native and independent checks. Fresh SS-68 CPU `auto` now selects MOV while existing native checkpoints still resume with native rho. The repeated target and random collision times limit how far this result generalizes.', '',
         'On the same signed SS-68 target, [earlier CPU native and MOV proofs](docs/benchmarks/ss68-2026-12-13/cpu-comparison.json) took 11.815 s and 7.688 s fresh-process wall time. The independently audited CUDA rho proof took 2.128 s and was [accepted as #3251](https://ecdlp.live/proof/3251). A [prepared CUDA sprint rehearsal](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json) took 11.879 s public setup and 61.977 ms signed-beacon-file-to-proof time. A [v0.7.19 public-table comparison](docs/benchmarks/ss68-precomp-tuning-2026-12-13/tuning.json) improved the seven-target median to {baseline:.3f} ms with 2²⁸ endpoints; a subsequent [thread-count sweep](docs/benchmarks/ss68-thread-sweep-2026-12-13/results.json) measured {median:.3f} ms median with 65,536 threads. An [audited 2²⁹-endpoint run](docs/benchmarks/ss68-table29-2026-12-13/results.json) measured {larger:.3f} ms median and {slow:.3f} ms slowest on the same seven signed targets, with {setup} public setup. The December 14 concurrent sprint retains the smaller table to fit its other prepared CUDA processes. These local proofs were saved without another same-target submission. The small sample does not guarantee a future speedup; the site’s midnight-to-arrival clock also includes beacon delivery and submission.'.format(baseline=ss68_table28['median_online_ms'], median=ss68_t65536['median_online_ms'], larger=ss68_t29['median_online_ms'], slow=ss68_t29['slowest_online_ms'], setup=seconds(ss68_t29['public_setup_seconds'])), '',
         'An opt-in [CUDA negation-quotient ECDLP-80 solve](docs/benchmarks/cuda-negation-2026-12-13/audited-result.json) completed the signed December 13 target in 3,849.593 s across three checkpointed processes. It passed the published verifier and an independent ECDSA audit. BN-96 was searching on the same GPU throughout, and this was one long random collision search. It is not a matched speed comparison with the faster L2 results in the table.', '',
         'The [December 13 live sprint](docs/benchmarks/record-sprint-2026-12-13/audited-results.json) solved five original signed targets on the RTX 4090. Local proof-ready times were 269–299 ms, including fresh-beacon delivery. All five proofs passed native and independent verification and were accepted by the site as [#3238](https://ecdlp.live/proof/3238)–[#3242](https://ecdlp.live/proof/3242) after the sprint; none set an all-time record. The site receipt times include the delay before manual submission and are distinct from local proof-ready times.', '',
         f'The [December 14 live sprint](docs/benchmarks/record-sprint-2026-12-14/audited-results.json) solved and directly submitted six original signed targets: ECDLP-36/52/64 and SS-36/52/68. All six proofs passed the released client, an independent ECDSA audit and site verification. Local proof-ready times were 300–345 ms after the signed beacon; the site\'s separate midnight-to-arrival times were 328–597 ms. A seventh [live ECDLP-80 proof](https://ecdlp.live/proof/{extra["site_proof_id"]}) used tagged {extra["client_version"]}, with {seconds(extra["preparation_seconds"])} public preparation and {seconds(extra["online_complete_seconds"])} signed-beacon-to-proof online time. The site accepted it at {extra["site_solve_ms"] / 1000:,.3f} s after midnight. None displaced the all-time records or their credited holders in the table above.', '',
+        'A later [SS-128 CPU solve](docs/benchmarks/ss128-nfs-2026-12-14/audited-result.json) used certified native NFS factor-base logs and a smooth-lift target search. Its signed proof took 287.416 s for the target run, including precomputation replay; the earlier relation, matrix and log construction took additional unmeasured time. The tagged v0.7.31 verifier and an independent ECDSA audit passed, and the site accepted [proof #3314](https://ecdlp.live/proof/3314). The site\'s separate midnight-to-arrival time was 79,448.464 s. This is one successful target, not a general large-field descent benchmark or an all-time record.', '',
+        'The [December 15 live sprint](docs/benchmarks/record-sprint-2026-12-15/audited-results.json) prepared five CUDA challenges before midnight and directly submitted all five signed proofs: ECDLP-36/52 and SS-36/52/68. The released v0.7.31 verifier, an independent ECDSA audit and site receipts agree for every proof. Local beacon-to-proof times were 303–320 ms; the site\'s midnight-to-arrival times were 323–626 ms. The accepted proofs are [#3315](https://ecdlp.live/proof/3315), [#3317](https://ecdlp.live/proof/3317), [#3322](https://ecdlp.live/proof/3322), [#3325](https://ecdlp.live/proof/3325) and [#3330](https://ecdlp.live/proof/3330). These five same-round observations do not replace the multi-day method comparisons in the table.', '',
     ]
     readme_path = ROOT / 'README.md'
     readme = readme_path.read_text(encoding='utf-8')
