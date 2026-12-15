@@ -1,0 +1,37 @@
+{
+  "schema": "ecdlp-participant/actual-daily-extra-solves/v1",
+  "utc_date": "2026-12-15",
+  "round": 34829812,
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "client_version": "v0.7.26",
+  "client_sha256": "97596cd73129fbc8fb9285c07b880793929083d02017433aff6b3b5324f000be",
+  "timing_note": "Daily CUDA rho solves after the five-curve prepared sprint. Proof compute_ms is native solver time; site solveMs runs from the midnight UTC anchor to submission arrival. The different clocks are not directly comparable, and one solve per curve is not a method median.",
+  "results": [
+    {
+      "curve": "ecdlp-64",
+      "proof": "ecdlp-64.json",
+      "proof_sha256": "0785de8dfc1dc2c2ed7d9592de86c1c8440105a33e4731d5050994e6aad3e94d",
+      "receipt": "ecdlp-64-receipt.json",
+      "receipt_sha256": "df9806c99e0ae919ff402f569949a2c75fc62518bd3f0aa5ac1987957d59a91b",
+      "proof_compute_ms": 2849,
+      "site_solve_ms": 172540,
+      "site_proof_id": 3351,
+      "site_accepted": true,
+      "native_verify": "passed",
+      "independent_ecdsa_audit": "passed"
+    },
+    {
+      "curve": "ecdlp-80",
+      "proof": "ecdlp-80.json",
+      "proof_sha256": "0b8f61db88ab3aa27ea958d0ba6f1faaf95e8f46961669b1240fa202ea270f06",
+      "receipt": "ecdlp-80-receipt.json",
+      "receipt_sha256": "46213103e9fc1f07af3cb1ad66e783e2cf03e5f4f6b638d85a4fcbf4a0dc691c",
+      "proof_compute_ms": 189413,
+      "site_solve_ms": 456696,
+      "site_proof_id": 3353,
+      "site_accepted": true,
+      "native_verify": "passed",
+      "independent_ecdsa_audit": "passed"
+    }
+  ]
+}

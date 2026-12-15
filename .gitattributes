@@ -10,6 +10,7 @@ fixtures/sieve-unit-class-ss128-selected.json text eol=lf
 # Preserve byte hashes in the actual-solve benchmark evidence across checkouts.
 docs/benchmarks/**/*.json text eol=lf
 docs/benchmarks/**/*.ps1 text eol=lf
+docs/benchmarks/record-sprint-2026-12-15/sprint.log text eol=lf
 docs/validation/**/*.json text eol=lf
 docs/validation-precomp80-hardware-proof.json text eol=lf
 docs/validation-precomp80-cache-*.json text eol=lf

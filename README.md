@@ -42,6 +42,8 @@ A later [SS-128 CPU solve](docs/benchmarks/ss128-nfs-2026-12-14/audited-result.j
 
 The [December 15 live sprint](docs/benchmarks/record-sprint-2026-12-15/audited-results.json) prepared five CUDA challenges before midnight and directly submitted all five signed proofs: ECDLP-36/52 and SS-36/52/68. The released v0.7.31 verifier, an independent ECDSA audit and site receipts agree for every proof. Local beacon-to-proof times were 303–320 ms; the site's midnight-to-arrival times were 323–626 ms. The accepted proofs are [#3315](https://ecdlp.live/proof/3315), [#3317](https://ecdlp.live/proof/3317), [#3322](https://ecdlp.live/proof/3322), [#3325](https://ecdlp.live/proof/3325) and [#3330](https://ecdlp.live/proof/3330). These five same-round observations do not replace the multi-day method comparisons in the table.
 
+The [persistent daily runner](docs/benchmarks/daily-extra-2026-12-15/audited-results.json) added two verified CUDA rho solves from the same round: [ECDLP-64 #3351](https://ecdlp.live/proof/3351) and [ECDLP-80 #3353](https://ecdlp.live/proof/3353). Native solve timers were 2.849 s and 189.413 s; the later site midnight-to-arrival times were 172.540 s and 456.696 s. These are additional single-target results, not matched comparisons with the prepared sprint.
+
 ## What are we trying to solve?
 
 An elliptic curve is a mathematical system with its own rules for adding values called **points**. Pick a starting point and a whole number: that number tells you how many copies of the starting point to add together. The result is another point. Computers can calculate this efficiently using shortcuts, even when the number is very large.
