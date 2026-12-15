@@ -1,0 +1,26 @@
+{
+    "schema":  "ecdlp-participant/daily-config/v1",
+    "handle":  "jgajek",
+    "curves":  [
+                   "ss-128"
+               ],
+    "backend":  "auto",
+    "threads":  8,
+    "device":  0,
+    "gpu_threads":  32768,
+    "max_seconds_per_curve":  3600,
+    "max_points":  1000000,
+    "dp_bits":  null,
+    "orbit":  "endomorphism",
+    "state_dir":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\nfs\\ss128-cache-only-validation\\offline-state",
+    "submit":  false,
+    "beacon_wait_seconds":  120,
+    "field_logs":  {
+                       "ss-128":  {
+                                      "logs":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\nfs\\ss128-selected-qnext-2026-12-14\\field-logs-large-q2",
+                                      "descent_directory":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\nfs\\ss128-cache-only-validation\\forest",
+                                      "trials":  10000000,
+                                      "attempt_seconds":  3600
+                                  }
+                   }
+}

@@ -195,3 +195,24 @@ fn actual_curve_generator_and_target_answers_recover_with_zero_trials() {
     workspace_cached_curve(assumed_base(), &dir, &ctl).unwrap();
     cleanup(&dir);
 }
+
+#[test]
+fn zero_node_forest_keeps_certified_cache_without_descent_jobs() {
+    let dir = directory();
+    let ctl = control();
+    prepare(&assumed_base(), &dir);
+    let path = dir.join("forest.json");
+    let mut plan: ForestPlan = crate::sieve::read(&path).unwrap();
+    plan.limits.max_nodes = 0;
+    runtime::atomic_json(&path, &plan).unwrap();
+    let mut forest = Forest::open(Arc::new(assumed_base()), &dir, &ctl).unwrap();
+    assert!(!forest.has_capacity());
+    let target: Column = serde_json::from_value(vector()["target"].clone()).unwrap();
+    assert!(!forest.resolve(&[target], &ctl).unwrap());
+    assert!(!dir.join("nodes.json").exists());
+    drop(forest);
+    workspace_cached_curve(assumed_base(), &dir, &ctl).unwrap();
+    assert!(dir.join("field-results/generator.json").exists());
+    workspace_cached_curve(assumed_base(), &dir, &ctl).unwrap();
+    cleanup(&dir);
+}

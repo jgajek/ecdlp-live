@@ -42,7 +42,20 @@ The persistent CUDA daily runner then completed two more original signed Decembe
 | `ecdlp-64` | 2.849 s | [172.540 s, #3351](https://ecdlp.live/proof/3351) |
 | `ecdlp-80` | 189.413 s | [456.696 s, #3353](https://ecdlp.live/proof/3353) |
 
-The same certified SS-128 factor-base logs supported a second original signed target on December 15. A bounded eight-thread native CPU smooth-lift search found a proof in 2740.482 s of target-run time, including log replay; the earlier relation and linear-algebra campaign is excluded. The site accepted [proof #3357](https://ecdlp.live/proof/3357) at 3643.381 s after midnight. The [proof, receipt, binary hash and independent audit record](benchmarks/ss128-nfs-2026-12-15/audited-result.json) are retained. Two successful signed targets show reuse of the prepared logs, but do not establish a general descent method or a representative solve-time distribution.
+The same certified SS-128 factor-base logs supported a second original signed target on December 15. A bounded eight-thread native CPU smooth-lift search found a proof in 2740.482 s of target-run time, including log replay; the earlier relation and linear-algebra campaign is excluded. The site accepted [proof #3357](https://ecdlp.live/proof/3357) at 3643.381 s after midnight. The [proof, receipt, binary hash and independent audit record](benchmarks/ss128-nfs-2026-12-15/audited-result.json) are retained.
+
+The tagged v0.7.35 executable recovered a third original signed SS-128 target, from December 13, in 1824.639 s of native target-run time with eight CPU threads. The released verifier and an independent ECDSA audit passed. The site accepted the later submission as [proof #3367](https://ecdlp.live/proof/3367), 202580.596 s after the round's midnight anchor. The [proof, site receipt, exact binary hash and trial counts](benchmarks/ss128-nfs-2026-12-13/audited-result.json) are archived. All three target runs reuse the same earlier field-log campaign, whose cost is excluded. They show repeatable recovery from certified logs, but do not establish a general descent method or a representative solve-time distribution.
+
+### SS-128 CPU generator-cache comparison
+
+The development zero-node workspace saved exact, independently checked field answers while preserving the parallel large-field search. Two original signed targets were solved again with the same certified log bundle and eight CPU threads. Both new proofs passed the tagged verifier and independent ECDSA audit; the generator certificate passed native and independent field audits. These are repeated historical targets, so the new proofs were not submitted again. [Proofs, generator certificate, plan and telemetry](benchmarks/ss128-cache-only-2026-12-15/audited-result.json) bind the observations to the exact development executable.
+
+| Signed target | Uncached native target run | Cache-only native target run | Generator trials, old → new | Target trials, old → new |
+| --- | ---: | ---: | ---: | ---: |
+| December 14 | 287.416 s | 286.130 s | 1,682 → 1,698 | 145,559 → 145,639 |
+| December 13 | 1824.639 s | 876.439 s | 1,634,541 → 0 | 1,162,770 → 1,164,641 |
+
+The December 14 run populated the cache; its timing was effectively unchanged. On the December 13 target, the generator answer was a verified cache hit and the native target run saved 948.200 s in this one paired observation. An offline daily run then reproduced the signed December 14 proof with both field answers cached, using zero search trials but still taking 200.483 s for certified-log replay and proof creation. Every target-run timer excludes the earlier factor-base-log campaign and the one-time zero-node workspace preparation. Different executable builds and randomized parallel scheduling limit any general speed claim.
 
 ## CPU algorithm versus CUDA comparison
 
@@ -228,7 +241,7 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 
 ## Reading and updating this record
 
-Only full solves of original, signed daily targets earn a time. Kernel rates, known-key tests, timed-out searches and extrapolations stay out of these tables. A sample median describes these three targets and this machine; it is not a guaranteed future solve time. The two SS-128 prepared NFS results reuse one factor-base-log campaign; general large-field descent and competitive solvers for the remaining large pairing-friendly curves are incomplete.
+Only full solves of original, signed daily targets earn a time. Kernel rates, known-key tests, timed-out searches and extrapolations stay out of these tables. A sample median describes these three targets and this machine; it is not a guaranteed future solve time. The three SS-128 prepared NFS results reuse one factor-base-log campaign; general large-field descent and competitive solvers for the remaining large pairing-friendly curves are incomplete.
 
 The 48-bit-effective ECDLP-96 CUDA campaign used the tagged v0.7.13 Windows CUDA binary and [`scripts/run-cuda-96.ps1`](../scripts/run-cuda-96.ps1) on the RTX workstation. The runner kept a fixed UTC date and handle, checkpointed every five minutes, recovered across sessions, and natively verified the completed proof. `status.json`, per-attempt logs, the [audited result](benchmarks/cuda96-2026-12-11/audited-result.json) and the signed proof distinguish this completed solve from a timed-out search. The runner did not submit.
 
