@@ -33,6 +33,13 @@ The tagged v0.7.31 CUDA executable prepared four small-curve BSGS tables and an 
 | `ss-52` | BSGS | 316 ms | [494 ms, #3315](https://ecdlp.live/proof/3315) |
 | `ss-68` | Fixed generator | 320 ms | [626 ms, #3325](https://ecdlp.live/proof/3325) |
 
+The persistent CUDA daily runner then completed two more original signed December 15 targets on the same workstation, using tagged v0.7.26 CUDA rho. Both [proofs and accepted site receipts](benchmarks/daily-extra-2026-12-15/audited-results.json) passed the native verifier and an independent ECDSA/curve audit. These later site times include the delay after midnight and are distinct from native solve timers. Neither set an all-time record.
+
+| Additional curve | Native solve timer | Site accepted |
+| --- | ---: | ---: |
+| `ecdlp-64` | 2.849 s | [172.540 s, #3351](https://ecdlp.live/proof/3351) |
+| `ecdlp-80` | 189.413 s | [456.696 s, #3353](https://ecdlp.live/proof/3353) |
+
 ## CPU algorithm versus CUDA comparison
 
 CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.

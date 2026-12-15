@@ -37,6 +37,7 @@ CPU80_SEEDED_NEGATION = DOCS / 'benchmarks/cpu80-seeded-negation-2026-12-12/audi
 CPU80_WORD_NEGATION_MATCHED = DOCS / 'benchmarks/cpu80-word-negation-matched-2026-12-12/audited-result.json'
 LIVE_SPRINT_14 = DOCS / 'benchmarks/record-sprint-2026-12-14/audited-results.json'
 LIVE_SPRINT_15 = DOCS / 'benchmarks/record-sprint-2026-12-15/audited-results.json'
+DAILY_EXTRA_15 = DOCS / 'benchmarks/daily-extra-2026-12-15/audited-results.json'
 SS128_NFS = DOCS / 'benchmarks/ss128-nfs-2026-12-14/audited-result.json'
 CPU80_AUTO = DOCS / 'benchmarks/cpu80-auto-2026-12-14/audited-result.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
@@ -808,6 +809,40 @@ def live_sprint_15_result():
     return report
 
 
+def daily_extra_15_result():
+    report = load(DAILY_EXTRA_15)
+    root = DAILY_EXTRA_15.parent.resolve()
+    if (report['schema'] != 'ecdlp-participant/actual-daily-extra-solves/v1' or
+            report['utc_date'] != '2026-12-15' or report['round'] != 34829812 or
+            report['client_version'] != 'v0.7.26' or
+            {row['curve'] for row in report['results']} != {'ecdlp-64', 'ecdlp-80'} or
+            len(report['results']) != 2):
+        raise ValueError('invalid December 15 daily extras identity')
+    for row in report['results']:
+        records = {}
+        for kind in ('proof', 'receipt'):
+            path = (root / row[kind]).resolve()
+            if (not path.is_relative_to(root) or
+                    hashlib.sha256(path.read_bytes()).hexdigest() != row[f'{kind}_sha256']):
+                raise ValueError(f'invalid December 15 {row["curve"]} {kind}')
+            records[kind] = load(path)
+        proof = records['proof']
+        receipt = records['receipt']
+        submission = receipt['submission']
+        if (not receipt['ok'] or not row['site_accepted'] or
+                row['native_verify'] != 'passed' or
+                row['independent_ecdsa_audit'] != 'passed' or
+                (submission['id'], submission['curveId'], submission['round'],
+                 submission['computeMs'], submission['solveMs']) !=
+                (row['site_proof_id'], row['curve'], report['round'],
+                 row['proof_compute_ms'], row['site_solve_ms']) or
+                (submission['publicKeyHex'], submission['signatureHex']) !=
+                (proof['public_key_compressed'], proof['signature_hex'])):
+            raise ValueError(f'invalid December 15 {row["curve"]} receipt')
+        audit(proof)
+    return report
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
@@ -815,6 +850,7 @@ def main():
     site = load(SITE)
     live14 = live_sprint_14_result()
     live15 = live_sprint_15_result()
+    daily15 = daily_extra_15_result()
     ss128_nfs = load(SS128_NFS)
     if (ss128_nfs['curve'] != 'ss-128' or
             ss128_nfs['schema'] != 'ecdlp-participant/ss128-native-nfs-original-solve/v1' or
@@ -942,6 +978,18 @@ def main():
         live15_lines.append(
             f'| `{row["curve"]}` | {method} | {row["local_ready_ms"]} ms | '
             f'[{row["site_solve_ms"]} ms, #{row["site_proof_id"]}]'
+            f'(https://ecdlp.live/proof/{row["site_proof_id"]}) |'
+        )
+    live15_lines += ['']
+    live15_lines += [
+        'The persistent CUDA daily runner then completed two more original signed December 15 targets on the same workstation, using tagged v0.7.26 CUDA rho. Both [proofs and accepted site receipts](benchmarks/daily-extra-2026-12-15/audited-results.json) passed the native verifier and an independent ECDSA/curve audit. These later site times include the delay after midnight and are distinct from native solve timers. Neither set an all-time record.', '',
+        '| Additional curve | Native solve timer | Site accepted |',
+        '| --- | ---: | ---: |',
+    ]
+    for row in daily15['results']:
+        live15_lines.append(
+            f'| `{row["curve"]}` | {seconds(row["proof_compute_ms"] / 1000)} | '
+            f'[{seconds(row["site_solve_ms"] / 1000)}, #{row["site_proof_id"]}]'
             f'(https://ecdlp.live/proof/{row["site_proof_id"]}) |'
         )
     live15_lines += ['']
@@ -1105,6 +1153,7 @@ def main():
         f'The [December 14 live sprint](docs/benchmarks/record-sprint-2026-12-14/audited-results.json) solved and directly submitted six original signed targets: ECDLP-36/52/64 and SS-36/52/68. All six proofs passed the released client, an independent ECDSA audit and site verification. Local proof-ready times were 300–345 ms after the signed beacon; the site\'s separate midnight-to-arrival times were 328–597 ms. A seventh [live ECDLP-80 proof](https://ecdlp.live/proof/{extra["site_proof_id"]}) used tagged {extra["client_version"]}, with {seconds(extra["preparation_seconds"])} public preparation and {seconds(extra["online_complete_seconds"])} signed-beacon-to-proof online time. The site accepted it at {extra["site_solve_ms"] / 1000:,.3f} s after midnight. None displaced the all-time records or their credited holders in the table above.', '',
         'A later [SS-128 CPU solve](docs/benchmarks/ss128-nfs-2026-12-14/audited-result.json) used certified native NFS factor-base logs and a smooth-lift target search. Its signed proof took 287.416 s for the target run, including precomputation replay; the earlier relation, matrix and log construction took additional unmeasured time. The tagged v0.7.31 verifier and an independent ECDSA audit passed, and the site accepted [proof #3314](https://ecdlp.live/proof/3314). The site\'s separate midnight-to-arrival time was 79,448.464 s. This is one successful target, not a general large-field descent benchmark or an all-time record.', '',
         'The [December 15 live sprint](docs/benchmarks/record-sprint-2026-12-15/audited-results.json) prepared five CUDA challenges before midnight and directly submitted all five signed proofs: ECDLP-36/52 and SS-36/52/68. The released v0.7.31 verifier, an independent ECDSA audit and site receipts agree for every proof. Local beacon-to-proof times were 303–320 ms; the site\'s midnight-to-arrival times were 323–626 ms. The accepted proofs are [#3315](https://ecdlp.live/proof/3315), [#3317](https://ecdlp.live/proof/3317), [#3322](https://ecdlp.live/proof/3322), [#3325](https://ecdlp.live/proof/3325) and [#3330](https://ecdlp.live/proof/3330). These five same-round observations do not replace the multi-day method comparisons in the table.', '',
+        'The [persistent daily runner](docs/benchmarks/daily-extra-2026-12-15/audited-results.json) added two verified CUDA rho solves from the same round: [ECDLP-64 #3351](https://ecdlp.live/proof/3351) and [ECDLP-80 #3353](https://ecdlp.live/proof/3353). Native solve timers were 2.849 s and 189.413 s; the later site midnight-to-arrival times were 172.540 s and 456.696 s. These are additional single-target results, not matched comparisons with the prepared sprint.', '',
     ]
     readme_path = ROOT / 'README.md'
     readme = readme_path.read_text(encoding='utf-8')
