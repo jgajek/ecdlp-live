@@ -1,0 +1,13 @@
+{
+    "Threads":  16,
+    "WallMs":  435645,
+    "ComputeMs":  272701,
+    "Trials":  [
+                   0,
+                   883520
+               ],
+    "ProofSha256":  "E9DB2DF0E81507394F92D2D76697323BF09229CCD939094DB988E86F6C128690",
+    "Proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\benchmarks\\ss128-batch-smooth-2026-12-15\\t16\\ss-128-34829812-jgajek.json",
+    "Stdout":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\benchmarks\\ss128-batch-smooth-2026-12-15\\t16\\stdout.log",
+    "Stderr":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\benchmarks\\ss128-batch-smooth-2026-12-15\\t16\\stderr.log"
+}

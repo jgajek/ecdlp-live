@@ -57,6 +57,33 @@ fn squarefree_product_screen_removes_powers_and_matches_trial_division() {
     assert!(Product::new(&[], false, &stopped).is_err());
 }
 #[test]
+fn batched_smoothness_cofactors_match_independent_trial_division() {
+    let c = control();
+    let product = Product::new(&[17, 3, 5, 17, 29], true, &c).unwrap();
+    for start in (0..4096u64).step_by(16) {
+        let norms: Vec<_> = (start..start + 16).map(BigUint::from).collect();
+        let actual = product.cofactors(&norms, &c).unwrap();
+        for (offset, cofactor) in actual.into_iter().enumerate() {
+            let mut expected = start + offset as u64;
+            if expected != 0 {
+                for q in [2, 3, 5, 17, 29] {
+                    while expected.is_multiple_of(q) {
+                        expected /= q;
+                    }
+                }
+            }
+            assert_eq!(cofactor, BigUint::from(expected));
+        }
+    }
+    let power = BigUint::from(17u32).pow(70) * BigUint::from(3u32).pow(9);
+    assert_eq!(
+        product
+            .cofactors(&[power.clone(), &power * 19u32, BigUint::zero()], &c)
+            .unwrap(),
+        [BigUint::one(), BigUint::from(19u32), BigUint::zero()]
+    );
+}
+#[test]
 fn simple_ideal_hensel_valuations_reconstruct_multi_root_norms_and_powers() {
     let c = control();
     let roots = [2u64, 8, 9, 15];
