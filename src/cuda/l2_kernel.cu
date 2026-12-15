@@ -18,12 +18,16 @@ extern "C" __global__ void l2_walk(W *states,u32 *prefix,const W *table,const Pa
         #ifdef __CUDA_ARCH__
         #pragma unroll 1
         #endif
-        for(int i=0;i<BATCH;++i){
+        for(int i=0;i<BATCH-1;++i){
             W w=walks.get(i),t=table[branch(w)];
             U diff=sub(t.x,w.x,c.p);
             if(!inf(w)&&!inf(t)&&!eq(diff,zero()))product=mul(product,diff,c);
             l2_prefix_set(prefix,tid,threads,i,product);
         }
+        // The final product is inverted, but its prefix is never read back.
+        W last=walks.get(BATCH-1),last_jump=table[branch(last)];
+        U last_diff=sub(last_jump.x,last.x,c.p);
+        if(!inf(last)&&!inf(last_jump)&&!eq(last_diff,zero()))product=mul(product,last_diff,c);
         U inverse=inv(product,c);
         #ifdef __CUDA_ARCH__
         #pragma unroll 1

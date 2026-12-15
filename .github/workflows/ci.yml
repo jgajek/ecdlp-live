@@ -52,6 +52,8 @@ jobs:
         run: |
           target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} verify docs/benchmarks/cuda-negation-2026-12-13/proof.json
           python scripts/audit_ecdsa.py docs/benchmarks/cuda-negation-2026-12-13/proof.json
+      - name: CUDA prefix-layout signed solve evidence
+        run: python scripts/audit_cuda_prefix7_benchmark.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Windows CUDA collection script contract (no GPU performance test)
         if: runner.os == 'Windows'
         run: python scripts/test_cuda_workstation.py --binary target/release/ecdlp.exe -v
