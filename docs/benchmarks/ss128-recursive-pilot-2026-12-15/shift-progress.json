@@ -1,0 +1,25 @@
+{
+  "schema": "ecdlp-participant/field-shift-progress/v2",
+  "key": "5000d3917114426731cc366d8ee54ccb54c58a6dff2a461f99c290276ae5353f",
+  "workers": 16,
+  "completed": [
+    3611,
+    3618,
+    3617,
+    3630,
+    3619,
+    4036,
+    4029,
+    3629,
+    3611,
+    4026,
+    3621,
+    4021,
+    3605,
+    4023,
+    4031,
+    3614
+  ],
+  "partials": [],
+  "checksum": "25c123d1a009f862e3f78853420a00cc80389bd17933abcbb59328ca9ed56bf6"
+}

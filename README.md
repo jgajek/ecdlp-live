@@ -54,6 +54,8 @@ A [six-run SS-128 CPU thread sweep](docs/benchmarks/ss128-threads-2026-12-15/aud
 
 A [separate fresh-target SS-128 comparison](docs/benchmarks/ss128-fresh-target-2026-12-15/audited-results.json) used independent generator-only forests on the signed December 15 target. At 16 and 20 CPU threads, complete process times were 472.251 s and 529.533 s; both proofs passed native and independent checks. Their target searches needed 980,480 and 1,176,144 trials, so this one pair does not isolate a throughput difference. These retrospective proofs were not resubmitted.
 
+An [eight-node SS-128 recursive-descent pilot](docs/benchmarks/ss128-recursive-pilot-2026-12-15/audited-result.json) completed the same signed target in 546.802 s with 16 CPU threads, versus 472.251 s for the zero-node parallel baseline. It registered eight ideal jobs but produced no new certified extension; the proof passed native and independent audits. The separate 162.968 s forest preparation and earlier field-log construction are excluded. The current daily setting remains zero-node.
+
 ## What are we trying to solve?
 
 An elliptic curve is a mathematical system with its own rules for adding values called **points**. Pick a starting point and a whole number: that number tells you how many copies of the starting point to add together. The result is another point. Computers can calculate this efficiently using shortcuts, even when the number is very large.

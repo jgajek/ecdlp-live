@@ -1,0 +1,14 @@
+Verified beacon. Solving ss-128, round 34829812, handle jgajek, native certified smooth-lift search.
+Selective-side collection: {"first_side":"quartic","secondary":{"ordinary_primes":4824,"product_bits":1017161,"survivor_queries":1684}}
+Selective-side collection: {"first_side":"quadratic","secondary":{"ordinary_primes":2384,"product_bits":468114,"survivor_queries":422}}
+Selective-side collection: {"first_side":"quadratic","secondary":{"ordinary_primes":2384,"product_bits":468114,"survivor_queries":289}}
+Selective-side collection: {"first_side":"quadratic","secondary":{"ordinary_primes":2384,"product_bits":468114,"survivor_queries":642}}
+Selective-side collection: {"first_side":"quadratic","secondary":{"ordinary_primes":2384,"product_bits":468114,"survivor_queries":823}}
+Selective-side collection: {"first_side":"quartic","secondary":{"ordinary_primes":4824,"product_bits":1017161,"survivor_queries":1685}}
+Selective-side collection: {"first_side":"quartic","secondary":{"ordinary_primes":4824,"product_bits":1017161,"survivor_queries":1592}}
+Selective-side collection: {"first_side":"quadratic","secondary":{"ordinary_primes":2384,"product_bits":468114,"survivor_queries":736}}
+Selective-side collection: {"first_side":"quadratic","secondary":{"ordinary_primes":2384,"product_bits":468114,"survivor_queries":291}}
+Selective-side collection: {"first_side":"quadratic","secondary":{"ordinary_primes":2384,"product_bits":468114,"survivor_queries":716}}
+Selective-side collection: {"first_side":"quadratic","secondary":{"ordinary_primes":2384,"product_bits":468114,"survivor_queries":517}}
+Selective-side collection: {"first_side":"quartic","secondary":{"ordinary_primes":4824,"product_bits":1017161,"survivor_queries":1690}}
+Curve-log search: {"field_logs_sha256":"59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283","method":"tate-dual-side-smooth-lift/v1","trials":[0,981872]}

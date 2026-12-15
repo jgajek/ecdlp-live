@@ -2,6 +2,7 @@
 
 import json
 import hashlib
+import gzip
 import math
 from pathlib import Path
 import statistics
@@ -47,6 +48,7 @@ SS128_CACHE = DOCS / 'benchmarks/ss128-cache-only-2026-12-15/audited-result.json
 SS128_PRELOAD = DOCS / 'benchmarks/ss128-preload-2026-12-15/audited-result.json'
 SS128_THREADS = DOCS / 'benchmarks/ss128-threads-2026-12-15/audited-results.json'
 SS128_FRESH = DOCS / 'benchmarks/ss128-fresh-target-2026-12-15/audited-results.json'
+SS128_RECURSIVE = DOCS / 'benchmarks/ss128-recursive-pilot-2026-12-15/audited-result.json'
 CPU80_AUTO = DOCS / 'benchmarks/cpu80-auto-2026-12-14/audited-result.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
            'ss-36': 4, 'ss-52': 12}
@@ -1184,6 +1186,84 @@ def ss128_fresh_result():
     return report
 
 
+def ss128_recursive_result(fresh):
+    report = load(SS128_RECURSIVE)
+    root = SS128_RECURSIVE.parent.resolve()
+    if (report['schema'] != 'ecdlp-participant/ss128-recursive-pilot-solve/v1' or
+            (report['curve'], report['date_utc'], report['round'], report['threads']) !=
+            ('ss-128', '2026-12-15', 34829812, 16) or
+            report['binary_sha256'] != fresh['binary_sha256'] or
+            report['field_logs_sha256'] != fresh['field_logs_sha256'] or
+            report['generator_cache_sha256'] != fresh['initial_generator_cache_sha256'] or
+            report['max_nodes'] != report['registered_nodes'] or
+            report['max_nodes'] != 8 or report['certified_extension_published'] or
+            report['submitted'] or not report['same_target_signature_as_baseline'] or
+            report['run_script'] != 'run.ps1' or report['proof'] != 'proof.json'):
+        raise ValueError('invalid recursive SS-128 pilot identity')
+    expected_files = {'proof.json', 'run.ps1', 'prepare-stdout.log',
+                      'solve-stdout.log', 'solve-stderr.log', 'verify-stdout.log',
+                      'prepare-ms.txt', 'solve-ms.txt', 'exit-code.txt',
+                      'forest.json.gz', 'nodes.json', 'shift-progress.json'}
+    if set(report['files_sha256']) != expected_files:
+        raise ValueError('incomplete recursive SS-128 pilot archive')
+    for name, expected in report['files_sha256'].items():
+        path = (root / name).resolve()
+        if (not path.is_relative_to(root) or
+                hashlib.sha256(path.read_bytes()).hexdigest() != expected):
+            raise ValueError(f'invalid recursive SS-128 file {name}')
+    forest_bytes = gzip.decompress((root / 'forest.json.gz').read_bytes())
+    if (hashlib.sha256(forest_bytes).hexdigest() != report['forest_file_sha256'] or
+            int((root / 'prepare-ms.txt').read_text()) != report['preparation_wall_ms'] or
+            int((root / 'solve-ms.txt').read_text()) != report['solve_wall_ms'] or
+            int((root / 'exit-code.txt').read_text()) != 0):
+        raise ValueError('invalid recursive SS-128 process result')
+    plan = json.loads(forest_bytes)
+    prepared = load(root / 'prepare-stdout.log')
+    nodes = load(root / 'nodes.json')
+    progress = load(root / 'shift-progress.json')
+    if (plan['schema'] != 'ecdlp-participant/recursive-field-descent/v1' or
+            plan['base_record_sha256'] != report['field_logs_sha256'] or
+            plan['limits'] != {'max_nodes': 8, 'max_depth': 6, 'rows_per_node': 32} or
+            plan['collection']['cofactor_work'] != 20000 or
+            not prepared['verified'] or prepared['complete_nfs'] or
+            prepared['base_record_sha256'] != report['field_logs_sha256'] or
+            prepared['plan_sha256'] != report['forest_plan_sha256'] or
+            nodes['schema'] != 'ecdlp-participant/recursive-field-jobs/v1' or
+            nodes['plan_sha256'] != report['forest_plan_sha256'] or
+            len(nodes['nodes']) != report['registered_nodes'] or
+            len({node['id'] for node in nodes['nodes']}) != report['registered_nodes'] or
+            progress['schema'] != 'ecdlp-participant/field-shift-progress/v2' or
+            progress['workers'] != 16 or len(progress['completed']) != 16 or
+            sum(progress['completed']) <= 0):
+        raise ValueError('invalid recursive SS-128 forest or search progress')
+    proof = load(root / report['proof'])
+    audit(proof)
+    baseline_row = next(row for row in fresh['results'] if row['threads'] == 16)
+    baseline_path = (SS128_FRESH.parent / baseline_row['proof']).resolve()
+    baseline = load(baseline_path)
+    audit(baseline)
+    telemetry = json.loads((root / 'solve-stderr.log').read_text().split('Curve-log search: ', 1)[1])
+    if ((proof['curve_id'], proof['beacon']['round'], proof['handle'],
+         proof['threads'], proof['compute_ms'], proof['message']) !=
+            ('ss-128', 34829812, 'jgajek', 16, report['proof_compute_ms'],
+             'ecdlp.live|v1|ss-128|34829812|jgajek') or
+            (proof['public_key_compressed'], proof['signature_hex']) !=
+            (baseline['public_key_compressed'], baseline['signature_hex']) or
+            report['baseline_proof'] != '../ss128-fresh-target-2026-12-15/' + baseline_row['proof'] or
+            report['baseline_solve_wall_ms'] != baseline_row['wall_ms'] or
+            report['baseline_smooth_lift_trials'] != baseline_row['smooth_lift_trials'] or
+            telemetry['field_logs_sha256'] != report['field_logs_sha256'] or
+            telemetry['trials'] != report['smooth_lift_trials'] or
+            report['smooth_lift_trials'][0] != 0 or
+            report['smooth_lift_trials'][1] <= 0 or
+            report['solve_wall_ms'] <= report['baseline_solve_wall_ms'] or
+            f'({proof["compute_ms"] / 1000:.3f}s,' not in (root / 'solve-stdout.log').read_text() or
+            'Valid: daily beacon, derived public key, handle-bound signature.' not in
+            (root / 'verify-stdout.log').read_text()):
+        raise ValueError('invalid recursive SS-128 signed solve comparison')
+    return report
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
@@ -1207,6 +1287,7 @@ def main():
     ss128_threads_by_count = {row['threads']: row for row in ss128_threads['results']}
     ss128_fresh = ss128_fresh_result()
     ss128_fresh_by_count = {row['threads']: row for row in ss128_fresh['results']}
+    ss128_recursive = ss128_recursive_result(ss128_fresh)
     ss128_nfs = load(SS128_NFS)
     if (ss128_nfs['curve'] != 'ss-128' or
             ss128_nfs['schema'] != 'ecdlp-participant/ss128-native-nfs-original-solve/v1' or
@@ -1377,6 +1458,13 @@ def main():
         '| ---: | ---: | ---: | ---: |',
         *[f'| {row["threads"]} | {seconds(row["wall_ms"] / 1000)} | {seconds(row["post_preload_compute_ms"] / 1000)} | {row["smooth_lift_trials"][1]:,} |' for row in ss128_fresh['results']], '',
         f'Sixteen threads finished {seconds((ss128_fresh_by_count[20]["wall_ms"] - ss128_fresh_by_count[16]["wall_ms"]) / 1000)} earlier on this one target, but its walk also needed {ss128_fresh_by_count[20]["smooth_lift_trials"][1] - ss128_fresh_by_count[16]["smooth_lift_trials"][1]:,} fewer trials. The different search paths prevent attributing that wall-time gap to CPU throughput. An earlier sequential attempt reused the first run\'s target-answer cache and is excluded. These retrospective solves exclude the earlier field-log campaign, network delivery and site submission; they are not live midnight or population-wide performance estimates.', '',
+        '### SS-128 bounded recursive descent comparison', '',
+        'A separate v0.7.37 CPU run solved that same signed December 15 target with a fresh **eight-node recursive-descent forest** and the same certified generator answer. The forest registered all eight allowed ideal jobs, published no new certified log extension, and fell back to parallel smooth-lift search. The proof passed the native verifier and independent ECDSA audit; its target signature matches the zero-node baseline. [Proof, forest plan, node roster, search checkpoint, timings and hashes](benchmarks/ss128-recursive-pilot-2026-12-15/audited-result.json) are archived.', '',
+        '| Same signed target, 16 CPU threads | Complete solve wall | Target lift trials |',
+        '| --- | ---: | ---: |',
+        f'| Zero-node closed-roster baseline | {seconds(ss128_recursive["baseline_solve_wall_ms"] / 1000)} | {ss128_recursive["baseline_smooth_lift_trials"][1]:,} |',
+        f'| Eight-node recursive-descent pilot | {seconds(ss128_recursive["solve_wall_ms"] / 1000)} | {ss128_recursive["smooth_lift_trials"][1]:,} |', '',
+        f'The pilot took {seconds((ss128_recursive["solve_wall_ms"] - ss128_recursive["baseline_solve_wall_ms"]) / 1000)} longer in this one pair and used {ss128_recursive["smooth_lift_trials"][1] - ss128_recursive["baseline_smooth_lift_trials"][1]:,} more target trials. Its separate forest preparation took {seconds(ss128_recursive["preparation_wall_ms"] / 1000)} and is excluded from both solve rows, as is the earlier field-log construction. This bounded setting did not improve this target, so the daily configuration remains the zero-node parallel search. Other forest sizes or targets could behave differently; this is a completed-solve comparison, not a general throughput measurement.', '',
     ]
     ss128_line = ('The experimental native NFS path also solved the original signed December 14 SS-128 target on the workstation CPU with eight threads. Certified factor-base logs came from 73,626 filtered equations and a full-rank 52,067-column system; the native target search then found a smooth lift. The saved proof passed the development binary, tagged v0.7.31 and an independent curve/ECDSA audit, and the site accepted [proof #3314](https://ecdlp.live/proof/3314). Its 287.416-second native target-run timer includes precomputation replay but excludes the earlier relation campaign, linear algebra and log construction. The site reported 79,448.464 seconds from midnight UTC to arrival. The [proof, receipt and exact binary hash](benchmarks/ss128-nfs-2026-12-14/audited-result.json) are retained. This is one successful target solve using bounded smooth-lift search, not a measured general descent method or a claim to the standing [0.254-second record](https://ecdlp.live/proof/3276).')
     intro[4:4] = live14_lines + [ss128_line, ''] + live15_lines
@@ -1544,6 +1632,7 @@ def main():
         f'An opt-in [pre-beacon validation](docs/benchmarks/ss128-preload-2026-12-15/audited-result.json) moved {seconds(ss128_preload["certified_replay_ms"] / 1000)} of certified SS-128 replay before reading the archived signed December 14 beacon. The same fully cached target then took {seconds(ss128_preload["post_beacon_compute_ms"] / 1000)} after beacon delivery, versus {seconds(ss128_preload["wall_ms"] / 1000)} total wall time. The released verifier and independent audit passed. This is one repeated historical target, not a live midnight result or a reduction in total CPU work.', '',
         f'A [six-run SS-128 CPU thread sweep](docs/benchmarks/ss128-threads-2026-12-15/audited-results.json) replayed those certified logs and completed the same signed historical target at 8, 12, 16, 20, 24 and 32 threads on the RTX workstation. Complete wall times were {", ".join(seconds(ss128_threads_by_count[t]["wall_ms"] / 1000) for t in (8, 12, 16, 20, 24, 32))}, respectively; every proof passed native and independent ECDSA checks. The next live preloader uses the fastest observed 16-thread setting, though its margin over 20 threads is only {seconds((ss128_threads_by_count[20]["wall_ms"] - ss128_threads_by_count[16]["wall_ms"]) / 1000)} in this sample. This is one repeated target, excluding earlier log construction, rather than a representative daily solve-time distribution.', '',
         f'A [separate fresh-target SS-128 comparison](docs/benchmarks/ss128-fresh-target-2026-12-15/audited-results.json) used independent generator-only forests on the signed December 15 target. At 16 and 20 CPU threads, complete process times were {seconds(ss128_fresh_by_count[16]["wall_ms"] / 1000)} and {seconds(ss128_fresh_by_count[20]["wall_ms"] / 1000)}; both proofs passed native and independent checks. Their target searches needed {ss128_fresh_by_count[16]["smooth_lift_trials"][1]:,} and {ss128_fresh_by_count[20]["smooth_lift_trials"][1]:,} trials, so this one pair does not isolate a throughput difference. These retrospective proofs were not resubmitted.', '',
+        f'An [eight-node SS-128 recursive-descent pilot](docs/benchmarks/ss128-recursive-pilot-2026-12-15/audited-result.json) completed the same signed target in {seconds(ss128_recursive["solve_wall_ms"] / 1000)} with 16 CPU threads, versus {seconds(ss128_recursive["baseline_solve_wall_ms"] / 1000)} for the zero-node parallel baseline. It registered eight ideal jobs but produced no new certified extension; the proof passed native and independent audits. The separate {seconds(ss128_recursive["preparation_wall_ms"] / 1000)} forest preparation and earlier field-log construction are excluded. The current daily setting remains zero-node.', '',
     ]
     readme_path = ROOT / 'README.md'
     readme = readme_path.read_text(encoding='utf-8')

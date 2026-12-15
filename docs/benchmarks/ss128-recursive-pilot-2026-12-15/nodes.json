@@ -1,0 +1,78 @@
+{
+  "schema": "ecdlp-participant/recursive-field-jobs/v1",
+  "plan_sha256": "902693b8a31cdc1d270beba09f40188df804ff4f268546d72b4615b358c29f89",
+  "nodes": [
+    {
+      "id": "3bb408c7645766315a89be3a40128441a1f94da9bd4c7d334157c5f2cd6c7d9e",
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 32527721,
+        "root": 27901392
+      }
+    },
+    {
+      "id": "8e3b871a21b139a1a4523da02da28bf01e31da8b9b5fd867df18105fcc4c5b9e",
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 18119441,
+        "root": 2323220
+      }
+    },
+    {
+      "id": "f0beaaceef7f771dda5bc5fa159c8b0d1a6e6b07716f388f5c66e6bb2395cb54",
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 1630943,
+        "root": 314225
+      }
+    },
+    {
+      "id": "939cc8027b2899639b392b1f1cfd6b7ef292f3a95b82ef72fa9fc267ce206582",
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 1467017,
+        "root": 339343
+      }
+    },
+    {
+      "id": "0b4109bf166e52d8ef057722cec9a8bd1436d36774b31b80b14d0a1b7e5eda28",
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 6036721,
+        "root": 2161854
+      }
+    },
+    {
+      "id": "5ddfdcbb513d212eb19f3dfe0680225365750e668f2302e48a2c2041e4df2197",
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 3944449,
+        "root": 664414
+      }
+    },
+    {
+      "id": "511aa1291e159254c58953ebc8424c64a5c647319e831032978265cd2a4da275",
+      "column": {
+        "kind": "ideal",
+        "side": 1,
+        "prime": 434249,
+        "root": 9524
+      }
+    },
+    {
+      "id": "eae1842703271c8c96b1af7af137572b94e12c5664fd05943ca790bfe111534e",
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 2069737,
+        "root": 1505848
+      }
+    }
+  ]
+}
