@@ -50,6 +50,8 @@ An experimental [certified generator cache](docs/benchmarks/ss128-cache-only-202
 
 An opt-in [pre-beacon validation](docs/benchmarks/ss128-preload-2026-12-15/audited-result.json) moved 195.858 s of certified SS-128 replay before reading the archived signed December 14 beacon. The same fully cached target then took 1.647 s after beacon delivery, versus 198.417 s total wall time. The released verifier and independent audit passed. This is one repeated historical target, not a live midnight result or a reduction in total CPU work.
 
+A [four-run SS-128 CPU thread sweep](docs/benchmarks/ss128-threads-2026-12-15/audited-results.json) replayed those certified logs and completed the same signed historical target at 8, 16, 24 and 32 threads on the RTX workstation. Complete wall times were 199.007 s, 164.012 s, 172.023 s, 178.105 s, respectively; every proof passed native and independent ECDSA checks. The next live preloader uses the fastest observed 16-thread setting. This is one repeated target, excluding earlier log construction, rather than a representative daily solve-time distribution.
+
 ## What are we trying to solve?
 
 An elliptic curve is a mathematical system with its own rules for adding values called **points**. Pick a starting point and a whole number: that number tells you how many copies of the starting point to add together. The result is another point. Computers can calculate this efficiently using shortcuts, even when the number is very large.
