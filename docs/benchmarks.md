@@ -112,6 +112,8 @@ Candidate throughput rose by 2.06%, 2.45% and 2.37% on the three targets, respec
 
 A [December 15 RTX 4090 kernel-layout experiment](benchmarks/cuda-kernel-layout-2026-12-15/README.md) completed four more signed ECDLP-64 solves. The warp-per-lane and shared-memory-prefix CUDA prototypes both passed hardware correctness checks, but each processed about half as many walk operations per second as the L2 default in its matched pair. The faster wall-time shared-memory solve encountered a much earlier random collision. Neither prototype replaced the released default.
 
+A later [six-solve ECDLP-80 prefix-layout comparison](benchmarks/cuda-prefix7-2026-12-15/README.md) used the signed December 15 target and the published v0.7.39 CUDA executable as its baseline. Skipping an unused final prefix write with a loop condition did not help. Computing the final product outside the prefix loop improved proof-normalized work rate by 0.8% and 1.5% in two opposite-order pairs, while collision luck dominated complete wall time. All six proof files passed native and independent audits; the BN-96 daily search shared the GPU.
+
 CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.
 
 | Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA rho v0.7.9 | CUDA rho L2 (dev) | CUDA BSGS (dev) | CPU threads |
@@ -265,7 +267,7 @@ The site column is the **all-time official leaderboard record**, as captured fro
 
 ### Pairing-friendly curves
 
-The work-bit column below uses the project's best-known algorithm estimates, which are **not** estimates for every method implemented here. SS-128 and SS-192 are listed at about 34 and 42 bits for finite-field NFS. The client has two complete signed SS-128 solves with the same certified precomputation and bounded smooth-lift search, but no general large-field descent and no complete SS-192 solve. Native curve and MOV rho on SS-128 instead have roughly 63-bit work exponents, as reported by `ecdlp curves`. A dash in the proof column means no completed signed workstation solve.
+The work-bit column below uses the project's best-known algorithm estimates, which are **not** estimates for every method implemented here. SS-128 and SS-192 are listed at about 34 and 42 bits for finite-field NFS. The client has three complete signed SS-128 solves with the same certified precomputation and bounded smooth-lift search, but no general large-field descent and no complete SS-192 solve. Native curve and MOV rho on SS-128 instead have roughly 63-bit work exponents, as reported by `ecdlp curves`. A dash in the proof column means no completed signed workstation solve.
 
 | Curve | Effective work bits | Workstation proof | Site all-time record |
 | --- | ---: | --- | --- |

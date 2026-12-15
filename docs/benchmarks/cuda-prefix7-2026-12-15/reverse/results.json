@@ -1,0 +1,26 @@
+﻿[
+    {
+        "index":  0,
+        "variant":  "candidate",
+        "binary_sha256":  "814f331ffed11f6933f1e58c8fbc4be0357cfc020769df6dec0de4b91d32778d",
+        "wall_ms":  746792,
+        "proof_compute_ms":  745949,
+        "proof_total_ops":  1832305819648,
+        "proof_sha256":  "a79bd7be4d4073110105e9ef9085c758b36d5417cbf8e10877290ace1cf2fae8",
+        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\benchmarks\\prefix7-split-reverse-ecdlp80-pair-2026-12-15\\0-candidate\\proof.json",
+        "stdout":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\benchmarks\\prefix7-split-reverse-ecdlp80-pair-2026-12-15\\0-candidate\\stdout.log",
+        "stderr":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\benchmarks\\prefix7-split-reverse-ecdlp80-pair-2026-12-15\\0-candidate\\stderr.log"
+    },
+    {
+        "index":  1,
+        "variant":  "baseline",
+        "binary_sha256":  "ca6e2a3029f95f8005179ba826cb811a08a4288b55dc71ea798987932bd574b6",
+        "wall_ms":  993666,
+        "proof_compute_ms":  993300,
+        "proof_total_ops":  2403821682688,
+        "proof_sha256":  "1cba1dcb1f4c1f243c91b1e5c2e49495303ed280d9eedc7a7638b9f281207070",
+        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\benchmarks\\prefix7-split-reverse-ecdlp80-pair-2026-12-15\\1-baseline\\proof.json",
+        "stdout":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\benchmarks\\prefix7-split-reverse-ecdlp80-pair-2026-12-15\\1-baseline\\stdout.log",
+        "stderr":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\benchmarks\\prefix7-split-reverse-ecdlp80-pair-2026-12-15\\1-baseline\\stderr.log"
+    }
+]

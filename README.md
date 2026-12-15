@@ -12,6 +12,8 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 
 ## Current benchmarks
 
+An [RTX 4090 signed ECDLP-80 comparison](docs/benchmarks/cuda-prefix7-2026-12-15/README.md) found a small 0.8–1.5% proof-normalized CUDA throughput gain from omitting one unused L2 prefix write without adding a per-iteration branch. Six complete same-target proofs support that observation; random collision lengths made their wall times vary. The full [benchmark record](docs/benchmarks.md) separates local solve times from site records.
+
 **Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified signed beacon-derived solves. The original five-curve CPU and baseline CUDA rho comparisons use published v0.7.9; the current matched ECDLP-64 CPU comparison uses v0.7.20 and the SS-68 single-target CPU result uses v0.7.18; the repeated CPU comparison uses v0.7.20. L2 rho, BSGS, the earlier fixed-generator runs, SS-68 CUDA rho and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13, and the latest SS-68 prepared result uses tagged v0.7.19. The original CPU and L2 rho values are three-day medians; ECDLP-64 CPU uses seven active signed targets. The SS-68 prepared series uses six retrospective pre-launch targets and the active December 13 target. Other marked results are individual solves or checkpoint totals. These sample sizes and clocks differ.
 
 | Curve | CPU complete solve | CUDA complete solve | CUDA prepared* | Site all-time record* |

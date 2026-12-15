@@ -1,6 +1,6 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.7.29 and notes older release-specific limits below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.7.39 and notes older release-specific limits below.
 
 ## Current curve catalog
 
@@ -41,7 +41,7 @@ Pollard rho needs roughly the square root of the subgroup size in group operatio
 | Curve family | Automatic CPU route | Additional native method | Remaining algorithm gap |
 | --- | --- | --- | --- |
 | ECDLP-36/52/64, SS-36/52 | Existing small-curve engine | Fixed-width rho on all five; MOV/Fp2 rho on SS; prepared CUDA BSGS on 36/52 and fixed-generator CUDA search on all five | No claim of optimal performance on every CPU |
-| ECDLP-80/96 | Existing specialized Crandall rho | Experimental word-sized negation, seed replay, combined seeded negation; general fixed-width rho with optional negation; development fixed-generator CUDA search for ECDLP-80 | Complete fixed-generator ECDLP-80 solve and matched comparison; further SIMD/GPU tuning |
+| ECDLP-80/96 | Existing specialized Crandall rho | Experimental word-sized negation, seed replay, combined seeded negation; general fixed-width rho with optional negation; tagged fixed-generator CUDA search for ECDLP-80 | Further matched fixed-generator comparisons and SIMD/GPU tuning |
 | ECCp-109, secp112r1, P-160/192/256/384 | Fixed-width batched rho | Optional negation quotient | Architecture-specific arithmetic tuning |
 | Ed25519 | Fixed-width batched rho | Exact birational curve conversion, optional negation | Compare against a tuned projective Edwards implementation |
 | secp256k1 | Fixed-width batched rho | Verified six-point automorphism quotient | GPU/SIMD tuning |
