@@ -214,6 +214,15 @@ struct SolveArgs {
     /// Experimental SS smooth-lift solver using this certified precomputation (auto only)
     #[arg(long, conflicts_with_all = ["checkpoint", "dp_bits"])]
     field_logs: Option<PathBuf>,
+    /// Certify field logs before fetching the specified round's signed beacon
+    #[arg(long, requires = "field_logs")]
+    preload_field_logs: bool,
+    /// Maximum seconds for pre-beacon field-log certification
+    #[arg(long, requires = "preload_field_logs", value_parser = clap::value_parser!(u64).range(1..=86400))]
+    preload_seconds: Option<u64>,
+    /// Maximum wait for the signed beacon after field logs have been preloaded
+    #[arg(long, requires = "preload_field_logs", value_parser = clap::value_parser!(u64).range(1..=86400))]
+    beacon_wait_seconds: Option<u64>,
     /// Certified relation-graph descent extension; requires --field-logs
     #[arg(long, requires = "field_logs")]
     log_extension: Option<PathBuf>,
@@ -397,6 +406,9 @@ fn solve(args: SolveArgs) -> Result<()> {
         checkpoint,
         backend,
         field_logs,
+        preload_field_logs,
+        preload_seconds,
+        beacon_wait_seconds,
         log_extension,
         sieve_descent,
         sieve_trials,
@@ -468,8 +480,54 @@ fn solve(args: SolveArgs) -> Result<()> {
     }
     let curve = curve.as_str();
     let round = daily_round(date.as_deref())?;
+    if preload_field_logs && date.is_none() {
+        return Err("--preload-field-logs requires an explicit --date".into());
+    }
+    let cid = CurveId::from_str(curve).ok_or("unknown curve")?;
+    let path =
+        out.unwrap_or_else(|| PathBuf::from(format!("proofs/{curve}-{round}-{handle}.json")));
+    if preload_field_logs && path.exists() {
+        return Err(format!(
+            "{} already exists; verify or submit that proof",
+            path.display()
+        )
+        .into());
+    }
+    // Hold the same proof lock that the daily runner probes. Its fallback
+    // solver may start after midnight, but cannot duplicate a warm search.
+    let warm_lock = if preload_field_logs {
+        Some(runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?)
+    } else {
+        None
+    };
+    let preloaded = if preload_field_logs {
+        if path.exists() {
+            return Err(format!("{} already exists; verify or submit it", path.display()).into());
+        }
+        Some(sieve::prepare_curve(
+            cid,
+            sieve::FieldSearch {
+                logs: field_logs.as_deref().ok_or("missing field logs")?,
+                extension: log_extension.as_deref(),
+                descent_directory: sieve_descent.as_deref(),
+                trials: sieve_trials.unwrap_or(100000),
+                seed: round,
+                seconds: preload_seconds.unwrap_or(600),
+                threads,
+            },
+        )?)
+    } else {
+        None
+    };
     let beacon: Beacon = match beacon_path {
         Some(path) => serde_json::from_str(&read_bounded(&path)?)?,
+        None if preload_field_logs => {
+            daily::obtain_beacon_checked(round, beacon_wait_seconds.unwrap_or(1200), || {
+                preloaded
+                    .as_ref()
+                    .is_some_and(sieve::PreparedCurve::stopped)
+            })?
+        }
         None => fetch_beacon(round)?,
     };
     if beacon.round != round {
@@ -477,10 +535,7 @@ fn solve(args: SolveArgs) -> Result<()> {
     }
     validate_daily_round(round)?;
     verify_beacon(&beacon)?;
-    let cid = CurveId::from_str(curve).ok_or("unknown curve")?;
     let pk = derive_public_key(cid, round, &randomness_bytes(&beacon.randomness)?)?;
-    let path =
-        out.unwrap_or_else(|| PathBuf::from(format!("proofs/{curve}-{round}-{handle}.json")));
     if path.exists() {
         return Err(format!(
             "{} already exists; verify or submit that proof, or choose another --out",
@@ -488,7 +543,10 @@ fn solve(args: SolveArgs) -> Result<()> {
         )
         .into());
     }
-    let _proof_lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
+    let _proof_lock = match warm_lock {
+        Some(lock) => lock,
+        None => runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?,
+    };
     if path.exists() {
         return Err(format!("{} already exists; verify or submit it", path.display()).into());
     }
@@ -527,19 +585,23 @@ fn solve(args: SolveArgs) -> Result<()> {
     let (scalar_hex, total_ops, compute_ms) = if let Some(directory) = field_logs {
         let group = general::Group::for_curve(cid);
         let target = group.target(&pk)?;
-        let scalar = sieve::solve_curve(
-            cid,
-            &target,
-            sieve::FieldSearch {
-                logs: &directory,
-                extension: log_extension.as_deref(),
-                descent_directory: sieve_descent.as_deref(),
-                trials: sieve_trials.unwrap_or(100000),
-                seed: round,
-                seconds: max_seconds,
-                threads,
-            },
-        )?;
+        let scalar = if let Some(prepared) = preloaded {
+            prepared.solve(&target, Some(max_seconds))?
+        } else {
+            sieve::solve_curve(
+                cid,
+                &target,
+                sieve::FieldSearch {
+                    logs: &directory,
+                    extension: log_extension.as_deref(),
+                    descent_directory: sieve_descent.as_deref(),
+                    trials: sieve_trials.unwrap_or(100000),
+                    seed: round,
+                    seconds: max_seconds,
+                    threads,
+                },
+            )?
+        };
         if group.scale(&group.generator(), &scalar) != target {
             return Err("sieve scalar failed original curve verification".into());
         }

@@ -371,23 +371,53 @@ fn load_verified_inner(
     directory: &Path,
     control: Option<&crate::sieve::linear::Control>,
 ) -> Result<(sources::Data, System, Context)> {
+    let profile = std::env::var_os("ECDLP_PROFILE_FIELD_LOG_REPLAY").is_some();
+    let mut stage = std::time::Instant::now();
     if let Some(control) = control {
         control.check()?;
     }
     let source: sources::Data = super::read_log(&directory.join("source.json"))?;
+    if profile {
+        eprintln!(
+            "Field-log replay read source: {} ms",
+            stage.elapsed().as_millis()
+        );
+        stage = std::time::Instant::now();
+    }
     if let Some(control) = control {
         source.verify_controlled(control)?;
     } else {
         source.verify()?;
     }
+    if profile {
+        eprintln!(
+            "Field-log replay verify source: {} ms",
+            stage.elapsed().as_millis()
+        );
+        stage = std::time::Instant::now();
+    }
     let system: System = super::read_log(&directory.join("system.json"))?;
     system.validate()?;
     let context: Context = super::read_log(&directory.join("log-context.json"))?;
+    if profile {
+        eprintln!(
+            "Field-log replay read equations: {} ms",
+            stage.elapsed().as_millis()
+        );
+        stage = std::time::Instant::now();
+    }
     let (expected, metadata) = if let Some(control) = control {
         source.construct_controlled(context.unit_maps.clone(), control)?
     } else {
         source.construct(context.unit_maps.clone())?
     };
+    if profile {
+        eprintln!(
+            "Field-log replay reconstruct equations: {} ms",
+            stage.elapsed().as_millis()
+        );
+        stage = std::time::Instant::now();
+    }
     if system.digest()? != expected.digest()?
         || serde_json::to_value(&context)? != serde_json::to_value(&metadata)?
     {
@@ -395,6 +425,12 @@ fn load_verified_inner(
     }
     if let Some(control) = control {
         control.check()?;
+    }
+    if profile {
+        eprintln!(
+            "Field-log replay compare equations: {} ms",
+            stage.elapsed().as_millis()
+        );
     }
     Ok((source, system, context))
 }

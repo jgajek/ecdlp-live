@@ -44,6 +44,7 @@ SS128_NFS = DOCS / 'benchmarks/ss128-nfs-2026-12-14/audited-result.json'
 SS128_NFS_15 = DOCS / 'benchmarks/ss128-nfs-2026-12-15/audited-result.json'
 SS128_NFS_13 = DOCS / 'benchmarks/ss128-nfs-2026-12-13/audited-result.json'
 SS128_CACHE = DOCS / 'benchmarks/ss128-cache-only-2026-12-15/audited-result.json'
+SS128_PRELOAD = DOCS / 'benchmarks/ss128-preload-2026-12-15/audited-result.json'
 CPU80_AUTO = DOCS / 'benchmarks/cpu80-auto-2026-12-14/audited-result.json'
 THREADS = {'ecdlp-36': 4, 'ecdlp-52': 16, 'ecdlp-64': 12,
            'ss-36': 4, 'ss-52': 12}
@@ -1014,6 +1015,63 @@ def ss128_cache_only_result():
     return report
 
 
+def ss128_preload_result():
+    report = load(SS128_PRELOAD)
+    root = SS128_PRELOAD.parent.resolve()
+    if (report['schema'] != 'ecdlp-participant/ss128-prebeacon-signed-validation/v1' or
+            (report['curve'], report['date_utc'], report['round'], report['threads']) !=
+            ('ss-128', '2026-12-14', 34801012, 8) or
+            report['released_verifier'] != 'v0.7.36' or report['submitted'] or
+            not report['beacon_from_signed_offline_fixture'] or
+            not report['preload_started_before_beacon_read'] or
+            not report['native_verified'] or not report['released_v0_7_36_verified'] or
+            not report['independent_ecdsa_verified']):
+        raise ValueError('invalid SS-128 pre-beacon result identity')
+    files = {}
+    for kind in ('proof', 'stdout_log', 'stderr_log'):
+        path = (root / report[kind]).resolve()
+        if (not path.is_relative_to(root) or
+                hashlib.sha256(path.read_bytes()).hexdigest() != report[f'{kind}_sha256']):
+            raise ValueError(f'invalid SS-128 pre-beacon {kind}')
+        files[kind] = path
+    proof = load(files['proof'])
+    audit(proof)
+    prior_path = (root / report['baseline_proof']).resolve()
+    baseline_path = (root / report['baseline_audit']).resolve()
+    if not prior_path.is_relative_to(DOCS.resolve()) or not baseline_path.is_relative_to(DOCS.resolve()):
+        raise ValueError('SS-128 pre-beacon baseline escapes document root')
+    prior = load(prior_path)
+    audit(prior)
+    baseline = load(baseline_path)
+    daily = baseline['daily_offline']
+    stderr = files['stderr_log'].read_text()
+    stdout = files['stdout_log'].read_text()
+    stages = {}
+    for line in stderr.splitlines():
+        if line.startswith('Field-log replay ') and ': ' in line:
+            name, duration = line.rsplit(': ', 1)
+            if not duration.endswith(' ms'):
+                raise ValueError('invalid SS-128 pre-beacon timing line')
+            stages[name] = int(duration[:-3])
+    telemetry = json.loads(stderr.split('Curve-log search: ', 1)[1])
+    if ((proof['curve_id'], proof['beacon']['round'], proof['threads'], proof['compute_ms']) !=
+            (report['curve'], report['round'], report['threads'], report['post_beacon_compute_ms']) or
+            (proof['public_key_compressed'], proof['message'], proof['signature_hex']) !=
+            (prior['public_key_compressed'], prior['message'], prior['signature_hex']) or
+            prior['compute_ms'] != daily['compute_ms'] or
+            prior['compute_ms'] != report['baseline_compute_ms'] or
+            stages.get('Field-log replay total') != report['certified_replay_ms'] or
+            stages.get('Field-log replay rank certificate') != report['rank_replay_ms'] or
+            not 0 < report['rank_replay_ms'] < report['certified_replay_ms'] < report['wall_ms'] or
+            report['wall_ms'] < report['certified_replay_ms'] + proof['compute_ms'] or
+            telemetry['field_logs_sha256'] != report['field_logs_sha256'] or
+            telemetry['trials'] != report['smooth_lift_trials'] or
+            report['smooth_lift_trials'] != [0, 0] or
+            f'({proof["compute_ms"] / 1000:.3f}s,' not in stdout):
+        raise ValueError('invalid SS-128 pre-beacon proof or telemetry')
+    return report
+
+
 def main():
     auto = verified_rows(load(AUTO))
     methods = verified_rows(load(METHODS))
@@ -1032,6 +1090,7 @@ def main():
     ss128_nfs13 = ss128_nfs_signed_result(SS128_NFS_13, '2026-12-13', 34772212)
     ss128_cache = ss128_cache_only_result()
     ss128_cache_by_day = {row['date_utc']: row for row in ss128_cache['cases']}
+    ss128_preload = ss128_preload_result()
     ss128_nfs = load(SS128_NFS)
     if (ss128_nfs['curve'] != 'ss-128' or
             ss128_nfs['schema'] != 'ecdlp-participant/ss128-native-nfs-original-solve/v1' or
@@ -1189,6 +1248,7 @@ def main():
         f'| December 14 | {seconds(ss128_cache_by_day["2026-12-14"]["baseline_compute_ms"] / 1000)} | {seconds(ss128_cache_by_day["2026-12-14"]["compute_ms"] / 1000)} | 1,682 → {ss128_cache_by_day["2026-12-14"]["smooth_lift_trials"][0]:,} | 145,559 → {ss128_cache_by_day["2026-12-14"]["smooth_lift_trials"][1]:,} |',
         f'| December 13 | {seconds(ss128_cache_by_day["2026-12-13"]["baseline_compute_ms"] / 1000)} | {seconds(ss128_cache_by_day["2026-12-13"]["compute_ms"] / 1000)} | 1,634,541 → {ss128_cache_by_day["2026-12-13"]["smooth_lift_trials"][0]:,} | 1,162,770 → {ss128_cache_by_day["2026-12-13"]["smooth_lift_trials"][1]:,} |', '',
         f'The December 14 run populated the cache; its timing was effectively unchanged. On the December 13 target, the generator answer was a verified cache hit and the native target run saved 948.200 s in this one paired observation. An offline daily run then reproduced the signed December 14 proof with both field answers cached, using zero search trials but still taking {seconds(ss128_cache["daily_offline"]["compute_ms"] / 1000)} for certified-log replay and proof creation. Every target-run timer excludes the earlier factor-base-log campaign and the one-time zero-node workspace preparation. Different executable builds and randomized parallel scheduling limit any general speed claim.', '',
+        f'An opt-in [pre-beacon SS-128 validation](benchmarks/ss128-preload-2026-12-15/audited-result.json) replayed the exact certified logs before reading the archived signed December 14 beacon. The same fully cached target and signature then produced a verified proof in {seconds(ss128_preload["post_beacon_compute_ms"] / 1000)} of post-beacon native compute time. Its complete wall time was {seconds(ss128_preload["wall_ms"] / 1000)}, including {seconds(ss128_preload["certified_replay_ms"] / 1000)} of prior certificate replay; rank replay accounted for {seconds(ss128_preload["rank_replay_ms"] / 1000)}. The published v0.7.36 verifier and independent ECDSA audit passed. This repeated historical target was not submitted and does not measure a live midnight result or reduce the total CPU work.', '',
     ]
     ss128_line = ('The experimental native NFS path also solved the original signed December 14 SS-128 target on the workstation CPU with eight threads. Certified factor-base logs came from 73,626 filtered equations and a full-rank 52,067-column system; the native target search then found a smooth lift. The saved proof passed the development binary, tagged v0.7.31 and an independent curve/ECDSA audit, and the site accepted [proof #3314](https://ecdlp.live/proof/3314). Its 287.416-second native target-run timer includes precomputation replay but excludes the earlier relation campaign, linear algebra and log construction. The site reported 79,448.464 seconds from midnight UTC to arrival. The [proof, receipt and exact binary hash](benchmarks/ss128-nfs-2026-12-14/audited-result.json) are retained. This is one successful target solve using bounded smooth-lift search, not a measured general descent method or a claim to the standing [0.254-second record](https://ecdlp.live/proof/3276).')
     intro[4:4] = live14_lines + [ss128_line, ''] + live15_lines
@@ -1353,6 +1413,7 @@ def main():
         'The [persistent daily runner](docs/benchmarks/daily-extra-2026-12-15/audited-results.json) added two verified CUDA rho solves from the same round: [ECDLP-64 #3351](https://ecdlp.live/proof/3351) and [ECDLP-80 #3353](https://ecdlp.live/proof/3353). Native solve timers were 2.849 s and 189.413 s; the later site midnight-to-arrival times were 172.540 s and 456.696 s. These are additional single-target results, not matched comparisons with the prepared sprint.', '',
         f'A second [SS-128 CPU solve](docs/benchmarks/ss128-nfs-2026-12-15/audited-result.json) reused the certified logs on the December 15 signed target. Its native target-run timer was {seconds(ss128_nfs15["proof_compute_ms"] / 1000)}, versus {seconds(ss128_nfs15["site_solve_ms"] / 1000)} from midnight to site arrival; the earlier log-building campaign is excluded. The proof passed the released verifier and independent ECDSA audit, and the site accepted [#{ss128_nfs15["site_proof_id"]}](https://ecdlp.live/proof/{ss128_nfs15["site_proof_id"]}). A third [signed December 13 target](docs/benchmarks/ss128-nfs-2026-12-13/audited-result.json) finished in {seconds(ss128_nfs13["proof_compute_ms"] / 1000)} with tagged v0.7.35 and was accepted after the round as [#{ss128_nfs13["site_proof_id"]}](https://ecdlp.live/proof/{ss128_nfs13["site_proof_id"]}). All three runs exclude the earlier log-building work; they do not establish a general descent route or a representative latency.', '',
         f'An experimental [certified generator cache](docs/benchmarks/ss128-cache-only-2026-12-15/audited-result.json) completed the same signed December 13 target in {seconds(ss128_cache_by_day["2026-12-13"]["compute_ms"] / 1000)} after the generator was saved on a separate December 14 solve. The uncached December 13 run took {seconds(ss128_cache_by_day["2026-12-13"]["baseline_compute_ms"] / 1000)}; the cached run used zero generator trials and similar target trials. An offline daily run with both answers cached still took {seconds(ss128_cache["daily_offline"]["compute_ms"] / 1000)} for certified-log replay and proof creation. These are individual repeated-target results, excluding the earlier precomputation, and do not predict a daily solve time.', '',
+        f'An opt-in [pre-beacon validation](docs/benchmarks/ss128-preload-2026-12-15/audited-result.json) moved {seconds(ss128_preload["certified_replay_ms"] / 1000)} of certified SS-128 replay before reading the archived signed December 14 beacon. The same fully cached target then took {seconds(ss128_preload["post_beacon_compute_ms"] / 1000)} after beacon delivery, versus {seconds(ss128_preload["wall_ms"] / 1000)} total wall time. The released verifier and independent audit passed. This is one repeated historical target, not a live midnight result or a reduction in total CPU work.', '',
     ]
     readme_path = ROOT / 'README.md'
     readme = readme_path.read_text(encoding='utf-8')
