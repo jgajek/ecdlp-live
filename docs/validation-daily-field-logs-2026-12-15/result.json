@@ -1,0 +1,39 @@
+{
+  "schema": "ecdlp-participant/daily-field-log-validation/v1",
+  "workstation": "Windows 11 x64, Core i9-14900K, RTX 4090",
+  "round": 34801012,
+  "date": "2026-12-14",
+  "curve": "ss-128",
+  "handle": "dailycheck2",
+  "offline_beacon": true,
+  "submitted": false,
+  "field_logs_sha256": "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
+  "candidate_binary_sha256": "9c59ad0387efca105be3fdc9f96061356223d67eb4538254df616ee428ab8392",
+  "candidate_version": "0.7.32 with daily field-log implementation (pre-release build)",
+  "config": {
+    "backend": "auto",
+    "threads": 8,
+    "max_seconds_per_curve": 3600,
+    "field_logs": {
+      "ss-128": {
+        "trials": 10000000,
+        "attempt_seconds": 3600
+      }
+    }
+  },
+  "outcome": {
+    "scheduled_task_result": 0,
+    "daily_status": "solved",
+    "attempts": 1,
+    "budget_used_ms": 284622,
+    "proof_compute_ms": 284486,
+    "smooth_lift_trials": [1682, 145771],
+    "repeat_run_exit_code": 0,
+    "repeat_run_attempts": 1
+  },
+  "proof": "proof.json",
+  "proof_sha256": "bff7f31d84a17107fabd9f4835453b1960292a2ca8e86ba26700e3d3cd7a00ae",
+  "released_v0_7_31_verify": "passed",
+  "independent_ecdsa_audit": "passed",
+  "scope": "Historical signed beacon re-solve for daily-runner integration, excluded from current-day leaderboard benchmarks"
+}

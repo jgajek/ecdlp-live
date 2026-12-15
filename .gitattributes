@@ -15,4 +15,5 @@ docs/validation/**/*.json text eol=lf
 docs/validation-precomp80-hardware-proof.json text eol=lf
 docs/validation-precomp80-cache-*.json text eol=lf
 docs/validation-daily-prepared-*.json text eol=lf
+docs/validation-daily-field-logs-2026-12-15/*.json text eol=lf
 fixtures/benchmark-proof-*.json text eol=lf

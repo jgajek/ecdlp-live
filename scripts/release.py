@@ -103,6 +103,8 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/benchmark-proof-2026-12-08-ecdlp36.json": (root / "fixtures/benchmark-proof-2026-12-08-ecdlp36.json").read_bytes(),
         "docs/solvers.md": (root / "docs/solvers.md").read_bytes(),
         "docs/daily.md": (root / "docs/daily.md").read_bytes(),
+        "docs/validation-daily-field-logs-2026-12-15/proof.json": (root / "docs/validation-daily-field-logs-2026-12-15/proof.json").read_bytes(),
+        "docs/validation-daily-field-logs-2026-12-15/result.json": (root / "docs/validation-daily-field-logs-2026-12-15/result.json").read_bytes(),
         "scripts/workstation-daily.ps1": (root / "scripts/workstation-daily.ps1").read_bytes(),
         "scripts/install-workstation-daily.ps1": (root / "scripts/install-workstation-daily.ps1").read_bytes(),
         "docs/record-sprint.md": (root / "docs/record-sprint.md").read_bytes(),
