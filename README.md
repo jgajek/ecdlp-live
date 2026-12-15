@@ -52,6 +52,8 @@ An opt-in [pre-beacon validation](docs/benchmarks/ss128-preload-2026-12-15/audit
 
 A [six-run SS-128 CPU thread sweep](docs/benchmarks/ss128-threads-2026-12-15/audited-results.json) replayed those certified logs and completed the same signed historical target at 8, 12, 16, 20, 24 and 32 threads on the RTX workstation. Complete wall times were 199.007 s, 177.974 s, 164.012 s, 166.007 s, 172.023 s, 178.105 s, respectively; every proof passed native and independent ECDSA checks. The next live preloader uses the fastest observed 16-thread setting, though its margin over 20 threads is only 1.995 s in this sample. This is one repeated target, excluding earlier log construction, rather than a representative daily solve-time distribution.
 
+A [separate fresh-target SS-128 comparison](docs/benchmarks/ss128-fresh-target-2026-12-15/audited-results.json) used independent generator-only forests on the signed December 15 target. At 16 and 20 CPU threads, complete process times were 472.251 s and 529.533 s; both proofs passed native and independent checks. Their target searches needed 980,480 and 1,176,144 trials, so this one pair does not isolate a throughput difference. These retrospective proofs were not resubmitted.
+
 ## What are we trying to solve?
 
 An elliptic curve is a mathematical system with its own rules for adding values called **points**. Pick a starting point and a whole number: that number tells you how many copies of the starting point to add together. The result is another point. Computers can calculate this efficiently using shortcuts, even when the number is very large.

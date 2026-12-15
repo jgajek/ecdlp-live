@@ -61,7 +61,7 @@ An opt-in [pre-beacon SS-128 validation](benchmarks/ss128-preload-2026-12-15/aud
 
 ### SS-128 CPU thread count with full signed solves
 
-The published v0.7.37 Windows CPU executable solved that **same archived, signed December 14 target** four more times, with both field answers already certified in the reusable cache. Each fresh child process replayed the full field-log certificate, read and verified the signed beacon, recovered the curve scalar, and wrote a handle-bound proof. All four proofs passed the released native verifier and independent ECDSA audit. The RTX 4090 continued a BN-96 search during these CPU runs. [Proofs, logs, hashes and exact timings](benchmarks/ss128-threads-2026-12-15/audited-results.json) are archived.
+The published v0.7.37 Windows CPU executable solved that **same archived, signed December 14 target** six more times, with both field answers already certified in the reusable cache. Each fresh child process replayed the full field-log certificate, read and verified the signed beacon, recovered the curve scalar, and wrote a handle-bound proof. All six proofs passed the released native verifier and independent ECDSA audit. The RTX 4090 continued a BN-96 search during these CPU runs. [Proofs, logs, hashes and exact timings](benchmarks/ss128-threads-2026-12-15/audited-results.json) are archived.
 
 | CPU threads | Complete child-process wall | Native compute after preload |
 | ---: | ---: | ---: |
@@ -73,6 +73,17 @@ The published v0.7.37 Windows CPU executable solved that **same archived, signed
 | 32 | 178.105 s | 1.634 s |
 
 Sixteen threads was fastest in this one-target sweep and cut 34.995 s from the eight-thread complete wall time. The 20-thread result was only 1.995 s slower, so this sample does not distinguish those settings reliably. The certified-log construction happened earlier and is excluded from every row. Repeated deterministic answers and signatures make this a replay/thread-tuning comparison, not six independent daily targets or a representative speedup distribution. The December 16 SS-128 preloader and its daily fallback profile now use 16 threads; a live midnight result remains unmeasured.
+
+### SS-128 CPU thread count with a fresh target search
+
+For a different signed December 15 target, each v0.7.37 solve started with its **own** certified generator-only forest: the same field-log bundle, forest plan and generator answer, but no saved target answer or shift-progress state. The archived run script creates those forests separately. Both processes replayed the complete rank certificate before reading the archived beacon and then found the curve scalar through nonzero smooth-lift search. Both proofs reproduce the accepted target and signature of [site proof #3357](https://ecdlp.live/proof/3357), passed the released verifier and independent ECDSA audit, and were saved without duplicate submission. The [run script, proofs, search progress, logs and byte hashes](benchmarks/ss128-fresh-target-2026-12-15/audited-results.json) are retained.
+
+| CPU threads | Complete child-process wall | Native compute after preload | Target lift trials |
+| ---: | ---: | ---: | ---: |
+| 16 | 472.251 s | 309.803 s | 980,480 |
+| 20 | 529.533 s | 364.411 s | 1,176,144 |
+
+Sixteen threads finished 57.282 s earlier on this one target, but its walk also needed 195,664 fewer trials. The different search paths prevent attributing that wall-time gap to CPU throughput. An earlier sequential attempt reused the first run's target-answer cache and is excluded. These retrospective solves exclude the earlier field-log campaign, network delivery and site submission; they are not live midnight or population-wide performance estimates.
 
 ## CPU algorithm versus CUDA comparison
 
