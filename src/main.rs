@@ -157,7 +157,7 @@ enum Command {
         seconds: u64,
         #[arg(long, default_value_t = 0)]
         device: usize,
-        #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=131072))]
+        #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=262144))]
         gpu_threads: u32,
         /// Benchmark the ECDLP-80/96 negation-orbit kernel (the one daily ECDLP-96 solves use)
         #[arg(long)]
@@ -1733,7 +1733,7 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32, negati
         }
         println!(
             "{}",
-            serde_json::json!({"curve":curve,"backend":"cuda-mont96-v2","negation_orbit":negation_orbit,"device":device,"gpu_threads":gpu_threads,"walks":gpu_threads*8,"ops":stats.ops,"compute_ms":stats.compute_ms,"setup_ms":stats.setup_ms,"search_ms":stats.search_ms,"search_ops":stats.search_ops,"ops_per_second":stats.search_ops as f64/(stats.search_ms as f64/1000.).max(1e-6),"end_to_end_ops_per_second":stats.ops as f64/(stats.compute_ms as f64/1000.).max(1e-6),"rate_scope":"search loop including transfers and DP processing; excludes setup and final checkpoint","dps":stats.dps,"recovered":stats.scalar.is_some(),"reason":stats.reason,"kernel_only":true})
+            serde_json::json!({"curve":curve,"backend":"cuda-mont96-v2","negation_orbit":negation_orbit,"device":device,"gpu_threads":gpu_threads,"walks":gpu_threads*8,"walks_per_cuda_thread":std::env::var("ECDLP_CUDA_WALKS_PER_THREAD").unwrap_or_else(|_|"1".into()),"x2_variant":std::env::var("ECDLP_CUDA_X2_VARIANT").unwrap_or_default(),"ops":stats.ops,"compute_ms":stats.compute_ms,"setup_ms":stats.setup_ms,"search_ms":stats.search_ms,"search_ops":stats.search_ops,"ops_per_second":stats.search_ops as f64/(stats.search_ms as f64/1000.).max(1e-6),"end_to_end_ops_per_second":stats.ops as f64/(stats.compute_ms as f64/1000.).max(1e-6),"rate_scope":"search loop including transfers and DP processing; excludes setup and final checkpoint","dps":stats.dps,"recovered":stats.scalar.is_some(),"reason":stats.reason,"kernel_only":true})
         );
         Ok(())
     }

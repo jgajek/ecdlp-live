@@ -1047,3 +1047,11 @@ fn montgomery_sqr_and_mul_match_reference_cpu() {
 fn montgomery_ptx_matches_reference_gpu() {
     mont_diff_check(Some(0), 2_000_000, 11).unwrap();
 }
+
+#[test]
+#[ignore = "requires an NVIDIA GPU; opt4 x2 kernels vs one-walk kernels, bit for bit"]
+fn x2_kernels_match_one_walk_bit_for_bit() {
+    let report = x2_check(0).unwrap();
+    println!("{}", report["usage"]);
+    println!("x2 checks passed: {}", report["passed"]);
+}

@@ -2,7 +2,7 @@
 use crate::{general::Point, Result};
 use cudarc::{
     driver::{
-        CudaContext, CudaFunction, CudaSlice, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
+        CudaContext, CudaFunction, CudaModule, CudaSlice, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
         ValidAsZeroBits,
     },
     nvrtc::{compile_ptx_with_opts, CompileOptions, Ptx},
@@ -39,6 +39,63 @@ const MAX_CHECKPOINT_FAILURES: u32 = 3;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
 const CUBIC_SCHEMA: &str = "ecdlp-participant/cuda-mont96-bn96-cubic-orbit/v4";
 const NEGATION_SCHEMA: &str = "ecdlp-participant/cuda-mont96-negation-orbit/v2";
+/// opt4: two interleaved walk batches per CUDA thread (opt-in, see x2_selection).
+const SOURCE_X2: &str = concat!(
+    include_str!("cuda_kernel.cu"),
+    "\n",
+    include_str!("cuda/shared_kernel_helpers.cu"),
+    "\n",
+    include_str!("cuda/l2_kernel.cu"),
+    "\n",
+    include_str!("cuda/l2x2_kernel.cu")
+);
+/// Largest logical thread count (8 walks each) accepted by the solver.
+const MAX_GPU_THREADS: u32 = 262144;
+fn x2_kernels() -> std::result::Result<Arc<Ptx>, String> {
+    static PTX: OnceLock<std::result::Result<Arc<Ptx>, String>> = OnceLock::new();
+    PTX.get_or_init(|| {
+        compile_ptx_with_opts(
+            SOURCE_X2,
+            CompileOptions {
+                arch: Some("compute_75"),
+                options: vec!["--std=c++14".into()],
+                ..Default::default()
+            },
+        )
+        .map(Arc::new)
+        .map_err(|e| e.to_string())
+    })
+    .clone()
+}
+/// x2 kernel variants: "" (uncapped), "_r96", "_r128", "_r160" (__maxnreg__
+/// caps) and "_noshare" (uncapped, one inversion per batch instead of a
+/// shared one).
+pub(crate) const X2_VARIANTS: [&str; 5] = ["", "_r96", "_r128", "_r160", "_noshare"];
+/// Opt-in: ECDLP_CUDA_WALKS_PER_THREAD=2 selects the x2 kernels for the plain
+/// and negation-orbit L2 walks; ECDLP_CUDA_X2_VARIANT=r96|r128|r160|noshare
+/// picks a variant (default uncapped). Returns the kernel-name suffix.
+pub(crate) fn x2_selection() -> Result<Option<&'static str>> {
+    match std::env::var("ECDLP_CUDA_WALKS_PER_THREAD").as_deref() {
+        Err(_) | Ok("") | Ok("1") => return Ok(None),
+        Ok("2") => {}
+        Ok(v) => return Err(format!("ECDLP_CUDA_WALKS_PER_THREAD must be 1 or 2, not {v}").into()),
+    }
+    let v = std::env::var("ECDLP_CUDA_X2_VARIANT").unwrap_or_default();
+    let want = if v.is_empty() { String::new() } else { format!("_{v}") };
+    X2_VARIANTS
+        .iter()
+        .copied()
+        .find(|s| *s == want)
+        .map(Some)
+        .ok_or_else(|| format!("unknown ECDLP_CUDA_X2_VARIANT {v}").into())
+}
+fn x2_launch(threads: u32) -> LaunchConfig {
+    LaunchConfig {
+        grid_dim: (threads.div_ceil(2).div_ceil(128), 1, 1),
+        block_dim: (128, 1, 1),
+        shared_mem_bytes: 0,
+    }
+}
 pub(crate) mod bsgs;
 pub(crate) mod precomp;
 mod resident;
@@ -114,6 +171,7 @@ struct Device {
     arithmetic: CudaFunction,
     batch_test: CudaFunction,
     initialize: CudaFunction,
+    x2_module: OnceLock<std::result::Result<Arc<CudaModule>, String>>,
 }
 
 /// A persistent device search stream; collision storage lives in the coordinator.
@@ -411,6 +469,7 @@ impl Device {
             arithmetic,
             batch_test,
             initialize: sequence_module.load_function("rho_sequence")?,
+            x2_module: OnceLock::new(),
         })
     }
     fn initial_states(
@@ -421,7 +480,7 @@ impl Device {
         threads: u32,
         params: &CudaSlice<Params>,
     ) -> Result<CudaSlice<u32>> {
-        if !(128..=131072).contains(&threads) {
+        if !(128..=MAX_GPU_THREADS).contains(&threads) {
             return Err("invalid GPU initialization dimensions".into());
         }
         if self.block_inv && threads % 128 != 0 {
@@ -864,6 +923,148 @@ impl Device {
         }
         Ok(())
     }
+    /// Loads an opt4 x2 kernel ("l2_walk_x2..." or "l2_walk_negation_orbit_x2...").
+    fn x2_function(&self, name: &str) -> Result<CudaFunction> {
+        let module = self.x2_module.get_or_init(|| {
+            let ptx = x2_kernels()?;
+            self.context
+                .load_module((*ptx).clone())
+                .map_err(|e| e.to_string())
+        });
+        match module {
+            Ok(m) => Ok(m.load_function(name)?),
+            Err(e) => Err(format!("x2 kernels unavailable: {e}").into()),
+        }
+    }
+    /// Runs the one-walk kernel and one x2 variant from identical inputs and
+    /// requires bit-identical final states and phase tags, equal DP counts and
+    /// overflow flags, and identical sorted (record, phase) multisets.
+    #[allow(clippy::too_many_arguments)]
+    fn check_x2_one(
+        &self,
+        r: &Reference,
+        target: &Point,
+        negation: bool,
+        threads: u32,
+        iterations: u32,
+        exceptional: bool,
+        suffix: &str,
+    ) -> Result<(usize, u32)> {
+        let n_states = threads as usize * BATCH;
+        let mut states = r.states(target, 43, n_states);
+        let base_table = r.table(target, 42);
+        let orbit = negation.then(|| CubicOrbit::new_negation(r));
+        let table = match &orbit {
+            Some(o) => o.phase_table(r, &base_table)?,
+            None => base_table.clone(),
+        };
+        if exceptional {
+            // Equal-x jump (doubling path) and the identity, as in check_l2_equivalence.
+            states[0] = table[selector(states[0])];
+            states[3] = Walk::default();
+            states[n_states - 1] = Walk::default();
+        }
+        let mut phases = vec![0u32; n_states];
+        if let Some(o) = &orbit {
+            for (w, tag) in states.iter_mut().zip(&mut phases) {
+                let (canonical, phase) = o.canonical_position(r, *w);
+                *w = canonical;
+                *tag = CubicOrbit::tag(*w, phase);
+            }
+        }
+        let input = soa(&states, threads as usize);
+        let params = self.stream.clone_htod(&[r.params])?;
+        let table = self.stream.clone_htod(&table)?;
+        let beta = U::default();
+        let mask = 3u32;
+        let mut results = Vec::new();
+        for (x2, capacity) in [(false, 1usize << 20), (true, 1usize << 20), (false, 8), (true, 8)] {
+            let mut st = self.stream.clone_htod(&input)?;
+            let mut ph = self.stream.clone_htod(&phases)?;
+            let mut prefix = self.stream.alloc_zeros::<u32>(n_states * 3)?;
+            let mut output = self.stream.alloc_zeros::<Walk>(capacity)?;
+            let mut output_phases = self.stream.alloc_zeros::<u32>(capacity)?;
+            let mut count = self.stream.alloc_zeros::<u32>(1)?;
+            let mut overflow = self.stream.alloc_zeros::<u32>(1)?;
+            let cap32 = capacity as u32;
+            let x2_fn;
+            let kernel = if x2 {
+                x2_fn = self.x2_function(&format!(
+                    "l2_walk{}_x2{suffix}",
+                    if negation { "_negation_orbit" } else { "" }
+                ))?;
+                &x2_fn
+            } else if negation {
+                &self.negation_walk
+            } else {
+                &self.walk
+            };
+            let cfg = if x2 {
+                x2_launch(threads)
+            } else {
+                LaunchConfig {
+                    grid_dim: (threads.div_ceil(128), 1, 1),
+                    block_dim: (128, 1, 1),
+                    shared_mem_bytes: 0,
+                }
+            };
+            // SAFETY: identical buffers to the production launches; capacity
+            // bounds the record and phase outputs.
+            unsafe {
+                let mut b = self.stream.launch_builder(kernel);
+                b.arg(&mut st).arg(&mut prefix);
+                if negation {
+                    b.arg(&mut ph);
+                }
+                b.arg(&table).arg(&params).arg(&mut output);
+                if negation {
+                    b.arg(&mut output_phases);
+                }
+                b.arg(&mut count)
+                    .arg(&mut overflow)
+                    .arg(&cap32)
+                    .arg(&threads)
+                    .arg(&iterations)
+                    .arg(&mask);
+                if negation {
+                    b.arg(&beta);
+                }
+                b.launch(cfg)?;
+            }
+            let n = self.stream.clone_dtoh(&count)?[0] as usize;
+            let of = self.stream.clone_dtoh(&overflow)?[0];
+            let mut recs: Vec<(Walk, u32)> = Vec::new();
+            if n <= capacity {
+                let o = self.stream.clone_dtoh(&output.slice(..n))?;
+                let p = self.stream.clone_dtoh(&output_phases.slice(..n))?;
+                recs = o.into_iter().zip(p).collect();
+                recs.sort_unstable();
+            }
+            results.push((
+                self.stream.clone_dtoh(&st)?,
+                if negation { self.stream.clone_dtoh(&ph)? } else { Vec::new() },
+                n,
+                of,
+                recs,
+            ));
+        }
+        for pair in [(0usize, 1usize), (2, 3)] {
+            let (a, b) = (&results[pair.0], &results[pair.1]);
+            if a.0 != b.0 || a.1 != b.1 || a.2 != b.2 || a.3 != b.3 || a.4 != b.4 {
+                return Err(format!(
+                    "x2{suffix} differs from one-walk: negation={negation} threads={threads} exceptional={exceptional} capacity_case={} states_eq={} phases_eq={} count {} vs {} overflow {} vs {} records_eq={}",
+                    pair.0 / 2, a.0 == b.0, a.1 == b.1, a.2, b.2, a.3, b.3, a.4 == b.4
+                )
+                .into());
+            }
+        }
+        if results[0].0 == input || results[0].2 == 0 || results[2].3 != 1 {
+            return Err("x2 check did not exercise stepping, DPs and overflow".into());
+        }
+        // Escape corrections are counted on the CPU side by phase-tag resets is
+        // not observable here; the DP count proves the walks advanced.
+        Ok((results[0].2, results[2].3))
+    }
     fn check_l2_equivalence(&self, r: &Reference, target: &Point) -> Result<()> {
         // The cooperative variant needs full blocks at every barrier. The
         // ordinary variant retains its partial-block guard test.
@@ -1187,6 +1388,51 @@ pub fn mont_diff_check(device: Option<usize>, pairs: usize, seed: u64) -> Result
         return Err(format!("Montgomery differential test failed: {v}").into());
     }
     Ok(v)
+}
+/// opt4 x2 self-test: register/local usage of every variant plus a
+/// bit-for-bit comparison against the one-walk kernels on all curves.
+pub fn x2_check(device: usize) -> Result<serde_json::Value> {
+    let d = Device::new(device)?;
+    let mut usage = serde_json::Map::new();
+    let mut put = |name: &str, f: &CudaFunction| -> Result<()> {
+        usage.insert(
+            name.into(),
+            serde_json::json!({"registers":f.num_regs()?,"local_bytes":f.local_size_bytes()?}),
+        );
+        Ok(())
+    };
+    put("l2_walk", &d.walk)?;
+    put("l2_walk_negation_orbit", &d.negation_walk)?;
+    for s in X2_VARIANTS {
+        for k in ["l2_walk", "l2_walk_negation_orbit"] {
+            let name = format!("{k}_x2{s}");
+            let f = d.x2_function(&name)?;
+            put(&name, &f)?;
+        }
+    }
+    let mut checks = Vec::new();
+    for id in CURVES {
+        let r = Reference::new(id)?;
+        let target = r
+            .group
+            .scale(&r.group.generator(), &BigUint::from(1234567u32));
+        let negs: &[bool] = if matches!(id, CurveId::Ecdlp80 | CurveId::Ecdlp96) {
+            &[false, true]
+        } else {
+            &[false]
+        };
+        for &neg in negs {
+            for threads in [129u32, 4096] {
+                for exceptional in [false, true] {
+                    for s in X2_VARIANTS {
+                        let (dps, _) = d.check_x2_one(&r, &target, neg, threads, 16, exceptional, s)?;
+                        checks.push(serde_json::json!({"curve":id.as_str(),"negation":neg,"threads":threads,"exceptional":exceptional,"variant":format!("x2{s}"),"dps":dps}));
+                    }
+                }
+            }
+        }
+    }
+    Ok(serde_json::json!({"usage":usage,"passed":checks.len(),"checks":checks}))
 }
 pub fn diagnose(device: usize) -> Result<()> {
     prewarm(&[device])?;
@@ -1622,7 +1868,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         return Err("fixed CUDA walks cannot reuse a distinguished-point checkpoint".into());
     }
     let _checkpoint_lock = crate::runtime::lock_checkpoint(o.checkpoint)?;
-    if !(128..=131072).contains(&o.gpu_threads)
+    if !(128..=MAX_GPU_THREADS).contains(&o.gpu_threads)
         || !(1..=30).contains(&o.dp_bits)
         || o.max_points == 0
         || o.max_points > 4000000
@@ -1710,6 +1956,27 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             "L2"
         }
     );
+    let x2_kernel = match x2_selection()? {
+        Some(suffix)
+            if !o.legacy_kernel && orbit.as_ref().is_none_or(CubicOrbit::negation_only) =>
+        {
+            let name = format!(
+                "l2_walk{}_x2{suffix}",
+                if orbit.is_some() { "_negation_orbit" } else { "" }
+            );
+            let f = d.x2_function(&name)?;
+            eprintln!(
+                "opt4: {name} ({} registers, {} local bytes), {} CUDA threads for {} walk columns",
+                f.num_regs()?,
+                f.local_size_bytes()?,
+                o.gpu_threads.div_ceil(2),
+                o.gpu_threads
+            );
+            Some(f)
+        }
+        Some(_) => return Err("ECDLP_CUDA_WALKS_PER_THREAD=2 supports only the plain and negation-orbit L2 walks".into()),
+        None => None,
+    };
     let base_table = r.table(target, o.seed);
     let table_data = match &orbit {
         Some(orbit) => orbit.phase_table(&r, &base_table)?,
@@ -1792,17 +2059,23 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         let launched = Instant::now();
         d.stream.memcpy_htod(&[0u32], &mut count)?;
         d.stream.memcpy_htod(&[0u32], &mut overflow)?;
-        let cfg = LaunchConfig {
-            grid_dim: (o.gpu_threads.div_ceil(128), 1, 1),
-            block_dim: (128, 1, 1),
-            shared_mem_bytes: 0,
+        let cfg = if x2_kernel.is_some() {
+            x2_launch(o.gpu_threads)
+        } else {
+            LaunchConfig {
+                grid_dim: (o.gpu_threads.div_ceil(128), 1, 1),
+                block_dim: (128, 1, 1),
+                shared_mem_bytes: 0,
+            }
         };
         let dp_mask = (1u32 << o.dp_bits) - 1;
         // SAFETY: SoA states contain threads*8*12 words; the quotient table
         // has two or six 64-entry phases; outputs and their phase tags have capacity
         // output_capacity slots, and atomic count/overflow each have one u32.
         unsafe {
-            let kernel = if o.legacy_kernel {
+            let kernel = if let Some(f) = &x2_kernel {
+                f
+            } else if o.legacy_kernel {
                 &d.legacy_walk
             } else if orbit.as_ref().is_some_and(CubicOrbit::negation_only) {
                 &d.negation_walk
