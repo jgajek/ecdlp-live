@@ -1032,8 +1032,16 @@ fn post_verified_receipt_at_checked(
         Ok(resp) => Err(format!("unexpected HTTP {}: {}", resp.status(), read_response(resp)?).into()),
         Err(ureq::Error::Status(409, resp)) => {
             let message = read_response(resp)?;
+            let existing_id = serde_json::from_str::<serde_json::Value>(&message)
+                .ok()
+                .and_then(|body| body["existingId"].as_u64());
+            if let Some(id) = existing_id {
+                if let Ok(Some(receipt)) = lookup_published_submission(proof, agent, origin, id) {
+                    return Ok(receipt);
+                }
+            }
             if let Some(receipt) = lookup_saved_submission(proof, agent, origin)? { return Ok(receipt); }
-            Err(format!("HTTP 409: {message}. No matching saved signature was found on the daily leaderboard; proof remains saved.").into())
+            Err(format!("HTTP 409: {message}. No matching published proof bundle or daily leaderboard entry was found; proof remains saved.").into())
         },
         Err(ureq::Error::Status(code, resp)) => Err(format!("HTTP {code}: {}. Proof remains saved; 409 may mean this handle or nonce was already recorded.", read_response(resp)?).into()),
         Err(err) => Err(format!("Submission outcome unknown: {err}. Proof remains saved. Check the leaderboard before retrying this same file.").into()),
@@ -1053,6 +1061,70 @@ fn validate_submission_receipt(proof: &Proof, receipt: &serde_json::Value) -> Re
         return Err("submission acknowledgement does not match the saved proof; outcome remains unconfirmed".into());
     }
     Ok(())
+}
+
+fn receipt_from_published_bundle(
+    proof: &Proof,
+    id: u64,
+    bundle: &serde_json::Value,
+) -> Option<serde_json::Value> {
+    let published = &bundle["proof"];
+    if id == 0
+        || bundle["schema"] != "ecdlp.live/offline-verification-bundle/v1"
+        || published["id"].as_u64() != Some(id)
+        || published["curveId"] != proof.curve_id
+        || published["handle"] != proof.handle
+        || published["canonicalMessage"] != proof.message
+        || published["signatureHex"] != proof.signature_hex
+        || published["solveMs"].as_u64().is_none()
+        || published["verifiedAtMs"].as_u64().is_none_or(|ms| ms == 0)
+        || bundle["curve"]["id"] != proof.curve_id
+        || bundle["curve"]["derivedPublicKey"]["compressedHex"] != proof.public_key_compressed
+        || bundle["drand"]["round"] != proof.beacon.round
+        || bundle["drand"]["randomnessHex"] != proof.beacon.randomness
+        || bundle["drand"]["signatureHex"] != proof.beacon.signature
+    {
+        return None;
+    }
+    let receipt = serde_json::json!({
+        "ok": true,
+        "reconciled": true,
+        "source": "published-proof-bundle",
+        "submission": {
+            "id": id,
+            "curveId": proof.curve_id,
+            "round": proof.beacon.round,
+            "handle": proof.handle,
+            "signatureHex": proof.signature_hex,
+            "publicKeyHex": proof.public_key_compressed,
+            "solveMs": published["solveMs"],
+            "verifiedAtMs": published["verifiedAtMs"],
+        }
+    });
+    validate_submission_receipt(proof, &receipt).ok()?;
+    Some(receipt)
+}
+
+fn lookup_published_submission(
+    proof: &Proof,
+    agent: &ureq::Agent,
+    origin: &str,
+    id: u64,
+) -> Result<Option<serde_json::Value>> {
+    use std::io::Read;
+    let response = agent
+        .get(&format!("{origin}/api/proof/{id}/bundle"))
+        .call()?;
+    let mut data = Vec::new();
+    response
+        .into_reader()
+        .take(8 * 1024 * 1024 + 1)
+        .read_to_end(&mut data)?;
+    if data.len() > 8 * 1024 * 1024 {
+        return Err("published proof bundle exceeds retry lookup size limit".into());
+    }
+    let bundle: serde_json::Value = serde_json::from_slice(&data)?;
+    Ok(receipt_from_published_bundle(proof, id, &bundle))
 }
 
 fn lookup_saved_submission(
