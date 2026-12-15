@@ -24,7 +24,9 @@ struct Limits {
 }
 impl Limits {
     fn verify(&self) -> Result<()> {
-        if !(1..=1024).contains(&self.max_nodes)
+        // A shared forest may deliberately have no descent jobs: it still
+        // provides certified field-result caching and closed-roster search.
+        if self.max_nodes > 1024
             || !(1..=32).contains(&self.max_depth)
             || !(1..=4096).contains(&self.rows_per_node)
         {

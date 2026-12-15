@@ -138,6 +138,8 @@ struct PreparedJob {
 #[serde(deny_unknown_fields)]
 struct FieldLogJob {
     logs: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    descent_directory: Option<PathBuf>,
     trials: u64,
     attempt_seconds: u64,
 }
@@ -265,6 +267,10 @@ impl Config {
                     "ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256"
                 )
                 || job.logs.as_os_str().is_empty()
+                || job
+                    .descent_directory
+                    .as_ref()
+                    .is_some_and(|path| path.as_os_str().is_empty())
                 || !(1..=crate::sieve::MAX_FIELD_TRIALS).contains(&job.trials)
                 || !(1..=86400).contains(&job.attempt_seconds)
             {
@@ -348,6 +354,14 @@ fn load(path: &Path) -> Result<(Config, PathBuf)> {
                 .parent()
                 .ok_or("daily config has no parent")?
                 .join(&job.logs);
+        }
+        if let Some(directory) = &mut job.descent_directory {
+            if !directory.is_absolute() {
+                *directory = path
+                    .parent()
+                    .ok_or("daily config has no parent")?
+                    .join(&directory);
+            }
         }
     }
     config.validate()?;
@@ -535,6 +549,9 @@ fn solver_command(
             .arg(&job.logs)
             .arg("--out")
             .arg(proof);
+        if let Some(directory) = &job.descent_directory {
+            command.arg("--sieve-descent").arg(directory);
+        }
         if let Some(threads) = config.threads {
             command.args(["--threads", &threads.to_string()]);
         }
@@ -1120,6 +1137,7 @@ mod tests {
             "ss-128".into(),
             FieldLogJob {
                 logs: PathBuf::from("certified-logs"),
+                descent_directory: Some(PathBuf::from("certified-cache")),
                 trials: 10_000_000,
                 attempt_seconds: 3600,
             },
@@ -1146,6 +1164,7 @@ mod tests {
         for pair in [
             ["--backend", "auto"],
             ["--field-logs", "certified-logs"],
+            ["--sieve-descent", "certified-cache"],
             ["--sieve-trials", "10000000"],
             ["--max-seconds", "3600"],
             ["--threads", "8"],
@@ -1184,6 +1203,7 @@ mod tests {
             "ss-128".into(),
             FieldLogJob {
                 logs: PathBuf::from("../precomputation/field-logs"),
+                descent_directory: Some(PathBuf::from("../precomputation/cache")),
                 trials: 10_000_000,
                 attempt_seconds: 3600,
             },
@@ -1197,6 +1217,17 @@ mod tests {
                 .parent()
                 .unwrap()
                 .join("../precomputation/field-logs")
+        );
+        assert_eq!(
+            loaded.field_logs["ss-128"].descent_directory.as_deref(),
+            Some(
+                path.canonicalize()
+                    .unwrap()
+                    .parent()
+                    .unwrap()
+                    .join("../precomputation/cache")
+                    .as_path()
+            )
         );
         fs::remove_file(path).unwrap();
         fs::remove_dir(root).unwrap();
@@ -1217,6 +1248,7 @@ mod tests {
             "ss-128".into(),
             FieldLogJob {
                 logs: PathBuf::from("deliberately-absent-logs"),
+                descent_directory: None,
                 trials: 10_000_000,
                 attempt_seconds: 3600,
             },
