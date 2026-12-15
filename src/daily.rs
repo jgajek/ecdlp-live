@@ -100,6 +100,8 @@ struct Config {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     prepared: BTreeMap<String, PreparedJob>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    field_logs: BTreeMap<String, FieldLogJob>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     cuda_orbits: BTreeMap<String, CudaOrbit>,
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -131,6 +133,13 @@ struct PreparedJob {
     gpu_threads: u32,
     build_seconds: u64,
     search_seconds: u64,
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FieldLogJob {
+    logs: PathBuf,
+    trials: u64,
+    attempt_seconds: u64,
 }
 impl Config {
     fn validate(&self) -> Result<()> {
@@ -221,6 +230,7 @@ impl Config {
         for (curve, bits) in &self.curve_dp_bits {
             if !self.curves.contains(curve)
                 || self.prepared.contains_key(curve)
+                || self.field_logs.contains_key(curve)
                 || !(1..=30).contains(bits)
             {
                 return Err(format!("invalid daily distinguished-point bits for {curve}").into());
@@ -245,6 +255,20 @@ impl Config {
                     >= crate::general::Group::for_curve(id).order().bits()
             {
                 return Err(format!("invalid prepared daily settings for {curve}").into());
+            }
+        }
+        for (curve, job) in &self.field_logs {
+            if !self.curves.contains(curve)
+                || !matches!(self.backend_for(curve), Backend::Auto)
+                || !matches!(
+                    curve.as_str(),
+                    "ss-36" | "ss-52" | "ss-128" | "ss-192" | "ss-256"
+                )
+                || job.logs.as_os_str().is_empty()
+                || !(1..=crate::sieve::MAX_FIELD_TRIALS).contains(&job.trials)
+                || !(1..=86400).contains(&job.attempt_seconds)
+            {
+                return Err(format!("invalid field-log daily settings for {curve}").into());
             }
         }
         for (curve, mode) in &self.cuda_orbits {
@@ -279,6 +303,25 @@ impl Config {
             .saturating_sub(used_ms)
             / 1000
     }
+    fn attempt_seconds(
+        &self,
+        curve: &str,
+        available: u64,
+        until_rollover: u64,
+        historical: bool,
+    ) -> u64 {
+        available
+            .min(if historical {
+                u64::MAX
+            } else {
+                until_rollover.saturating_sub(2)
+            })
+            .min(
+                self.field_logs
+                    .get(curve)
+                    .map_or(u64::MAX, |job| job.attempt_seconds),
+            )
+    }
     fn root(&self, config: &Path) -> PathBuf {
         let root = if self.state_dir.is_absolute() {
             self.state_dir.clone()
@@ -297,6 +340,14 @@ fn load(path: &Path) -> Result<(Config, PathBuf)> {
                 .parent()
                 .ok_or("daily config has no parent")?
                 .join(&job.table_cache);
+        }
+    }
+    for job in config.field_logs.values_mut() {
+        if !job.logs.is_absolute() {
+            job.logs = path
+                .parent()
+                .ok_or("daily config has no parent")?
+                .join(&job.logs);
         }
     }
     config.validate()?;
@@ -461,7 +512,33 @@ fn solver_command(
 ) -> Result<Process> {
     let mut command = Process::new(std::env::current_exe()?);
     let backend = config.backend_for(curve);
-    if let Some(job) = config.prepared.get(curve) {
+    if let Some(job) = config.field_logs.get(curve) {
+        command
+            .args([
+                "solve",
+                "--curve",
+                curve,
+                "--handle",
+                &config.handle,
+                "--date",
+                &date.to_string(),
+                "--backend",
+                "auto",
+                "--max-seconds",
+                &seconds.to_string(),
+                "--sieve-trials",
+                &job.trials.to_string(),
+            ])
+            .arg("--beacon")
+            .arg(beacon)
+            .arg("--field-logs")
+            .arg(&job.logs)
+            .arg("--out")
+            .arg(proof);
+        if let Some(threads) = config.threads {
+            command.args(["--threads", &threads.to_string()]);
+        }
+    } else if let Some(job) = config.prepared.get(curve) {
         command
             .args([
                 "cuda-precomputed",
@@ -585,6 +662,15 @@ fn round(
         }
         let index = state.jobs.iter().position(|j| &j.curve == curve).unwrap();
         let proof = proof_path(&dir, curve, state.round, &config.handle);
+        if config.field_logs.contains_key(curve)
+            && state.jobs[index].status == Status::Stopped
+            && !proof.exists()
+        {
+            // This target search is deterministic for a round. A completed
+            // bounded attempt without a proof must not repeat the same trials.
+            all_successful = false;
+            continue;
+        }
         if !proof.exists() {
             let Some(probe) = runtime::JobLock::try_acquire(&runtime::proof_lock_path(&proof))?
             else {
@@ -605,11 +691,7 @@ fn round(
             let until_rollover = (next_midnight(Utc::now())? - Utc::now())
                 .num_seconds()
                 .max(0) as u64;
-            let seconds = if historical {
-                available
-            } else {
-                available.min(until_rollover.saturating_sub(2))
-            };
+            let seconds = config.attempt_seconds(curve, available, until_rollover, historical);
             if seconds == 0 {
                 all_successful = false;
                 continue;
@@ -840,6 +922,7 @@ pub fn run(command: Command) -> Result<()> {
                 submit: args.submit,
                 beacon_wait_seconds: 120,
                 prepared: BTreeMap::new(),
+                field_logs: BTreeMap::new(),
                 cuda_orbits: BTreeMap::new(),
             };
             config.validate()?;
@@ -863,7 +946,9 @@ pub fn run(command: Command) -> Result<()> {
             let mut output = serde_json::to_value(&state)?;
             for job in output["jobs"].as_array_mut().unwrap() {
                 let curve = job["curve"].as_str().unwrap();
-                let method = if config.prepared.contains_key(curve) {
+                let method = if config.field_logs.contains_key(curve) {
+                    "field-logs"
+                } else if config.prepared.contains_key(curve) {
                     "cuda-precomputed"
                 } else if let Some(mode) = config.cuda_orbits.get(curve) {
                     match mode {
@@ -986,6 +1071,7 @@ mod tests {
             submit: false,
             beacon_wait_seconds: 120,
             prepared: BTreeMap::new(),
+            field_logs: BTreeMap::new(),
             cuda_orbits: BTreeMap::new(),
         }
     }
@@ -1021,6 +1107,133 @@ mod tests {
         config.curve_max_seconds.insert("ecdlp-36".into(), 86_400);
         config.curve_max_seconds.insert("bn-96".into(), 60);
         assert!(config.validate().is_err());
+    }
+    #[test]
+    fn certified_field_log_job_uses_bounded_auto_solve_without_rho_checkpoint() {
+        use clap::Parser;
+        let mut config = test_config();
+        config.curves = vec!["ss-128".into()];
+        config.threads = Some(8);
+        config.max_seconds_per_curve = 7200;
+        config.dp_bits = Some(17); // Used by other routes, never sent to field logs.
+        config.field_logs.insert(
+            "ss-128".into(),
+            FieldLogJob {
+                logs: PathBuf::from("certified-logs"),
+                trials: 10_000_000,
+                attempt_seconds: 3600,
+            },
+        );
+        config.validate().unwrap();
+        assert_eq!(config.attempt_seconds("ss-128", 7200, 8000, false), 3600);
+        assert_eq!(config.attempt_seconds("ss-128", 2800, 8000, false), 2800);
+        assert_eq!(config.attempt_seconds("ss-128", 7200, 10, false), 8);
+        assert_eq!(config.attempt_seconds("ss-128", 7200, 0, true), 3600);
+        let command = solver_command(
+            &config,
+            "ss-128",
+            NaiveDate::from_ymd_opt(2026, 12, 15).unwrap(),
+            Path::new("beacon.json"),
+            Path::new("proof.json"),
+            Path::new("state"),
+            3600,
+        )
+        .unwrap();
+        let arguments: Vec<String> = command
+            .get_args()
+            .map(|value| value.to_string_lossy().into_owned())
+            .collect();
+        for pair in [
+            ["--backend", "auto"],
+            ["--field-logs", "certified-logs"],
+            ["--sieve-trials", "10000000"],
+            ["--max-seconds", "3600"],
+            ["--threads", "8"],
+        ] {
+            assert!(arguments.windows(2).any(|args| args == pair));
+        }
+        assert!(!arguments.contains(&"--checkpoint".into()));
+        assert!(!arguments.contains(&"--dp-bits".into()));
+        let mut parse = vec!["ecdlp".to_string()];
+        parse.extend(arguments);
+        assert!(crate::Cli::try_parse_from(parse).is_ok());
+
+        config.curve_backends.insert("ss-128".into(), Backend::Mov);
+        assert!(config.validate().is_err());
+        config.curve_backends.clear();
+        config.curve_dp_bits.insert("ss-128".into(), 12);
+        assert!(config.validate().is_err());
+        config.curve_dp_bits.clear();
+        config.field_logs.get_mut("ss-128").unwrap().trials = 0;
+        assert!(config.validate().is_err());
+        config.field_logs.get_mut("ss-128").unwrap().trials = 10_000_000;
+        config.curves = vec!["ecdlp-36".into()];
+        assert!(config.validate().is_err());
+    }
+    #[test]
+    fn relative_field_logs_are_resolved_beside_daily_config() {
+        let root = std::env::temp_dir().join(format!(
+            "ecdlp-field-logs-daily-config-{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("daily.json");
+        let mut config = test_config();
+        config.curves = vec!["ss-128".into()];
+        config.field_logs.insert(
+            "ss-128".into(),
+            FieldLogJob {
+                logs: PathBuf::from("../precomputation/field-logs"),
+                trials: 10_000_000,
+                attempt_seconds: 3600,
+            },
+        );
+        crate::save_new(&path, &config).unwrap();
+        let (loaded, _) = load(&path).unwrap();
+        assert_eq!(
+            loaded.field_logs["ss-128"].logs,
+            path.canonicalize()
+                .unwrap()
+                .parent()
+                .unwrap()
+                .join("../precomputation/field-logs")
+        );
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
+    #[test]
+    fn completed_bounded_field_log_attempt_is_not_repeated_for_the_same_round() {
+        let root = std::env::temp_dir().join(format!(
+            "ecdlp-stopped-field-log-daily-{}",
+            std::process::id()
+        ));
+        let date = NaiveDate::from_ymd_opt(2026, 12, 13).unwrap();
+        let dir = root.join(date.to_string());
+        fs::create_dir_all(&dir).unwrap();
+        let mut config = test_config();
+        config.curves = vec!["ss-128".into()];
+        config.max_seconds_per_curve = 7200;
+        config.field_logs.insert(
+            "ss-128".into(),
+            FieldLogJob {
+                logs: PathBuf::from("deliberately-absent-logs"),
+                trials: 10_000_000,
+                attempt_seconds: 3600,
+            },
+        );
+        let state_path = dir.join("status.json");
+        let mut state = State::load_or_new(&state_path, &config, date).unwrap();
+        state.jobs[0].status = Status::Stopped;
+        state.jobs[0].attempts = 1;
+        state.jobs[0].budget_used_ms = 3_600_000;
+        state.save(&state_path).unwrap();
+        let beacon = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/beacon-2026-12-13.json");
+        assert!(!round(&config, &root, date, Some(&beacon), true).unwrap());
+        let saved: State = serde_json::from_str(&read_bounded(&state_path).unwrap()).unwrap();
+        assert_eq!(saved.jobs[0].status, Status::Stopped);
+        assert_eq!(saved.jobs[0].attempts, 1);
+        assert!(!dir.join("ss-128.stdout.log").exists());
+        fs::remove_dir_all(root).unwrap();
     }
     #[test]
     fn curve_backends_validate_capabilities_and_keep_checkpoints_separate() {
