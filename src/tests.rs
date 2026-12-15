@@ -101,6 +101,134 @@ fn submission_acknowledgements_must_identify_the_exact_saved_proof() {
 }
 
 #[test]
+fn published_bundle_reconciliation_requires_the_exact_signed_proof() {
+    let proof = fixture();
+    let bundle = serde_json::json!({
+        "schema": "ecdlp.live/offline-verification-bundle/v1",
+        "drand": {"round": proof.beacon.round,
+            "randomnessHex": proof.beacon.randomness,
+            "signatureHex": proof.beacon.signature},
+        "curve": {"id": proof.curve_id,
+            "derivedPublicKey": {"compressedHex": proof.public_key_compressed}},
+        "proof": {"id": 6, "curveId": proof.curve_id,
+            "handle": proof.handle, "canonicalMessage": proof.message,
+            "signatureHex": proof.signature_hex, "solveMs": 622,
+            "verifiedAtMs": 1796515200622_u64}
+    });
+    let receipt = receipt_from_published_bundle(&proof, 6, &bundle).unwrap();
+    validate_submission_receipt(&proof, &receipt).unwrap();
+    assert_eq!(receipt["source"], "published-proof-bundle");
+    assert!(receipt_from_published_bundle(&proof, 7, &bundle).is_none());
+    for (section, field) in [
+        ("drand", "round"),
+        ("drand", "randomnessHex"),
+        ("drand", "signatureHex"),
+        ("curve", "id"),
+        ("proof", "id"),
+        ("proof", "curveId"),
+        ("proof", "handle"),
+        ("proof", "canonicalMessage"),
+        ("proof", "signatureHex"),
+        ("proof", "solveMs"),
+        ("proof", "verifiedAtMs"),
+    ] {
+        let mut wrong = bundle.clone();
+        wrong[section][field] = serde_json::Value::Null;
+        assert!(
+            receipt_from_published_bundle(&proof, 6, &wrong).is_none(),
+            "{section}.{field}"
+        );
+    }
+    let mut wrong = bundle.clone();
+    wrong["curve"]["derivedPublicKey"]["compressedHex"] = serde_json::Value::Null;
+    assert!(receipt_from_published_bundle(&proof, 6, &wrong).is_none());
+    let mut wrong = bundle;
+    wrong["schema"] = "unknown".into();
+    assert!(receipt_from_published_bundle(&proof, 6, &wrong).is_none());
+}
+
+#[test]
+fn duplicate_submission_reconciles_from_exact_public_proof_bundle() {
+    use std::{
+        io::{BufRead, BufReader, Read, Write},
+        net::TcpListener,
+        time::Duration,
+    };
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let proof = fixture();
+    let bundle = serde_json::json!({
+        "schema": "ecdlp.live/offline-verification-bundle/v1",
+        "drand": {"round": proof.beacon.round,
+            "randomnessHex": proof.beacon.randomness,
+            "signatureHex": proof.beacon.signature},
+        "curve": {"id": proof.curve_id,
+            "derivedPublicKey": {"compressedHex": proof.public_key_compressed}},
+        "proof": {"id": 6, "curveId": proof.curve_id,
+            "handle": proof.handle, "canonicalMessage": proof.message,
+            "signatureHex": proof.signature_hex, "solveMs": 622,
+            "verifiedAtMs": 1796515200622_u64}
+    });
+    let server = std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        for (index, expected_path) in ["/api/submissions", "/api/proof/6/bundle"]
+            .into_iter()
+            .enumerate()
+        {
+            let mut stream = loop {
+                match listener.accept() {
+                    Ok((stream, _)) => break stream,
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        assert!(Instant::now() < deadline, "missing mock request {index}");
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    Err(e) => panic!("{e}"),
+                }
+            };
+            stream
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let mut reader = BufReader::new(&mut stream);
+            let mut first = String::new();
+            reader.read_line(&mut first).unwrap();
+            assert!(first.contains(expected_path), "{first}");
+            let mut length = 0;
+            loop {
+                let mut line = String::new();
+                reader.read_line(&mut line).unwrap();
+                if line == "\r\n" {
+                    break;
+                }
+                if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                    length = value.trim().parse::<usize>().unwrap();
+                }
+            }
+            let mut request_body = vec![0; length];
+            reader.read_exact(&mut request_body).unwrap();
+            let (status, body) = if index == 0 {
+                (
+                    "409 Conflict",
+                    serde_json::json!({"error":"already recorded","existingId":6}).to_string(),
+                )
+            } else {
+                ("200 OK", bundle.to_string())
+            };
+            write!(stream, "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+        }
+    });
+    let agent = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(3))
+        .redirects(0)
+        .build();
+    let receipt = submit_receipt_at(&proof, &agent, &origin).unwrap();
+    assert_eq!(receipt["submission"]["id"], 6);
+    assert_eq!(receipt["reconciled"], true);
+    validate_submission_receipt(&proof, &receipt).unwrap();
+    server.join().unwrap();
+}
+
+#[test]
 fn published_proof_and_serialization_verify() {
     let proof: Proof = serde_json::from_str(&serde_json::to_string(&fixture()).unwrap()).unwrap();
     verify(&proof).unwrap();

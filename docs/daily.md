@@ -150,6 +150,8 @@ Version 0.7.25 can select the experimental six-point BN-96 CUDA walk in the same
 
 The [prepared-table record sprint](record-sprint.md) remains a separate midnight path. Coordinate its GPU use with this profile before running both. The machine can run only one long GPU search at full speed. For a fresh machine, run [CUDA hardware checks](technical.md#nvidia-cuda-development) first, then start the daily task.
 
+If a separate sprint uses the same handle and round, its **verified proof** can be placed at the daily runner's exact proof path while the daily runner is stopped. On restart, the runner re-verifies and reuses that proof, so it spends no GPU time solving the same curve again. Never overwrite a different saved proof or bypass the proof lock. Version 0.7.38 also reconciles an HTTP 409 against the published proof bundle identified by `existingId`, requiring an exact match of the signed proof before marking its receipt submitted. This covers accepted sprint proofs absent from the daily leaderboard response. A proof that the sprint did not produce remains a normal daily fallback job.
+
 ## Run SS-128 with certified logs on the CPU
 
 Three accepted [SS-128 signed solves](benchmarks/ss128-nfs-2026-12-13/audited-result.json) reused one expensive, certified native factor-base logarithm campaign. If you have the matching complete field-log directory, run a separate CPU profile alongside the nine-curve CUDA profile:
