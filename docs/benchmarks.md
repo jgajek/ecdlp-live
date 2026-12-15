@@ -66,11 +66,13 @@ The published v0.7.37 Windows CPU executable solved that **same archived, signed
 | CPU threads | Complete child-process wall | Native compute after preload |
 | ---: | ---: | ---: |
 | 8 | 199.007 s | 1.706 s |
+| 12 | 177.974 s | 1.651 s |
 | 16 | 164.012 s | 1.645 s |
+| 20 | 166.007 s | 1.652 s |
 | 24 | 172.023 s | 1.651 s |
 | 32 | 178.105 s | 1.634 s |
 
-Sixteen threads was fastest in this one-target sweep and cut 34.995 s from the eight-thread complete wall time. The certified-log construction happened earlier and is excluded from every row. Repeated deterministic answers and signatures make this a replay/thread-tuning comparison, not four independent daily targets or a representative speedup distribution. The December 16 SS-128 preloader and its daily fallback profile now use 16 threads; a live midnight result remains unmeasured.
+Sixteen threads was fastest in this one-target sweep and cut 34.995 s from the eight-thread complete wall time. The 20-thread result was only 1.995 s slower, so this sample does not distinguish those settings reliably. The certified-log construction happened earlier and is excluded from every row. Repeated deterministic answers and signatures make this a replay/thread-tuning comparison, not six independent daily targets or a representative speedup distribution. The December 16 SS-128 preloader and its daily fallback profile now use 16 threads; a live midnight result remains unmeasured.
 
 ## CPU algorithm versus CUDA comparison
 

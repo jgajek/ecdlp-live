@@ -8,7 +8,7 @@
   "round": 34801012,
   "field_logs_sha256": "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
   "method": "preload certified Tate/Fp2 field logs, reuse verified generator and target answers, then read the archived signed beacon and create a handle-bound proof",
-  "comparison": "one complete repeated historical target per thread count; sequential 8, 16, 24, 32; same executable, log bundle, answer cache and beacon",
+  "comparison": "one complete repeated historical target per thread count; sequential 8, 16, 24, 32, then 12, 20; same executable, log bundle, answer cache and beacon",
   "timer": "fresh solve child process start through exit, including full certificate replay, beacon verification, target derivation, cached field-answer checks, signing and proof output; excludes earlier field-log construction, network and wrapper startup",
   "results": [
     {
@@ -23,6 +23,17 @@
       "stderr_sha256": "e3b0173968fff54ab2ba6b8a807bd7c1f13cecb659d4a8e1219f048fa574cdb1"
     },
     {
+      "threads": 12,
+      "wall_ms": 177974,
+      "post_preload_compute_ms": 1651,
+      "proof": "t12/ss-128-34801012-jgajek.json",
+      "proof_sha256": "c37974b4248c23719b020f8dbec35a8213d7bb30f7a7cdd30635d750a4363114",
+      "stdout": "t12/stdout.log",
+      "stdout_sha256": "c316fcb03a7a17d1d8048a055f78ad4b7279535828fef45927047aac02482fd3",
+      "stderr": "t12/stderr.log",
+      "stderr_sha256": "e3b0173968fff54ab2ba6b8a807bd7c1f13cecb659d4a8e1219f048fa574cdb1"
+    },
+    {
       "threads": 16,
       "wall_ms": 164012,
       "post_preload_compute_ms": 1645,
@@ -31,6 +42,17 @@
       "stdout": "t16/stdout.log",
       "stdout_sha256": "0355642e9b3f67fbfff5d48ea0fc77603735151d1f500c03914a212553c3ccee",
       "stderr": "t16/stderr.log",
+      "stderr_sha256": "e3b0173968fff54ab2ba6b8a807bd7c1f13cecb659d4a8e1219f048fa574cdb1"
+    },
+    {
+      "threads": 20,
+      "wall_ms": 166007,
+      "post_preload_compute_ms": 1652,
+      "proof": "t20/ss-128-34801012-jgajek.json",
+      "proof_sha256": "2f075c64d01196c3d90e596350279ce3f1e246b2dd09dd2ad9c6b7ca0995b14c",
+      "stdout": "t20/stdout.log",
+      "stdout_sha256": "e2f96033582a388778f1f984a6df28a24d825fab29f5b069ffc222db7f424b2e",
+      "stderr": "t20/stderr.log",
       "stderr_sha256": "e3b0173968fff54ab2ba6b8a807bd7c1f13cecb659d4a8e1219f048fa574cdb1"
     },
     {
@@ -56,9 +78,9 @@
       "stderr_sha256": "e3b0173968fff54ab2ba6b8a807bd7c1f13cecb659d4a8e1219f048fa574cdb1"
     }
   ],
-  "native_verification": "all four proofs passed the published v0.7.37 creator and the local v0.7.38 verifier, including signed drand beacon and derived public key",
-  "independent_audit": "all four passed scripts/audit_ecdsa.py for original-curve subgroup membership, canonical handle-bound message, P1363 low-s signature and ECDSA equation",
+  "native_verification": "all six proofs passed the published v0.7.37 creator and the local v0.7.38 verifier, including signed drand beacon and derived public key",
+  "independent_audit": "all six passed scripts/audit_ecdsa.py for original-curve subgroup membership, canonical handle-bound message, P1363 low-s signature and ECDSA equation",
   "all_signatures_equal": true,
   "submitted": false,
-  "interpretation": "Sixteen threads was fastest in this single repeated-target sample. The 8-to-16 improvement is 34.995 seconds; the 16-to-24 difference is 8.011 seconds. The experiment tunes the next SS-128 preloader, but does not establish a population-wide speed ratio or a live midnight record."
+  "interpretation": "Sixteen threads was fastest in this single repeated-target sample. The 8-to-16 improvement is 34.995 seconds; 20 threads was 1.995 seconds slower, a small margin in this one-run comparison. The experiment tunes the next SS-128 preloader, but does not establish a population-wide speed ratio or a live midnight record."
 }
