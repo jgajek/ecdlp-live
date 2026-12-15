@@ -394,6 +394,39 @@ class BenchmarkTests(unittest.TestCase):
         self.assertIn('docs/benchmarks/record-sprint-2026-12-14/audited-results.json',readme)
         self.assertIn(f'https://ecdlp.live/proof/{live["additional_live_solve"]["site_proof_id"]}',readme)
 
+    def test_december_15_sprint_proofs_match_accepted_site_receipts(self):
+        directory = bench.ROOT / 'docs/benchmarks/record-sprint-2026-12-15'
+        report = json.loads((directory / 'audited-results.json').read_text(encoding='utf-8'))
+        self.assertEqual(report['round'], 34829812)
+        self.assertEqual(len(report['results']), 5)
+        self.assertEqual(bench.sha(directory / report['sprint_log']), report['sprint_log_sha256'])
+        self.assertEqual({row['curve'] for row in report['results']},
+                         {'ecdlp-36', 'ecdlp-52', 'ss-36', 'ss-52', 'ss-68'})
+        for row in report['results']:
+            with self.subTest(curve=row['curve']):
+                proof_path = directory / row['proof']
+                outcome_path = directory / row['outcome']
+                self.assertEqual(bench.sha(proof_path), row['proof_sha256'])
+                self.assertEqual(bench.sha(outcome_path), row['outcome_sha256'])
+                proof = json.loads(proof_path.read_text(encoding='utf-8'))
+                outcome = json.loads(outcome_path.read_text(encoding='utf-8'))
+                submission = outcome['receipt']['submission']
+                self.assertTrue(outcome['receipt']['ok'] and row['site_accepted'])
+                self.assertEqual(outcome['status'], 'accepted-outside-record')
+                self.assertEqual((proof['curve_id'], proof['beacon']['round'], proof['compute_ms']),
+                                 (row['curve'], report['round'], row['proof_compute_ms']))
+                self.assertEqual((submission['curveId'], submission['round'], submission['computeMs'],
+                                  submission['id'], submission['solveMs']),
+                                 (row['curve'], report['round'], row['proof_compute_ms'],
+                                  row['site_proof_id'], row['site_solve_ms']))
+                self.assertEqual((submission['publicKeyHex'], submission['signatureHex']),
+                                 (proof['public_key_compressed'], proof['signature_hex']))
+                bench.audit(proof)
+                if BINARY is not None:
+                    result = subprocess.run([str(BINARY), 'verify', str(proof_path)],
+                                            capture_output=True, text=True, timeout=15)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)
