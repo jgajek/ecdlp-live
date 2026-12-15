@@ -3,6 +3,7 @@
 Uses a signed historical beacon; never registers OS tasks or submits proofs.
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,22 @@ BEACON = ROOT / "fixtures/beacon-2026-12-06.json"
 
 
 class DailyProcessTests(unittest.TestCase):
+    def test_archived_signed_field_log_daily_proof(self):
+        directory = ROOT / 'docs/validation-daily-field-logs-2026-12-15'
+        result = json.loads((directory / 'result.json').read_text(encoding='utf-8'))
+        proof_path = directory / result['proof']
+        proof_bytes = proof_path.read_bytes()
+        self.assertEqual(hashlib.sha256(proof_bytes).hexdigest(), result['proof_sha256'])
+        proof = json.loads(proof_bytes)
+        self.assertEqual(proof['curve_id'], result['curve'])
+        self.assertEqual(proof['handle'], result['handle'])
+        self.assertEqual(proof['beacon']['round'], result['round'])
+        self.assertEqual(proof['compute_ms'], result['outcome']['proof_compute_ms'])
+        self.assertFalse(result['submitted'])
+        self.assertEqual(result['outcome']['repeat_run_attempts'], 1)
+        self.call('verify', proof_path)
+        audit(proof)
+
     def test_v416_native_routes_checkpoint_real_work_and_ss512_mov_resumes(self):
         routes = [(curve, 'native') for curve in
                   ('mnt6-124', 'bls12-184', 'ss-512', 'mnt4-298', 'bls12-256', 'bls24-509')]
