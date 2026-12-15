@@ -110,6 +110,8 @@ Candidate throughput rose by 2.06%, 2.45% and 2.37% on the three targets, respec
 
 ## CPU algorithm versus CUDA comparison
 
+A [December 15 RTX 4090 kernel-layout experiment](benchmarks/cuda-kernel-layout-2026-12-15/README.md) completed four more signed ECDLP-64 solves. The warp-per-lane and shared-memory-prefix CUDA prototypes both passed hardware correctness checks, but each processed about half as many walk operations per second as the L2 default in its matched pair. The faster wall-time shared-memory solve encountered a much earlier random collision. Neither prototype replaced the released default.
+
 CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.
 
 | Curve | CPU `auto` | CPU `native` | CPU `crandall` | CPU `mov` | CUDA rho v0.7.9 | CUDA rho L2 (dev) | CUDA BSGS (dev) | CPU threads |
