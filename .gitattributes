@@ -16,6 +16,9 @@ docs/benchmarks/ss128-cache-only-2026-12-15/*.sha256 text eol=lf
 docs/benchmarks/ss128-preload-2026-12-15/*.log text eol=lf
 docs/benchmarks/ss128-threads-2026-12-15/**/*.log text eol=lf
 docs/benchmarks/ss128-fresh-target-2026-12-15/**/*.log text eol=lf
+docs/benchmarks/ss128-recursive-pilot-2026-12-15/*.log text eol=lf
+docs/benchmarks/ss128-recursive-pilot-2026-12-15/*.txt text eol=lf
+docs/benchmarks/ss128-recursive-pilot-2026-12-15/*.gz binary
 docs/validation/**/*.json text eol=lf
 docs/validation-precomp80-hardware-proof.json text eol=lf
 docs/validation-precomp80-cache-*.json text eol=lf

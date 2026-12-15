@@ -85,6 +85,17 @@ For a different signed December 15 target, each v0.7.37 solve started with its *
 
 Sixteen threads finished 57.282 s earlier on this one target, but its walk also needed 195,664 fewer trials. The different search paths prevent attributing that wall-time gap to CPU throughput. An earlier sequential attempt reused the first run's target-answer cache and is excluded. These retrospective solves exclude the earlier field-log campaign, network delivery and site submission; they are not live midnight or population-wide performance estimates.
 
+### SS-128 bounded recursive descent comparison
+
+A separate v0.7.37 CPU run solved that same signed December 15 target with a fresh **eight-node recursive-descent forest** and the same certified generator answer. The forest registered all eight allowed ideal jobs, published no new certified log extension, and fell back to parallel smooth-lift search. The proof passed the native verifier and independent ECDSA audit; its target signature matches the zero-node baseline. [Proof, forest plan, node roster, search checkpoint, timings and hashes](benchmarks/ss128-recursive-pilot-2026-12-15/audited-result.json) are archived.
+
+| Same signed target, 16 CPU threads | Complete solve wall | Target lift trials |
+| --- | ---: | ---: |
+| Zero-node closed-roster baseline | 472.251 s | 980,480 |
+| Eight-node recursive-descent pilot | 546.802 s | 981,872 |
+
+The pilot took 74.551 s longer in this one pair and used 1,392 more target trials. Its separate forest preparation took 162.968 s and is excluded from both solve rows, as is the earlier field-log construction. This bounded setting did not improve this target, so the daily configuration remains the zero-node parallel search. Other forest sizes or targets could behave differently; this is a completed-solve comparison, not a general throughput measurement.
+
 ## CPU algorithm versus CUDA comparison
 
 CPU and CUDA L2 cells are **median complete wall times across the same three daily targets, December 9–11 UTC**, except the marked CPU ECDLP-80 result, which is one complete December 11 solve. The published CUDA rho and development BSGS columns are **one complete December 11 UTC solve per curve** at 32,768 GPU threads. All fresh CUDA paths include process startup; BSGS also includes its public-table preparation. Client versions, sample sizes, caches and random-walk luck differ; these are observed comparisons, not a future solve-time guarantee.
