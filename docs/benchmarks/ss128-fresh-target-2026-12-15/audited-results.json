@@ -1,0 +1,53 @@
+{
+  "schema": "ecdlp-participant/ss128-isolated-fresh-target-thread-solves/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K (32 logical CPUs); RTX 4090 running the December 15 BN-96 CUDA search concurrently",
+  "binary": "published v0.7.37 Windows CPU ecdlp.exe",
+  "binary_sha256": "3af37e143534d69a21a19f5f315c07ade72dae72e722f0a3b3a88a72c7bc02be",
+  "curve": "ss-128",
+  "date_utc": "2026-12-15",
+  "round": 34829812,
+  "field_logs_sha256": "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
+  "initial_forest_plan_sha256": "4044073861bdadb0cc0e27d68515987592f7c63742f9ab6db396a4eed6beb96f",
+  "initial_generator_cache_sha256": "23c5f097b18216d35b1c7938008ef51381aea3e05a92d869d524f5d84cc2f56b",
+  "initial_forest_files": ["forest.json", "field-results/generator.json"],
+  "run_script": "run.ps1",
+  "run_script_sha256": "027140086878116dc444ecd5c4ad0071d0907234032904d40093335c6c4093e9",
+  "comparison": "one complete independent solve per thread count on the same archived signed target; two separate forests start with identical certified generator precomputation and no target answer or shift-progress record; sequential 16 then 20 threads",
+  "timer": "fresh solve child process start through exit, including full certificate replay, signed beacon verification, target derivation, smooth-lift search, signing and proof output; excludes earlier field-log construction, network and wrapper startup",
+  "results": [
+    {
+      "threads": 16,
+      "wall_ms": 472251,
+      "post_preload_compute_ms": 309803,
+      "smooth_lift_trials": [0, 980480],
+      "proof": "t16/ss-128-34829812-jgajek.json",
+      "proof_sha256": "b6bad9bf24fcdd16483f13c87f192eccef631af786fe336f4912fc544d5fe480",
+      "stdout": "t16/stdout.log",
+      "stdout_sha256": "eb34a68b75b0c10e7fe88d209c7975f1c7bd0de444260c69d6db936ba677a62a",
+      "stderr": "t16/stderr.log",
+      "stderr_sha256": "7f41d52aaaf664747a26cb1d1690c9985b916a12c5b043fff268eb507ce8c9bb",
+      "shift_progress": "t16/shift-progress.json",
+      "shift_progress_sha256": "ed498660fb117cbdb06013e457fc4263702478e7aa715e664a3f9865ac791d9e"
+    },
+    {
+      "threads": 20,
+      "wall_ms": 529533,
+      "post_preload_compute_ms": 364411,
+      "smooth_lift_trials": [0, 1176144],
+      "proof": "t20/ss-128-34829812-jgajek.json",
+      "proof_sha256": "9e211214450d4a387f5155117bbe5c91449b516aff273ffb87523baca5030aed",
+      "stdout": "t20/stdout.log",
+      "stdout_sha256": "b07bc1b3b6ffdea2b02d82c4ad36c94d6662ede215e8543b80ca339b85d20a34",
+      "stderr": "t20/stderr.log",
+      "stderr_sha256": "47ed4f6a41c52d448f585f7b9cd300bbd6149c6b23834111d2e21a31ce068df5",
+      "shift_progress": "t20/shift-progress.json",
+      "shift_progress_sha256": "fd85c0361857252def5adcd31d8daa6a40c7eab15020480a9ffc3a7714e37eca"
+    }
+  ],
+  "native_verification": "both proofs passed the published v0.7.37 creator and local v0.7.38 verifier, including the signed beacon and derived public key",
+  "independent_audit": "both proofs passed scripts/audit_ecdsa.py for original-curve subgroup membership, canonical handle-bound message, P1363 low-s signature and ECDSA equation",
+  "same_target_as_submitted_proof": 3357,
+  "same_target_and_signature": true,
+  "submitted": false,
+  "interpretation": "Both settings performed a real target search from separate, identical generator-only forests. Sixteen threads finished 57.282 seconds earlier in this single pair, but its walk found a solution after 195,664 fewer target trials. The result does not establish a general throughput or daily-site timing advantage over 20 threads. The earlier shared-cache sequential attempt is excluded from this comparison."
+}

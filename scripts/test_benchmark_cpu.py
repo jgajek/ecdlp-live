@@ -20,6 +20,19 @@ FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_ss128_fresh_target_comparison_uses_two_independent_signed_solves(self):
+        import render_workstation_benchmarks as render
+
+        report = render.ss128_fresh_result()
+        self.assertEqual([row['threads'] for row in report['results']], [16, 20])
+        self.assertTrue(all(row['smooth_lift_trials'][1] > 0 for row in report['results']))
+        for row in report['results']:
+            if BINARY is not None:
+                proof = render.SS128_FRESH.parent / row['proof']
+                native = subprocess.run([str(BINARY), 'verify', str(proof)],
+                                        capture_output=True, text=True, timeout=15)
+                self.assertEqual(native.returncode, 0, native.stdout + native.stderr)
+
     def test_submitted_ss128_nfs_benchmarks_are_signed_curve_solves(self):
         for date in ('2026-12-14', '2026-12-15'):
             with self.subTest(date=date):
