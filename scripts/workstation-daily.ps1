@@ -4,7 +4,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$Binary,
     [Parameter(Mandatory = $true)][string]$Config,
-    [Parameter(Mandatory = $true)][string]$NvrtcBin
+    [Parameter(Mandatory = $true)][string]$NvrtcBin,
+    [switch]$Once
 )
 $ErrorActionPreference = 'Stop'
 $Binary = (Resolve-Path -LiteralPath $Binary).Path
@@ -26,12 +27,18 @@ while ($true) {
     $Started = [datetime]::UtcNow
     $Code = -1
     try {
-        & $Binary daily run --config $Config 1>> $Stdout 2>> $Stderr
-        $Code = $LASTEXITCODE
+        # PowerShell 5.1 promotes a native process's stderr to a terminating
+        # error under ErrorActionPreference=Stop. That can abandon a running
+        # solver child. Redirect with Start-Process and wait for its process tree.
+        $Runner = Start-Process -FilePath $Binary -ArgumentList @('daily', 'run', '--config', "`"$Config`"") `
+            -WorkingDirectory $Root -RedirectStandardOutput $Stdout -RedirectStandardError $Stderr `
+            -WindowStyle Hidden -Wait -PassThru
+        $Code = $Runner.ExitCode
     } catch {
         Add-Content -LiteralPath $Log -Value "$([datetime]::UtcNow.ToString('o')) exception: $($_.Exception.Message)"
     }
     Add-Content -LiteralPath $Log -Value "$([datetime]::UtcNow.ToString('o')) daily runner exited $Code after $([int]([datetime]::UtcNow - $Started).TotalSeconds) s"
+    if ($Once) { break }
     # After a crash, the native runner reopens its state and checkpoints. A
     # short pause also prevents a bad configuration from spinning at full CPU.
     Start-Sleep -Seconds 30

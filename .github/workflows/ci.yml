@@ -35,6 +35,9 @@ jobs:
       - run: cargo build --release --locked
       - name: Offline daily runs, crash recovery and scheduler generation
         run: python scripts/test_daily.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
+      - name: Windows daily supervisor native-stderr recovery
+        if: runner.os == 'Windows'
+        run: python scripts/test_workstation_daily.py --binary target/release/ecdlp.exe -v
       - name: Native TLS cluster, worker/coordinator crashes and independent proof checks
         run: python scripts/test_cluster.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: Native sieve linear algebra and independent certificate checks
