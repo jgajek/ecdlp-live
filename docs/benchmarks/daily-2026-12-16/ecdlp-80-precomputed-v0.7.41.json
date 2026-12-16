@@ -1,0 +1,35 @@
+{
+  "schema": "ecdlp-participant/actual-signed-comparison/v1",
+  "curve": "ecdlp-80",
+  "round": 34858612,
+  "handle": "jgajek",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "method": "cuda-precomputed, 2^29 public endpoints, 12 distinguished-point bits, 65536 GPU threads",
+  "client_version": "v0.7.41",
+  "client_sha256": "b9caae5c16e172579d47c829de8e7470a7d52901b6c90dbd7719f73cd863b46c",
+  "proof": "proofs/ecdlp-80-precomputed-v0.7.41.json",
+  "proof_sha256": "0860789ef8333b771ea13d6d6ca3df519e70a395f7d4d533f623475e7cf4c1c6",
+  "public_table": {
+    "format": "ECDLPTB3",
+    "bytes": 17179869268,
+    "sha256": "b7cdac7dcd9425c2a3a9c44e00bccb30ad480c89411e2234e12e4633f11cefba",
+    "cache_loaded": true,
+    "preparation_seconds": 33.7225608
+  },
+  "online_complete_seconds": 943.0194935,
+  "session_elapsed_seconds": 976.7420573,
+  "native_compute_ms": 943011,
+  "submitted": true,
+  "site_response": {
+    "ok": true,
+    "reconciled": true,
+    "source": "published-proof-bundle",
+    "existing_proof_id": 3428
+  },
+  "comparison": {
+    "method": "CUDA L2 rho",
+    "proof": "proofs/ecdlp-80.json",
+    "native_compute_ms": 1340507
+  },
+  "note": "Both methods independently solved the same original signed target while an ECDLP-96 search shared the GPU. The ten-minute prepared attempt did not finish; this 30-minute-budget fresh process did. Deterministic signatures made the site's second submission reconcile to the existing #3428 entry. One stochastic run per method does not establish a throughput or median advantage. Public table construction was completed separately and is excluded from the target-run timing."
+}

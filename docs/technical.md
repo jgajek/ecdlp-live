@@ -183,7 +183,7 @@ Starting with v0.7.23, builds can pass `--table-cache PATH` to reuse the public 
 
 Starting with v0.7.41, cache format v3 compiles the precomputation kernel in its own CUDA module. Its cache identity hashes exactly that module's source, along with the curve, generator, jump table and table geometry. Changes to the separate BSGS and L2 kernels therefore leave a public table reusable. The format change invalidates v2 cache files once; rebuild them with the new binary before relying on a prepared midnight run. A cache mismatch remains an error, and signed results still undergo original-curve verification. An [RTX 4090 validation](benchmarks/precomp-cache-v3-2026-12-16/validation.json) built and reloaded a v3 table in separate processes, produced a signed proof from each, and passed native and independent ECDSA checks; its historical 36-bit target was a correctness control while another search occupied the GPU, not a performance benchmark.
 
-Development builds after v0.7.41 add `cuda-prepare-table` for public preparation without a beacon, handle or proof search. Point it at the same `--table-cache` path that a later `cuda-precomputed` or daily prepared job will use:
+Starting with v0.7.42, `cuda-prepare-table` performs public preparation without a beacon, handle or proof search. Point it at the same `--table-cache` path that a later `cuda-precomputed` or daily prepared job will use:
 
 ```powershell
 ./ecdlp.exe cuda-prepare-table --curve ecdlp-80 --table-bits 29 --dp-bits 12 --build-seconds 1800 --table-cache public-tables/ecdlp-80-v3.bin
