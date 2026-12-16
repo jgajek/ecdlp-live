@@ -1,12 +1,6 @@
 // Arithmetic-equivalent mont96 walks with a coalesced 12-byte prefix per
 // state. Scratch is intentionally in device memory (L2-sized on the 4090),
 // rather than dynamically indexed per-thread prefix/difference arrays.
-__device__ __forceinline__ void l2_prefix_set(u32 *p,u32 tid,u32 threads,int i,U value){
-    for(int j=0;j<3;++j)p[(i*3+j)*threads+tid]=value.v[j];
-}
-__device__ __forceinline__ U l2_prefix_get(u32 *p,u32 tid,u32 threads,int i){
-    U value;for(int j=0;j<3;++j)value.v[j]=p[(i*3+j)*threads+tid];return value;
-}
 #ifdef __CUDACC__
 extern "C" __global__ void l2_walk(W *states,u32 *prefix,const W *table,const Params *params,
     W *output,u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask){

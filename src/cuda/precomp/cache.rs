@@ -4,7 +4,7 @@
 use super::*;
 use std::{fs::OpenOptions, io::Read};
 
-const MAGIC: &[u8; 8] = b"ECDLPTB2";
+const MAGIC: &[u8; 8] = b"ECDLPTB3";
 const HEADER_LEN: usize = 8 + 32 + 4 + 4 + 4;
 const CHUNK_ROWS: usize = 1 << 20;
 fn row_bytes(value_words: u32) -> Result<usize> {
@@ -23,7 +23,7 @@ fn feed_u(hasher: &mut Sha256, value: U) {
 
 fn identity(engine: &Prepared, id: CurveId, jumps: &[Walk]) -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"ecdlp-live/public-generator-table/v2\0");
+    hasher.update(b"ecdlp-live/public-generator-table/v3\0");
     hasher.update(id.as_str().as_bytes());
     hasher.update([0]);
     hasher.update(SEED.to_le_bytes());
@@ -31,16 +31,10 @@ fn identity(engine: &Prepared, id: CurveId, jumps: &[Walk]) -> [u8; 32] {
     hasher.update(engine.slots.to_le_bytes());
     hasher.update(engine.dp.to_le_bytes());
     hasher.update(engine.value_words.to_le_bytes());
-    // A changed walk, field implementation or GPU ABI cannot silently reuse
-    // endpoints produced by a previous kernel.
-    for source in [
-        include_str!("../../cuda_kernel.cu"),
-        include_str!("../l2_kernel.cu"),
-        include_str!("../bsgs_kernel.cu"),
-        include_str!("../precomp_kernel.cu"),
-    ] {
-        hasher.update(source.as_bytes());
-    }
+    // Only code that can determine a precomputed table row belongs here.
+    // BSGS and L2 kernels compile in a separate CUDA module, so changing
+    // their independent walks cannot invalidate a public-generator table.
+    hasher.update(SOURCE_PRECOMP.as_bytes());
     let p = engine.reference.params;
     for value in [p.p, p.n, p.one, p.curve_a, p.r2] {
         feed_u(&mut hasher, value);
@@ -376,6 +370,16 @@ mod tests {
         assert!(read_stream(
             &mut Cursor::new(&bytes),
             header([43u8; 32], 2, 3, 4),
+            3,
+            3,
+            |_, _, _, _| Ok(())
+        )
+        .is_err());
+        let mut old_format = bytes.clone();
+        old_format[..8].copy_from_slice(b"ECDLPTB2");
+        assert!(read_stream(
+            &mut Cursor::new(&old_format),
+            prefix,
             3,
             3,
             |_, _, _, _| Ok(())

@@ -1,0 +1,31 @@
+{
+  "schema": "ecdlp-live/precomputed-cache-validation/v1",
+  "source_commit": "0549693ce49841ff333066c07281b8ea99d72719",
+  "binary_sha256": "9dfa581e6b236159501897c470b15392d869b57471bd444e6d689102fbc082e1",
+  "platform": "Windows 11 x64, NVIDIA RTX 4090",
+  "curve": "ecdlp-36",
+  "round": 34858612,
+  "handle": "jgajek",
+  "table_bits": 12,
+  "dp_bits": 4,
+  "cache": {
+    "format": "ECDLPTB3",
+    "bytes": 131156,
+    "sha256": "0df75321980150a0f92876163ceb2b2474d8fb40a4e6ebddefabda0a2d04b329"
+  },
+  "build": {
+    "proof": "ecdlp36-v3-build-proof.json",
+    "proof_sha256": "3ab40ebfd95c705da63103e02dc171262076ce29be7707ab5ebd1ee63da2c670",
+    "cache_loaded": false,
+    "preparation_seconds": 11.4107425,
+    "online_complete_seconds": 0.0116256
+  },
+  "reload": {
+    "proof": "ecdlp36-v3-reload-proof.json",
+    "proof_sha256": "5d9d45946f241fc9a1dd632b1e876d496569bcbc4d4a5650b8e48dab82b1e06e",
+    "cache_loaded": true,
+    "preparation_seconds": 0.2378971,
+    "online_complete_seconds": 0.0123204
+  },
+  "note": "Signed historical known-answer control, not a competitive performance benchmark; an ECDLP-96 search was active on the same GPU. The two fresh processes solved the same target and did not submit."
+}

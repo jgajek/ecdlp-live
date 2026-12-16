@@ -2,6 +2,28 @@
 use super::*;
 mod cache;
 
+const SOURCE_PRECOMP: &str = concat!(
+    include_str!("../cuda_kernel.cu"),
+    "\n",
+    include_str!("shared_kernel_helpers.cu"),
+    "\n",
+    include_str!("precomp_kernel.cu")
+);
+
+pub(super) fn kernels() -> Result<Arc<Ptx>> {
+    static PTX: OnceLock<resident::Resident<Ptx>> = OnceLock::new();
+    PTX.get_or_init(|| resident::Resident::new(1)).get(0, || {
+        Ok(compile_ptx_with_opts(
+            SOURCE_PRECOMP,
+            CompileOptions {
+                arch: Some("compute_75"),
+                options: vec!["--std=c++14".into()],
+                ..Default::default()
+            },
+        )?)
+    })
+}
+
 const SEED: u64 = 0xecd1_6400;
 
 #[derive(clap::Args)]
@@ -269,7 +291,7 @@ impl Prepared {
             )
             .into());
         }
-        let module = device.context.load_module((*bsgs::kernels()?).clone())?;
+        let module = device.context.load_module((*kernels()?).clone())?;
         let clear = module.load_function("precomp_clear")?;
         let build = module.load_function("precomp_build")?;
         let search = module.load_function("precomp_search")?;

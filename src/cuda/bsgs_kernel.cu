@@ -32,27 +32,7 @@ __device__ W bscale(W g,u64 scalar,const Params &c) {
     U zi=inv(p.z,c), z2=mul(zi,zi,c);
     return W{mul(p.x,z2,c),mul(p.y,mul(z2,zi,c),c),zero(),zero()};
 }
-__device__ void bconstant(CoalescedWalks states,W t,const Params &c) {
-    U prefix[BATCH], diff[BATCH], product=c.one;
-    for(int i=0;i<BATCH;++i){
-        W w=states.get(i);diff[i]=sub(t.x,w.x,c.p);
-        if(!eq(diff[i],zero()) && !inf(w) && !inf(t))product=mul(product,diff[i],c);
-        prefix[i]=product;
-    }
-    U inverse=inv(product,c);
-    for(int i=BATCH-1;i>=0;--i){
-        W w=states.get(i);
-        if(eq(diff[i],zero()) || inf(w) || inf(t)){states.set(i,pointadd(w,t,c));continue;}
-        U d=mul(inverse,i?prefix[i-1]:c.one,c);inverse=mul(inverse,diff[i],c);
-        U slope=mul(sub(t.y,w.y,c.p),d,c);
-        U x=sub(sub(mul(slope,slope,c),w.x,c.p),t.x,c.p);
-        states.set(i,W{x,sub(mul(slope,sub(w.x,x,c.p),c),w.y,c.p),zero(),zero()});
-    }
-}
 __device__ __forceinline__ u64 bkey(W w){return (u64)w.x.v[0]|((u64)w.x.v[1]<<32);}
-__device__ __forceinline__ u64 bhash(u64 x){
-    x^=x>>30;x*=0xbf58476d1ce4e5b9ULL;x^=x>>27;x*=0x94d049bb133111ebULL;return x^(x>>31);
-}
 #ifdef __CUDACC__
 // Exact legacy initialization: origin+iG, a=origin.a+i mod n, b=origin.b.
 // The starting origin is computed once by the independent CPU reference.
