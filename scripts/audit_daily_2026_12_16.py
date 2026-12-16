@@ -1,6 +1,7 @@
 """Audit the eight archived, site-accepted December 16 signed solves."""
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -70,7 +71,30 @@ def check(binary: Path) -> None:
                 raise ValueError(f"{curve}: missing complete native solve timer")
             receipt = json.loads((EVIDENCE / f"{curve}-receipt.json").read_text(encoding="utf-8-sig"))
         check_receipt(proof, receipt, curve, proof_id)
-    print("Eight December 16 signed solves passed native, independent and site-receipt audits")
+    compare = json.loads((EVIDENCE / "ecdlp-80-precomputed-v0.7.41.json").read_text(encoding="utf-8"))
+    path = EVIDENCE / compare["proof"]
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != compare["proof_sha256"]:
+        raise ValueError("prepared ECDLP-80 proof digest changed")
+    proof = json.loads(data)
+    original = json.loads((EVIDENCE / "proofs" / "ecdlp-80.json").read_text(encoding="utf-8"))
+    for field in ("beacon", "public_key_compressed", "message", "signature_hex"):
+        if proof[field] != original[field]:
+            raise ValueError(f"prepared ECDLP-80 signature differs on {field}")
+    if (proof["curve_id"], proof["handle"], proof["compute_ms"]) != (
+        "ecdlp-80", "jgajek", compare["native_compute_ms"]
+    ) or compare["online_complete_seconds"] <= 0:
+        raise ValueError("prepared ECDLP-80 timing or identity changed")
+    if (compare["site_response"]["reconciled"], compare["site_response"]["existing_proof_id"]) != (True, 3428):
+        raise ValueError("prepared ECDLP-80 site response changed")
+    audit(proof)
+    verified = subprocess.run(
+        [str(binary), "verify", str(path)],
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+    if verified.returncode:
+        raise ValueError(f"prepared ECDLP-80 native verification failed: {verified.stderr}")
+    print("Eight December 16 site entries and an additional signed ECDLP-80 solve passed native, independent and receipt audits")
 
 
 if __name__ == "__main__":
