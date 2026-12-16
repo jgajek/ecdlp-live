@@ -100,6 +100,9 @@ enum Command {
     /// Experimental signed solves with reusable fixed-generator GPU walk preprocessing
     #[cfg(feature = "cuda")]
     CudaPrecomputed(cuda::precomp::Args),
+    /// Build or verify a reusable public CUDA generator table before a beacon arrives
+    #[cfg(feature = "cuda")]
+    CudaPrepareTable(cuda::precomp::PrepareArgs),
     /// Retain stronger distinguished points in a new, validated CUDA-96 checkpoint
     #[cfg(feature = "cuda")]
     CudaRebase {
@@ -1363,6 +1366,8 @@ fn run() -> Result<()> {
         Command::CudaBsgs(args) => cuda::bsgs::run(args),
         #[cfg(feature = "cuda")]
         Command::CudaPrecomputed(args) => cuda::precomp::run(args),
+        #[cfg(feature = "cuda")]
+        Command::CudaPrepareTable(args) => cuda::precomp::prepare(args),
         #[cfg(feature = "cuda")]
         Command::CudaRebase {
             source,

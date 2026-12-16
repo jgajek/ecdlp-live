@@ -61,6 +61,8 @@ jobs:
         run: python scripts/audit_daily_2026_12_16.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: CUDA v3 precomputed-cache signed build and reload evidence
         run: python scripts/audit_precomp_cache_v3.py
+      - name: CUDA public-table preparation and signed control evidence
+        run: python scripts/audit_cuda_prepare_table.py
       - name: Windows CUDA collection script contract (no GPU performance test)
         if: runner.os == 'Windows'
         run: python scripts/test_cuda_workstation.py --binary target/release/ecdlp.exe -v
