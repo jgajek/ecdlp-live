@@ -23,7 +23,7 @@ use std::{
 };
 
 const SOURCE: &str = include_str!("cuda_kernel.cu");
-const BATCH: usize = 16;
+const BATCH: usize = 32;
 const CAPACITY: usize = 65536;
 /// Consecutive periodic checkpoint failures tolerated before a search stops.
 const MAX_CHECKPOINT_FAILURES: u32 = 3;
