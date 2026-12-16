@@ -186,6 +186,9 @@ fn duplicate_submission_reconciles_from_exact_public_proof_bundle() {
                     Err(e) => panic!("{e}"),
                 }
             };
+            // Windows can inherit the listener's nonblocking mode on accept.
+            // Read the complete mock request with the bounded timeout below.
+            stream.set_nonblocking(false).unwrap();
             stream
                 .set_read_timeout(Some(Duration::from_secs(3)))
                 .unwrap();
