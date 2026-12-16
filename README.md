@@ -111,7 +111,7 @@ For an all-time record attempt, the [midnight record sprint](docs/record-sprint.
 
 The easiest route is a ready-made download from [GitHub Releases](https://github.com/jgajek/ecdlp-live/releases). Choose the archive for your operating system and processor, extract it, and open a terminal in the extracted folder. Release downloads cover Windows x64 (`.zip`) and Linux x64 (`.tar.gz`), with CPU and CUDA variants for each. macOS is no longer included in CI or release builds.
 
-Version 0.7.42 adds `cuda-prepare-table`, so a CUDA public table can be built and verified before a signed daily target arrives; see the [release notes](docs/releases/v0.7.42.md). Version 0.7.41 changed the cache format: existing v2 files still need a one-time rebuild before a prepared daily run.
+Version 0.7.43 adds an optional denser public table with `--table-fill-percent 75`; the default remains 50% and preserves existing v3 caches. A denser table needs a separate cache path and a public rebuild before the beacon; see the [release notes](docs/releases/v0.7.43.md). Version 0.7.42 added `cuda-prepare-table`, and version 0.7.41 changed the cache format: existing v2 files still need a one-time rebuild before a prepared daily run.
 
 Starting with v0.5.1, the executable is **`ecdlp`** (`ecdlp.exe` on Windows). Releases through v0.4.0 use `ecdlp-participant`; rename that extracted file to `ecdlp` (keeping `.exe` on Windows) to follow these examples.
 
