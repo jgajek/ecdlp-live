@@ -393,3 +393,22 @@ fn solve_requires_an_explicit_handle() {
     assert!(Cli::try_parse_from(["tool", "solve"]).is_err());
     assert!(Cli::try_parse_from(["tool", "solve", "--handle", "example"]).is_ok());
 }
+
+#[cfg(feature = "cuda")]
+#[test]
+fn public_table_preparation_requires_a_cache_but_no_beacon_or_handle() {
+    assert!(Cli::try_parse_from(["tool", "cuda-prepare-table"]).is_err());
+    assert!(matches!(
+        Cli::try_parse_from([
+            "tool",
+            "cuda-prepare-table",
+            "--curve",
+            "ecdlp-80",
+            "--table-cache",
+            "public-table.bin",
+        ]),
+        Ok(Cli {
+            command: Command::CudaPrepareTable(_)
+        })
+    ));
+}

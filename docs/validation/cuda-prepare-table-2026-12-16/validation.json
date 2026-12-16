@@ -1,0 +1,50 @@
+{
+  "schema": "ecdlp-live/cuda-prepare-table-validation/v1",
+  "platform": "Windows 11 x64, NVIDIA RTX 4090",
+  "candidate_binary_sha256": "7841edec9ed4aaf1714d2ff15d589043cca39c717db3e63aa4325bd6206bfe86",
+  "ecdlp_80_table": {
+    "format": "ECDLPTB3",
+    "built_with": "v0.7.41 Windows CUDA release",
+    "bytes": 17179869268,
+    "sha256": "b7cdac7dcd9425c2a3a9c44e00bccb30ad480c89411e2234e12e4633f11cefba",
+    "stored_endpoints": 536870912,
+    "dp_bits": 12,
+    "reload": {
+      "cache_loaded": true,
+      "cache_verified": true,
+      "preparation_seconds": 44.1000013
+    }
+  },
+  "small_table": {
+    "curve": "ecdlp-36",
+    "format": "ECDLPTB3",
+    "bytes": 131156,
+    "sha256": "4f5306d8c4840bab35c5c17813a60f87cde1013d2cebb1188796e5ed3e249090",
+    "stored_endpoints": 4096,
+    "dp_bits": 4,
+    "build": {
+      "cache_loaded": false,
+      "cache_verified": true,
+      "preparation_seconds": 0.2337363
+    },
+    "reload": {
+      "cache_loaded": true,
+      "cache_verified": true,
+      "preparation_seconds": 0.2412045
+    }
+  },
+  "corruption_test": {
+    "mutation": "one byte flipped at offset 100 in a copy of the small cache",
+    "exit_code": 1,
+    "error": "precomputed cache checksum mismatch"
+  },
+  "signed_control": {
+    "proof": "ecdlp36-prepare-command-proof.json",
+    "proof_sha256": "3ab40ebfd95c705da63103e02dc171262076ce29be7707ab5ebd1ee63da2c670",
+    "beacon_round": 34858612,
+    "online_complete_seconds": 0.0103323,
+    "cache_loaded": true,
+    "submitted": false
+  },
+  "note": "Full ECDLP-80 build was public precomputation, not a new target solve. The ECDLP-36 signed solve repeated an archived historical target only as a correctness control while an ECDLP-96 search occupied the GPU; these times are not competitive benchmarks."
+}

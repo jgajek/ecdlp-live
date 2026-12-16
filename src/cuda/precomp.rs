@@ -62,6 +62,29 @@ pub(crate) struct Args {
     table_cache: Option<std::path::PathBuf>,
 }
 
+#[derive(clap::Args)]
+pub(crate) struct PrepareArgs {
+    #[arg(long, default_value="ecdlp-80", value_parser=crate::parse_curve)]
+    curve: String,
+    /// Existing verified table to reload, or new path for a public table
+    #[arg(long)]
+    table_cache: std::path::PathBuf,
+    #[arg(long,value_parser=clap::value_parser!(u32).range(8..=29))]
+    table_bits: Option<u32>,
+    #[arg(long,value_parser=clap::value_parser!(u32).range(1..=24))]
+    dp_bits: Option<u32>,
+    #[arg(long, default_value_t = 0)]
+    device: usize,
+    #[arg(long,default_value_t=32768,value_parser=clap::value_parser!(u32).range(128..=131072))]
+    gpu_threads: u32,
+    #[arg(long,value_parser=clap::value_parser!(u64).range(1..=86400))]
+    build_seconds: Option<u64>,
+}
+
+fn build_budget(id: CurveId, requested: Option<u64>) -> Duration {
+    Duration::from_secs(requested.unwrap_or(if id == CurveId::Ecdlp80 { 1800 } else { 300 }))
+}
+
 pub(crate) fn supported(id: CurveId) -> bool {
     crate::walk96::precomputed_supported(id)
 }
@@ -616,11 +639,7 @@ pub(crate) fn run(args: Args) -> Result<()> {
         args.table_bits,
         args.dp_bits,
         args.gpu_threads,
-        Duration::from_secs(args.build_seconds.unwrap_or(if id == CurveId::Ecdlp80 {
-            1800
-        } else {
-            300
-        })),
+        build_budget(id, args.build_seconds),
         args.table_cache.as_deref(),
     )?;
     crate::prewarm_beacon_verification();
@@ -702,6 +721,38 @@ pub(crate) fn run(args: Args) -> Result<()> {
             "cache_loaded":engine.cache_loaded,"table_reused":i>0 || engine.cache_loaded})
         );
     }
+    Ok(())
+}
+
+pub(crate) fn prepare(args: PrepareArgs) -> Result<()> {
+    let id = CurveId::from_str(&args.curve).ok_or("invalid curve")?;
+    limits(id, args.table_bits, args.dp_bits)?;
+    let started = Instant::now();
+    let mut engine = Prepared::new_with_cache(
+        id,
+        args.device,
+        args.table_bits,
+        args.dp_bits,
+        args.gpu_threads,
+        build_budget(id, args.build_seconds),
+        Some(&args.table_cache),
+    )?;
+    let cache_loaded = engine.cache_loaded;
+    if !cache_loaded {
+        // Read the newly published file back through the full identity, digest,
+        // geometry and sampled-row checks before reporting preparation success.
+        let entries = jumps(&engine.reference);
+        cache::load(&mut engine, &args.table_cache, id, &entries)?;
+        engine.check_samples()?;
+    }
+    let bytes = std::fs::metadata(&args.table_cache)?.len();
+    println!(
+        "{}",
+        serde_json::json!({"curve":id.as_str(),"table_cache":args.table_cache,
+            "cache_loaded":cache_loaded,"cache_verified":true,"cache_bytes":bytes,
+            "stored_endpoints":engine.goal,"dp_bits":engine.dp,
+            "preparation_seconds":started.elapsed().as_secs_f64()})
+    );
     Ok(())
 }
 
