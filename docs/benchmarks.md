@@ -78,6 +78,17 @@ The published v0.7.37 Windows CPU executable solved that **same archived, signed
 
 Sixteen threads was fastest in this one-target sweep and cut 34.995 s from the eight-thread complete wall time. The 20-thread result was only 1.995 s slower, so this sample does not distinguish those settings reliably. The certified-log construction happened earlier and is excluded from every row. Repeated deterministic answers and signatures make this a replay/thread-tuning comparison, not six independent daily targets or a representative speedup distribution. The December 16 SS-128 preloader and its daily fallback profile now use 16 threads; a live midnight result remains unmeasured.
 
+### SS-128 exact scalar-Gram recurrence on two signed targets
+
+The scalar-Gram candidate and tagged v0.7.45 baseline each completed the original signed December 14 and 15 targets, using separate generator-only forests with the same certified field logs and 16 CPU threads. The candidate changes the exact Gram recurrence used to screen quartic lifts; the field logs, target answer, proof format and verification are unchanged. All four proofs pass native and independent audits and reproduce the already accepted signed targets, so they were not resubmitted. [The four proofs, run script, logs, binary hashes and audit](benchmarks/ss128-gram-scalar-2026-12-16/results.json) are archived.
+
+| Signed target | Baseline complete wall | Candidate complete wall | Baseline target compute | Candidate target compute | Target lift trials, baseline → candidate |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| December 14 | 211.954 s | 195.169 s | 44.778 s | 29.272 s | 146,215 → 151,591 |
+| December 15 | 448.159 s | 335.368 s | 279.838 s | 164.910 s | 944,016 → 980,928 |
+
+The candidate completed both full solves faster, by 7.9% and 25.2%; target compute fell 34.6% and 41.1% with similar lift counts. The pair order was reversed on the second target. These are two retrospective paired observations, not a throughput median. One-time field-log construction and forest preparation are excluded from each row, while fresh-process replay is included in wall time.
+
 ### SS-128 CPU thread count with a fresh target search
 
 For a different signed December 15 target, each v0.7.37 solve started with its **own** certified generator-only forest: the same field-log bundle, forest plan and generator answer, but no saved target answer or shift-progress state. The archived run script creates those forests separately. Both processes replayed the complete rank certificate before reading the archived beacon and then found the curve scalar through nonzero smooth-lift search. Both proofs reproduce the accepted target and signature of [site proof #3357](https://ecdlp.live/proof/3357), passed the released verifier and independent ECDSA audit, and were saved without duplicate submission. The [run script, proofs, search progress, logs and byte hashes](benchmarks/ss128-fresh-target-2026-12-15/audited-results.json) are retained.
