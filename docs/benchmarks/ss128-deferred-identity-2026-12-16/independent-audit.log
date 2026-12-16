@@ -4,3 +4,5 @@ Independent ECDSA check passed: docs\benchmarks\ss128-deferred-identity-2026-12-
 Independent ECDSA check passed: docs\benchmarks\ss128-deferred-identity-2026-12-16\dec14\candidate\proof.json
 Independent ECDSA check passed: docs\benchmarks\ss128-deferred-identity-2026-12-16\dec15\baseline\proof.json
 Independent ECDSA check passed: docs\benchmarks\ss128-deferred-identity-2026-12-16\dec15\candidate\proof.json
+Independent ECDSA check passed: docs\benchmarks\ss128-deferred-identity-2026-12-16\final-dec14\baseline\proof.json
+Independent ECDSA check passed: docs\benchmarks\ss128-deferred-identity-2026-12-16\final-dec14\candidate\proof.json

@@ -449,6 +449,20 @@ pub(super) fn search_workers(
                         }
                     }
                     control.check()?;
+                    if checkpoint.is_none() && !cofactor.is_one() {
+                        // The ordinary search needs every ideal logarithm.
+                        // Reject an unusable norm before evaluating its
+                        // field image, but retain the original zero-lift and
+                        // congruence checks for all possible solutions.
+                        continue;
+                    }
+                    let value = image(&lift, view.alpha, p);
+                    if value.re.is_zero() && value.im.is_zero() {
+                        continue;
+                    }
+                    if value != family_target.multiply(&conjugate(&value, p), p) {
+                        return Err("quartic lift failed its complete Frobenius congruence".into());
+                    }
                     // Partial equations are useful only with a durable
                     // checkpoint. Keep the ordinary target-search hot path
                     // on the original fully-known-ideal test.
@@ -460,26 +474,14 @@ pub(super) fn search_workers(
                             &cofactor,
                             control,
                         )?
-                    } else if cofactor.is_one() {
+                    } else {
                         setup
                             .leaf_view(view, &lift, &exact_norm, control)?
                             .map(LiftLog::Complete)
-                    } else {
-                        None
                     };
                     let Some(candidate) = candidate else {
                         continue;
                     };
-                    // Most candidate norms cannot use the certified logs.
-                    // Check the exact field identity only for a lift that
-                    // could contribute to a verified answer.
-                    let value = image(&lift, view.alpha, p);
-                    if value.re.is_zero() && value.im.is_zero() {
-                        continue;
-                    }
-                    if value != family_target.multiply(&conjugate(&value, p), p) {
-                        return Err("quartic lift failed its complete Frobenius congruence".into());
-                    }
                     match candidate {
                         LiftLog::Complete(log) => {
                             let result = (log * 2u32 * h_inverse + n - &family_shift) % n;
