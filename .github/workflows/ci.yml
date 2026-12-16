@@ -57,6 +57,8 @@ jobs:
           python scripts/audit_ecdsa.py docs/benchmarks/cuda-negation-2026-12-13/proof.json
       - name: CUDA prefix-layout signed solve evidence
         run: python scripts/audit_cuda_prefix7_benchmark.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: CUDA cubic-prefix RTX resource and self-test evidence
+        run: python scripts/audit_cuda_cubic_prefix.py
       - name: December 16 signed workstation solve evidence
         run: python scripts/audit_daily_2026_12_16.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: CUDA v3 precomputed-cache signed build and reload evidence

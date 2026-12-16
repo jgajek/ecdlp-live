@@ -21,6 +21,7 @@ docs/benchmarks/ss128-recursive-pilot-2026-12-15/*.log text eol=lf
 docs/benchmarks/ss128-recursive-pilot-2026-12-15/*.txt text eol=lf
 docs/benchmarks/ss128-recursive-pilot-2026-12-15/*.gz binary
 docs/validation/**/*.json text eol=lf
+docs/validation/cuda-cubic-prefix7-2026-12-16/*.log -text
 docs/validation-precomp80-hardware-proof.json text eol=lf
 docs/validation-precomp80-cache-*.json text eol=lf
 docs/validation-daily-prepared-*.json text eol=lf

@@ -185,7 +185,7 @@ extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,u32 *phases
         #ifdef __CUDA_ARCH__
         #pragma unroll 1
         #endif
-        for(int i=0;i<BATCH;++i){
+        for(int i=0;i<BATCH-1;++i){
             W w=walks.get(i);
             u32 phase=phases[i*threads+tid]&7u;
             W t=table[phase*64+branch(w)];
@@ -193,6 +193,12 @@ extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,u32 *phases
             if(!inf(w)&&!inf(t)&&!eq(diff,zero()))product=mul(product,diff,c);
             l2_prefix_set(prefix,tid,threads,i,product);
         }
+        // The last product contributes to the inverse, but its prefix is never read.
+        W last=walks.get(BATCH-1);
+        u32 last_phase=phases[(BATCH-1)*threads+tid]&7u;
+        W last_jump=table[last_phase*64+branch(last)];
+        U last_diff=sub(last_jump.x,last.x,c.p);
+        if(!inf(last)&&!inf(last_jump)&&!eq(last_diff,zero()))product=mul(product,last_diff,c);
         U inverse=inv(product,c);
         #ifdef __CUDA_ARCH__
         #pragma unroll 1

@@ -1,0 +1,34 @@
+{
+  "schema": "ecdlp-live/cuda-cubic-prefix-validation/v1",
+  "machine": "Windows 11 x64; NVIDIA RTX 4090 24 GiB; sm_89; NVRTC 12.9",
+  "released_version": "v0.7.43",
+  "released_binary_sha256": "c1ecc3b4a35a0e0d2025dd2167b295876345217d77ffe725e640524155354c05",
+  "candidate_binary_sha256": "0fa6d0848c09607e332a0279f927429926b7b939a84e144da79e95e1143bdb8a",
+  "logs": {
+    "release_stdout": {
+      "path": "release-stdout.log",
+      "sha256": "a3868bcf8ccd7fb60556b8c70c0192cbc9842b53e26fd2bfa594c7cd7737c932"
+    },
+    "release_stderr": {
+      "path": "release-stderr.log",
+      "sha256": "a6f7c669e374a628fb379f3e361c626278fc009edceb9d25a803455f1654e946"
+    },
+    "candidate_stdout": {
+      "path": "candidate-stdout.log",
+      "sha256": "367c533511803a9788df57df2cab2a656ef7df7079af0bcb4a430ab301a052f9"
+    },
+    "candidate_stderr": {
+      "path": "candidate-stderr.log",
+      "sha256": "a6f7c669e374a628fb379f3e361c626278fc009edceb9d25a803455f1654e946"
+    }
+  },
+  "released_cubic_registers": 62,
+  "candidate_cubic_registers": 63,
+  "released_negation_registers": 70,
+  "candidate_negation_registers": 70,
+  "local_bytes_per_thread": 0,
+  "passed_cuda_curves": 9,
+  "actual_bn96_solve_completed": false,
+  "performance_claim": false,
+  "note": "The final candidate omits only the unused last prefix write in the BN-96 cubic orbit walk. A first prototype also changed the negation walk, but raised its RTX 4090 register count from 70 to 80; that edit was reverted. The final candidate passed full CUDA arithmetic, initial-state, CPU/device orbit replay, forced-cycle and session checks. Register counts and correctness controls do not establish solve-time improvement."
+}
