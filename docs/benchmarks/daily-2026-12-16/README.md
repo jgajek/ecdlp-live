@@ -1,0 +1,23 @@
+# December 16 signed workstation solves
+
+Eight original signed December 16 UTC targets, drand round 34858612 and handle `jgajek`, were solved on the Windows 11 i9-14900K / RTX 4090 workstation, verified locally and accepted by ecdlp.live. The [eight proof files](proofs), [six sprint outcomes](sprint-outcomes), [ECDLP-80 receipt](ecdlp-80-receipt.json) and [SS-128 receipt](ss-128-receipt.json) are archived. `scripts/audit_daily_2026_12_16.py` checks every proof with the native verifier and an independent curve/ECDSA audit, then matches its identity to the site receipt.
+
+The six prearmed CUDA sprint solves used the v0.7.35 Windows CUDA executable, SHA-256 `5ecc67c8d3d36cbb861a86452c994b73a26fa11df90ee0fad7b80ed94c71f2aa`. Their local clock starts when the signed beacon was available and ends when the proof was ready; the site clock runs from midnight UTC to accepted arrival.
+
+| Curve | CUDA method | Local proof ready | Site accepted |
+| --- | --- | ---: | ---: |
+| `ecdlp-36` | BSGS | 289 ms | [303 ms, #3403](https://ecdlp.live/proof/3403) |
+| `ecdlp-52` | BSGS | 310 ms | [336 ms, #3398](https://ecdlp.live/proof/3398) |
+| `ecdlp-64` | Fixed generator | 359 ms | [385 ms, #3397](https://ecdlp.live/proof/3397) |
+| `ss-36` | BSGS | 281 ms | [575 ms, #3393](https://ecdlp.live/proof/3393) |
+| `ss-52` | BSGS | 298 ms | [566 ms, #3394](https://ecdlp.live/proof/3394) |
+| `ss-68` | Fixed generator | 328 ms | [349 ms, #3390](https://ecdlp.live/proof/3390) |
+
+Two longer searches completed and were submitted separately. Their **native compute timers** are not the sprint's beacon-to-proof clock, and their site times include pre-run delay, setup and submission.
+
+| Curve | Workstation method | Native target-run timer | Site accepted |
+| --- | --- | ---: | ---: |
+| `ss-128` | v0.7.37 native NFS, certified logs and smooth lift | 1,052.099 s | [1,385.600 s, #3425](https://ecdlp.live/proof/3425) |
+| `ecdlp-80` | CUDA L2 rho, post-v0.7.39 development build | 1,340.507 s; 3.312 trillion ops | [4,004.653 s, #3428](https://ecdlp.live/proof/3428) |
+
+The SS-128 CPU binary has SHA-256 `3af37e143534d69a21a19f5f315c07ade72dae72e722f0a3b3a88a72c7bc02be`; its prior certified-log construction is excluded. The ECDLP-80 binary has SHA-256 `814f331ffed11f6933f1e58c8fbc4be0357cfc020769df6dec0de4b91d32778d`. Its proof-normalized rate was 2.470 billion group operations per second while an ECDLP-96 search shared the GPU. An earlier ECDLP-80 attempt built a new 16 GiB fixed-generator table and a cached attempt exhausted its search window; neither produced a proof, so neither is a benchmark solve. Those attempts and daily-runner recovery account for part of the longer site clock. These eight individual solves do not establish a median or a record-breaking method.
