@@ -6,7 +6,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from audit_ecdsa import audit
+from audit_ecdsa import audit, require
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,26 +19,26 @@ def check_proof(label):
     entry = MANIFEST[label]
     path = EVIDENCE / entry["proof"]
     data = path.read_bytes()
-    assert hashlib.sha256(data).hexdigest() == entry["proof_sha256"]
+    require(hashlib.sha256(data).hexdigest() == entry["proof_sha256"], f"{label} proof digest changed")
     proof = json.loads(data)
-    assert proof["curve_id"] == MANIFEST["curve"]
-    assert proof["handle"] == MANIFEST["handle"]
-    assert proof["beacon"]["round"] == MANIFEST["round"]
-    assert entry["preparation_seconds"] >= 0
-    assert entry["online_complete_seconds"] > 0
+    require(proof["curve_id"] == MANIFEST["curve"], f"{label} curve changed")
+    require(proof["handle"] == MANIFEST["handle"], f"{label} handle changed")
+    require(proof["beacon"]["round"] == MANIFEST["round"], f"{label} round changed")
+    require(entry["preparation_seconds"] >= 0, f"{label} preparation time invalid")
+    require(entry["online_complete_seconds"] > 0, f"{label} online time invalid")
     audit(proof)
     subprocess.run([str(EXE), "verify", str(path)], check=True, capture_output=True)
     return proof
 
 
 def main():
-    assert MANIFEST["cache"]["format"] == "ECDLPTB3"
-    assert not MANIFEST["build"]["cache_loaded"]
-    assert MANIFEST["reload"]["cache_loaded"]
+    require(MANIFEST["cache"]["format"] == "ECDLPTB3", "wrong cache format")
+    require(not MANIFEST["build"]["cache_loaded"], "build was not fresh")
+    require(MANIFEST["reload"]["cache_loaded"], "reload did not load the cache")
     built = check_proof("build")
     reloaded = check_proof("reload")
     for field in ("beacon", "public_key_compressed", "message", "signature_hex"):
-        assert built[field] == reloaded[field], field
+        require(built[field] == reloaded[field], f"build and reload disagree on {field}")
     print("RTX 4090 v3 cache build and reload proofs passed native and independent audits")
 
 
