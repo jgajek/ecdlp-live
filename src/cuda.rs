@@ -23,7 +23,7 @@ use std::{
 };
 
 const SOURCE: &str = include_str!("cuda_kernel.cu");
-const BATCH: usize = 8;
+const BATCH: usize = 4;
 const CAPACITY: usize = 65536;
 /// Consecutive periodic checkpoint failures tolerated before a search stops.
 const MAX_CHECKPOINT_FAILURES: u32 = 3;
@@ -385,7 +385,7 @@ impl Device {
         let mut states = self
             .stream
             .alloc_zeros::<u32>(threads as usize * BATCH * 12)?;
-        // SAFETY: output has threads*8*12 words in the legacy SoA layout.
+        // SAFETY: output has threads*BATCH*12 words in the legacy SoA layout.
         // Both points and the matching parameters come from the CPU reference;
         // the largest index is below 2^20 and every supported group order.
         unsafe {
@@ -415,7 +415,7 @@ impl Device {
         threads: u32,
         orbit: &CubicOrbit,
     ) -> Result<()> {
-        // SAFETY: states and phases each contain eight complete SoA lanes per
+        // SAFETY: states and phases each contain BATCH complete SoA lanes per
         // thread; the kernel owns one thread's lanes and writes valid phases.
         unsafe {
             self.stream
@@ -496,7 +496,7 @@ impl Device {
         let (states, table, expected) = batch_vectors(r, target);
         let mut w = self.stream.clone_htod(&states)?;
         let dt = self.stream.clone_htod(&table)?;
-        // SAFETY: exactly eight states and 64 table entries; one thread executes.
+        // SAFETY: exactly BATCH states and 64 table entries; one thread executes.
         unsafe {
             self.stream
                 .launch_builder(&self.batch_test)
@@ -1482,7 +1482,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             shared_mem_bytes: 0,
         };
         let dp_mask = (1u32 << o.dp_bits) - 1;
-        // SAFETY: SoA states contain threads*8*12 words; the quotient table
+        // SAFETY: SoA states contain threads*BATCH*12 words; the quotient table
         // has two or six 64-entry phases; outputs and their phase tags have capacity
         // slots, and atomic count/overflow each have one u32.
         unsafe {

@@ -90,8 +90,8 @@ __device__ u32 branch(W w) {
     u64 y=(u64)w.y.v[0]|((u64)w.y.v[1]<<32);
     return (u32)(((x^((u64)w.x.v[2]<<17)^((y<<31)|(y>>33)))*0x9e3779b97f4a7c15ULL)>>58);
 }
-const int BATCH=8;
-// One inverse for eight independent walks per CUDA thread. Exceptional
+const int BATCH=4;
+// One inverse for four independent walks per CUDA thread. Exceptional
 // denominators use complete affine handling, including the identity.
 struct LocalWalks {
     W *w;
@@ -99,7 +99,7 @@ struct LocalWalks {
     __device__ __forceinline__ void set(int i,W v) const {w[i]=v;}
 };
 struct CoalescedWalks {
-    // Keep the eight complete states in coalesced device storage rather than
+    // Keep the complete states in coalesced device storage rather than
     // making every thread retain a 384-byte local W[8] across iterations.
     u32 *data,tid,threads;
     __device__ __forceinline__ W get(int i) const {
