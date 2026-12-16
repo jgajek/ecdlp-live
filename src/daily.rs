@@ -129,6 +129,8 @@ impl CudaOrbit {
 struct PreparedJob {
     table_cache: PathBuf,
     table_bits: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    table_fill_percent: Option<u32>,
     dp_bits: u32,
     gpu_threads: u32,
     build_seconds: u64,
@@ -249,6 +251,9 @@ impl Config {
             }
             if job.table_cache.as_os_str().is_empty()
                 || !(8..=29).contains(&job.table_bits)
+                || !job
+                    .table_fill_percent
+                    .is_none_or(|fill| (50..=75).contains(&fill))
                 || !(1..=24).contains(&job.dp_bits)
                 || !(128..=131072).contains(&job.gpu_threads)
                 || !(1..=86400).contains(&job.build_seconds)
@@ -599,6 +604,9 @@ fn solver_command(
             ])
             .arg("--table-cache")
             .arg(&job.table_cache);
+        if let Some(fill) = job.table_fill_percent {
+            command.args(["--table-fill-percent", &fill.to_string()]);
+        }
     } else {
         let cuda_orbit = config.cuda_orbits.get(curve).copied();
         command
@@ -1415,6 +1423,7 @@ mod tests {
             PreparedJob {
                 table_cache: PathBuf::from("table.bin"),
                 table_bits: 8,
+                table_fill_percent: None,
                 dp_bits: 4,
                 gpu_threads: 32768,
                 build_seconds: 60,
@@ -1482,6 +1491,7 @@ mod tests {
             PreparedJob {
                 table_cache: PathBuf::from("table.bin"),
                 table_bits: 8,
+                table_fill_percent: None,
                 dp_bits: 4,
                 gpu_threads: 65536,
                 build_seconds: 60,
@@ -1551,6 +1561,7 @@ mod tests {
             PreparedJob {
                 table_cache: PathBuf::from("tables/ecdlp-80.bin"),
                 table_bits: 29,
+                table_fill_percent: None,
                 dp_bits: 12,
                 gpu_threads: 65536,
                 build_seconds: 1800,
@@ -1586,6 +1597,47 @@ mod tests {
         #[cfg(not(feature = "cuda"))]
         assert!(crate::Cli::try_parse_from(parse).is_err());
 
+        config
+            .prepared
+            .get_mut("ecdlp-80")
+            .unwrap()
+            .table_fill_percent = Some(75);
+        config.validate().unwrap();
+        let high_fill = solver_command(
+            &config,
+            "ecdlp-80",
+            date,
+            Path::new("beacon.json"),
+            Path::new("proof.json"),
+            Path::new("state"),
+            3600,
+        )
+        .unwrap();
+        let high_fill_args: Vec<String> = high_fill
+            .get_args()
+            .map(|value| value.to_string_lossy().into_owned())
+            .collect();
+        assert!(high_fill_args
+            .windows(2)
+            .any(|v| v == ["--table-fill-percent", "75"]));
+        #[cfg(feature = "cuda")]
+        {
+            let mut parse = vec!["ecdlp".to_string()];
+            parse.extend(high_fill_args);
+            assert!(crate::Cli::try_parse_from(parse).is_ok());
+        }
+        config
+            .prepared
+            .get_mut("ecdlp-80")
+            .unwrap()
+            .table_fill_percent = Some(76);
+        assert!(config.validate().is_err());
+        config
+            .prepared
+            .get_mut("ecdlp-80")
+            .unwrap()
+            .table_fill_percent = None;
+
         config.backend = Backend::Auto;
         assert!(config.validate().is_err());
         config.backend = Backend::Cuda;
@@ -1615,6 +1667,7 @@ mod tests {
             PreparedJob {
                 table_cache: PathBuf::from("public-tables/ecdlp-36.bin"),
                 table_bits: 8,
+                table_fill_percent: None,
                 dp_bits: 4,
                 gpu_threads: 32768,
                 build_seconds: 300,

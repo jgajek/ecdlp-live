@@ -322,6 +322,7 @@ mod tests {
         assert_eq!(&bytes[..8], MAGIC);
         assert_eq!(&bytes[8..40], &identity);
         assert_ne!(bytes, header(identity, 1024, 2048, 11));
+        assert_ne!(bytes, header(identity, 1536, 2048, 12));
         assert_eq!(
             expected_len(2048, 3).unwrap(),
             HEADER_LEN as u64 + 2048 * 16 + 32

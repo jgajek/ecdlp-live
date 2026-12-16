@@ -42,9 +42,12 @@ pub(crate) struct Args {
     out: Option<std::path::PathBuf>,
     #[arg(long, requires = "beacon_series", conflicts_with = "out")]
     out_dir: Option<std::path::PathBuf>,
-    /// Number of stored public endpoints: 2^table-bits; default 29 for ECDLP-80
+    /// At 50% fill, store 2^table-bits public endpoints; default 29 for ECDLP-80
     #[arg(long,value_parser=clap::value_parser!(u32).range(8..=29))]
     table_bits: Option<u32>,
+    /// Occupancy of the public hash table (50% preserves existing caches)
+    #[arg(long, default_value_t = 50, value_parser=clap::value_parser!(u32).range(50..=75))]
+    table_fill_percent: u32,
     #[arg(long,value_parser=clap::value_parser!(u32).range(1..=24))]
     dp_bits: Option<u32>,
     #[arg(long, default_value_t = 0)]
@@ -71,6 +74,9 @@ pub(crate) struct PrepareArgs {
     table_cache: std::path::PathBuf,
     #[arg(long,value_parser=clap::value_parser!(u32).range(8..=29))]
     table_bits: Option<u32>,
+    /// Occupancy of the public hash table (50% preserves existing caches)
+    #[arg(long, default_value_t = 50, value_parser=clap::value_parser!(u32).range(50..=75))]
+    table_fill_percent: u32,
     #[arg(long,value_parser=clap::value_parser!(u32).range(1..=24))]
     dp_bits: Option<u32>,
     #[arg(long, default_value_t = 0)]
@@ -88,7 +94,18 @@ fn build_budget(id: CurveId, requested: Option<u64>) -> Duration {
 pub(crate) fn supported(id: CurveId) -> bool {
     crate::walk96::precomputed_supported(id)
 }
-fn limits(id: CurveId, bits: Option<u32>, dp: Option<u32>) -> Result<(u32, u32, u32)> {
+#[derive(Clone, Copy)]
+struct TableGeometry {
+    bits: Option<u32>,
+    dp: Option<u32>,
+    fill_percent: u32,
+}
+fn limits(
+    id: CurveId,
+    bits: Option<u32>,
+    dp: Option<u32>,
+    fill_percent: u32,
+) -> Result<(u32, u32, u32)> {
     if !supported(id) {
         return Err(
             "fixed-generator GPU preprocessing supports ecdlp-36/52/64/80 and ss-36/52/68".into(),
@@ -112,13 +129,16 @@ fn limits(id: CurveId, bits: Option<u32>, dp: Option<u32>) -> Result<(u32, u32, 
     let r = Reference::new(id)?;
     if !(8..=29).contains(&bits)
         || !(1..=24).contains(&dp)
+        || !(50..=75).contains(&fill_percent)
         || u64::from(bits + dp + 4) >= r.c.n.bits()
         || r.c.p.bits() > 96
         || r.c.n.bits() > 96
     {
         return Err("invalid preprocessing size, density or field width".into());
     }
-    Ok((1u32 << bits, 1u32 << (bits + 1), dp))
+    let slots = 1u32 << (bits + 1);
+    let goal = (u64::from(slots) * u64::from(fill_percent) / 100) as u32;
+    Ok((goal, slots, dp))
 }
 fn jumps(r: &Reference) -> Vec<Walk> {
     r.table(&r.group.generator(), SEED)
@@ -277,18 +297,28 @@ impl Prepared {
         threads: u32,
         budget: Duration,
     ) -> Result<Self> {
-        Self::new_with_cache(id, index, bits, dp, threads, budget, None)
+        Self::new_with_cache(
+            id,
+            index,
+            TableGeometry {
+                bits,
+                dp,
+                fill_percent: 50,
+            },
+            threads,
+            budget,
+            None,
+        )
     }
-    pub(crate) fn new_with_cache(
+    fn new_with_cache(
         id: CurveId,
         index: usize,
-        bits: Option<u32>,
-        dp: Option<u32>,
+        geometry: TableGeometry,
         threads: u32,
         budget: Duration,
         cache_path: Option<&Path>,
     ) -> Result<Self> {
-        let (goal, slots, dp) = limits(id, bits, dp)?;
+        let (goal, slots, dp) = limits(id, geometry.bits, geometry.dp, geometry.fill_percent)?;
         if !(128..=131072).contains(&threads) || budget.is_zero() {
             return Err("invalid preprocessing execution limits".into());
         }
@@ -428,7 +458,7 @@ impl Prepared {
         let mask = self.slots - 1;
         let dp_mask = (1u32 << self.dp) - 1;
         // SAFETY: threads*8-state SoA and prefix storage, a 64-entry jump table,
-        // two half-full hash arrays, curve-specific value stride, counters and
+        // two bounded-fill hash arrays, curve-specific value stride, counters and
         // a nine-u32 answer match the ABI.
         // Search uses the table read-only; construction is complete before it.
         unsafe {
@@ -614,7 +644,7 @@ pub(crate) fn run(args: Args) -> Result<()> {
         curves::canonical_message, keygen::derive_public_key, verify::sign_with_scalar,
     };
     let id = CurveId::from_str(&args.curve).ok_or("invalid curve")?;
-    let _limits = limits(id, args.table_bits, args.dp_bits)?;
+    let _limits = limits(id, args.table_bits, args.dp_bits, args.table_fill_percent)?;
     let series = !args.beacon_series.is_empty();
     let expected = if series {
         None
@@ -636,8 +666,11 @@ pub(crate) fn run(args: Args) -> Result<()> {
     let mut engine = Prepared::new_with_cache(
         id,
         args.device,
-        args.table_bits,
-        args.dp_bits,
+        TableGeometry {
+            bits: args.table_bits,
+            dp: args.dp_bits,
+            fill_percent: args.table_fill_percent,
+        },
         args.gpu_threads,
         build_budget(id, args.build_seconds),
         args.table_cache.as_deref(),
@@ -718,7 +751,9 @@ pub(crate) fn run(args: Args) -> Result<()> {
             serde_json::json!({"curve":id.as_str(),"round":round,"proof":path,"preparation_seconds":preparation_seconds,
             "search_seconds":search_seconds,"online_complete_seconds":online.elapsed().as_secs_f64(),"session_elapsed_seconds":started.elapsed().as_secs_f64(),
             "submitted":false,"experimental":true,"prepared_before_beacon":true,
-            "cache_loaded":engine.cache_loaded,"table_reused":i>0 || engine.cache_loaded})
+            "cache_loaded":engine.cache_loaded,"table_reused":i>0 || engine.cache_loaded,
+            "stored_endpoints":engine.goal,"table_slots":engine.slots,
+            "table_fill_percent":args.table_fill_percent})
         );
     }
     Ok(())
@@ -726,13 +761,16 @@ pub(crate) fn run(args: Args) -> Result<()> {
 
 pub(crate) fn prepare(args: PrepareArgs) -> Result<()> {
     let id = CurveId::from_str(&args.curve).ok_or("invalid curve")?;
-    limits(id, args.table_bits, args.dp_bits)?;
+    limits(id, args.table_bits, args.dp_bits, args.table_fill_percent)?;
     let started = Instant::now();
     let mut engine = Prepared::new_with_cache(
         id,
         args.device,
-        args.table_bits,
-        args.dp_bits,
+        TableGeometry {
+            bits: args.table_bits,
+            dp: args.dp_bits,
+            fill_percent: args.table_fill_percent,
+        },
         args.gpu_threads,
         build_budget(id, args.build_seconds),
         Some(&args.table_cache),
@@ -750,7 +788,8 @@ pub(crate) fn prepare(args: PrepareArgs) -> Result<()> {
         "{}",
         serde_json::json!({"curve":id.as_str(),"table_cache":args.table_cache,
             "cache_loaded":cache_loaded,"cache_verified":true,"cache_bytes":bytes,
-            "stored_endpoints":engine.goal,"dp_bits":engine.dp,
+            "stored_endpoints":engine.goal,"table_slots":engine.slots,
+            "table_fill_percent":args.table_fill_percent,"dp_bits":engine.dp,
             "preparation_seconds":started.elapsed().as_secs_f64()})
     );
     Ok(())
