@@ -62,7 +62,7 @@ fn batched_smoothness_cofactors_match_independent_trial_division() {
     let product = Product::new(&[17, 3, 5, 17, 29], true, &c).unwrap();
     for start in (0..4096u64).step_by(16) {
         let norms: Vec<_> = (start..start + 16).map(BigUint::from).collect();
-        let actual = product.cofactors(&norms, &c).unwrap();
+        let actual = product.cofactors(norms.iter(), &c).unwrap();
         for (offset, cofactor) in actual.into_iter().enumerate() {
             let mut expected = start + offset as u64;
             if expected != 0 {
@@ -78,9 +78,19 @@ fn batched_smoothness_cofactors_match_independent_trial_division() {
     let power = BigUint::from(17u32).pow(70) * BigUint::from(3u32).pow(9);
     assert_eq!(
         product
-            .cofactors(&[power.clone(), &power * 19u32, BigUint::zero()], &c)
+            .cofactors([power.clone(), &power * 19u32, BigUint::zero()].iter(), &c)
             .unwrap(),
         [BigUint::one(), BigUint::from(19u32), BigUint::zero()]
+    );
+    let repeated = [
+        &power * 19u32,
+        &power * 19u32,
+        power.clone(),
+        &power * 19u32,
+    ];
+    assert_eq!(
+        product.cofactors(repeated.iter(), &c).unwrap(),
+        [19u32.into(), 19u32.into(), 1u32.into(), 19u32.into()]
     );
 }
 #[test]

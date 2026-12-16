@@ -109,25 +109,32 @@ impl Product {
         control.check()?;
         Ok(!norm.is_zero() && self.cofactor(norm, control)?.is_one())
     }
-    fn cofactors(&self, norms: &[BigUint], control: &linear::Control) -> Result<Vec<BigUint>> {
+    fn cofactors<'a>(
+        &self,
+        norms: impl Iterator<Item = &'a BigUint> + Clone,
+        control: &linear::Control,
+    ) -> Result<Vec<BigUint>> {
         control.check()?;
-        if norms.len() <= 1 {
-            return norms
-                .iter()
-                .map(|norm| self.cofactor(norm, control))
-                .collect();
+        if norms.clone().count() <= 1 {
+            return norms.map(|norm| self.cofactor(norm, control)).collect();
         }
         // P is a squarefree product of allowed primes. One gcd with the
         // product of this shift's norms finds every allowed prime needed by
         // any candidate. Each norm then strips just its own small divisor.
         let mut combined = BigUint::one();
-        for norm in norms.iter().filter(|norm| !norm.is_zero()) {
+        let mut previous = None;
+        for norm in norms.clone().filter(|norm| !norm.is_zero()) {
             control.check()?;
+            // Candidate norms arrive sorted. Repeating an equal norm only
+            // enlarges the product; it cannot add an allowed prime divisor.
+            if previous == Some(norm) {
+                continue;
+            }
             combined *= norm;
+            previous = Some(norm);
         }
         let allowed = gcd(combined.clone(), &self.0 % &combined);
         norms
-            .iter()
             .map(|norm| {
                 control.check()?;
                 if norm.is_zero() {

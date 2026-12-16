@@ -420,13 +420,8 @@ pub(super) fn search_workers(
                 }
                 let basis = lattice::basis(view.alpha, &family_target, p, control)?;
                 let candidates = candidates(basis, p);
-                let cofactors = setup.products[0].cofactors(
-                    &candidates
-                        .iter()
-                        .map(|(norm, _)| norm.clone())
-                        .collect::<Vec<_>>(),
-                    control,
-                )?;
+                let cofactors = setup.products[0]
+                    .cofactors(candidates.iter().map(|(norm, _)| norm), control)?;
                 for ((exact_norm, lift), cofactor) in candidates.into_iter().zip(cofactors) {
                     if found.load(Ordering::Acquire) {
                         break 'families;

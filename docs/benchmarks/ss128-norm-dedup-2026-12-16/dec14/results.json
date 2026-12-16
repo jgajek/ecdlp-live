@@ -1,0 +1,26 @@
+﻿[
+    {
+        "name":  "baseline",
+        "wall_ms":  208375,
+        "compute_ms":  44209,
+        "trials":  [
+                       0,
+                       145191
+                   ],
+        "binary_sha256":  "16AEE91268523B4DD137392D113A1E54BF764C155A4FF36ABDFBFA0B7331C33E",
+        "proof_sha256":  "CB3D5A14937858ACB92F38033BA20BD25920CFFCF819ADF4EA3F30B3593B68B7",
+        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\experiments\\ss128-norm-dedup-dec14\\baseline\\proof.json"
+    },
+    {
+        "name":  "candidate",
+        "wall_ms":  204314,
+        "compute_ms":  43999,
+        "trials":  [
+                       0,
+                       145223
+                   ],
+        "binary_sha256":  "7081185C50996DA480F99A53DBDBEDC6433DB8ADCEFCDB9098CA7AD081CE7E21",
+        "proof_sha256":  "CFDDD9E1562D6B6C3EE74CF553AA73B8D1078753D5672B51C3C9E56776211EE1",
+        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\experiments\\ss128-norm-dedup-dec14\\candidate\\proof.json"
+    }
+]

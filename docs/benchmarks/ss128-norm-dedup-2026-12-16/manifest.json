@@ -1,0 +1,22 @@
+{
+  "schema": "ecdlp-participant/benchmark-evidence-manifest/v1",
+  "files": {
+    "dec14/baseline-proof.json": "cb3d5a14937858acb92f38033ba20bd25920cffcf819adf4ea3f30b3593b68b7",
+    "dec14/baseline-stderr.log": "0fb0219ccce5803f35b1b586f61d101159f1c57d82a388689b35183f0d54fa45",
+    "dec14/baseline-stdout.log": "41f223a0a363d35caf4dd20338293f0cbcb679983a4143f6dfcaa077c7891a41",
+    "dec14/benchmark.ps1": "c91bfabfeae4490ae6db34910d4159f3c09326194025e0642118c24e280be4f6",
+    "dec14/candidate-proof.json": "cfddd9e1562d6b6c3ee74cf553aa73b8d1078753d5672b51c3c9e56776211ee1",
+    "dec14/candidate-stderr.log": "eee4d09687b2463cd72c950553a9b679c552dce423cc4199024b067fccbee51d",
+    "dec14/candidate-stdout.log": "d900426bc7153ef5ef9fae931824684689690cf23163b7e386360377d0ad9be9",
+    "dec14/results.json": "b5dd8332d5e59712545b738a4d6c026cb0b62d8b1b896b513907a3009989ebba",
+    "dec15/baseline-proof.json": "54cb2abcec9cc0c2d10761e98246d191c93f15bfb85ab899bb84a29cc0dd9437",
+    "dec15/baseline-stderr.log": "845f9bea067729d66d4e2dd225fe6e0ed4219f693672691859412fe06d9a5734",
+    "dec15/baseline-stdout.log": "ddbfd794fec1211bcb8bae18a5654823a4f3914d0b89b743f6b0acea45110a2b",
+    "dec15/benchmark.ps1": "0270564349238a8a9bc4de3bec21377f194a73110ab919f397b99ec8cbe98c21",
+    "dec15/candidate-proof.json": "18caf5b194089b1370005bea6dd112af276e3e4b83bd16800c260fb2c878ece4",
+    "dec15/candidate-stderr.log": "497a967f73f53bb637df578ef5912ab9cad40499fc112c14fd8c864274ba88cf",
+    "dec15/candidate-stdout.log": "5f3b081b3eb0dfcb5378b448bab1c7257a0d2b4519e496b0b003e434c47dc88f",
+    "dec15/results.json": "c158a212179f7c6d359735b19764cc1220edeaa7108d72a7c6f7650a5aabe2de",
+    "README.md": "1e42733bea85baa1c3c9756757d4b18b6c9a0637e4f227db50d3d087e5ebd1f3"
+  }
+}
