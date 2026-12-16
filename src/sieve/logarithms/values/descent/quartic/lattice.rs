@@ -16,23 +16,29 @@ fn nearest(value: &Rat) -> BigInt {
     q
 }
 fn gram(basis: &Matrix) -> Result<Gram> {
-    let mut orthogonal: [[Rat; 4]; 4] =
-        std::array::from_fn(|_| std::array::from_fn(|_| Rat::zero()));
+    // Form the integer Gram matrix once. The scalar Gram-Schmidt recurrence
+    // below avoids constructing and repeatedly multiplying rational vectors.
+    let dots: [[BigInt; 4]; 4] = std::array::from_fn(|i| {
+        std::array::from_fn(|j| {
+            basis[i]
+                .iter()
+                .zip(&basis[j])
+                .fold(BigInt::zero(), |sum, (a, b)| sum + a * b)
+        })
+    });
     let mut mu: [[Rat; 4]; 4] = std::array::from_fn(|_| std::array::from_fn(|_| Rat::zero()));
     let mut norms: [Rat; 4] = std::array::from_fn(|_| Rat::zero());
     for i in 0..4 {
-        orthogonal[i] = std::array::from_fn(|c| Rat::from_integer(basis[i][c].clone()));
+        let mut squared = Rat::from_integer(dots[i][i].clone());
         for j in 0..i {
-            let dot = (0..4).fold(Rat::zero(), |sum, c| {
-                sum + Rat::from_integer(basis[i][c].clone()) * &orthogonal[j][c]
-            });
-            mu[i][j] = dot / &norms[j];
-            let (earlier, current) = orthogonal.split_at_mut(i);
-            for (component, projected) in current[0].iter_mut().zip(&earlier[j]) {
-                *component -= &mu[i][j] * projected;
+            let mut projected = Rat::from_integer(dots[i][j].clone());
+            for k in 0..j {
+                projected -= &mu[i][k] * &mu[j][k] * &norms[k];
             }
+            mu[i][j] = projected / &norms[j];
+            squared -= &mu[i][j] * &mu[i][j] * &norms[j];
         }
-        norms[i] = orthogonal[i].iter().fold(Rat::zero(), |sum, x| sum + x * x);
+        norms[i] = squared;
         if norms[i] <= Rat::zero() {
             return Err("singular exact quartic lattice".into());
         }
