@@ -246,7 +246,7 @@ The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/au
 
 This table includes the 34 main-ladder curves and eight auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 15, 2026 at 04:00:49 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-15.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 16, 2026 at 14:03:00 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-16.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
@@ -288,7 +288,7 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 | `bn-96` | 47 | — | [217.744 s](https://ecdlp.live/proof/2996) · gunnar |
 | `ss-256` (aux) | 49 | — | [1.204 s](https://ecdlp.live/proof/3104) · zkgbo |
 | `mnt4-126` | 52 | — | [3.804 s](https://ecdlp.live/proof/3338) · lockbox |
-| `mnt6-124` | 54 | — | [924.963 s](https://ecdlp.live/proof/3355) · mjos |
+| `mnt6-124` | 54 | — | [214.889 s](https://ecdlp.live/proof/3423) · mjos |
 | `ss-320` (aux) | 55 | — | [2.984 s](https://ecdlp.live/proof/3232) · lockbox |
 | `cp3-240` | 57 | — | — |
 | `mnt6-159` | 58 | — | — |
