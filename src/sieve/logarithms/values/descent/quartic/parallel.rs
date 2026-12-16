@@ -449,13 +449,6 @@ pub(super) fn search_workers(
                         }
                     }
                     control.check()?;
-                    let value = image(&lift, view.alpha, p);
-                    if value.re.is_zero() && value.im.is_zero() {
-                        continue;
-                    }
-                    if value != family_target.multiply(&conjugate(&value, p), p) {
-                        return Err("quartic lift failed its complete Frobenius congruence".into());
-                    }
                     // Partial equations are useful only with a durable
                     // checkpoint. Keep the ordinary target-search hot path
                     // on the original fully-known-ideal test.
@@ -474,8 +467,21 @@ pub(super) fn search_workers(
                     } else {
                         None
                     };
+                    let Some(candidate) = candidate else {
+                        continue;
+                    };
+                    // Most candidate norms cannot use the certified logs.
+                    // Check the exact field identity only for a lift that
+                    // could contribute to a verified answer.
+                    let value = image(&lift, view.alpha, p);
+                    if value.re.is_zero() && value.im.is_zero() {
+                        continue;
+                    }
+                    if value != family_target.multiply(&conjugate(&value, p), p) {
+                        return Err("quartic lift failed its complete Frobenius congruence".into());
+                    }
                     match candidate {
-                        Some(LiftLog::Complete(log)) => {
+                        LiftLog::Complete(log) => {
                             let result = (log * 2u32 * h_inverse + n - &family_shift) % n;
                             if &view.generator.pow(&(h * &result), p) != projected_input {
                                 return Err("Frobenius lift failed exact field verification".into());
@@ -489,11 +495,11 @@ pub(super) fn search_workers(
                             }
                             break 'families;
                         }
-                        Some(LiftLog::OneMissing {
+                        LiftLog::OneMissing {
                             known,
                             column,
                             coefficient,
-                        }) => {
+                        } => {
                             let equation =
                                 partial_equation(&known, coefficient, &family_shift, h_inverse, n);
                             let candidate = {
@@ -541,7 +547,6 @@ pub(super) fn search_workers(
                                 break 'families;
                             }
                         }
-                        None => (),
                     }
                 }
                 completed = completed

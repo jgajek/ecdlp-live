@@ -112,6 +112,8 @@ The same 16-thread generator-only search was run with the released v0.7.37 basel
 
 Candidate throughput rose by 2.06%, 2.45% and 2.37% on the three targets, respectively. Complete wall time improved on December 13 and 15 but regressed slightly on December 14. The different parallel search paths needed different trial counts, so complete wall time cannot isolate the screening cost. These are retrospective completed solves, excluding earlier certified-log construction and network submission; no duplicate proof was submitted.
 
+A later [three-target SS-128 comparison](benchmarks/ss128-deferred-identity-2026-12-16/README.md) moves the exact Frobenius identity check after the certified-log screen. On the same December 13–15 signed targets, all six complete proofs passed native and independent checks. The candidate processed 0.31–0.68% more trials per post-preload compute second; complete wall time improved twice and regressed once because the parallel search paths took different trial counts. This is a small measured improvement, not a guaranteed future solve-time gain.
+
 ## CPU algorithm versus CUDA comparison
 
 A [December 15 RTX 4090 kernel-layout experiment](benchmarks/cuda-kernel-layout-2026-12-15/README.md) completed four more signed ECDLP-64 solves. The warp-per-lane and shared-memory-prefix CUDA prototypes both passed hardware correctness checks, but each processed about half as many walk operations per second as the L2 default in its matched pair. The faster wall-time shared-memory solve encountered a much earlier random collision. Neither prototype replaced the released default.

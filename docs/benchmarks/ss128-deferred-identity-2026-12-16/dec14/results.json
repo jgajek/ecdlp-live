@@ -1,0 +1,26 @@
+[
+    {
+        "name":  "baseline",
+        "wall_ms":  208336,
+        "compute_ms":  44179,
+        "trials":  [
+                       0,
+                       145431
+                   ],
+        "binary_sha256":  "C1ECC3B4A35A0E0D2025DD2167B295876345217D77FFE725E640524155354C05",
+        "proof_sha256":  "E5817E03824DAD5C30DE0FC2A6F24D63743172F0286D615B5658C3F67D5A1681",
+        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\experiments\\ss128-defer-check-dec14\\baseline\\proof.json"
+    },
+    {
+        "name":  "candidate",
+        "wall_ms":  207278,
+        "compute_ms":  43917,
+        "trials":  [
+                       0,
+                       145015
+                   ],
+        "binary_sha256":  "C0882889BED844E4F5F894C265077EBA434B7DE411D5A0A9CEC0CFDBEE0D8528",
+        "proof_sha256":  "D26F5CF12740A6A4E29AF5569646569DF4F4A03F5EF5306BDBA627F82CFFDFEE",
+        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\experiments\\ss128-defer-check-dec14\\candidate\\proof.json"
+    }
+]
