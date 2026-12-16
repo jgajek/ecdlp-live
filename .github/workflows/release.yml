@@ -71,6 +71,10 @@ jobs:
           python scripts/audit_ed448_model.py
       - name: Check actual daily-solve benchmark evidence and independent proofs
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
+      - name: Check December 16 signed workstation proofs and site receipts
+        run: python scripts/audit_daily_2026_12_16.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Check v3 precomputed-cache signed build and reload proofs
+        run: python scripts/audit_precomp_cache_v3.py
       - name: Check Windows CUDA collection script contract without GPU hardware
         if: runner.os == 'Windows'
         run: python scripts/test_cuda_workstation.py --binary target/release/ecdlp.exe -v
