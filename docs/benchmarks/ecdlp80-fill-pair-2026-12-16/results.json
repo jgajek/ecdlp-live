@@ -1,0 +1,46 @@
+{
+  "schema": "ecdlp-participant/actual-signed-comparison/v1",
+  "curve": "ecdlp-80",
+  "signed_target_date": "2026-12-15",
+  "round": 34829812,
+  "handle": "jgajek",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "client_version": "v0.7.45",
+  "client_sha256": "7d3c7ba9ce63e2f9fbcec314d76e54cf2f7e77319532da4bdbd8b10feb94f7fc",
+  "method": "cuda-precomputed, 12 distinguished-point bits, 65536 GPU threads",
+  "table_slots": 1073741824,
+  "table_bytes_each": 17179869268,
+  "cases": [
+    {
+      "fill_percent": 75,
+      "stored_endpoints": 805306368,
+      "cache_sha256": "3a3cf6d6f48965b6bc427a0a971e604112afac64e2387545a3d9204fbc319079",
+      "proof": "dec15-fill75-proof.json",
+      "proof_sha256": "240b0f1d358d69bf01e4467c3e5c406296bdef40208ae80a8093984d1a29f5ee",
+      "stdout": "dec15-fill75-stdout.log",
+      "stderr": "dec15-fill75-stderr.log",
+      "task_log": "dec15-fill75-task.log",
+      "cache_reload_seconds": 64.3012773,
+      "online_complete_seconds": 215.4499487,
+      "native_compute_ms": 215438,
+      "wrapper_wall_ms": 280055,
+      "submitted": false
+    },
+    {
+      "fill_percent": 50,
+      "stored_endpoints": 536870912,
+      "cache_sha256": "b7cdac7dcd9425c2a3a9c44e00bccb30ad480c89411e2234e12e4633f11cefba",
+      "proof": "dec15-fill50-proof.json",
+      "proof_sha256": "cde7a32a54cd9d4c7f8fb9a9c55b184a2b68f64763423d0930ff5a2063bb183d",
+      "stdout": "dec15-fill50-stdout.log",
+      "stderr": "dec15-fill50-stderr.log",
+      "task_log": "dec15-fill50-task.log",
+      "cache_reload_seconds": 44.6100511,
+      "online_complete_seconds": 188.5542968,
+      "native_compute_ms": 188545,
+      "wrapper_wall_ms": 233345,
+      "submitted": false
+    }
+  ],
+  "note": "The same released binary loaded separately verified public tables and solved the same original signed December 15 target twice. Both proofs match the earlier accepted deterministic signature, so they were not submitted again. The December 16 target previously favored 75% fill; this different-target pair favored 50% fill. Random collision lengths dominate two observations. Public table construction is excluded; cache reload is included in wrapper wall time and excluded from online complete time."
+}
