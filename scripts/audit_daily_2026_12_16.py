@@ -122,7 +122,47 @@ def check(binary: Path) -> None:
     )
     if verified.returncode:
         raise ValueError(f"75%-fill ECDLP-80 native verification failed: {verified.stderr}")
-    print("Eight December 16 site entries and two additional signed ECDLP-80 solves passed native, independent and receipt audits")
+    released = json.loads((EVIDENCE / "ecdlp-80-precomputed-fill75-v0.7.45.json").read_text(encoding="utf-8"))
+    released_path = EVIDENCE / released["proof"]
+    released_bytes = released_path.read_bytes()
+    if hashlib.sha256(released_bytes).hexdigest() != released["proof_sha256"]:
+        raise ValueError("v0.7.45 high-fill ECDLP-80 proof digest changed")
+    released_proof = json.loads(released_bytes)
+    for field in ("beacon", "public_key_compressed", "message", "signature_hex"):
+        if released_proof[field] != original[field]:
+            raise ValueError(f"v0.7.45 high-fill ECDLP-80 differs on {field}")
+    build = json.loads((EVIDENCE / released["evidence"]["build_output"]).read_text(encoding="utf-8"))
+    solve = json.loads((EVIDENCE / released["evidence"]["solve_output"]).read_text(encoding="utf-8"))
+    released_table = released["public_table"]
+    if not build["cache_verified"] or build["cache_loaded"] or not solve["cache_loaded"]:
+        raise ValueError("v0.7.45 high-fill cache build/load status changed")
+    if (released_table["bytes"], released_table["fill_percent"], released_table["stored_endpoints"],
+            released_table["slots"]) != (
+            build["cache_bytes"], build["table_fill_percent"], build["stored_endpoints"],
+            build["table_slots"]
+    ) or (solve["table_fill_percent"], solve["stored_endpoints"], solve["table_slots"]) != (75, 805306368, 1073741824):
+        raise ValueError("v0.7.45 high-fill cache geometry changed")
+    if (released["curve"], released["round"], released["handle"], released["submitted"],
+            released["native_compute_ms"], released["online_complete_seconds"]) != (
+            "ecdlp-80", 34858612, "jgajek", False, released_proof["compute_ms"],
+            solve["online_complete_seconds"]
+    ) or released["comparison"]["result"] != "ecdlp-80-precomputed-fill75.json":
+        raise ValueError("v0.7.45 high-fill timing or identity changed")
+    build_log = (EVIDENCE / released["evidence"]["build_task_log"]).read_text(encoding="utf-8")
+    solve_log = (EVIDENCE / released["evidence"]["solve_task_log"]).read_text(encoding="utf-8")
+    if f"PASS cache={build['table_cache']} sha256={released_table['sha256']}" not in build_log or (
+        f"PASS wall_ms={released['wrapper_wall_ms']} compute_ms={released['native_compute_ms']} "
+        f"proof_sha256={released['proof_sha256']}" not in solve_log
+    ):
+        raise ValueError("v0.7.45 high-fill task logs differ from the result")
+    audit(released_proof)
+    verified = subprocess.run(
+        [str(binary), "verify", str(released_path)],
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+    if verified.returncode:
+        raise ValueError(f"v0.7.45 high-fill ECDLP-80 native verification failed: {verified.stderr}")
+    print("Eight December 16 site entries and three additional signed ECDLP-80 solves passed native, independent and receipt audits")
 
 
 if __name__ == "__main__":
