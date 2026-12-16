@@ -1,0 +1,24 @@
+{
+  "schema": "ecdlp-participant/actual-signed-cuda-batch16-comparison/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "candidate_sha256": "3f491dca4923072f610b13d77ae0a1b3e381739be6beee3b2aeac63b487b1a28",
+  "baseline_sha256": "7d3c7ba9ce63e2f9fbcec314d76e54cf2f7e77319532da4bdbd8b10feb94f7fc",
+  "proof_sha256": {
+    "first/2026-12-14-ecdlp-64-baseline.proof.json": "d43bdd066fd0343aa74c3dee88656d866219f67176f9e278655a7f6885cb0367",
+    "first/2026-12-14-ecdlp-64-candidate.proof.json": "1def45096e71de8b511a0e2d280cea9e6c29a9bfa36dceb5cc77c644e5c8629f",
+    "first/2026-12-14-ss-68-baseline.proof.json": "d3131c9929fc32f9ffce392594a2835cd0660ec01a4bbe98f46f4695c684fa17",
+    "first/2026-12-14-ss-68-candidate.proof.json": "706565c2d5df823832fbb0a09d2e3d119ac37ca9bb2977ac309759a4df16d5d7",
+    "first/2026-12-15-ecdlp-64-baseline.proof.json": "57bf7ff683d8d0480c4cda13acfe4c905dba96935b0dbe367da879f7e7a8582b",
+    "first/2026-12-15-ecdlp-64-candidate.proof.json": "296fa5c71148f2357d48954f5837a5b395ac49d0e615eac3162fd593319a2798",
+    "first/2026-12-15-ss-68-baseline.proof.json": "def0d1aa67a85093c1a33ced559ef254e1522d084a90faa67e72f5b97f346eff",
+    "first/2026-12-15-ss-68-candidate.proof.json": "50b862c5c2ec16aae54b21ced30295d2897bf4e068f63d39f25132f64be44f09",
+    "warm-repeat/2026-12-14-ecdlp-64-baseline.proof.json": "a8d88587cfaafe102453510d58dabf0878f2085ddf4fd6e7b979c95b2324af8d",
+    "warm-repeat/2026-12-14-ecdlp-64-candidate.proof.json": "831814f20742bfff697a0494b76f49e5ff4afccf4516445072f5e427e57386e0",
+    "warm-repeat/2026-12-14-ss-68-baseline.proof.json": "b98716add9fbcf517b9e57b883fd8f2f2e3cd8ec5f39e1576b891d3c97c45f15",
+    "warm-repeat/2026-12-14-ss-68-candidate.proof.json": "d23d0af9a332629c8f059e7f963090250fb42016f856e54b0d221b3a7ae3cb9c",
+    "warm-repeat/2026-12-15-ecdlp-64-baseline.proof.json": "8ada2c169f50d376d7dfc62b9cc7984a785ca8e8f62aaafd86903680e24c9d46",
+    "warm-repeat/2026-12-15-ecdlp-64-candidate.proof.json": "2a0321ff0d0141e9ba350e06c7e49d401f5ff8718579c5ccdb3dd75bb17a611a",
+    "warm-repeat/2026-12-15-ss-68-baseline.proof.json": "1f0ba28922cabeb2b64764e3a59368cdde87532da39bea4fab35fadd01261a0c",
+    "warm-repeat/2026-12-15-ss-68-candidate.proof.json": "4f429bf5335e606eed4951679a6d0ca1ff5d9f4cc34ded70c03dffe5815629eb"
+  }
+}

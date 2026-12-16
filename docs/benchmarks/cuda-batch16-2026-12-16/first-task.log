@@ -1,0 +1,18 @@
+2026-12-16T23:30:02.2480990Z Starting paired original-signed solve comparison
+2026-12-16T23:30:02.2570993Z Starting 2026-12-14-ecdlp-64-baseline
+2026-12-16T23:30:14.0915739Z Finished 2026-12-14-ecdlp-64-baseline elapsed_s=11.7759995 exit=0 verified=True
+2026-12-16T23:30:14.0925737Z Starting 2026-12-14-ecdlp-64-candidate
+2026-12-16T23:30:21.1527224Z Finished 2026-12-14-ecdlp-64-candidate elapsed_s=7.0236406 exit=0 verified=True
+2026-12-16T23:30:21.1547224Z Starting 2026-12-15-ecdlp-64-candidate
+2026-12-16T23:30:26.9776568Z Finished 2026-12-15-ecdlp-64-candidate elapsed_s=5.7899307 exit=0 verified=True
+2026-12-16T23:30:26.9796570Z Starting 2026-12-15-ecdlp-64-baseline
+2026-12-16T23:30:34.4261220Z Finished 2026-12-15-ecdlp-64-baseline elapsed_s=7.4144646 exit=0 verified=True
+2026-12-16T23:30:34.4281221Z Starting 2026-12-14-ss-68-candidate
+2026-12-16T23:30:37.8046650Z Finished 2026-12-14-ss-68-candidate elapsed_s=3.33654 exit=0 verified=True
+2026-12-16T23:30:37.8056647Z Starting 2026-12-14-ss-68-baseline
+2026-12-16T23:30:39.6762907Z Finished 2026-12-14-ss-68-baseline elapsed_s=1.8251169 exit=0 verified=True
+2026-12-16T23:30:39.6842905Z Starting 2026-12-15-ss-68-baseline
+2026-12-16T23:30:42.0527369Z Finished 2026-12-15-ss-68-baseline elapsed_s=2.3254425 exit=0 verified=True
+2026-12-16T23:30:42.0547365Z Starting 2026-12-15-ss-68-candidate
+2026-12-16T23:30:44.3319317Z Finished 2026-12-15-ss-68-candidate elapsed_s=2.2256748 exit=0 verified=True
+2026-12-16T23:30:44.3329315Z Comparison complete; completed=8/8 failures=0
