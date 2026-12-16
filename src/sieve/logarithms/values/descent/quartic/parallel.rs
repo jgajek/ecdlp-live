@@ -449,6 +449,13 @@ pub(super) fn search_workers(
                         }
                     }
                     control.check()?;
+                    if checkpoint.is_none() && !cofactor.is_one() {
+                        // The ordinary search needs every ideal logarithm.
+                        // Reject an unusable norm before evaluating its
+                        // field image, but retain the original zero-lift and
+                        // congruence checks for all possible solutions.
+                        continue;
+                    }
                     let value = image(&lift, view.alpha, p);
                     if value.re.is_zero() && value.im.is_zero() {
                         continue;
@@ -467,15 +474,16 @@ pub(super) fn search_workers(
                             &cofactor,
                             control,
                         )?
-                    } else if cofactor.is_one() {
+                    } else {
                         setup
                             .leaf_view(view, &lift, &exact_norm, control)?
                             .map(LiftLog::Complete)
-                    } else {
-                        None
+                    };
+                    let Some(candidate) = candidate else {
+                        continue;
                     };
                     match candidate {
-                        Some(LiftLog::Complete(log)) => {
+                        LiftLog::Complete(log) => {
                             let result = (log * 2u32 * h_inverse + n - &family_shift) % n;
                             if &view.generator.pow(&(h * &result), p) != projected_input {
                                 return Err("Frobenius lift failed exact field verification".into());
@@ -489,11 +497,11 @@ pub(super) fn search_workers(
                             }
                             break 'families;
                         }
-                        Some(LiftLog::OneMissing {
+                        LiftLog::OneMissing {
                             known,
                             column,
                             coefficient,
-                        }) => {
+                        } => {
                             let equation =
                                 partial_equation(&known, coefficient, &family_shift, h_inverse, n);
                             let candidate = {
@@ -541,7 +549,6 @@ pub(super) fn search_workers(
                                 break 'families;
                             }
                         }
-                        None => (),
                     }
                 }
                 completed = completed
