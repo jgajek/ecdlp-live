@@ -444,11 +444,12 @@ pub(super) fn search_workers(
                         }
                     }
                     control.check()?;
-                    if checkpoint.is_none() && !cofactor.is_one() {
-                        // The ordinary search needs every ideal logarithm.
-                        // Reject an unusable norm before evaluating its
-                        // field image, but retain the original zero-lift and
-                        // congruence checks for all possible solutions.
+                    if !cofactor.is_one()
+                        && (checkpoint.is_none() || !cofactor_may_yield_leaf(&cofactor))
+                    {
+                        // With a checkpoint, one missing prime can contribute
+                        // a partial equation. Reject every other unusable norm
+                        // before its field image and congruence calculation.
                         continue;
                     }
                     let value = image(&lift, view.alpha, p);
