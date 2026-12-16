@@ -80,7 +80,7 @@ Sixteen threads was fastest in this one-target sweep and cut 34.995 s from the e
 
 ### SS-128 exact scalar-Gram recurrence on two signed targets
 
-The scalar-Gram candidate and tagged v0.7.45 baseline each completed the original signed December 14 and 15 targets, using separate generator-only forests with the same certified field logs and 16 CPU threads. The candidate changes the exact Gram recurrence used to screen quartic lifts; the field logs, target answer, proof format and verification are unchanged. All four proofs pass native and independent audits and reproduce the already accepted signed targets, so they were not resubmitted. [The four proofs, run script, logs, binary hashes and audit](benchmarks/ss128-gram-scalar-2026-12-16/results.json) are archived.
+The scalar-Gram candidate and tagged v0.7.45 baseline each completed the original signed December 14 and 15 targets, using separate generator-only forests with the same certified field logs and 16 CPU threads. The candidate changes the exact Gram recurrence used to screen quartic lifts; the field logs, target answer, proof format and verification are unchanged. All four proofs pass native and independent audits and reproduce the already accepted signed targets, so they were not resubmitted. [The four proofs, run script, logs, binary hashes and audit](benchmarks/ss128-gram-scalar-2026-12-16/audited-results.json) are archived.
 
 | Signed target | Baseline complete wall | Candidate complete wall | Baseline target compute | Candidate target compute | Target lift trials, baseline → candidate |
 | --- | ---: | ---: | ---: | ---: | ---: |

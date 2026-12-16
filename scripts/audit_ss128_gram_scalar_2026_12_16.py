@@ -25,7 +25,7 @@ BINARIES = {
 
 
 def check(binary: Path) -> None:
-    results = json.loads((EVIDENCE / "results.json").read_text(encoding="utf-8-sig"))
+    results = json.loads((EVIDENCE / "audited-results.json").read_text(encoding="utf-8"))
     if len(results) != len(EXPECTED):
         raise ValueError("expected four complete signed solves")
     by_date: dict[str, dict[str, dict]] = {}
