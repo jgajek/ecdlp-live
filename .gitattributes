@@ -28,3 +28,4 @@ docs/validation-daily-field-logs-2026-12-15/*.json text eol=lf
 fixtures/benchmark-proof-*.json text eol=lf
 # Keep this signed-solve archive byte-for-byte identical across checkouts.
 docs/benchmarks/ss128-deferred-identity-2026-12-16/** -text
+docs/benchmarks/ss128-norm-dedup-2026-12-16/** -text -whitespace
