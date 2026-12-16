@@ -191,6 +191,8 @@ Starting with v0.7.42, `cuda-prepare-table` performs public preparation without 
 
 The command builds a missing table and reads the published file back through identity, geometry, SHA-256 and sampled-row checks before reporting success. If the file already exists, it verifies and loads it. A wrong or damaged cache fails instead of being silently rebuilt. GPU memory and disk space must both hold the table. Public preparation should finish before the signed target arrives; the command never submits a proof.
 
+Development builds also accept `--table-fill-percent 50..75` on `cuda-prepare-table` and `cuda-precomputed`. The default 50 preserves existing v3 caches and behavior. At 75, the ECDLP-80 table stores 805,306,368 public endpoints instead of 536,870,912 in the same 1,073,741,824 slots and roughly 16 GiB of GPU memory. The changed goal has a different cache identity, so choose a different cache path and complete its longer public build before the beacon. Higher occupancy also lengthens hash probes. A [complete signed ECDLP-80 solve](benchmarks/daily-2026-12-16/ecdlp-80-precomputed-fill75.json) took 310.295 seconds online with 75% fill versus 943.019 seconds with 50% fill on the same target, but each was one stochastic run under concurrent GPU load. This observation is insufficient to establish a reliable speedup or change the default. The daily prepared-job object accepts the same optional `"table_fill_percent": 75` field.
+
 ## Solve, verify and submit
 
 ```powershell

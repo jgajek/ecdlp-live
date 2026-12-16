@@ -1,0 +1,34 @@
+{
+  "schema": "ecdlp-participant/actual-signed-comparison/v1",
+  "curve": "ecdlp-80",
+  "round": 34858612,
+  "handle": "jgajek",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "method": "cuda-precomputed, 75% fill, 805306368 public endpoints, 12 distinguished-point bits, 65536 GPU threads",
+  "client_version": "post-v0.7.42 development build",
+  "client_sha256": "f092b9c26568748f2e87b11f2b7e3e42f7481a0142301afcc857b1af06e85f0d",
+  "proof": "proofs/ecdlp-80-precomputed-fill75.json",
+  "proof_sha256": "9378ae92043f5032fbcdeb6d038b133b0095e361f930ffe5b58af09a82959e84",
+  "public_table": {
+    "format": "ECDLPTB3",
+    "bytes": 17179869268,
+    "sha256": "7ab453715c27890454a257556f53ebd3335a5f9883779b7b0d88b0cb59801dea",
+    "fill_percent": 75,
+    "stored_endpoints": 805306368,
+    "slots": 1073741824,
+    "build_seconds": 1590.0537865,
+    "fresh_process_reload_seconds": 30.2477312,
+    "solve_process_reload_seconds": 29.9007329,
+    "cache_loaded": true
+  },
+  "online_complete_seconds": 310.2951001,
+  "session_elapsed_seconds": 340.1958335,
+  "native_compute_ms": 310285,
+  "submitted": false,
+  "comparison": {
+    "method": "cuda-precomputed, 50% fill, 536870912 public endpoints",
+    "result": "ecdlp-80-precomputed-v0.7.41.json",
+    "online_complete_seconds": 943.0194935
+  },
+  "note": "Both methods independently solved the same original signed target while ECDLP-96 shared the GPU. The 75% table was built separately before this run; its build time is excluded from the target timing. The deterministic proof was already submitted as site #3428, so this retrospective repeat was saved without resubmission. One stochastic solve per fill level does not establish a median or a reliable speedup."
+}

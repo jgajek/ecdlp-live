@@ -1,0 +1,53 @@
+{
+  "schema": "ecdlp-live/cuda-precomp-fill-validation/v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "candidate_binary_sha256": "f092b9c26568748f2e87b11f2b7e3e42f7481a0142301afcc857b1af06e85f0d",
+  "small_table": {
+    "curve": "ecdlp-36",
+    "format": "ECDLPTB3",
+    "fill_percent": 75,
+    "table_bits": 12,
+    "dp_bits": 4,
+    "slots": 8192,
+    "stored_endpoints": 6144,
+    "bytes": 131156,
+    "sha256": "e3f2f6fac5a25f7c50a8f7cf3ac22a56065cd47c48bae875d7b4d390aeadeb71",
+    "build": {
+      "cache_loaded": false,
+      "cache_verified": true,
+      "preparation_seconds": 0.2636282
+    },
+    "reload": {
+      "cache_loaded": true,
+      "cache_verified": true,
+      "preparation_seconds": 0.2332898
+    }
+  },
+  "mismatched_fill": {
+    "requested_fill_percent": 50,
+    "exit_code": 1,
+    "error": "precomputed cache identity, curve or geometry does not match"
+  },
+  "existing_ecdlp_80_cache": {
+    "fill_percent": 50,
+    "bytes": 17179869268,
+    "sha256": "b7cdac7dcd9425c2a3a9c44e00bccb30ad480c89411e2234e12e4633f11cefba",
+    "stored_endpoints": 536870912,
+    "slots": 1073741824,
+    "cache_loaded": true,
+    "cache_verified": true,
+    "preparation_seconds": 37.2572059
+  },
+  "signed_control": {
+    "proof": "ecdlp-36-fill75-proof.json",
+    "proof_sha256": "c86f9235d263f39cf7576e4b7ad0c1705792aa5f77bc4b36501922899a15384f",
+    "beacon_round": 34570612,
+    "fixture_sha256": "08f4d6f7e295ea74946a8d65ccef125bef565ad5454d2cde43caaf1ae2d745c7",
+    "cache_loaded": true,
+    "online_complete_seconds": 0.0112218,
+    "native_verify": true,
+    "independent_ecdsa_audit": true,
+    "submitted": false
+  },
+  "note": "The signed historical ECDLP-36 solve is a correctness control while ECDLP-96 occupied the GPU. It does not measure the effect of 75% fill on ECDLP-80 solve time. The existing full-size 50% cache was loaded by the changed binary without rebuilding."
+}

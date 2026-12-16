@@ -40,13 +40,17 @@ fn dimensions_and_supported_curves_are_bounded() {
         CurveId::Ss68,
     ] {
         assert!(supported(id));
-        let (goal, slots, dp) = limits(id, None, None).unwrap();
+        let (goal, slots, dp) = limits(id, None, None, 50).unwrap();
         assert_eq!(slots, 2 * goal);
         assert!((1..=24).contains(&dp));
     }
     assert!(!supported(CurveId::Ecdlp96));
-    assert!(limits(CurveId::Ecdlp80, Some(29), Some(12)).is_ok());
-    assert!(limits(CurveId::Ecdlp36, Some(29), Some(24)).is_err());
+    assert!(limits(CurveId::Ecdlp80, Some(29), Some(12), 50).is_ok());
+    assert!(limits(CurveId::Ecdlp36, Some(29), Some(24), 50).is_err());
+    let (goal, slots, _) = limits(CurveId::Ecdlp80, Some(29), Some(12), 75).unwrap();
+    assert_eq!(slots, 1 << 30);
+    assert_eq!(goal, 3 << 28);
+    assert!(limits(CurveId::Ecdlp80, Some(29), Some(12), 76).is_err());
     assert_eq!(fingerprint(u64::MAX), u32::MAX - 1);
 }
 
