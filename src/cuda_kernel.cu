@@ -100,7 +100,7 @@ struct LocalWalks {
 };
 struct CoalescedWalks {
     // Keep the complete states in coalesced device storage rather than
-    // making every thread retain a 384-byte local W[8] across iterations.
+    // making every thread retain a local W[BATCH] across iterations.
     u32 *data,tid,threads;
     __device__ __forceinline__ W get(int i) const {
         W w;U *f[4]={&w.x,&w.y,&w.a,&w.b};

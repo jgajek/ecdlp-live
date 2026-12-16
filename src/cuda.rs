@@ -448,7 +448,7 @@ impl Device {
                 let states = self.initial_states(r, target, nonce, threads, &params)?;
                 let words = self.stream.clone_dtoh(&states)?;
                 let t = threads as usize;
-                for i in [0, 1, t - 1, t, t + 1, 7 * t, 8 * t - 1] {
+                for i in [0, 1, t - 1, t, t + 1, (BATCH - 1) * t, BATCH * t - 1] {
                     let a = (integer(origin.a) + i) % &r.c.n;
                     let b = integer(origin.b);
                     let expected = r.encode(
@@ -536,7 +536,7 @@ impl Device {
         let mut records = self.stream.alloc_zeros::<Walk>(2048)?;
         let mut count = self.stream.alloc_zeros::<u32>(1)?;
         let mut overflow = self.stream.alloc_zeros::<u32>(1)?;
-        // SAFETY: 128 threads * 8 walks * 2 iterations fit 2048 output records;
+        // SAFETY: 128 threads * BATCH walks * 2 iterations fit 2048 output records;
         // state and parameter layouts are identical to the production launch.
         unsafe {
             self.stream
@@ -660,7 +660,7 @@ impl Device {
         let mut output_phases = self.stream.alloc_zeros::<u32>(2048)?;
         let mut count = self.stream.alloc_zeros::<u32>(1)?;
         let mut overflow = self.stream.alloc_zeros::<u32>(1)?;
-        // SAFETY: two steps of 128*8 walks cannot exceed 2048 records.
+        // SAFETY: two steps of 128*BATCH walks cannot exceed 2048 records.
         unsafe {
             self.stream
                 .launch_builder(if orbit.negation_only() {
@@ -760,7 +760,7 @@ impl Device {
         self.canonicalize_initial(&mut cycle_states, &mut cycle_tags, &params, threads, orbit)?;
         self.stream.memcpy_htod(&[0u32], &mut count)?;
         self.stream.memcpy_htod(&[0u32], &mut overflow)?;
-        // SAFETY: at most two outputs per one of 128*8 lanes fit 2048 slots.
+        // SAFETY: at most two outputs per one of 128*BATCH lanes fit 2048 slots.
         unsafe {
             self.stream
                 .launch_builder(if orbit.negation_only() {
@@ -870,7 +870,7 @@ impl Device {
                         block_dim: (128, 1, 1),
                         shared_mem_bytes: 0,
                     };
-                    // SAFETY: each launch receives the same 129*8-state SoA,
+                    // SAFETY: each launch receives the same 129*BATCH-state SoA,
                     // 64-entry table and initialized counters; one guard record
                     // follows the output capacity. Each prefix scratch element belongs to one thread.
                     unsafe {
