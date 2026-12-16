@@ -22,6 +22,7 @@ extern "C" {
         threads: u32,
     );
     fn host_arithmetic(a: *const U, b: *const U, out: *mut U, params: *const Params, n: u32);
+    fn host_batch(w: *mut Walk, table: *const Walk, params: *const Params);
     fn host_device_batch(w: *mut Walk, table: *const Walk, params: *const Params);
     fn host_walk(
         states: *mut u32,
@@ -150,6 +151,28 @@ fn shared_device_batch_matches_reference_including_exceptional_points() {
         }
         for s in states {
             assert_eq!(r.point(s), r.expected(s, &target), "{}", id.as_str());
+        }
+    }
+}
+#[test]
+fn cpu_cluster_host_batch_keeps_its_eight_walk_boundary() {
+    for id in CURVES {
+        let r = Reference::new(id).unwrap();
+        let target = r.group.scale(&r.group.generator(), &BigUint::from(1234u32));
+        let table = r.table(&target, 42);
+        let mut states = r.states(&target, 43, 16);
+        let untouched = states[8..].to_vec();
+        // SAFETY: sixteen initialized states leave an eight-state guard after
+        // the CPU cluster host batch. A widened host ABI changes that guard.
+        unsafe { host_batch(states.as_mut_ptr(), table.as_ptr(), &r.params) };
+        assert_eq!(&states[8..], untouched.as_slice(), "{}", id.as_str());
+        for state in &states[..8] {
+            assert_eq!(
+                r.point(*state),
+                r.expected(*state, &target),
+                "{}",
+                id.as_str()
+            );
         }
     }
 }
