@@ -39,13 +39,38 @@ fn determinant(b: &Matrix) -> BigInt {
     }
     total
 }
+// Independent coordinate-vector Gram-Schmidt oracle for the scalar recurrence.
+fn reference_gram(basis: &Matrix) -> Result<Gram> {
+    let mut orthogonal: [[Rat; 4]; 4] =
+        std::array::from_fn(|_| std::array::from_fn(|_| Rat::zero()));
+    let mut mu: [[Rat; 4]; 4] = std::array::from_fn(|_| std::array::from_fn(|_| Rat::zero()));
+    let mut norms: [Rat; 4] = std::array::from_fn(|_| Rat::zero());
+    for i in 0..4 {
+        orthogonal[i] = std::array::from_fn(|c| Rat::from_integer(basis[i][c].clone()));
+        for j in 0..i {
+            let dot = (0..4).fold(Rat::zero(), |sum, c| {
+                sum + Rat::from_integer(basis[i][c].clone()) * &orthogonal[j][c]
+            });
+            mu[i][j] = dot / &norms[j];
+            let (earlier, current) = orthogonal.split_at_mut(i);
+            for (component, projected) in current[0].iter_mut().zip(&earlier[j]) {
+                *component -= &mu[i][j] * projected;
+            }
+        }
+        norms[i] = orthogonal[i].iter().fold(Rat::zero(), |sum, x| sum + x * x);
+        if norms[i] <= Rat::zero() {
+            return Err("singular reference quartic lattice".into());
+        }
+    }
+    Ok((mu, norms))
+}
 fn reduce_with_full_gram_replay(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
     let delta = Rat::new(3.into(), 4.into());
     let mut k = 1usize;
     while k < 4 {
         control.check()?;
         for j in (0..k).rev() {
-            let (mu, _) = gram(&basis)?;
+            let (mu, _) = reference_gram(&basis)?;
             let q = nearest(&mu[k][j]);
             if !q.is_zero() {
                 let row = basis[j].clone();
@@ -54,7 +79,7 @@ fn reduce_with_full_gram_replay(mut basis: Matrix, control: &linear::Control) ->
                 }
             }
         }
-        let (mu, norms) = gram(&basis)?;
+        let (mu, norms) = reference_gram(&basis)?;
         let u = &mu[k][k - 1];
         if norms[k] >= (&delta - u * u) * &norms[k - 1] {
             k += 1;
@@ -83,6 +108,7 @@ fn cached_exact_gram_updates_match_full_replay_at_all_ss_widths() {
                 row[i] = BigInt::one();
             }
             let c = control();
+            assert_eq!(gram(&input).unwrap(), reference_gram(&input).unwrap());
             assert_eq!(
                 reduce(input.clone(), &c).unwrap(),
                 reduce_with_full_gram_replay(input, &c).unwrap()
