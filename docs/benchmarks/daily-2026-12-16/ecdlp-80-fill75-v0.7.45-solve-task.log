@@ -1,0 +1,2 @@
+2026-12-16T21:10:22.6443752Z Starting original signed ECDLP-80 smoke solve with the released 75%-fill cache
+2026-12-16T21:16:14.3085344Z PASS wall_ms=351596 compute_ms=310142 proof_sha256=26cb57c07b784ed7b41c22f391b04eb88c541b7dd9b53ca014f39d171bc21238
