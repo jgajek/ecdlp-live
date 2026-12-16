@@ -80,8 +80,11 @@ def audit_fill_control():
     require(proof["curve_id"] == "ecdlp-36" and proof["beacon"]["round"] == 34570612,
             "wrong signed fill target")
     require(proof["handle"] == "jgajek", "wrong fill proof handle")
-    require(hashlib.sha256((ROOT / "fixtures" / "beacon-2026-12-06.json").read_bytes()).hexdigest()
-            == entry["fixture_sha256"], "fill beacon fixture changed")
+    fixture = json.loads((ROOT / "fixtures" / "beacon-2026-12-06.json").read_text(encoding="utf-8"))
+    canonical_fixture = json.dumps(fixture, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    require(hashlib.sha256(canonical_fixture).hexdigest() == entry["fixture_sha256"],
+            "fill beacon fixture changed")
+    require(proof["beacon"] == fixture, "fill proof differs from beacon fixture")
     audit(proof)
     subprocess.run([str(EXE), "verify", str(path)], check=True, capture_output=True)
 
