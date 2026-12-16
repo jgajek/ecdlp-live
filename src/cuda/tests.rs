@@ -22,7 +22,7 @@ extern "C" {
         threads: u32,
     );
     fn host_arithmetic(a: *const U, b: *const U, out: *mut U, params: *const Params, n: u32);
-    fn host_batch(w: *mut Walk, table: *const Walk, params: *const Params);
+    fn host_device_batch(w: *mut Walk, table: *const Walk, params: *const Params);
     fn host_walk(
         states: *mut u32,
         table: *const Walk,
@@ -40,7 +40,7 @@ fn batch(r: &Reference, w: &mut [Walk], table: &[Walk]) {
     assert_eq!(w.len(), BATCH);
     assert_eq!(table.len(), 64);
     // SAFETY: fixed-size repr(C) buffers match the shared C++ kernel ABI.
-    unsafe { host_batch(w.as_mut_ptr(), table.as_ptr(), &r.params) }
+    unsafe { host_device_batch(w.as_mut_ptr(), table.as_ptr(), &r.params) }
 }
 #[test]
 fn layouts_match_cuda_abi() {
@@ -232,7 +232,8 @@ fn check_production_variant(id: CurveId, l2: bool, exceptional: bool) {
         }
     }
     expected.sort_unstable();
-    for capacity in [2048usize, 8] {
+    let full_capacity = 128 * BATCH * 2;
+    for capacity in [full_capacity, 8] {
         let mut device_states = input.clone();
         let guard = Walk {
             x: U([123, 456, 789]),
@@ -243,7 +244,7 @@ fn check_production_variant(id: CurveId, l2: bool, exceptional: bool) {
         let mut overflow = 0u32;
         let mut prefix = vec![0u32; 128 * BATCH * 3];
         // SAFETY: host launch emulator executes sequentially on buffers sized
-        // for 128*8 states and capacity records, followed by an untouched guard.
+        // for 128*BATCH states and capacity records, followed by an untouched guard.
         unsafe {
             if l2 {
                 host_l2_walk(
@@ -277,7 +278,7 @@ fn check_production_variant(id: CurveId, l2: bool, exceptional: bool) {
         assert_eq!(device_states, soa(&states, 128));
         assert_eq!(count as usize, expected.len());
         assert_eq!(output[capacity], guard);
-        if capacity == 2048 {
+        if capacity == full_capacity {
             assert_eq!(overflow, 0);
             output.truncate(count as usize);
             output.sort_unstable();
