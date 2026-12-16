@@ -109,6 +109,8 @@ For an all-time record attempt, the [midnight record sprint](docs/record-sprint.
 
 The easiest route is a ready-made download from [GitHub Releases](https://github.com/jgajek/ecdlp-live/releases). Choose the archive for your operating system and processor, extract it, and open a terminal in the extracted folder. Release downloads cover Windows x64 (`.zip`) and Linux x64 (`.tar.gz`), with CPU and CUDA variants for each. macOS is no longer included in CI or release builds.
 
+Version 0.7.41 updates the optional CUDA precomputed-table cache. Existing v2 table files need a one-time rebuild before a prepared daily run; see the [release notes](docs/releases/v0.7.41.md).
+
 Starting with v0.5.1, the executable is **`ecdlp`** (`ecdlp.exe` on Windows). Releases through v0.4.0 use `ecdlp-participant`; rename that extracted file to `ecdlp` (keeping `.exe` on Windows) to follow these examples.
 
 The examples below use **PowerShell on Windows**. First check that the program starts:
