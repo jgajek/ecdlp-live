@@ -15,7 +15,7 @@ FIELDS = ("beacon", "public_key_compressed", "message", "signature_hex")
 
 
 def check(binary: Path) -> None:
-    record = json.loads((EVIDENCE / "results.json").read_text(encoding="utf-8"))
+    record = json.loads((EVIDENCE / "audited-results.json").read_text(encoding="utf-8"))
     original = json.loads(
         (ROOT / "docs/benchmarks/daily-extra-2026-12-15/ecdlp-80.json").read_text(
             encoding="utf-8"
