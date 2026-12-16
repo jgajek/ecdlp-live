@@ -735,10 +735,6 @@ fn nvrtc_compiles_device_kernels() {
         "l2_canonicalize_initial",
         "l2_walk_negation_orbit",
         "l2_canonicalize_initial_negation",
-        "precomp_clear",
-        "precomp_build",
-        "precomp_search",
-        "precomp_target",
     ] {
         assert!(bsgs.to_src().contains(&format!(".entry {name}")));
     }
@@ -747,6 +743,20 @@ fn nvrtc_compiles_device_kernels() {
         .unwrap()
         .unwrap();
     assert!(Arc::ptr_eq(&bsgs, &second));
+    let precomp = precomp::kernels().unwrap();
+    for name in [
+        "precomp_clear",
+        "precomp_build",
+        "precomp_search",
+        "precomp_target",
+    ] {
+        assert!(precomp.to_src().contains(&format!(".entry {name}")));
+    }
+    let second = std::thread::spawn(|| precomp::kernels().map_err(|e| e.to_string()))
+        .join()
+        .unwrap()
+        .unwrap();
+    assert!(Arc::ptr_eq(&precomp, &second));
 }
 #[test]
 #[ignore = "requires an NVIDIA GPU and CUDA Toolkit; run cuda-check on the target workstation"]

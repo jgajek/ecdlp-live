@@ -11,6 +11,7 @@ inline unsigned int atomicExch(unsigned int *p,unsigned int v) { unsigned int ol
 #include "cuda_kernel.cu"
 inline unsigned int atomicCAS(unsigned int *p,unsigned int expected,unsigned int value) {unsigned int old=*p;if(old==expected)*p=value;return old;}
 inline unsigned long long atomicCAS(unsigned long long *p,unsigned long long expected,unsigned long long value) {unsigned long long old=*p;if(old==expected)*p=value;return old;}
+#include "cuda/shared_kernel_helpers.cu"
 #include "cuda/bsgs_kernel.cu"
 #include "cuda/l2_kernel.cu"
 #include "cuda/precomp_kernel.cu"

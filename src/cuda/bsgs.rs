@@ -6,11 +6,11 @@ use num_traits::ToPrimitive;
 const SOURCE_BSGS: &str = concat!(
     include_str!("../cuda_kernel.cu"),
     "\n",
+    include_str!("shared_kernel_helpers.cu"),
+    "\n",
     include_str!("bsgs_kernel.cu"),
     "\n",
-    include_str!("l2_kernel.cu"),
-    "\n",
-    include_str!("precomp_kernel.cu")
+    include_str!("l2_kernel.cu")
 );
 
 #[derive(clap::Args)]
