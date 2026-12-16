@@ -1,0 +1,40 @@
+{
+  "curve": "ecdlp-64",
+  "round": 34858612,
+  "record_ms": 208,
+  "local_ready_ms": 359,
+  "proof": "C:\\Users\\jgaje\\ecdlp-live-runtime\\record-sprint\\2026-12-16-v0.7.35-six\\ecdlp-64\\ecdlp-64-34858612-jgajek.json",
+  "status": "accepted-outside-record",
+  "receipt": {
+    "dailyRank": 2,
+    "isAllTimeRecord": false,
+    "isFirstBlood": false,
+    "ok": true,
+    "submission": {
+      "computeMs": 87,
+      "curveId": "ecdlp-64",
+      "handle": "jgajek",
+      "id": 3397,
+      "publicKeyHex": "0306fd051c8b213391",
+      "receivedAtMs": 1797379200385,
+      "round": 34858612,
+      "signatureHex": "d9f7d93f850c5e007530d840f446de1a",
+      "solveMs": 385,
+      "utcDate": "2026-12-16",
+      "verifiedAtMs": 1797379201023,
+      "verifiedBy": "bigint-weierstrass"
+    },
+    "transparencyLog": {
+      "bucketKey": "curve:2026-12-16:ecdlp-64",
+      "contentHashHex": "83a95a80c690132ba723a0c1adfb2938f6725886b6ab852388833b6eb4657386",
+      "leafIndex": 2
+    }
+  },
+  "error": null,
+  "backend": "cuda-precomputed",
+  "preparation_seconds": 45.8177288,
+  "beacon_elapsed_seconds": 0.2675617,
+  "post_beacon_proof_seconds": 0.0914444,
+  "online_elapsed_seconds": 0.3590063,
+  "submission_elapsed_seconds": 2.3855282
+}
