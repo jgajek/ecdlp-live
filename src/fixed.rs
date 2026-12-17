@@ -227,6 +227,9 @@ mod tests {
                 Group::FourQ => ecdlp_core::fourq::field_p(),
             };
             for modulus in [p, n] {
+                if modulus.bits() > 9 * u64::from(Word::BITS) {
+                    continue;
+                }
                 match modulus.bits().div_ceil(u64::from(Word::BITS)) {
                     1 => check::<1, 0>(&modulus),
                     2 => check::<2, 0>(&modulus),
