@@ -1,0 +1,37 @@
+{
+  "schema": "ecdlp-participant/cuda-capacity-signed-replay/v1",
+  "date": "2026-12-17",
+  "round": 34887412,
+  "handle": "jgajek",
+  "machine": "Windows 11 x64; NVIDIA RTX 4090 24 GiB",
+  "binary_sha256": "4cb533cc6ef0b92fe99264922da697cc417ef67ef0e46e24542a310c29dfbcee",
+  "beacon_sha256": "26038b741fc9e289ae2a406b99dc08282f7ea1d98ab284b02b4a83726289c080",
+  "backend": "cuda",
+  "gpu_kernel": "l2",
+  "gpu_threads": 131072,
+  "dp_bits": 4,
+  "max_seconds": 120,
+  "max_points": 500000,
+  "submitted": false,
+  "results": [
+    {
+      "curve": "ecdlp-36",
+      "proof": "ecdlp-36-cuda-capacity-replay.json",
+      "proof_sha256": "6d6ba50cbebf27c9cdded6e383077a4d09f886ceab38964bce695ef867b4d578",
+      "wall_seconds": 0.3562931,
+      "native_compute_ms": 310,
+      "native_verified": true,
+      "independent_ecdsa_verified": true
+    },
+    {
+      "curve": "ss-36",
+      "proof": "ss-36-cuda-capacity-replay.json",
+      "proof_sha256": "c608ab6eb3735004138c3a725eea89d532f4f3a5fc6b0733a1470bb228990f83",
+      "wall_seconds": 0.3823741,
+      "native_compute_ms": 339,
+      "native_verified": true,
+      "independent_ecdsa_verified": true
+    }
+  ],
+  "timing_note": "Complete fresh-process solves of the original signed target with the dynamic-output-capacity CUDA candidate. ECDLP-96 CUDA and ECDLP-80 CPU searches shared the workstation. These are two different curves and one randomized solve each; they do not establish a method speed ranking."
+}
