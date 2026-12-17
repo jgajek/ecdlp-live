@@ -1,4 +1,4 @@
-"""Audit December 17 accepted proofs and two signed 36-bit CUDA replays."""
+"""Audit December 17 accepted proofs and signed 36-bit CUDA replays."""
 
 import argparse
 import hashlib
@@ -97,6 +97,51 @@ def check(binary: Path) -> None:
         )
         if verified.returncode:
             raise ValueError(f"{curve}: CUDA replay native verification failed: {verified.stderr}")
+    capacity = json.loads((EVIDENCE / "cuda-capacity-replay-results.json").read_text(encoding="utf-8"))
+    if (capacity["schema"], capacity["date"], capacity["round"], capacity["handle"],
+            capacity["binary_sha256"], capacity["beacon_sha256"], capacity["backend"],
+            capacity["gpu_kernel"], capacity["gpu_threads"], capacity["dp_bits"],
+            capacity["max_seconds"], capacity["max_points"], capacity["submitted"],
+            len(capacity["results"])) != (
+            "ecdlp-participant/cuda-capacity-signed-replay/v1", "2026-12-17", 34887412,
+            "jgajek", "4cb533cc6ef0b92fe99264922da697cc417ef67ef0e46e24542a310c29dfbcee",
+            "26038b741fc9e289ae2a406b99dc08282f7ea1d98ab284b02b4a83726289c080",
+            "cuda", "l2", 131072, 4, 120, 500000, False, 2
+    ):
+        raise ValueError("CUDA capacity replay settings changed")
+    expected_capacity = {
+        "ecdlp-36": (310, "6d6ba50cbebf27c9cdded6e383077a4d09f886ceab38964bce695ef867b4d578"),
+        "ss-36": (339, "c608ab6eb3735004138c3a725eea89d532f4f3a5fc6b0733a1470bb228990f83"),
+    }
+    if {row["curve"] for row in capacity["results"]} != set(expected_capacity):
+        raise ValueError("CUDA capacity replay curves changed")
+    for row in capacity["results"]:
+        curve = row["curve"]
+        expected_ms, expected_hash = expected_capacity[curve]
+        path = EVIDENCE / row["proof"]
+        if path.name != f"{curve}-cuda-capacity-replay.json":
+            raise ValueError(f"{curve}: CUDA capacity replay path changed")
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected_hash or row["proof_sha256"] != expected_hash:
+            raise ValueError(f"{curve}: CUDA capacity replay proof hash changed")
+        proof = json.loads(data)
+        accepted = accepted_proofs[curve]
+        if (proof["curve_id"], proof["handle"], proof["compute_ms"],
+                proof["engine_revision"], row["native_compute_ms"]) != (
+                curve, "jgajek", expected_ms,
+                "07a74e0560607149c665a9707ae038b182574a82+cuda-mont96-v2",
+                expected_ms
+        ) or row["wall_seconds"] <= 0 or any(proof[field] != accepted[field] for field in (
+            "beacon", "public_key_compressed", "message", "signature_hex"
+        )) or not row["native_verified"] or not row["independent_ecdsa_verified"]:
+            raise ValueError(f"{curve}: CUDA capacity replay differs from accepted signed target")
+        audit(proof)
+        verified = subprocess.run(
+            [str(binary), "verify", str(path)],
+            capture_output=True, text=True, timeout=30, check=False,
+        )
+        if verified.returncode:
+            raise ValueError(f"{curve}: CUDA capacity replay native verification failed: {verified.stderr}")
     gpu = json.loads((EVIDENCE / "gpu-status.json").read_text(encoding="utf-8"))
     for curve in ("ecdlp-36", "ss-36"):
         failed = next(job for job in gpu["jobs"] if job["curve"] == curve)
@@ -108,7 +153,7 @@ def check(binary: Path) -> None:
             f'"curveId":"{curve}"' not in submitted or "Accepted:" not in submitted
         ):
             raise ValueError(f"{curve}: CPU rescue history changed")
-    print("Eight December 17 site-accepted proofs and two CUDA replays passed native and independent audits")
+    print("Eight December 17 accepted proofs and four CUDA replays passed native and independent audits")
 
 
 if __name__ == "__main__":
