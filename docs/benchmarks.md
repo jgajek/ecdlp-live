@@ -199,6 +199,8 @@ The opt-in [ECDLP-80 CUDA negation-quotient result](benchmarks/cuda-negation-202
 
 The opt-in negation walk also completed an [original signed ECDLP-64 target](validation/cuda-negation64-2026-12-17/README.md) on December 17, with 14.995 s of native compute and 20.467 billion proof-normalized operations. Native and independent audits passed, and the deterministic signature matches the previously accepted site proof. ECDLP-96 shared the GPU, and no same-walk full-point comparison was run; this result establishes correct full-target operation of the 64-bit sign orbit, not a speed ranking.
 
+The same signed target and fixed initial walks then tested an experimental [orbit-prefix-store change](benchmarks/cuda-orbit-prefix64-2026-12-17/README.md). All three baseline/candidate/baseline proofs required exactly 20,467,154,944 operations and passed independent checks. CUDA compute times were 14.995/15.018/14.975 s, respectively, with ECDLP-96 sharing the GPU. The candidate showed no measurable benefit in this paired result, so its kernel edit remains experimental. This comparison is between two negation kernels, not between negation and full-point rho.
+
 ## Prepared CUDA BSGS: complete online proofs
 
 These development measurements use 32,768 GPU threads and one curve per prepared client. Each cell is the median of three complete original signed daily targets, December 9–11. The contiguous online timer starts **after public table and fixed-point preparation, before reading the signed beacon file**, and ends after target derivation, solving, signing, full native verification and durable proof output. Setup is separate. These times exclude HTTP delivery and process startup and do not establish a prepared CPU/GPU ranking.
