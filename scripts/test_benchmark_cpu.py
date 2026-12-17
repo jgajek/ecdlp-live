@@ -14,9 +14,56 @@ import unittest
 from types import SimpleNamespace
 
 import benchmark_cpu as bench
+import update_leaderboard_records as leaderboard
 
 BINARY=None
 FIXTURE=bench.ROOT/'fixtures/benchmark-proof-2026-12-08-ecdlp36.json'
+
+
+class LeaderboardUpdateTests(unittest.TestCase):
+    def setUp(self):
+        self.snapshot_path = sorted(leaderboard.SNAPSHOTS.glob('leaderboard-20??-??-??.json'))[-1]
+        self.snapshot = leaderboard.load_snapshot(self.snapshot_path)
+        self.docs = (bench.ROOT / 'docs/benchmarks.md').read_text(encoding='utf-8')
+        self.readme = (bench.ROOT / 'README.md').read_text(encoding='utf-8')
+
+    def test_current_snapshot_refresh_preserves_all_curated_benchmarks(self):
+        self.assertEqual(leaderboard.update_catalog(self.docs, self.snapshot,
+                                                     self.snapshot_path.name), self.docs)
+        self.assertEqual(leaderboard.update_headline(self.readme, self.snapshot), self.readme)
+
+    def test_new_site_record_changes_only_leaderboard_sections(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        next(row for row in snapshot['curves'] if row['id'] == 'ecdlp-36')['record'] = {
+            'proof_id': 999999, 'handle': 'example', 'solve_ms': 123,
+            'utc_date': '2026-12-17',
+        }
+        docs = leaderboard.update_catalog(self.docs, snapshot, self.snapshot_path.name)
+        readme = leaderboard.update_headline(self.readme, snapshot)
+        self.assertIn('[0.123 s](https://ecdlp.live/proof/999999) · example', docs)
+        self.assertIn('[0.123 s](https://ecdlp.live/proof/999999) · example', readme)
+        self.assertEqual(docs.split('## All ', 1)[0], self.docs.split('## All ', 1)[0])
+        self.assertEqual(docs.split('## Reading and updating this record\n', 1)[1],
+                         self.docs.split('## Reading and updating this record\n', 1)[1])
+        self.assertEqual(readme.split('## What are we trying to solve?\n', 1)[1],
+                         self.readme.split('## What are we trying to solve?\n', 1)[1])
+        self.assertIn('ss128-gram-incremental-2026-12-17', readme)
+
+    def test_missing_benchmark_boundary_fails_closed(self):
+        with self.assertRaises(ValueError):
+            leaderboard.update_headline(self.readme.replace('## Current benchmarks\n', ''),
+                                        self.snapshot)
+
+    def test_new_catalog_curve_gets_record_row_without_inventing_a_solve(self):
+        snapshot = copy.deepcopy(self.snapshot)
+        snapshot['curves'].append({
+            'id': 'ecdlp-test-new', 'track': 'prime',
+            'effective_security_bits': 48, 'auxiliary': True, 'record': None,
+        })
+        docs = leaderboard.update_catalog(self.docs, snapshot, self.snapshot_path.name)
+        self.assertIn(f'## All {len(snapshot["curves"])} daily curves', docs)
+        self.assertIn('| `ecdlp-test-new` (aux) | 48 | — | — |', docs)
+        self.assertIn('ss128-gram-incremental-2026-12-17', docs)
 
 
 class BenchmarkTests(unittest.TestCase):
