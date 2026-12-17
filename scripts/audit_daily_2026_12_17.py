@@ -1,4 +1,4 @@
-"""Audit eight original signed December 17 solves and their site receipts."""
+"""Audit December 17 accepted proofs and two signed 36-bit CUDA replays."""
 
 import argparse
 import hashlib
@@ -31,6 +31,7 @@ def check(binary: Path) -> None:
     if {row["curve"]: row["site_proof_id"] for row in record["results"]} != IDS:
         raise ValueError("missing or duplicated site-accepted curve")
     beacons = []
+    accepted_proofs = {}
     for row in record["results"]:
         curve = row["curve"]
         proof_path = EVIDENCE / row["proof"]
@@ -45,6 +46,7 @@ def check(binary: Path) -> None:
         ):
             raise ValueError(f"{curve}: evidence hash changed")
         proof, receipt = json.loads(proof_bytes), json.loads(receipt_bytes)
+        accepted_proofs[curve] = proof
         beacons.append(proof["beacon"])
         if (proof["curve_id"], proof["handle"], proof["beacon"]["round"],
                 proof["compute_ms"]) != (
@@ -70,6 +72,31 @@ def check(binary: Path) -> None:
             raise ValueError(f"{curve}: native verification failed: {verified.stderr}")
     if any(beacon != beacons[0] for beacon in beacons[1:]):
         raise ValueError("eight curves used different signed beacons")
+    for curve, expected_ms, expected_hash in (
+        ("ecdlp-36", 274, "5f02dd650f7c422adb923d560d786cd812f8942c930dfca30bb132fdf2139e26"),
+        ("ss-36", 258, "6256b9f5572444e2299ad694095ddd2466d2e807a61c5774d3dacef4c35c640f"),
+    ):
+        path = EVIDENCE / f"{curve}-cuda-dp5-replay.json"
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected_hash:
+            raise ValueError(f"{curve}: CUDA replay proof hash changed")
+        proof = json.loads(data)
+        accepted = accepted_proofs[curve]
+        if (proof["curve_id"], proof["handle"], proof["compute_ms"],
+                proof["engine_revision"]) != (
+                curve, "jgajek", expected_ms,
+                "07a74e0560607149c665a9707ae038b182574a82+cuda-mont96-v2"
+        ) or any(proof[field] != accepted[field] for field in (
+            "beacon", "public_key_compressed", "message", "signature_hex"
+        )):
+            raise ValueError(f"{curve}: CUDA replay differs from the accepted signed target")
+        audit(proof)
+        verified = subprocess.run(
+            [str(binary), "verify", str(path)],
+            capture_output=True, text=True, timeout=30, check=False,
+        )
+        if verified.returncode:
+            raise ValueError(f"{curve}: CUDA replay native verification failed: {verified.stderr}")
     gpu = json.loads((EVIDENCE / "gpu-status.json").read_text(encoding="utf-8"))
     for curve in ("ecdlp-36", "ss-36"):
         failed = next(job for job in gpu["jobs"] if job["curve"] == curve)
@@ -81,7 +108,7 @@ def check(binary: Path) -> None:
             f'"curveId":"{curve}"' not in submitted or "Accepted:" not in submitted
         ):
             raise ValueError(f"{curve}: CPU rescue history changed")
-    print("Eight December 17 site-accepted signed proofs passed native, independent and receipt audits")
+    print("Eight December 17 site-accepted proofs and two CUDA replays passed native and independent audits")
 
 
 if __name__ == "__main__":
