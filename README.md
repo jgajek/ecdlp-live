@@ -12,17 +12,18 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 
 ## Current benchmarks
 
-An [RTX 4090 signed ECDLP-80 comparison](docs/benchmarks/cuda-prefix7-2026-12-15/README.md) found a small 0.8–1.5% proof-normalized CUDA throughput gain from omitting one unused L2 prefix write without adding a per-iteration branch. Six complete same-target proofs support that observation; random collision lengths made their wall times vary. The full [benchmark record](docs/benchmarks.md) separates local solve times from site records.
+Recent matched comparisons on the RTX 4090 workstation use complete, independently verified signed solves. Each result compares the candidate with its stated baseline on the **same target**; different rows use different builds and targets. The [full benchmark record](docs/benchmarks.md) has raw proofs, setup costs, all 44 curves and separate site records.
 
-A [16-solve CUDA batch-size experiment](docs/benchmarks/cuda-batch16-2026-12-16/README.md) compared the published L2 kernel with a 16-way affine batch candidate on signed ECDLP-64 and SS-68 targets. The candidate had lower measured operation throughput in seven of eight paired solves, including every warm-GPU pair. The published kernel remains the default for these curves.
+| Processor | Candidate and signed curve | Matched result | Decision |
+| --- | --- | --- | --- |
+| CUDA | [L2 prefix-write omission](docs/benchmarks/cuda-prefix7-2026-12-15/README.md), ECDLP-80 | +0.8–1.5% proof-normalized operation rate across three pairs | Small measured gain; wall times varied |
+| CUDA | [16-way affine batch](docs/benchmarks/cuda-batch16-2026-12-16/README.md), ECDLP-64/SS-68 | Lower operation rate in 7 of 8 pairs | Keep published L2 default |
+| CUDA | [4-way affine batch](docs/benchmarks/cuda-batch4-2026-12-17/README.md), ECDLP-64/SS-68 | 34.9–37.1% lower operation rate in all four pairs | Keep published L2 default |
+| CUDA | [32-lane warp inversion](docs/benchmarks/cuda-warp-2026-12-17/README.md), ECDLP-64 | 45.7–46.6% lower operation rate in both pairs against matching v0.7.13 | Do not port older prototype |
+| CPU | [Scalar-Gram screening](docs/benchmarks.md#ss-128-exact-scalar-gram-recurrence-on-two-signed-targets), SS-128 | Complete solve wall time 211.954→195.169 s and 448.159→335.368 s | Faster on both retrospective targets |
+| CPU | [Incremental Gram update](docs/benchmarks/ss128-gram-incremental-2026-12-17/README.md), SS-128 | Target trial rate +1.581% and +2.340%; complete wall time also fell in both pairs | Merged |
 
-An [eight-solve CUDA batch-four comparison](docs/benchmarks/cuda-batch4-2026-12-17/README.md) on the same two curves found the four-way candidate 34.9–37.1% slower in proof-normalized operation throughput across all four matched signed-target pairs while BN-96 also used the GPU. Its wall times varied with random collision lengths. The published L2 kernel remains the default.
-
-A [four-solve warp-cooperative CUDA screen](docs/benchmarks/cuda-warp-2026-12-17/README.md) found an older 32-lane inversion-sharing prototype 45.7–46.6% slower in operation throughput than its matching published v0.7.13 kernel on two signed ECDLP-64 targets. The prototype remains unported; larger curves were not measured.
-
-An [SS-128 CPU scalar-Gram comparison](docs/benchmarks.md#ss-128-exact-scalar-gram-recurrence-on-two-signed-targets) completed two historical signed targets with both the baseline and candidate. The candidate's complete solve times fell from 211.954 to 195.169 s and from 448.159 to 335.368 s, with similar target-search trial counts. All four proofs were independently audited; the earlier field-log campaign is excluded.
-
-An [incremental Gram update](docs/benchmarks/ss128-gram-incremental-2026-12-17/README.md) completed two more matched SS-128 signed-target pairs against that scalar-Gram method. Target-search trial rates rose 1.581% and 2.340%; complete solve wall times fell from 188.928 to 185.835 s and from 327.224 to 322.161 s. All four proofs passed independent audits. These two retrospective targets show a small measured gain, not a future solve-time distribution.
+CUDA operation rate accounts for random differences in Pollard-rho collision length; complete wall times can move in the opposite direction. The SS-128 CPU comparisons reuse earlier certified field logs, whose construction cost is excluded. These small samples do not establish future solve-time distributions.
 
 **Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified signed beacon-derived solves. The original five-curve CPU and baseline CUDA rho comparisons use published v0.7.9; the current matched ECDLP-64 CPU comparison uses v0.7.20 and the SS-68 single-target CPU result uses v0.7.18; the repeated CPU comparison uses v0.7.20. L2 rho, BSGS, the earlier fixed-generator runs, SS-68 CUDA rho and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13, and the latest SS-68 prepared result uses tagged v0.7.19. The original CPU and L2 rho values are three-day medians; ECDLP-64 CPU uses seven active signed targets. The SS-68 prepared series uses six retrospective pre-launch targets and the active December 13 target. Other marked results are individual solves or checkpoint totals. These sample sizes and clocks differ.
 
