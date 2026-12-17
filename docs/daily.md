@@ -181,6 +181,22 @@ If you also have the matching certified factor base, prepare an optional answer 
 
 Version 0.7.37 can move the full certificate replay before the signed beacon becomes available. Start a separate `solve` process before midnight UTC with `--preload-field-logs`, an explicit next-day `--date`, and the **exact proof path the daily profile will use**. For the example profile above, the path is `daily-state/YOUR_HANDLE/YYYY-MM-DD/ss-128-ROUND-YOUR_HANDLE.json`, where `ROUND` comes from `./ecdlp.exe daily status --config ss128-daily.json --date YYYY-MM-DD`. Create the date directory first. Add `--field-logs C:/path/to/certified/field-logs --sieve-descent C:/path/to/ss128-cache --threads 8 --sieve-trials 10000000 --preload-seconds 600 --beacon-wait-seconds 1200 --max-seconds 3600`. The process holds that proof's existing lock during preload and beacon wait, so the daily runner does not duplicate its search. Once it writes a verified proof and releases the lock, the daily runner checks and submits it through its normal durable receipt path. If the preloader releases its lock without a proof, the runner detects this and starts its regular fallback. Keep the daily task running for crash recovery and submission. The preloader performs every original source, rank and field-log check; it moves work earlier rather than removing it. The [signed historical validation](benchmarks/ss128-preload-2026-12-15/audited-result.json) is not a live midnight performance result.
 
+On a Windows workstation, `scripts/install-workstation-ss128-preload.ps1` registers a one-time SYSTEM task 15 minutes before a specified UTC round. It reads the existing daily profile, verifies the round and exact proof path with the selected executable, and passes the profile's certified logs, cache, threads and trial count to `scripts/workstation-ss128-preload.ps1`. First run the installer with `-PlanOnly` to inspect the date, round, paths and local trigger time; then repeat without `-PlanOnly` to register it. For example:
+
+```powershell
+$nextUtc = [DateTime]::UtcNow.Date.AddDays(1).ToString('yyyy-MM-dd')
+$args = @{
+    Script = '.\scripts\workstation-ss128-preload.ps1'
+    Binary = 'C:\path\to\ecdlp.exe'
+    Config = 'C:\path\to\ss128-daily.json'
+    Date = $nextUtc
+}
+.\scripts\install-workstation-ss128-preload.ps1 @args -PlanOnly
+.\scripts\install-workstation-ss128-preload.ps1 @args
+```
+
+The task keeps the daily runner's proof lock through preload and beacon wait, writes separate preloader logs in that round's state directory, and verifies the finished proof. The daily runner remains responsible for durable site submission. Register the next UTC date separately; the one-time trigger avoids a daylight-saving shift. An already existing task of the same name is rejected rather than overwritten.
+
 The field-log bundle is specific to its finite field and polynomial setup; a wrong or incomplete bundle is rejected by the solver. The logs are large, and the relation collection, matrix and log construction took substantial unmeasured precomputation. These three solves do not establish a predictable daily success rate. They use CPU cores while the GPU profile runs, so measure throughput if the GPU host is CPU constrained. SS-192 and larger fields have no completed comparable log bundle yet.
 
 ## Why the CUDA profile stops at nine curves
