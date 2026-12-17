@@ -1,0 +1,22 @@
+{
+  "schema": "ecdlp-participant/sprint80-signed-rehearsal/v1",
+  "curve": "ecdlp-80",
+  "round": 34887412,
+  "workstation": "Windows 11 x64, Intel Core i9-14900K, NVIDIA RTX 4090",
+  "concurrent_gpu_workload": "ECDLP-96 L2 CUDA search",
+  "candidate_binary_sha256": "8032f10d0294abdcc6649bd3c845c5eb89afec2969a943ae66f64b5b5a2dbfd7",
+  "public_cache_sha256": "3a3cf6d6f48965b6bc427a0a971e604112afac64e2387545a3d9204fbc319079",
+  "public_cache_bytes": 17179869268,
+  "gpu_threads": 65536,
+  "table_bits": 29,
+  "table_fill_percent": 75,
+  "dp_bits": 12,
+  "proof": "proof.json",
+  "proof_sha256": "d783f2af34710752510450ca28120bbbb4199c054a7e0df012e1c109c7b8181d",
+  "outcome": "outcome.json",
+  "outcome_sha256": "14a8e0b0eed2f9263c343b250bd2467c910d3f15eade20798851cbf70647cd1a",
+  "cache_load_and_prewarm_seconds": 29.3846424,
+  "beacon_to_saved_proof_seconds": 6.1699651,
+  "submitted": false,
+  "same_target_accepted_proof": "../daily-2026-12-17/ecdlp-80-34887412-jgajek.json"
+}

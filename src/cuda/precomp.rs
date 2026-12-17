@@ -95,10 +95,10 @@ pub(crate) fn supported(id: CurveId) -> bool {
     crate::walk96::precomputed_supported(id)
 }
 #[derive(Clone, Copy)]
-struct TableGeometry {
-    bits: Option<u32>,
-    dp: Option<u32>,
-    fill_percent: u32,
+pub(crate) struct TableGeometry {
+    pub(crate) bits: Option<u32>,
+    pub(crate) dp: Option<u32>,
+    pub(crate) fill_percent: u32,
 }
 fn limits(
     id: CurveId,
@@ -289,28 +289,7 @@ pub(crate) struct Prepared {
     target: CudaFunction,
 }
 impl Prepared {
-    pub(crate) fn new(
-        id: CurveId,
-        index: usize,
-        bits: Option<u32>,
-        dp: Option<u32>,
-        threads: u32,
-        budget: Duration,
-    ) -> Result<Self> {
-        Self::new_with_cache(
-            id,
-            index,
-            TableGeometry {
-                bits,
-                dp,
-                fill_percent: 50,
-            },
-            threads,
-            budget,
-            None,
-        )
-    }
-    fn new_with_cache(
+    pub(crate) fn new_with_cache(
         id: CurveId,
         index: usize,
         geometry: TableGeometry,

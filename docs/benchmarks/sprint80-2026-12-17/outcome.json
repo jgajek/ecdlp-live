@@ -1,0 +1,16 @@
+{
+  "curve": "ecdlp-80",
+  "round": 34887412,
+  "record_ms": null,
+  "local_ready_ms": 51028109,
+  "proof": "C:\\Users\\jgaje\\ecdlp-live-runtime\\dev-sprint80-2026-12-17\\rehearsal-v0749-dec17\\ecdlp-80-34887412-jgajek.json",
+  "status": "dry-run-verified",
+  "receipt": null,
+  "error": null,
+  "backend": "cuda-precomputed",
+  "preparation_seconds": 29.3846424,
+  "beacon_elapsed_seconds": 0.0015859,
+  "post_beacon_proof_seconds": 6.168379,
+  "online_elapsed_seconds": 6.1699651,
+  "submission_elapsed_seconds": null
+}
