@@ -176,7 +176,7 @@ impl CubicOrbit {
         })
     }
     /// The same phase representation also supports the two-point sign orbit.
-    /// This is available on the 80/96-bit NUMS curves without a cubic map.
+    /// This is available on the 64/80/96-bit NUMS curves without a cubic map.
     pub(crate) fn new_negation(reference: &Reference) -> Self {
         Self {
             beta: BigUint::one(),
@@ -572,7 +572,7 @@ mod tests {
     #[cfg(feature = "cuda")]
     #[test]
     fn nums_negation_orbit_preserves_original_relations_and_jump_phases() {
-        for id in [CurveId::Ecdlp80, CurveId::Ecdlp96] {
+        for id in [CurveId::Ecdlp64, CurveId::Ecdlp80, CurveId::Ecdlp96] {
             let r = Reference::new(id).unwrap();
             let orbit = CubicOrbit::new_negation(&r);
             assert!(orbit.negation_only());

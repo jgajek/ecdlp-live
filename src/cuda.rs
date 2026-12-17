@@ -1025,7 +1025,7 @@ pub fn diagnose(device: usize) -> Result<()> {
         if id == CurveId::Bn96 {
             d.check_orbit(&r, &target, &CubicOrbit::new(&r)?)?;
         }
-        if id == CurveId::Ecdlp80 || id == CurveId::Ecdlp96 {
+        if matches!(id, CurveId::Ecdlp64 | CurveId::Ecdlp80 | CurveId::Ecdlp96) {
             d.check_orbit(&r, &target, &CubicOrbit::new_negation(&r))?;
         }
         eprintln!(
@@ -1371,9 +1371,11 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         return Err("cubic CUDA orbit requires BN-96 and the L2 kernel".into());
     }
     if o.negation_orbit
-        && (!matches!(id, CurveId::Ecdlp80 | CurveId::Ecdlp96) || o.legacy_kernel || o.cubic_orbit)
+        && (!matches!(id, CurveId::Ecdlp64 | CurveId::Ecdlp80 | CurveId::Ecdlp96)
+            || o.legacy_kernel
+            || o.cubic_orbit)
     {
-        return Err("negation CUDA orbit requires ECDLP-80/96 and the L2 kernel".into());
+        return Err("negation CUDA orbit requires ECDLP-64/80/96 and the L2 kernel".into());
     }
     let start = Instant::now();
     let r = Reference::new(id)?;

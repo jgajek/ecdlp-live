@@ -55,6 +55,8 @@ jobs:
         run: |
           target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} verify docs/benchmarks/cuda-negation-2026-12-13/proof.json
           python scripts/audit_ecdsa.py docs/benchmarks/cuda-negation-2026-12-13/proof.json
+          target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} verify docs/validation/cuda-negation64-2026-12-17/proof.json
+          python scripts/audit_ecdsa.py docs/validation/cuda-negation64-2026-12-17/proof.json
       - name: CUDA prefix-layout signed solve evidence
         run: python scripts/audit_cuda_prefix7_benchmark.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: CUDA batch-16 paired signed solve evidence
