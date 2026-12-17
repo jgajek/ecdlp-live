@@ -142,6 +142,59 @@ def check(binary: Path) -> None:
         )
         if verified.returncode:
             raise ValueError(f"{curve}: CUDA capacity replay native verification failed: {verified.stderr}")
+    tagged = json.loads((EVIDENCE / "cuda-v0750-release-replay-results.json").read_text(encoding="utf-8"))
+    if (tagged["schema"], tagged["date"], tagged["round"], tagged["handle"],
+            tagged["tag"], tagged["source_commit"], tagged["archive"],
+            tagged["archive_sha256"], tagged["binary_sha256"], tagged["beacon_sha256"],
+            tagged["hardware"], tagged["backend"], tagged["gpu_kernel"],
+            tagged["gpu_threads"], tagged["dp_bits"], tagged["max_seconds"],
+            tagged["max_points"], tagged["cuda_check"], tagged["submitted"],
+            len(tagged["results"])) != (
+            "ecdlp-participant/cuda-tagged-release-signed-replay/v1", "2026-12-17",
+            34887412, "jgajek", "v0.7.50",
+            "c085837c93e4f8fe8a13b47447dca9ea8e3ecec3",
+            "ecdlp-participant-v0.7.50-x86_64-pc-windows-msvc-cuda.zip",
+            "e96d31721654babc8acda6374be6fa4a0090beb1b30c744896bcd71b4e31caba",
+            "86ed7afc9714cbad62adf0085835a55cc913f1b92f6f485088f71966f4ddee7c",
+            "26038b741fc9e289ae2a406b99dc08282f7ea1d98ab284b02b4a83726289c080",
+            "Windows 11 x64, Intel Core i9-14900K, NVIDIA RTX 4090",
+            "cuda", "l2", 131072, 4, 120, 500000,
+            "passed for all nine supported CUDA curves", False, 2
+    ):
+        raise ValueError("tagged CUDA release replay settings changed")
+    expected_tagged = {
+        "ecdlp-36": (276, "08557ae38518cdc11a35e4ce5d2549ca5c499dc15618b548cc0aa2f3a83e6209"),
+        "ss-36": (263, "703ebd0329ca017181d2a7e26221c3f0d800b5914670de5987b201e1fb59facd"),
+    }
+    if {row["curve"] for row in tagged["results"]} != set(expected_tagged):
+        raise ValueError("tagged CUDA release replay curves changed")
+    for row in tagged["results"]:
+        curve = row["curve"]
+        expected_ms, expected_hash = expected_tagged[curve]
+        path = EVIDENCE / row["proof"]
+        if path.name != f"{curve}-cuda-v0750-replay.json":
+            raise ValueError(f"{curve}: tagged CUDA replay path changed")
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected_hash or row["proof_sha256"] != expected_hash:
+            raise ValueError(f"{curve}: tagged CUDA replay proof hash changed")
+        proof = json.loads(data)
+        accepted = accepted_proofs[curve]
+        if (proof["curve_id"], proof["handle"], proof["compute_ms"],
+                proof["engine_revision"], row["native_compute_ms"]) != (
+                curve, "jgajek", expected_ms,
+                "07a74e0560607149c665a9707ae038b182574a82+cuda-mont96-v2",
+                expected_ms
+        ) or row["wall_seconds"] <= 0 or any(proof[field] != accepted[field] for field in (
+            "beacon", "public_key_compressed", "message", "signature_hex"
+        )) or not row["native_verified"] or not row["independent_ecdsa_verified"]:
+            raise ValueError(f"{curve}: tagged CUDA replay differs from accepted signed target")
+        audit(proof)
+        verified = subprocess.run(
+            [str(binary), "verify", str(path)],
+            capture_output=True, text=True, timeout=30, check=False,
+        )
+        if verified.returncode:
+            raise ValueError(f"{curve}: tagged CUDA replay native verification failed: {verified.stderr}")
     gpu = json.loads((EVIDENCE / "gpu-status.json").read_text(encoding="utf-8"))
     for curve in ("ecdlp-36", "ss-36"):
         failed = next(job for job in gpu["jobs"] if job["curve"] == curve)
@@ -153,7 +206,7 @@ def check(binary: Path) -> None:
             f'"curveId":"{curve}"' not in submitted or "Accepted:" not in submitted
         ):
             raise ValueError(f"{curve}: CPU rescue history changed")
-    print("Eight December 17 accepted proofs and four CUDA replays passed native and independent audits")
+    print("Eight December 17 accepted proofs and six CUDA replays passed native and independent audits")
 
 
 if __name__ == "__main__":
