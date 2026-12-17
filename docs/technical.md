@@ -126,7 +126,7 @@ recovered the scalar. The 96-bit campaign used its pinned v0.7.13 binary for
 the [completed original signed solve](benchmarks.md#48-bit-cuda-checkpointed-solve).
 The short kernel-rate comparison does not establish a full-solve speedup.
 
-Validation covers the shared C++ kernel on CPU against arbitrary-precision arithmetic for all eight source-build curves, a complete 36-bit known-answer recovery, actual NVIDIA NVRTC compilation, and the v0.7.10 RTX 4090 hardware self-test on the original seven CUDA curves. The published v0.7.9 CUDA build also completed six [independently audited original daily solves](benchmarks-2026-12-11-v0.7.9-cuda.md), including ECDLP-80. Version 0.7.11 adds full-point G1 search on `bn-96`; its CPU route offers the six-point quotient, and a complete GPU BN-96 daily solve remains unmeasured. To collect a fresh hardware run on a workstation, use:
+Validation covers the shared C++ kernel on CPU against arbitrary-precision arithmetic for all eight source-build curves, a complete 36-bit known-answer recovery, actual NVIDIA NVRTC compilation, and the v0.7.10 RTX 4090 hardware self-test on the original seven CUDA curves. The published v0.7.9 CUDA build also completed six [independently audited original daily solves](benchmarks-2026-12-11-v0.7.9-cuda.md), including ECDLP-80. Version 0.7.11 adds full-point G1 search on `bn-96`; its CPU route offers the six-point quotient. The later opt-in CUDA cubic-orbit route completed an [original signed BN-96 solve](benchmarks/bn96-2026-12-17/README.md) in v0.7.45; full-point BN-96 remains separately unmeasured. To collect a fresh hardware run on a workstation, use:
 
 ```powershell
 ./scripts/test-cuda.ps1 -Binary ./target/release/ecdlp.exe -Seconds 30

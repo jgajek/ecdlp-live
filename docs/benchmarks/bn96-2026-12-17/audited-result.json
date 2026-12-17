@@ -1,0 +1,21 @@
+{
+  "date_utc": "2026-12-17",
+  "curve": "bn-96",
+  "round": 34887412,
+  "backend": "cuda-cubic-orbit",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "gpu_threads": 131072,
+  "proof": "proof.json",
+  "proof_sha256": "0aadda91677914d678653de23316760e91920a836a38ca619e3066e9f4b81d80",
+  "site_receipt": "site-receipt.json",
+  "site_receipt_sha256": "ca4f6471af786473b44709bbef8df30cf0b22655221d62afd0fabc8857ea1474",
+  "solver_release": "v0.7.45",
+  "solver_executable_sha256": "7d3c7ba9ce63e2f9fbcec314d76e54cf2f7e77319532da4bdbd8b10feb94f7fc",
+  "proof_compute_ms": 45570486,
+  "total_ops": 139612711288832,
+  "site_proof_id": 3511,
+  "site_solve_ms": 45629541,
+  "site_accepted": true,
+  "site_daily_rank_at_receipt": 2,
+  "site_all_time_record": false
+}
