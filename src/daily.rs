@@ -969,12 +969,21 @@ pub fn run(command: Command) -> Result<()> {
     match command {
         Command::Schedule(args) => schedule::run(args),
         Command::Init(args) => {
+            let curve_backends = if matches!(args.backend, Backend::Cuda) {
+                args.curves
+                    .iter()
+                    .filter(|curve| matches!(curve.as_str(), "ecdlp-36" | "ss-36"))
+                    .map(|curve| (curve.clone(), Backend::Auto))
+                    .collect()
+            } else {
+                BTreeMap::new()
+            };
             let config = Config {
                 schema: SCHEMA.into(),
                 handle: args.handle,
                 curves: args.curves,
                 backend: args.backend,
-                curve_backends: BTreeMap::new(),
+                curve_backends,
                 threads: args.threads,
                 device: args.device,
                 gpu_threads: 32768,
