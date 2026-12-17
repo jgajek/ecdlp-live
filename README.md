@@ -22,7 +22,7 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 | CUDA | [32-lane warp inversion](docs/benchmarks/cuda-warp-2026-12-17/README.md), ECDLP-64 | 45.7–46.6% lower operation rate in both pairs against matching v0.7.13 | Do not port older prototype |
 | CPU | [Scalar-Gram screening](docs/benchmarks.md#ss-128-exact-scalar-gram-recurrence-on-two-signed-targets), SS-128 | Complete solve wall time 211.954→195.169 s and 448.159→335.368 s | Faster on both retrospective targets |
 | CPU | [Incremental Gram update](docs/benchmarks/ss128-gram-incremental-2026-12-17/README.md), SS-128 | Target trial rate +1.581% and +2.340%; complete wall time also fell in both pairs | Merged |
-| CPU | [Early quartic leaf screening](docs/benchmarks/ss128-leaf-screen-2026-12-17/README.md), SS-128 | Target trial rate +3.345% and +3.692%; complete wall time fell in both pairs | Candidate validated on current v0.7.47 baseline |
+| CPU | [Early quartic leaf screening](docs/benchmarks/ss128-leaf-screen-2026-12-17/README.md), SS-128 | Target trial rate +3.345% and +3.692%; complete wall time fell in both pairs | Merged for v0.7.48 |
 
 CUDA operation rate accounts for random differences in Pollard-rho collision length; complete wall times can move in the opposite direction. The SS-128 CPU comparisons reuse earlier certified field logs, whose construction cost is excluded. These small samples do not establish future solve-time distributions.
 
@@ -178,7 +178,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The v0.7.47 release understands all 44 challenges listed by the live project on December 17, 2026, including `ss-512-trapdoor` and `rfc6509`. v0.7.46 covered the preceding 42-curve catalog; v0.7.17 covered 40, v0.7.3 covered 34, and v0.7.0 covered 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The v0.7.48 release understands all 44 challenges listed by the live project on December 17, 2026, including `ss-512-trapdoor` and `rfc6509`. v0.7.46 covered the preceding 42-curve catalog; v0.7.17 covered 40, v0.7.3 covered 34, and v0.7.0 covered 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
