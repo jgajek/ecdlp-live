@@ -101,6 +101,10 @@ The scalar-Gram candidate and tagged v0.7.45 baseline each completed the origina
 
 The candidate completed both full solves faster, by 7.9% and 25.2%; target compute fell 34.6% and 41.1% with similar lift counts. The pair order was reversed on the second target. These are two retrospective paired observations, not a throughput median. One-time field-log construction and forest preparation are excluded from each row, while fresh-process replay is included in wall time.
 
+### SS-128 incremental exact Gram updates on two signed targets
+
+The [December 17 paired comparison](benchmarks/ss128-gram-incremental-2026-12-17/README.md) kept the certified field logs, separate fresh forests and 16-thread workstation setup fixed while updating the integer Gram matrix after each exact LLL row operation. Both the scalar-Gram baseline and the candidate completed the original signed December 14 and 15 targets. All four proofs passed independent and released-client audits and were not resubmitted. The candidate raised target-search trial rate by 1.581% and 2.340%; complete solve wall times fell from 188.928 to 185.835 seconds and from 327.224 to 322.161 seconds. The two historical pairs support a small observed gain but do not estimate future solve-time variance.
+
 ### SS-128 CPU thread count with a fresh target search
 
 For a different signed December 15 target, each v0.7.37 solve started with its **own** certified generator-only forest: the same field-log bundle, forest plan and generator answer, but no saved target answer or shift-progress state. The archived run script creates those forests separately. Both processes replayed the complete rank certificate before reading the archived beacon and then found the curve scalar through nonzero smooth-lift search. Both proofs reproduce the accepted target and signature of [site proof #3357](https://ecdlp.live/proof/3357), passed the released verifier and independent ECDSA audit, and were saved without duplicate submission. The [run script, proofs, search progress, logs and byte hashes](benchmarks/ss128-fresh-target-2026-12-15/audited-results.json) are retained.
