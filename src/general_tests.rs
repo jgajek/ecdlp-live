@@ -8,6 +8,71 @@ fn fixture_randomness() -> [u8; 32] {
 }
 
 #[test]
+fn new_curve_domains_and_december_17_targets_match_official_details() {
+    let overview: serde_json::Value = serde_json::from_str(include_str!(
+        "../docs/validation/curve44-2026-12-17/overview-source.json"
+    ))
+    .unwrap();
+    assert_eq!(overview["curves"].as_array().unwrap().len(), 44);
+    let beacon = &overview["beacon"];
+    let round = beacon["round"].as_u64().unwrap();
+    assert_eq!(round, 34887412);
+    crate::protocol::verify_beacon(&crate::protocol::Beacon {
+        round,
+        randomness: beacon["randomnessHex"].as_str().unwrap().into(),
+        signature: beacon["signatureHex"].as_str().unwrap().into(),
+    })
+    .unwrap();
+    let randomness: [u8; 32] = hex::decode(beacon["randomnessHex"].as_str().unwrap())
+        .unwrap()
+        .try_into()
+        .unwrap();
+    for (id, source) in [
+        (
+            CurveId::Ss512Trapdoor,
+            include_str!("../docs/validation/curve44-2026-12-17/ss-512-trapdoor.json"),
+        ),
+        (
+            CurveId::Rfc6509,
+            include_str!("../docs/validation/curve44-2026-12-17/rfc6509.json"),
+        ),
+    ] {
+        let detail: serde_json::Value = serde_json::from_str(source).unwrap();
+        assert_eq!(&detail["beacon"], beacon);
+        let site_curve = &detail["curve"];
+        assert_eq!(site_curve["id"], id.as_str());
+        assert_eq!(site_curve["publicKey"]["round"], round);
+        let Group::Big(curve) = Group::for_curve(id) else {
+            panic!("new challenge must use a Weierstrass group")
+        };
+        for (name, value) in [
+            ("p", &curve.p),
+            ("a", &curve.a),
+            ("b", &curve.b),
+            ("n", &curve.n),
+            ("h", &curve.h),
+            ("gx", &curve.gx),
+            ("gy", &curve.gy),
+        ] {
+            let site = site_curve["parametersHex"][name].as_str().unwrap();
+            assert_eq!(
+                BigUint::parse_bytes(site.trim_start_matches("0x").as_bytes(), 16).unwrap(),
+                *value,
+                "{} {name}",
+                id.as_str()
+            );
+        }
+        let public_key = ecdlp_core::derive_public_key(id, round, &randomness).unwrap();
+        let compressed = site_curve["publicKey"]["compressedHex"].as_str().unwrap();
+        assert_eq!(public_key.compressed_hex, compressed, "{}", id.as_str());
+        let group = Group::Big(curve);
+        group
+            .validate(&group.decode(&hex::decode(compressed).unwrap()).unwrap())
+            .unwrap();
+    }
+}
+
+#[test]
 fn fourq_branch_selector_matches_canonical_point_encoding() {
     let group = Group::FourQ;
     let generator = group.generator();
@@ -23,7 +88,7 @@ fn fourq_branch_selector_matches_canonical_point_encoding() {
 
 #[test]
 fn all_catalog_groups_validate_generators_live_targets_and_projective_arithmetic() {
-    assert_eq!(ALL_CURVES.len(), 42);
+    assert_eq!(ALL_CURVES.len(), 44);
     for spec in ALL_CURVES {
         let group = Group::for_curve(spec.id);
         let g = group.generator();

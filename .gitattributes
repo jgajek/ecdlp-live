@@ -22,6 +22,7 @@ docs/benchmarks/ss128-recursive-pilot-2026-12-15/*.log text eol=lf
 docs/benchmarks/ss128-recursive-pilot-2026-12-15/*.txt text eol=lf
 docs/benchmarks/ss128-recursive-pilot-2026-12-15/*.gz binary
 docs/validation/**/*.json text eol=lf
+docs/validation/curve44-2026-12-17/*.json -text
 docs/validation-precomp80-hardware-proof.json text eol=lf
 docs/validation-precomp80-cache-*.json text eol=lf
 docs/validation-daily-prepared-*.json text eol=lf
@@ -32,3 +33,4 @@ docs/benchmarks/ss128-deferred-identity-2026-12-16/** -text
 docs/benchmarks/ss128-norm-dedup-2026-12-16/** -text -whitespace
 # Preserve the exact site response whose SHA-256 is pinned in the dated snapshot.
 docs/benchmarks/leaderboard-2026-12-16-source.json -text
+docs/benchmarks/leaderboard-2026-12-17-source.json -text
