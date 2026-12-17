@@ -70,7 +70,7 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
             if !q.is_zero() {
                 let old_kj = dots[k][j].clone();
                 let next_kk = &dots[k][k] - (&q * &old_kj * 2u32) + (&q * &q * &dots[j][j]);
-                #[expect(
+                #[allow(
                     clippy::needless_range_loop,
                     reason = "symmetric Gram updates index two rows"
                 )]
