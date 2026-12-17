@@ -170,7 +170,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The current development build understands all 44 challenges listed by the live project on December 17, 2026, including `ss-512-trapdoor` and `rfc6509`. The published v0.7.46 release covers the preceding 42-curve catalog; v0.7.17 covered 40, v0.7.3 covered 34, and v0.7.0 covered 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The v0.7.47 release understands all 44 challenges listed by the live project on December 17, 2026, including `ss-512-trapdoor` and `rfc6509`. v0.7.46 covered the preceding 42-curve catalog; v0.7.17 covered 40, v0.7.3 covered 34, and v0.7.0 covered 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |

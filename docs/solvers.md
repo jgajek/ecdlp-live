@@ -1,6 +1,6 @@
 # Native solver algorithms
 
-Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers the current development build and notes older release-specific limits below.
+Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers v0.7.47 and notes older release-specific limits below.
 
 ## Current curve catalog
 
@@ -8,7 +8,7 @@ Version 0.7.8 pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live
 
 Version 0.7.18 pins upstream [core revision `07a74e05`](https://github.com/grittygrease/ecdlp.live/tree/07a74e0560607149c665a9707ae038b182574a82), which adds `ss-68` and `ss-224` for a 42-curve catalog. Both use fixed-width CPU rho and a native Tate/Fp2 route. SS-68 has [independently audited CPU native and MOV solves](benchmarks/ss68-2026-12-13/cpu-comparison.json) and an [audited CUDA rho solve](benchmarks/ss68-2026-12-13/audited-result.json) on the RTX 4090; the rho proof was accepted as [#3251](https://ecdlp.live/proof/3251). Version 0.7.19 adds the [audited SS-68 fixed-generator solve](benchmarks/ss68-2026-12-13/prepared-audited-result.json) using public precomputation. Fresh SS-68 CPU `auto` runs now choose MOV. An existing `weierstrass` native checkpoint continues with native rho, and an existing `tate-fp2` checkpoint continues with MOV; if both default checkpoint paths exist, select one explicitly with `--checkpoint`. SS-224 has correctness coverage but no completed workstation solve. The upstream project authored the curve parameters and challenge derivation; this client adds the local backends and independent validation.
 
-The current development build pins [core revision `77f8b500`](https://github.com/grittygrease/ecdlp.live/tree/77f8b5008cb0033b19a9010e918e006e66f4d178) for the site's 44-curve December 17 catalog. `ss-512-trapdoor` uses eight-limb native rho and the verified native Tate/Fp² route. `rfc6509` has a 1,024-bit field, beyond the nine-limb native rho limit; `auto` uses generic CPU rho, and explicit `native` is rejected before launch. Its k=2 pairing and finite-field NFS are not implemented here. Neither new curve has a completed workstation solve. [Archived official parameters and signed-target vectors](validation/curve44-2026-12-17/README.md) are checked against the pinned core in tests.
+v0.7.47 pins [core revision `77f8b500`](https://github.com/grittygrease/ecdlp.live/tree/77f8b5008cb0033b19a9010e918e006e66f4d178) for the site's 44-curve December 17 catalog. `ss-512-trapdoor` uses eight-limb native rho and the verified native Tate/Fp² route. `rfc6509` has a 1,024-bit field, beyond the nine-limb native rho limit; `auto` uses generic CPU rho, and explicit `native` is rejected before launch. Its k=2 pairing and finite-field NFS are not implemented here. Neither new curve has a completed workstation solve. [Archived official parameters and signed-target vectors](validation/curve44-2026-12-17/README.md) are checked against the pinned core in tests.
 
 | Additions in v0.7.4 | Automatic CPU route | Additional support and limits |
 | --- | --- | --- |
