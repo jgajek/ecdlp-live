@@ -11,6 +11,8 @@ fixtures/sieve-unit-class-ss128-selected.json text eol=lf
 docs/benchmarks/**/*.json text eol=lf
 docs/benchmarks/daily-2026-12-17/*-receipt.json -text -whitespace
 docs/benchmarks/**/*.ps1 text eol=lf
+docs/benchmarks/cuda-warp-2026-12-17/*.log -text -whitespace
+docs/benchmarks/cuda-warp-2026-12-17/*.patch text eol=lf -whitespace
 docs/benchmarks/ss128-batch-smoothness-2026-12-15/** text eol=lf
 docs/benchmarks/record-sprint-2026-12-15/sprint.log text eol=lf
 docs/benchmarks/ss128-cache-only-2026-12-15/*.log text eol=lf

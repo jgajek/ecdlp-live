@@ -18,6 +18,8 @@ A [16-solve CUDA batch-size experiment](docs/benchmarks/cuda-batch16-2026-12-16/
 
 An [eight-solve CUDA batch-four comparison](docs/benchmarks/cuda-batch4-2026-12-17/README.md) on the same two curves found the four-way candidate 34.9–37.1% slower in proof-normalized operation throughput across all four matched signed-target pairs while BN-96 also used the GPU. Its wall times varied with random collision lengths. The published L2 kernel remains the default.
 
+A [four-solve warp-cooperative CUDA screen](docs/benchmarks/cuda-warp-2026-12-17/README.md) found an older 32-lane inversion-sharing prototype 45.7–46.6% slower in operation throughput than its matching published v0.7.13 kernel on two signed ECDLP-64 targets. The prototype remains unported; larger curves were not measured.
+
 An [SS-128 CPU scalar-Gram comparison](docs/benchmarks.md#ss-128-exact-scalar-gram-recurrence-on-two-signed-targets) completed two historical signed targets with both the baseline and candidate. The candidate's complete solve times fell from 211.954 to 195.169 s and from 448.159 to 335.368 s, with similar target-search trial counts. All four proofs were independently audited; the earlier field-log campaign is excluded.
 
 An [incremental Gram update](docs/benchmarks/ss128-gram-incremental-2026-12-17/README.md) completed two more matched SS-128 signed-target pairs against that scalar-Gram method. Target-search trial rates rose 1.581% and 2.340%; complete solve wall times fell from 188.928 to 185.835 s and from 327.224 to 322.161 s. All four proofs passed independent audits. These two retrospective targets show a small measured gain, not a future solve-time distribution.

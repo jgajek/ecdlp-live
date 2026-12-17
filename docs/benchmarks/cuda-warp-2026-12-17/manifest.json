@@ -1,0 +1,18 @@
+{
+  "schema": "ecdlp-participant/actual-signed-cuda-warp-comparison/v1",
+  "candidate_sha256": "3812a6168b15f781ccf5a1368ece0f0e90919460a39aecdb54bd6796a6b8d315",
+  "baseline_sha256": "c9b0ca85ef40e4612483bdba3a9e7b153d0cba6a328104f4f1635f375d3e4373",
+  "script_sha256": "47db5628106338a170eabcccdac89885dff82ff10e66ac58a5f9fffcea80e671",
+  "source_archive_sha256": "312537f1f6d01d0f9434b23c6c2fe5d4377afec57344316bbfaf1faf21b2d686",
+  "proof_sha256": {
+    "2026-12-14-ecdlp-64-baseline.proof.json": "5213036c49a2d71ed22993d4883e8bec507aec957900e0d31fe8fe013d6b0eb4",
+    "2026-12-14-ecdlp-64-candidate.proof.json": "448c411e8b8ca1fcffd09718725463ca9cb47bcd92528b50d4730a86f569818e",
+    "2026-12-15-ecdlp-64-baseline.proof.json": "8c6c230191dcc15e08346632903965c8893da8406e595fbd697258310c3d5965",
+    "2026-12-15-ecdlp-64-candidate.proof.json": "b92708ef77998de9da8fa74a02fb13d5435a654420715cb6517b0ba1dca1349b"
+  },
+  "cuda_check_stdout_sha256": "93ef1a320ab1912bea41266d9d0b89b84163037d2fbc90f156429d27bcbd5f1c",
+  "cuda_check_stderr_sha256": "8f5c6c1f2d3ed4dc667b046fd20fb5532d10b19f971b2140dc6952ed3c2d3e78",
+  "candidate_base_commit": "142bfa246defd9d593514cbdfa8dcd3d294df5db",
+  "candidate_commit": "0f46251badba8db5f9ea53393236e2bd757dc038",
+  "candidate_patch_sha256": "35a4014712b068222cbe15261770da40b3d1e4c0ebc0003ae08828adcc7e0681"
+}

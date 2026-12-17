@@ -1,0 +1,10 @@
+2026-12-17T07:13:32.3967459Z Starting paired original-signed warp comparison
+2026-12-17T07:13:32.4809176Z Starting 2026-12-14-ecdlp-64-baseline
+2026-12-17T07:13:46.9896595Z Finished 2026-12-14-ecdlp-64-baseline elapsed_s=14.4402287 exit=0 verified=True
+2026-12-17T07:13:47.0591886Z Starting 2026-12-14-ecdlp-64-candidate
+2026-12-17T07:14:15.9320729Z Finished 2026-12-14-ecdlp-64-candidate elapsed_s=28.8401309 exit=0 verified=True
+2026-12-17T07:14:16.0016269Z Starting 2026-12-15-ecdlp-64-candidate
+2026-12-17T07:14:37.2137886Z Finished 2026-12-15-ecdlp-64-candidate elapsed_s=21.1806574 exit=0 verified=True
+2026-12-17T07:14:37.2832993Z Starting 2026-12-15-ecdlp-64-baseline
+2026-12-17T07:15:00.3571017Z Finished 2026-12-15-ecdlp-64-baseline elapsed_s=23.0422964 exit=0 verified=True
+2026-12-17T07:15:00.3581039Z Comparison complete; completed=4/4 failures=0
