@@ -1,0 +1,98 @@
+{
+  "schema": "ecdlp-participant/actual-daily-accepted-solves/v1",
+  "utc_date": "2026-12-17",
+  "round": 34887412,
+  "handle": "jgajek",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; NVIDIA RTX 4090 24 GiB",
+  "results": [
+    {
+      "curve": "ecdlp-36",
+      "method": "CPU auto rescue after CUDA distinguished-point overflow",
+      "proof": "ecdlp-36-34887412-jgajek.json",
+      "proof_sha256": "b46db28650e75adeeede6959c88fc2888216b3fa963e0e6dabdcbfc71a299227",
+      "receipt": "ecdlp-36-receipt.json",
+      "receipt_sha256": "3033b510cde985cf952ed8fe02569f647f742912076224d1e2a016d55e8593a3",
+      "native_compute_ms": 10,
+      "site_solve_ms": 136065,
+      "site_proof_id": 3490
+    },
+    {
+      "curve": "ss-36",
+      "method": "CPU auto rescue after CUDA distinguished-point overflow",
+      "proof": "ss-36-34887412-jgajek.json",
+      "proof_sha256": "30e6ede79be6ee139c37b6a9bb4c8e8c9668732b8bbd39ba9ba543304b7a255d",
+      "receipt": "ss-36-receipt.json",
+      "receipt_sha256": "352372106b3ff59273a3844347e023ddd00a96f417f1f93a4ceb7e3a092193de",
+      "native_compute_ms": 8,
+      "site_solve_ms": 137043,
+      "site_proof_id": 3491
+    },
+    {
+      "curve": "ecdlp-52",
+      "method": "CUDA L2 rho",
+      "proof": "ecdlp-52-34887412-jgajek.json",
+      "proof_sha256": "1f20a2b83a677b6f082968655c198c2ac6eba13c1d1677611c633ecfab88588c",
+      "receipt": "ecdlp-52-receipt.json",
+      "receipt_sha256": "e664a69f6b7f74e1e1fed18a49453699db67600a914689a40cd549cf5c7c4def",
+      "native_compute_ms": 373,
+      "site_solve_ms": 8859,
+      "site_proof_id": 3479
+    },
+    {
+      "curve": "ss-52",
+      "method": "CUDA L2 rho",
+      "proof": "ss-52-34887412-jgajek.json",
+      "proof_sha256": "518a5c5cb6bac0be31a03ad44ee785edae9cf6f37329ca0de7a7dad88ad17e3d",
+      "receipt": "ss-52-receipt.json",
+      "receipt_sha256": "42230a5cc31b07449c8f01f647511469b960a23ed54cfeb5191c327c51ac4b18",
+      "native_compute_ms": 525,
+      "site_solve_ms": 10196,
+      "site_proof_id": 3482
+    },
+    {
+      "curve": "ecdlp-64",
+      "method": "CUDA L2 rho",
+      "proof": "ecdlp-64-34887412-jgajek.json",
+      "proof_sha256": "5ae173fde00bdbe3e0727c4ba9388e5c3573a114d286e14b2cea3adf0ec0b62b",
+      "receipt": "ecdlp-64-receipt.json",
+      "receipt_sha256": "dc0069143d9c606e0d8fd6d6cfb24a5ed27c63f0681c633cb179232055933753",
+      "native_compute_ms": 3333,
+      "site_solve_ms": 14855,
+      "site_proof_id": 3484
+    },
+    {
+      "curve": "ss-68",
+      "method": "CUDA L2 rho",
+      "proof": "ss-68-34887412-jgajek.json",
+      "proof_sha256": "e6d20e3c77d69b764af35411a3bffa2b1db8bc8ba788926186289d9dd1aaeec8",
+      "receipt": "ss-68-receipt.json",
+      "receipt_sha256": "0b7ed903f65a6efbfb361f72606c22c28129a400082e71313a841f464cc1bcd1",
+      "native_compute_ms": 1566,
+      "site_solve_ms": 17354,
+      "site_proof_id": 3485
+    },
+    {
+      "curve": "ecdlp-80",
+      "method": "CUDA fixed-generator table, 75% fill",
+      "proof": "ecdlp-80-34887412-jgajek.json",
+      "proof_sha256": "641bfa8db7aff952b9c26406a15f6116aebc6712a43f8c785038938a3cbfdb85",
+      "receipt": "ecdlp-80-receipt.json",
+      "receipt_sha256": "dd0978eb5b8754d90d23d3d21a34b63dfe27ba7622f1dbfe885ab4306bde5a82",
+      "native_compute_ms": 2258,
+      "site_solve_ms": 55912,
+      "site_proof_id": 3487
+    },
+    {
+      "curve": "ss-128",
+      "method": "CPU native certified smooth-lift after pre-beacon replay",
+      "proof": "ss-128-34887412-jgajek.json",
+      "proof_sha256": "30f302889579caf53ee7ca23b47561dfe90fd31bbcd7db39bcb29e8e3cc5c758",
+      "receipt": "ss-128-receipt.json",
+      "receipt_sha256": "7cb8eebcb997d99bb7eb997b4641741d3c1778f88ac327b4ae450f78dce02118",
+      "native_compute_ms": 74457,
+      "site_solve_ms": 91467,
+      "site_proof_id": 3488
+    }
+  ],
+  "note": "Eight original signed targets accepted by ecdlp.live. The two 36-bit CUDA daily jobs stopped on distinguished-point buffer overflow; released CPU auto recovered and submitted them directly from the workstation. ECDLP-80 used a separately built verified public table. SS-128 used certified field logs replayed before the signed beacon. Native compute, public setup, pre-beacon replay, and site midnight-to-arrival clocks differ."
+}

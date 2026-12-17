@@ -1,0 +1,3 @@
+Verified beacon. Solving ecdlp-36, round 34887412, handle jgajek, CUDA device 0, 131072 GPU threads.
+CUDA device 0: NVIDIA GeForce RTX 4090; L2 kernel; CPU/device self-test passed
+Error: CUDA solver stopped: GPU distinguished-point buffer overflow; increase --dp-bits; 1048576 ops, 64863 DPs; checkpoint \\?\C:\Users\jgaje\ecdlp-live-runtime\daily\state\jgajek\2026-12-17\ecdlp-36-cuda-Endomorphism.checkpoint

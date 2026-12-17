@@ -1,0 +1,210 @@
+{
+  "schema": "ecdlp-participant/daily-state/v1",
+  "date": "2026-12-17",
+  "round": 34887412,
+  "handle": "jgajek",
+  "updated_utc": "2026-12-17T00:00:56.637964500+00:00",
+  "jobs": [
+    {
+      "curve": "ecdlp-36",
+      "status": "stopped",
+      "budget_used_ms": 7670,
+      "attempts": 1,
+      "process_id": null,
+      "error": "Verified beacon. Solving ecdlp-36, round 34887412, handle jgajek, CUDA device 0, 131072 GPU threads.\nCUDA device 0: NVIDIA GeForce RTX 4090; L2 kernel; CPU/device self-test passed\nError: CUDA solver stopped: GPU distinguished-point buffer overflow; increase --dp-bits; 1048576 ops, 64863 DPs; checkpoint \\\\?\\C:\\Users\\jgaje\\ecdlp-live-runtime\\daily\\state\\jgajek\\2026-12-17\\ecdlp-36-cuda-Endomorphism.checkpoint",
+      "receipt": null
+    },
+    {
+      "curve": "ss-36",
+      "status": "stopped",
+      "budget_used_ms": 318,
+      "attempts": 1,
+      "process_id": null,
+      "error": "Verified beacon. Solving ss-36, round 34887412, handle jgajek, CUDA device 0, 131072 GPU threads.\nCUDA device 0: NVIDIA GeForce RTX 4090; L2 kernel; CPU/device self-test passed\nError: CUDA solver stopped: GPU distinguished-point buffer overflow; increase --dp-bits; 0 ops, 0 DPs; checkpoint \\\\?\\C:\\Users\\jgaje\\ecdlp-live-runtime\\daily\\state\\jgajek\\2026-12-17\\ss-36-cuda-Endomorphism.checkpoint",
+      "receipt": null
+    },
+    {
+      "curve": "ecdlp-52",
+      "status": "submitted",
+      "budget_used_ms": 516,
+      "attempts": 1,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "dailyRank": 6,
+        "isAllTimeRecord": false,
+        "isFirstBlood": false,
+        "ok": true,
+        "submission": {
+          "computeMs": 373,
+          "curveId": "ecdlp-52",
+          "handle": "jgajek",
+          "id": 3479,
+          "publicKeyHex": "020be34293af945a",
+          "receivedAtMs": 1797465608859,
+          "round": 34887412,
+          "signatureHex": "0117c055eb9e9103e2b3d4395a4c",
+          "solveMs": 8859,
+          "utcDate": "2026-12-17",
+          "verifiedAtMs": 1797465608970,
+          "verifiedBy": "bigint-weierstrass"
+        },
+        "transparencyLog": {
+          "bucketKey": "curve:2026-12-17:ecdlp-52",
+          "contentHashHex": "9e1156eab02e5f1cd044f9ecb12b07d19112bcf097f35ff266085a81d9b1cfc1",
+          "leafIndex": 5
+        }
+      }
+    },
+    {
+      "curve": "ss-52",
+      "status": "submitted",
+      "budget_used_ms": 619,
+      "attempts": 1,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "dailyRank": 6,
+        "isAllTimeRecord": false,
+        "isFirstBlood": false,
+        "ok": true,
+        "submission": {
+          "computeMs": 525,
+          "curveId": "ss-52",
+          "handle": "jgajek",
+          "id": 3482,
+          "publicKeyHex": "0319c1ea6668d570",
+          "receivedAtMs": 1797465610196,
+          "round": 34887412,
+          "signatureHex": "0a8ca1084e103f027d6cab04eec7",
+          "solveMs": 10196,
+          "utcDate": "2026-12-17",
+          "verifiedAtMs": 1797465610766,
+          "verifiedBy": "bigint-weierstrass"
+        },
+        "transparencyLog": {
+          "bucketKey": "curve:2026-12-17:ss-52",
+          "contentHashHex": "563fbe8f702b5e750c2f281c0b268b31e4ad88980afa2296651eede8c22ead6a",
+          "leafIndex": 5
+        }
+      }
+    },
+    {
+      "curve": "ecdlp-64",
+      "status": "submitted",
+      "budget_used_ms": 3442,
+      "attempts": 1,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "dailyRank": 7,
+        "isAllTimeRecord": false,
+        "isFirstBlood": false,
+        "ok": true,
+        "submission": {
+          "computeMs": 3333,
+          "curveId": "ecdlp-64",
+          "handle": "jgajek",
+          "id": 3484,
+          "publicKeyHex": "02de4304f6421fc9cd",
+          "receivedAtMs": 1797465614855,
+          "round": 34887412,
+          "signatureHex": "8b35b93a53a3d6e23a2d5308d010d674",
+          "solveMs": 14855,
+          "utcDate": "2026-12-17",
+          "verifiedAtMs": 1797465614957,
+          "verifiedBy": "bigint-weierstrass"
+        },
+        "transparencyLog": {
+          "bucketKey": "curve:2026-12-17:ecdlp-64",
+          "contentHashHex": "ee7211e4af53c3702caf102faf0e27d5437c9bf203c189e450126acab9a3ae47",
+          "leafIndex": 6
+        }
+      }
+    },
+    {
+      "curve": "ss-68",
+      "status": "submitted",
+      "budget_used_ms": 1727,
+      "attempts": 1,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "dailyRank": 4,
+        "isAllTimeRecord": false,
+        "isFirstBlood": false,
+        "ok": true,
+        "submission": {
+          "computeMs": 1566,
+          "curveId": "ss-68",
+          "handle": "jgajek",
+          "id": 3485,
+          "publicKeyHex": "0206869f40af937d1cc7",
+          "receivedAtMs": 1797465617354,
+          "round": 34887412,
+          "signatureHex": "0e985dfb1746366505dc38fcc66c63e7",
+          "solveMs": 17354,
+          "utcDate": "2026-12-17",
+          "verifiedAtMs": 1797465617451,
+          "verifiedBy": "bigint-weierstrass"
+        },
+        "transparencyLog": {
+          "bucketKey": "curve:2026-12-17:ss-68",
+          "contentHashHex": "164ff073e768037376a8b8cd601ada5802214c02323f3ffd149f5d0107174ac6",
+          "leafIndex": 3
+        }
+      }
+    },
+    {
+      "curve": "ecdlp-80",
+      "status": "submitted",
+      "budget_used_ms": 37425,
+      "attempts": 1,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "dailyRank": 6,
+        "isAllTimeRecord": false,
+        "isFirstBlood": false,
+        "ok": true,
+        "submission": {
+          "computeMs": 2258,
+          "curveId": "ecdlp-80",
+          "handle": "jgajek",
+          "id": 3487,
+          "publicKeyHex": "0235d4ceef8eb8450a78d8",
+          "receivedAtMs": 1797465655912,
+          "round": 34887412,
+          "signatureHex": "bb50f4c63240fa37a68f623db97c30949ec14f98",
+          "solveMs": 55912,
+          "utcDate": "2026-12-17",
+          "verifiedAtMs": 1797465656023,
+          "verifiedBy": "bigint-weierstrass"
+        },
+        "transparencyLog": {
+          "bucketKey": "curve:2026-12-17:ecdlp-80",
+          "contentHashHex": "ab26c374dea53fb26be6556a876dfcebd73011d8f89cce0cbfc9f2dce9ba5947",
+          "leafIndex": 5
+        }
+      }
+    },
+    {
+      "curve": "bn-96",
+      "status": "running",
+      "budget_used_ms": 72000000,
+      "attempts": 1,
+      "process_id": 28808,
+      "error": null,
+      "receipt": null
+    },
+    {
+      "curve": "ecdlp-96",
+      "status": "ready",
+      "budget_used_ms": 0,
+      "attempts": 0,
+      "process_id": null,
+      "error": null,
+      "receipt": null
+    }
+  ]
+}

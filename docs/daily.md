@@ -70,8 +70,9 @@ Edit the JSON while the runner is stopped, or let it reload resource changes at 
 
 ```powershell
 ./ecdlp.exe daily init --handle YOUR_HANDLE --out gpu-daily.json --backend cuda --curves ecdlp-36,ss-36,ecdlp-52,ss-52,ecdlp-64,ecdlp-80 --device 0 --max-seconds 3600
-./ecdlp.exe daily run --config gpu-daily.json
 ```
+
+Set `"curve_backends": {"ecdlp-36": "auto", "ss-36": "auto"}` in the JSON before starting the runner, then run `./ecdlp.exe daily run --config gpu-daily.json`. Those two tiny curves finish in milliseconds on the CPU. In the [December 17 signed run](benchmarks/daily-2026-12-17/README.md), 131072-thread CUDA launches overflowed their distinguished-point buffers on both; CPU `auto` recovered and submitted the proofs.
 
 CUDA requires the CUDA-enabled executable and a supported NVIDIA driver/GPU. Version 0.7.11 supports eight curves through 96 bits, including `bn-96`; v0.7.10 supports seven. The daily runner validates its list against the shared GPU catalog. Larger curves require CPU backends. GPU startup is still per solve: persistent contexts and prewarming remain development work. A second profile is a separate resource allocation; do not start several profiles expecting them to share a budget.
 
@@ -98,9 +99,9 @@ Configuration fields:
 
 Unknown configuration fields are rejected. Time limits are cooperative, with a parent watchdog ten seconds beyond the allocated budget; setup/checkpoint I/O can use that grace period. For current-day runs, a child is also stopped at UTC rollover. After a hard parent crash, its already-running child can continue until its own limit. Proof and checkpoint locks prevent a restarted runner from starting duplicate work. Reserved time is charged conservatively after a crash, so restart never silently grants another full budget. A crash can lose progress since the solver's last checkpoint.
 
-## Run all supported CUDA curves on a Windows workstation
+## Run nine curves on a Windows CUDA workstation
 
-The CUDA release currently supports nine curves. A single ordered daily profile can attempt all nine on one GPU: `ecdlp-36`, `ss-36`, `ecdlp-52`, `ss-52`, `ecdlp-64`, `ss-68`, `ecdlp-80`, `ecdlp-96`, and `bn-96`. The first seven have completed workstation solves. ECDLP-96 has a 15.038-hour complete signed solve on the RTX 4090. BN-96 is included last as an opportunistic search; no complete workstation proof has been measured. The runner stops the current job at UTC rollover, so a long job cannot delay the next day's short curves. Each completed proof is verified before submission. A failed submission retains its proof for retry.
+The CUDA release currently supports nine curves. A single ordered daily profile can attempt `ecdlp-36`, `ss-36`, `ecdlp-52`, `ss-52`, `ecdlp-64`, `ss-68`, `ecdlp-80`, `ecdlp-96`, and `bn-96`. Use CPU `auto` for the two 36-bit curves and CUDA for the others. The first seven have completed workstation solves. ECDLP-96 has a 15.038-hour complete signed solve on the RTX 4090. BN-96 is included last as an opportunistic search; no complete workstation proof has been measured. The runner stops the current job at UTC rollover, so a long job cannot delay the next day's short curves. Each completed proof is verified before submission. A failed submission retains its proof for retry.
 
 Use a stable directory for the CUDA-enabled release executable, NVRTC 12.x DLLs, and daily state. In an elevated PowerShell session on the workstation, from a checkout or extracted v0.7.26 Windows CUDA release:
 
@@ -112,7 +113,7 @@ New-Item -ItemType Directory -Force -Path $Daily | Out-Null
 & $Binary daily init --handle YOUR_HANDLE --out (Join-Path $Daily 'daily.json') --backend cuda --curves ecdlp-36,ss-36,ecdlp-52,ss-52,ecdlp-64,ss-68,ecdlp-80,ecdlp-96,bn-96 --max-seconds 82800 --submit
 ```
 
-Edit `daily.json` before starting: set `"gpu_threads": 131072`, `"max_points": 4000000`, `"dp_bits": null`, and `"beacon_wait_seconds": 3600`. The null distinguished-point setting lets the client choose for each curve; one high fixed value would starve small-curve collision collection. The initialized 23-hour default and any curve overrides are also capped by the remaining time before UTC midnight. `--submit` is explicit: omit it to keep verified proofs local. The profile can be changed between rounds without losing the saved state, but keep its handle and state directory stable.
+Edit `daily.json` before starting: set `"curve_backends": {"ecdlp-36": "auto", "ss-36": "auto"}`, `"gpu_threads": 131072`, `"max_points": 4000000`, `"dp_bits": null`, and `"beacon_wait_seconds": 3600`. The CPU overrides avoid the [observed 36-bit CUDA buffer overflows](benchmarks/daily-2026-12-17/README.md) and save the GPU for harder curves. The null distinguished-point setting lets the client choose for each CUDA curve; one high fixed value would starve small-curve collision collection. The initialized 23-hour default and any curve overrides are also capped by the remaining time before UTC midnight. `--submit` is explicit: omit it to keep verified proofs local. The profile can be changed between rounds without losing the saved state, but keep its handle and state directory stable.
 
 Starting in v0.7.26, add `"curve_dp_bits": {"ecdlp-96": 27, "bn-96": 27}` for this four-million-point workstation profile. This preserves the short curves' individual defaults while recording long-search distinguished points eight times as often as their conservative 30-bit default. At the observed RTX 4090 rates, the 12-hour ECDLP-96 and 10-hour BN-96 limits below would produce roughly two million and one million records respectively if neither solves, below the configured point cap and the one-gibibyte checkpoint-file limit. Denser records can shorten the delay between a collision and its detection, at the cost of larger checkpoints and more host work; a completed signed solve at this setting has not yet been measured. Keep the same setting when resuming an existing checkpoint: the solver rejects a changed distinguished-point mask rather than mixing incompatible records.
 
