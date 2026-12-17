@@ -1079,6 +1079,7 @@ pub struct Options<'a> {
     pub legacy_kernel: bool,
     pub cubic_orbit: bool,
     pub negation_orbit: bool,
+    pub walk_nonce: Option<u64>,
     pub dp_bits: u32,
     pub seed: u64,
     pub seconds: u64,
@@ -1354,6 +1355,9 @@ fn soa(w: &[Walk], threads: usize) -> Vec<u32> {
 }
 
 pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
+    if o.walk_nonce.is_some() && o.checkpoint.is_some() {
+        return Err("fixed CUDA walks cannot reuse a distinguished-point checkpoint".into());
+    }
     let _checkpoint_lock = crate::runtime::lock_checkpoint(o.checkpoint)?;
     if !(128..=131072).contains(&o.gpu_threads)
         || !(1..=30).contains(&o.dp_bits)
@@ -1425,7 +1429,13 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     };
     let table = d.stream.clone_htod(&table_data)?;
     let params = d.stream.clone_htod(&[r.params])?;
-    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos() as u64;
+    let nonce = match o.walk_nonce {
+        Some(nonce) => nonce,
+        None => SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos() as u64,
+    };
+    if o.walk_nonce.is_some() {
+        eprintln!("[cuda] fixed offline walk nonce: {nonce}");
+    }
     let mut states = d.initial_states(&r, target, nonce, o.gpu_threads, &params)?;
     let mut phases = d
         .stream
