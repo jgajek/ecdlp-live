@@ -107,6 +107,8 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-daily-field-logs-2026-12-15/result.json": (root / "docs/validation-daily-field-logs-2026-12-15/result.json").read_bytes(),
         "scripts/workstation-daily.ps1": (root / "scripts/workstation-daily.ps1").read_bytes(),
         "scripts/install-workstation-daily.ps1": (root / "scripts/install-workstation-daily.ps1").read_bytes(),
+        "scripts/workstation-ss128-preload.ps1": (root / "scripts/workstation-ss128-preload.ps1").read_bytes(),
+        "scripts/install-workstation-ss128-preload.ps1": (root / "scripts/install-workstation-ss128-preload.ps1").read_bytes(),
         "docs/record-sprint.md": (root / "docs/record-sprint.md").read_bytes(),
         "docs/cluster.md": (root / "docs/cluster.md").read_bytes(),
         "docs/mnt4.md": (root / "docs/mnt4.md").read_bytes(),
