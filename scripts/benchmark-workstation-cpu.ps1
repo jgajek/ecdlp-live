@@ -7,7 +7,7 @@ param(
     [Parameter(Mandatory)][string]$Date,
     [Parameter(Mandatory)][string]$Curve,
     [Parameter(Mandatory)][string]$OutputDirectory,
-    [ValidateSet('auto','native','crandall','word-negation','word-seeded','mov','generic')][string]$Backend = 'auto',
+    [ValidateSet('auto','native','crandall','word-negation','word-seeded','word-seeded-negation','mov','generic')][string]$Backend = 'auto',
     [ValidateRange(1,1024)][int]$Threads = 16,
     [ValidateRange(1,86400)][int]$Seconds = 3600,
     [ValidatePattern('^[A-Za-z0-9_]{1,15}$')][string]$Handle = 'CPU_MEASURE'
