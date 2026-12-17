@@ -1,0 +1,66 @@
+﻿[
+    {
+        "date":  "2026-12-17",
+        "name":  "candidate",
+        "wall_ms":  198863,
+        "compute_ms":  36750,
+        "trials":  [
+                       0,
+                       215857
+                   ],
+        "binary_sha256":  "80ad88b50fbf76325c746f71a2b862124fb32e40dd08efdd6e92f66e5548fdf2",
+        "proof_sha256":  "fc7a5b1368d62ffedf5403a03a95a69061341e28e959709d035232aa6c7161f2",
+        "public_key":  "034fa1ef9ce8873038e8cb5c41c676e899",
+        "message":  "ecdlp.live|v1|ss-128|34887412|jgajek",
+        "signature":  "1b269f7b5b801171fcb1334272536dd509d9aa5919578402ae93ff6870b19ea7",
+        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\experiments\\ss128-ternary-current-2026-12-17\\signed-comparison\\2026-12-17-candidate\\proof.json"
+    },
+    {
+        "date":  "2026-12-17",
+        "name":  "baseline",
+        "wall_ms":  200886,
+        "compute_ms":  39874,
+        "trials":  [
+                       0,
+                       233905
+                   ],
+        "binary_sha256":  "06d6a3dcc15884fdf0f7ac54bfe130e749164ea4a7317c6e6ac2dcc5a9864366",
+        "proof_sha256":  "8b8b37547aa93a24cccfbfcf9e84a508c994d971aacfe2aeefa280ba4f171f7e",
+        "public_key":  "034fa1ef9ce8873038e8cb5c41c676e899",
+        "message":  "ecdlp.live|v1|ss-128|34887412|jgajek",
+        "signature":  "1b269f7b5b801171fcb1334272536dd509d9aa5919578402ae93ff6870b19ea7",
+        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\experiments\\ss128-ternary-current-2026-12-17\\signed-comparison\\2026-12-17-baseline\\proof.json"
+    },
+    {
+        "date":  "2026-12-15",
+        "name":  "baseline",
+        "wall_ms":  308075,
+        "compute_ms":  145674,
+        "trials":  [
+                       0,
+                       882912
+                   ],
+        "binary_sha256":  "06d6a3dcc15884fdf0f7ac54bfe130e749164ea4a7317c6e6ac2dcc5a9864366",
+        "proof_sha256":  "19e38bb8fc9884ac7f1f5d824bb233eaee1fdcafa1f99a8160c761dc23d7312d",
+        "public_key":  "035c6d37217f32de95aaf4ee1ff2973210",
+        "message":  "ecdlp.live|v1|ss-128|34829812|jgajek",
+        "signature":  "03adc6fb16f7dab29b408d65be5caf0a0b500a92f54415c5b4c7896d58e0cfc9",
+        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\experiments\\ss128-ternary-current-2026-12-17\\signed-comparison\\2026-12-15-baseline\\proof.json"
+    },
+    {
+        "date":  "2026-12-15",
+        "name":  "candidate",
+        "wall_ms":  549831,
+        "compute_ms":  387661,
+        "trials":  [
+                       0,
+                       2383331
+                   ],
+        "binary_sha256":  "80ad88b50fbf76325c746f71a2b862124fb32e40dd08efdd6e92f66e5548fdf2",
+        "proof_sha256":  "1e55d179f48c7e1dd33e4b051ec140af67a1dc494af3eeb1f0ca4a11795dc9f3",
+        "public_key":  "035c6d37217f32de95aaf4ee1ff2973210",
+        "message":  "ecdlp.live|v1|ss-128|34829812|jgajek",
+        "signature":  "03adc6fb16f7dab29b408d65be5caf0a0b500a92f54415c5b4c7896d58e0cfc9",
+        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\experiments\\ss128-ternary-current-2026-12-17\\signed-comparison\\2026-12-15-candidate\\proof.json"
+    }
+]

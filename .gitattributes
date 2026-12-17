@@ -36,3 +36,4 @@ docs/benchmarks/ss128-norm-dedup-2026-12-16/** -text -whitespace
 # Preserve the exact site response whose SHA-256 is pinned in the dated snapshot.
 docs/benchmarks/leaderboard-2026-12-16-source.json -text
 docs/benchmarks/leaderboard-2026-12-17-source.json -text
+docs/benchmarks/ss128-ternary-2026-12-17/candidate.patch -whitespace
