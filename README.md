@@ -23,6 +23,7 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 | CPU | [Scalar-Gram screening](docs/benchmarks.md#ss-128-exact-scalar-gram-recurrence-on-two-signed-targets), SS-128 | Complete solve wall time 211.954→195.169 s and 448.159→335.368 s | Faster on both retrospective targets |
 | CPU | [Incremental Gram update](docs/benchmarks/ss128-gram-incremental-2026-12-17/README.md), SS-128 | Target trial rate +1.581% and +2.340%; complete wall time also fell in both pairs | Merged |
 | CPU | [Early quartic leaf screening](docs/benchmarks/ss128-leaf-screen-2026-12-17/README.md), SS-128 | Target trial rate +3.345% and +3.692%; complete wall time fell in both pairs | Merged for v0.7.48 |
+| CPU | [Shortest ternary quartic lifts](docs/benchmarks/ss128-ternary-2026-12-17/README.md), SS-128 | One signed target 2.023 s faster; another 241.756 s slower | Keep v0.7.48 selection |
 
 CUDA operation rate accounts for random differences in Pollard-rho collision length; complete wall times can move in the opposite direction. The SS-128 CPU comparisons reuse earlier certified field logs, whose construction cost is excluded. These small samples do not establish future solve-time distributions.
 

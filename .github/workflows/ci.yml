@@ -79,6 +79,8 @@ jobs:
         run: python scripts/audit_ss128_gram_incremental_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 early leaf-screen signed solve comparison
         run: python scripts/audit_ss128_leaf_screen_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: SS-128 ternary-lift signed solve comparison
+        run: python scripts/audit_ss128_ternary_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: CUDA v3 precomputed-cache signed build and reload evidence
         run: python scripts/audit_precomp_cache_v3.py
       - name: CUDA public-table preparation and signed control evidence
