@@ -25,6 +25,7 @@ CASES = (
 SIGNED_FIELDS = ("beacon", "public_key_compressed", "message", "signature_hex")
 CANDIDATE_SHA256 = "840da5e35b8c0c6c8aec48707581da2f5c48d27795c21c7a0543636af144ab48"
 BASELINE_SHA256 = "7d3c7ba9ce63e2f9fbcec314d76e54cf2f7e77319532da4bdbd8b10feb94f7fc"
+SCRIPT_SHA256 = "923085710c5d5010447522c365fa27fe17a6a3547e602fc74b0584eb0dc00489"
 
 
 def sha256(path: Path) -> str:
@@ -45,7 +46,7 @@ def check(binary: Path) -> dict:
             len(manifest["proof_sha256"]) != len(CASES)):
         raise ValueError("batch-four evidence manifest differs from the guarded run")
     script = EVIDENCE / "run.ps1"
-    if (sha256(script) != manifest["script_sha256"] or
+    if (manifest["script_sha256"] != SCRIPT_SHA256 or sha256(script) != SCRIPT_SHA256 or
             CANDIDATE_SHA256 not in script.read_text(encoding="utf-8") or
             BASELINE_SHA256 not in script.read_text(encoding="utf-8")):
         raise ValueError("guarded workstation script or executable hashes changed")
