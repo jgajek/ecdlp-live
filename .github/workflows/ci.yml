@@ -59,6 +59,8 @@ jobs:
         run: python scripts/audit_cuda_prefix7_benchmark.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: CUDA batch-16 paired signed solve evidence
         run: python scripts/audit_cuda_batch16_signed_2026_12_16.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: CUDA batch-4 paired signed solve evidence
+        run: python scripts/audit_cuda_batch4_signed_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: December 16 signed workstation solve evidence
         run: python scripts/audit_daily_2026_12_16.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: December 17 signed workstation solve evidence

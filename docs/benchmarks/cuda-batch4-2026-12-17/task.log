@@ -1,0 +1,20 @@
+2026-12-17T06:30:19.6096108Z PASS cuda-check
+2026-12-17T06:30:19.6206135Z Starting paired original-signed solve comparison
+2026-12-17T06:30:19.6993384Z Starting 2026-12-14-ecdlp-64-baseline
+2026-12-17T06:30:33.9499700Z Finished 2026-12-14-ecdlp-64-baseline elapsed_s=14.2478459 exit=0 verified=True
+2026-12-17T06:30:34.0183878Z Starting 2026-12-14-ecdlp-64-candidate
+2026-12-17T06:30:50.5884879Z Finished 2026-12-14-ecdlp-64-candidate elapsed_s=16.5999922 exit=0 verified=True
+2026-12-17T06:30:50.6749944Z Starting 2026-12-15-ecdlp-64-candidate
+2026-12-17T06:30:58.6259861Z Finished 2026-12-15-ecdlp-64-candidate elapsed_s=7.9829911 exit=0 verified=True
+2026-12-17T06:30:58.6954989Z Starting 2026-12-15-ecdlp-64-baseline
+2026-12-17T06:31:20.0014631Z Finished 2026-12-15-ecdlp-64-baseline elapsed_s=21.3384732 exit=0 verified=True
+2026-12-17T06:31:20.0685867Z Starting 2026-12-14-ss-68-candidate
+2026-12-17T06:31:24.2747558Z Finished 2026-12-14-ss-68-candidate elapsed_s=4.2232802 exit=0 verified=True
+2026-12-17T06:31:24.3437587Z Starting 2026-12-14-ss-68-baseline
+2026-12-17T06:31:28.6936681Z Finished 2026-12-14-ss-68-baseline elapsed_s=4.3674018 exit=0 verified=True
+2026-12-17T06:31:28.7601789Z Starting 2026-12-15-ss-68-baseline
+2026-12-17T06:31:34.6317295Z Finished 2026-12-15-ss-68-baseline elapsed_s=5.8850586 exit=0 verified=True
+2026-12-17T06:31:34.7001695Z Starting 2026-12-15-ss-68-candidate
+2026-12-17T06:31:43.3873732Z Finished 2026-12-15-ss-68-candidate elapsed_s=8.705135 exit=0 verified=True
+2026-12-17T06:31:43.3883734Z Comparison complete; completed=8/8 failures=0
+2026-12-17T06:31:43.4278814Z PASS every baseline/candidate pair has the same signed target and deterministic signature
