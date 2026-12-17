@@ -9,6 +9,15 @@ use std::sync::OnceLock;
 type Vector = [BigInt; 4];
 const MAX_SINGLE_MISSING_PRIME: u64 = 1_000_000;
 
+fn cofactor_may_yield_leaf(cofactor: &BigUint) -> bool {
+    if cofactor.is_one() {
+        return true;
+    }
+    cofactor
+        .to_u64()
+        .is_some_and(|q| q <= MAX_SINGLE_MISSING_PRIME && q % 8 == 1)
+}
+
 fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
     while !b.is_zero() {
         (a, b) = (b.clone(), a % b);
@@ -401,19 +410,10 @@ impl Prepared {
     ) -> Result<Option<LiftLog>> {
         control.check()?;
         debug_assert_eq!(*exact_norm, norm(lift));
-        if cofactor.is_zero() {
+        if !cofactor_may_yield_leaf(cofactor)
+            || (!cofactor.is_one() && !crate::sieve::cofactor::prime64_reference(cofactor))
+        {
             return Ok(None);
-        }
-        if !cofactor.is_one() {
-            let Some(q) = cofactor.to_u64() else {
-                return Ok(None);
-            };
-            if q > MAX_SINGLE_MISSING_PRIME
-                || q % 8 != 1
-                || !crate::sieve::cofactor::prime64_reference(cofactor)
-            {
-                return Ok(None);
-            }
         }
         let mut remaining = exact_norm.clone();
         while !remaining.bit(0) {
