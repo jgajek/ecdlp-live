@@ -1,0 +1,17 @@
+{
+  "schema": "ecdlp-participant/actual-signed-cuda-batch4-comparison/v1",
+  "candidate_sha256": "840da5e35b8c0c6c8aec48707581da2f5c48d27795c21c7a0543636af144ab48",
+  "baseline_sha256": "7d3c7ba9ce63e2f9fbcec314d76e54cf2f7e77319532da4bdbd8b10feb94f7fc",
+  "script_sha256": "923085710c5d5010447522c365fa27fe17a6a3547e602fc74b0584eb0dc00489",
+  "source_archive_sha256": "675aa234713e3da0cd36a8c6330c165a60b3634d4060d4956269f14bd92c64b7",
+  "proof_sha256": {
+    "2026-12-14-ecdlp-64-baseline.proof.json": "af7d8fcf64461070dd30617a25f348ba3b2e7dbf1147e5b736492cc927f56754",
+    "2026-12-14-ecdlp-64-candidate.proof.json": "fa33dbd8012e77e732ff5489c7d91882b9f36fe9e368a47f68b73d8d5994dcab",
+    "2026-12-14-ss-68-baseline.proof.json": "83967530461d0685add9e8a8cd7a718ff78e2213c32ca344a8602140f304cc77",
+    "2026-12-14-ss-68-candidate.proof.json": "691f45cf4cb9e27351fb83c850e3244b59cc32368b74cd7f646325a918b6cb98",
+    "2026-12-15-ecdlp-64-baseline.proof.json": "d39e634849da0a98bdffd13dc83e58edfc079e8e3351b3ec00f58b24ac92e38c",
+    "2026-12-15-ecdlp-64-candidate.proof.json": "faea85d74f1dbe9eb09c3cf7c507b21cd0edd0688cf3e43b621adac442245bb6",
+    "2026-12-15-ss-68-baseline.proof.json": "01764522a89a3bb0bd8a4ce28ba0702c4ad25ed59266c53bc599fa2c683aeb4d",
+    "2026-12-15-ss-68-candidate.proof.json": "af6353a518785147ca219b03eab5c260766c1aaf1b3c1ddcefc52fe6d9bed808"
+  }
+}
