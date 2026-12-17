@@ -170,7 +170,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The v0.7.32 build understands all 42 challenges listed by the live project on December 13, 2026, including the new `ss-68` and `ss-224` curves. The v0.7.17 release understood 40, v0.7.3 understood 34, and version 0.7.0 understood the earlier 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+The current development build understands all 44 challenges listed by the live project on December 17, 2026, including `ss-512-trapdoor` and `rfc6509`. The published v0.7.46 release covers the preceding 42-curve catalog; v0.7.17 covered 40, v0.7.3 covered 34, and v0.7.0 covered 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -195,15 +195,15 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | --- | --- | --- | --- |
 | Small-curve Pollard rho (`solve`, default) | ECDLP-36/52/64; SS-36/52 | **Solved:** all five. | — |
 | Specialized word Pollard rho (`solve`, default) | ECDLP-80/96 | **Implemented:** historical ECDLP-80 solves; no workstation ECDLP-96 CPU proof. | — |
-| Fixed-width, batched curve rho (`--backend native`; default for many larger curves) | All 42 except FourQ | **Solved:** five small curves and SS-68; larger curves are implemented but mostly lack complete proofs. Negation and verified six-point symmetry are optional where applicable. | — |
-| General-purpose curve rho (`--backend generic`) | All 42 | **Implemented:** correctness-tested fallback; no separate workstation solve series. | — |
+| Fixed-width, batched curve rho (`--backend native`; default for many larger curves) | All 44 except FourQ and RFC 6509 | **Solved:** five small curves and SS-68; larger curves are implemented but mostly lack complete proofs. Negation and verified six-point symmetry are optional where applicable. | — |
+| General-purpose curve rho (`--backend generic`) | All 44, including RFC 6509 | **Implemented:** correctness-tested fallback; no separate workstation solve series. | — |
 | Specialized-prime batched rho (`--backend crandall`) | ECDLP-36/52/64/80/96; SS-36/52 | **Solved:** five small curves; ECDLP-80/96 lack a complete proof with this route. | — |
 | Word-sized rho with point negation (`--backend word-negation`) | ECDLP-80/96 | **Solved:** two original ECDLP-80 targets, including a same-target comparison with `word-seeded-negation`; ECDLP-96 unmeasured. | — |
 | Seed replay instead of per-step coefficients (`--backend word-seeded`) | ECDLP-80/96 | **Solved:** ECDLP-80 once, with [accepted site proof #3215](https://ecdlp.live/proof/3215); ECDLP-96 unmeasured. | — |
 | Seed replay with point negation (`--backend word-seeded-negation`) | ECDLP-80/96 | **Solved (development):** ECDLP-80 once on the same signed target as `word-seeded`; ECDLP-96 unmeasured. | — |
 | Six-point cubic/negation quotient rho (`--backend native --orbit endomorphism`; experimental `--backend cuda --cuda-cubic-orbit`) | secp256k1, secp144k1, BN-96/128/254, BLS12-184/256/381, BLS24-509 on CPU; BN-96 on CUDA | **Implemented:** verified quotient arithmetic and collision recovery; no BN-96 CPU solve. | **Running:** the repaired GPU walk produces distinguished points on the signed daily target; no complete signed solve yet. |
 | Two-point negation quotient rho (`--backend cuda --cuda-negation-orbit`) | ECDLP-80/96 | — | **Solved (development):** one original signed ECDLP-80 target with a concurrent BN-96 workload; ECDLP-96 and matched speed comparison remain unmeasured. |
-| Reduced Tate pairing, then rho in Fp² (`--backend mov`; default for fresh SS-68 CPU runs) | SS-36/52/68/128/192/224/256/320/384/512 | **Solved:** SS-36/52/68; larger SS curves remain without a complete workstation proof. Existing SS-68 native checkpoints continue through the native route. | — |
+| Reduced Tate pairing, then rho in Fp² (`--backend mov`; default for fresh SS-68 CPU runs) | SS-36/52/68/128/192/224/256/320/384/512/512-Trapdoor | **Solved:** SS-36/52/68; larger SS curves remain without a complete workstation proof. Existing SS-68 native checkpoints continue through the native route. | — |
 | FourQ negation-aware batched GF(p²) rho (default) | FourQ | **Implemented:** correctness-tested; no complete signed solve. | — |
 | Native sieve and certified smooth-lift components (`sieve`; `solve --field-logs`) | SS-36/52/128/192/256; polynomial, ordinary factor-base and Schirokauer-map setup also SS-68/224/320/384/512 | **Partial:** three signed SS-128 solves with reused certified logs; pre-beacon replay validated offline; general individual descent and remaining large-curve recovery unfinished. | — |
 | Tate/ate reduction to Fp⁴ (`sieve mnt4-pairing`) | MNT4-126 | **Partial:** certified reduction; field logarithm/TNFS search unfinished. | — |
@@ -216,7 +216,7 @@ The v0.7.23 `cuda-precomputed` build can save and reload the public generator ta
 
 The [complete solve evidence and timings](docs/benchmarks.md) show which method
 finished each target. The [algorithm guide](docs/solvers.md) explains the curve
-arithmetic, checkpoints, and unfinished NFS/TNFS work. Recognition of all 42
+arithmetic, checkpoints, and unfinished NFS/TNFS work. Recognition of all 44
 curves does not imply that the largest ones are practical to solve here.
 
 The numbers in the small challenge names describe their approximate size in **bits**. More bits mean many more possibilities. With this kind of search, adding two bits roughly doubles the expected work, even before differences between curves and implementations are considered.

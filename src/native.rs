@@ -648,7 +648,13 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     solve_model(id, Model::new(id, target)?, o)
 }
 pub fn supported(id: CurveId) -> bool {
-    id != CurveId::FourQ
+    let bits = match general::Group::for_curve(id) {
+        general::Group::Big(curve) => curve.p.bits().max(curve.n.bits()),
+        general::Group::Ed => 255,
+        general::Group::Ed448 => 448,
+        general::Group::FourQ => return false,
+    };
+    bits <= 9 * u64::from(Word::BITS)
 }
 pub fn solve_mov(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     solve_model(id, Model::mov(id, target)?, o)

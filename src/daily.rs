@@ -199,6 +199,7 @@ impl Config {
                         | "ss-320"
                         | "ss-384"
                         | "ss-512"
+                        | "ss-512-trapdoor"
                 )
             {
                 return Err("MOV requires supersingular curves".into());

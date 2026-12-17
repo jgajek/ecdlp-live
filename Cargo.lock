@@ -487,7 +487,7 @@ dependencies = [
 [[package]]
 name = "ecdlp-core"
 version = "5.0.0"
-source = "git+https://github.com/grittygrease/ecdlp.live.git?rev=07a74e0560607149c665a9707ae038b182574a82#07a74e0560607149c665a9707ae038b182574a82"
+source = "git+https://github.com/grittygrease/ecdlp.live.git?rev=77f8b5008cb0033b19a9010e918e006e66f4d178#77f8b5008cb0033b19a9010e918e006e66f4d178"
 dependencies = [
  "bls12_381",
  "curve25519-dalek",

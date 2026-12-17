@@ -363,6 +363,9 @@ fn published_subgroup_widths_solve_tall_and_wide_systems_and_deflate_partial_blo
     let mut deflations = 0;
     for spec in ALL_CURVES {
         let p = crate::general::Group::for_curve(spec.id).order();
+        if p.bits() > 9 * 64 {
+            continue;
+        }
         for n in [3, 5, 7, 9] {
             for width in [2, 4] {
                 for wide in [false, true] {

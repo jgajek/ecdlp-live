@@ -1419,6 +1419,7 @@ fn run() -> Result<()> {
                             | "ss-320"
                             | "ss-384"
                             | "ss-512"
+                            | "ss-512-trapdoor"
                     )
                 ));
                 row["endomorphism_orbit_size"] = serde_json::json!(if matches!(

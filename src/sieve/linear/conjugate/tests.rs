@@ -33,6 +33,9 @@ fn check<const L: usize>(system: &System, modulus: &BigUint, expected: &[BigUint
 fn full_width_tall_systems_recover_known_answers_at_every_published_subgroup_width() {
     for spec in ALL_CURVES {
         let modulus = crate::general::Group::for_curve(spec.id).order();
+        if modulus.bits() > 9 * 64 {
+            continue;
+        }
         let n = 7;
         let expected: Vec<_> = (0..n).map(|j| &modulus - (j + 2)).collect();
         // The initial triangular block has a nonzero diagonal, proving unique
@@ -115,6 +118,9 @@ fn wide<const L: usize>(system: &System, modulus: &BigUint) {
 fn wide_full_row_rank_systems_use_row_dimension_at_all_subgroup_widths() {
     for spec in ALL_CURVES {
         let modulus = crate::general::Group::for_curve(spec.id).order();
+        if modulus.bits() > 9 * 64 {
+            continue;
+        }
         let rows: Vec<_> = (0..4)
             .map(|i| {
                 (0..31)

@@ -113,7 +113,12 @@ fn all_catalog_native_models_batches_and_orbits_match_reference() {
     for spec in ALL_CURVES {
         if !supported(spec.id) {
             let group = general::Group::for_curve(spec.id);
-            assert!(Model::new(spec.id, &group.generator()).is_err());
+            if spec.id == CurveId::FourQ {
+                assert!(Model::new(spec.id, &group.generator()).is_err());
+            } else {
+                let model = Model::new(spec.id, &group.generator()).unwrap();
+                assert!(model.p.bits().max(model.n.bits()) > 9 * u64::from(Word::BITS));
+            }
             continue;
         }
         let group = general::Group::for_curve(spec.id);
@@ -282,6 +287,7 @@ fn native_mov_fields_batches_and_coefficients_match_pairing_reference() {
         CurveId::Ss320,
         CurveId::Ss384,
         CurveId::Ss512,
+        CurveId::Ss512Trapdoor,
     ] {
         let group = general::Group::for_curve(id);
         let target = group.scale(&group.generator(), &1234567u32.into());

@@ -94,6 +94,9 @@ fn wide_modular_coefficients_solve_rectangular_systems_for_all_subgroup_widths()
     }
     for spec in ALL_CURVES {
         let p = Group::for_curve(spec.id).order();
+        if p.bits() > 9 * 64 {
+            continue;
+        }
         let a = &p - 2u32;
         let b = &p / 2u32 + 123u32;
         let values = [
@@ -281,6 +284,9 @@ fn check_square<const L: usize>(modulus: &BigUint) {
 fn sparse_solves_and_transposes_match_independent_elimination_for_every_subgroup() {
     for curve in ALL_CURVES {
         let modulus = crate::general::Group::for_curve(curve.id).order();
+        if modulus.bits() > 9 * u64::from(crypto_bigint::Word::BITS) {
+            continue;
+        }
         match modulus
             .bits()
             .div_ceil(u64::from(crypto_bigint::Word::BITS))
