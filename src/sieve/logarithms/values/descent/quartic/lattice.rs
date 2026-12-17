@@ -5,6 +5,7 @@ use num_rational::BigRational;
 type Rat = BigRational;
 type Matrix = [Vector; 4];
 type Gram = ([[Rat; 4]; 4], [Rat; 4]);
+type IntegerGram = [[BigInt; 4]; 4];
 
 fn nearest(value: &Rat) -> BigInt {
     let numerator = value.numer();
@@ -15,17 +16,17 @@ fn nearest(value: &Rat) -> BigInt {
     }
     q
 }
-fn gram(basis: &Matrix) -> Result<Gram> {
-    // Form the integer Gram matrix once. The scalar Gram-Schmidt recurrence
-    // below avoids constructing and repeatedly multiplying rational vectors.
-    let dots: [[BigInt; 4]; 4] = std::array::from_fn(|i| {
+fn integer_gram(basis: &Matrix) -> IntegerGram {
+    std::array::from_fn(|i| {
         std::array::from_fn(|j| {
             basis[i]
                 .iter()
                 .zip(&basis[j])
                 .fold(BigInt::zero(), |sum, (a, b)| sum + a * b)
         })
-    });
+    })
+}
+fn gram_from_dots(dots: &IntegerGram) -> Result<Gram> {
     let mut mu: [[Rat; 4]; 4] = std::array::from_fn(|_| std::array::from_fn(|_| Rat::zero()));
     let mut norms: [Rat; 4] = std::array::from_fn(|_| Rat::zero());
     for i in 0..4 {
@@ -45,8 +46,15 @@ fn gram(basis: &Matrix) -> Result<Gram> {
     }
     Ok((mu, norms))
 }
+#[cfg(test)]
+fn gram(basis: &Matrix) -> Result<Gram> {
+    gram_from_dots(&integer_gram(basis))
+}
 fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
     let delta = Rat::new(3.into(), 4.into());
+    // Row operations on the basis induce exact updates to its integer Gram
+    // matrix. Rebuilding all 16 dot products on every LLL pass is avoidable.
+    let mut dots = integer_gram(&basis);
     let mut k = 1;
     let mut iterations = 0;
     while k < 4 {
@@ -55,11 +63,21 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
         if iterations > 4096 {
             return Err("quartic lattice reduction exceeded its work bound".into());
         }
-        let (mut mu, norms) = gram(&basis)?;
+        let (mut mu, norms) = gram_from_dots(&dots)?;
         for j in (0..k).rev() {
             control.check()?;
             let q = nearest(&mu[k][j]);
             if !q.is_zero() {
+                let old_kj = dots[k][j].clone();
+                let next_kk = &dots[k][k] - (&q * &old_kj * 2u32) + (&q * &q * &dots[j][j]);
+                for i in 0..4 {
+                    if i != k {
+                        let next = &dots[k][i] - &q * &dots[j][i];
+                        dots[k][i] = next.clone();
+                        dots[i][k] = next;
+                    }
+                }
+                dots[k][k] = next_kk;
                 let row = basis[j].clone();
                 for (value, other) in basis[k].iter_mut().zip(row) {
                     *value -= &q * other;
@@ -78,11 +96,19 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
                 current[0][j] -= q_rat;
             }
         }
+        #[cfg(test)]
+        assert_eq!(dots, integer_gram(&basis));
         let previous = &mu[k][k - 1];
         if norms[k] >= (&delta - previous * previous) * &norms[k - 1] {
             k += 1;
         } else {
             basis.swap(k, k - 1);
+            dots.swap(k, k - 1);
+            for row in &mut dots {
+                row.swap(k, k - 1);
+            }
+            #[cfg(test)]
+            assert_eq!(dots, integer_gram(&basis));
             k = k.saturating_sub(1).max(1);
         }
     }
