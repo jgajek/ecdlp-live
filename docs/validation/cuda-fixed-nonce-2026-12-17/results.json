@@ -1,0 +1,36 @@
+{
+  "schema": "ecdlp-participant/cuda-fixed-nonce-signed-validation/v1",
+  "date": "2026-12-17",
+  "round": 34887412,
+  "curve": "ecdlp-36",
+  "handle": "jgajek",
+  "binary_sha256": "b63fcf007387d073b496fb0cee208c2861b297985bcf802e0e749611fa9e2dde",
+  "beacon_sha256": "26038b741fc9e289ae2a406b99dc08282f7ea1d98ab284b02b4a83726289c080",
+  "backend": "cuda-mont96-v2-l2",
+  "gpu_threads": 131072,
+  "dp_bits": 5,
+  "max_points": 500000,
+  "max_seconds": 120,
+  "walk_nonce": 20261217,
+  "checkpoint": null,
+  "submitted": false,
+  "concurrent_workload": "ECDLP-96 CUDA daily search on the same RTX 4090",
+  "runs": [
+    {
+      "proof": "proof-1.json",
+      "proof_sha256": "b257d49a403288554ad76c0a869627feb596f315db6913dc9b9f1429a99eb873",
+      "stderr": "solve-1.stderr.log",
+      "stderr_sha256": "aa2d7f7c478869c9fcafd90ab3af3d289df0e6bae22f821199be678ca20d32c0",
+      "compute_ms": 7726,
+      "total_ops": 2097152
+    },
+    {
+      "proof": "proof-2.json",
+      "proof_sha256": "5de983cd6e2a05b693dc6906e8fdcf7cec4fe4375643b18ba59091832b80e010",
+      "stderr": "solve-2.stderr.log",
+      "stderr_sha256": "aa2d7f7c478869c9fcafd90ab3af3d289df0e6bae22f821199be678ca20d32c0",
+      "compute_ms": 243,
+      "total_ops": 2097152
+    }
+  ]
+}

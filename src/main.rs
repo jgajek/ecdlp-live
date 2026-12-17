@@ -253,6 +253,9 @@ struct SolveArgs {
     /// Opt-in ECDLP-80/96 negation orbit for CUDA distinguished-point collisions
     #[arg(long)]
     cuda_negation_orbit: bool,
+    /// Fixed initial CUDA walks for matched offline signed-solve comparisons
+    #[arg(long)]
+    cuda_walk_nonce: Option<u64>,
     /// Generic/CUDA backend's distinguished-point storage cap
     #[arg(long, default_value_t = 1000000, value_parser = clap::value_parser!(u32).range(1..=4000000))]
     max_points: u32,
@@ -421,6 +424,7 @@ fn solve(args: SolveArgs) -> Result<()> {
         gpu_kernel,
         cuda_cubic_orbit,
         cuda_negation_orbit,
+        cuda_walk_nonce,
         orbit,
     } = args;
     if gpu_kernel != GpuKernel::L2 && !matches!(backend, Backend::Cuda) {
@@ -442,6 +446,14 @@ fn solve(args: SolveArgs) -> Result<()> {
     }
     if cuda_cubic_orbit && cuda_negation_orbit {
         return Err("choose one CUDA orbit mode".into());
+    }
+    if cuda_walk_nonce.is_some()
+        && (!matches!(backend, Backend::Cuda)
+            || beacon_path.is_none()
+            || checkpoint.is_some()
+            || out.is_none())
+    {
+        return Err("--cuda-walk-nonce requires --backend cuda, --beacon, --out and no --checkpoint; offline matched runs must start fresh".into());
     }
     if matches!(backend, Backend::Cuda) {
         require_cuda()?;
@@ -624,6 +636,7 @@ fn solve(args: SolveArgs) -> Result<()> {
                 legacy_kernel: gpu_kernel == GpuKernel::Legacy,
                 cubic_orbit: cuda_cubic_orbit,
                 negation_orbit: cuda_negation_orbit,
+                walk_nonce: cuda_walk_nonce,
                 dp_bits,
                 seed: round,
                 seconds: max_seconds,
@@ -1178,6 +1191,7 @@ struct CudaSettings {
     legacy_kernel: bool,
     cubic_orbit: bool,
     negation_orbit: bool,
+    walk_nonce: Option<u64>,
     dp_bits: Option<u32>,
     seed: u64,
     seconds: u64,
@@ -1216,20 +1230,27 @@ fn solve_cuda(
                 legacy_kernel: settings.legacy_kernel,
                 cubic_orbit: settings.cubic_orbit,
                 negation_orbit: settings.negation_orbit,
+                walk_nonce: settings.walk_nonce,
                 dp_bits: settings.dp_bits.unwrap_or_else(|| cuda::default_dp(cid)),
                 seed: settings.seed,
                 seconds: settings.seconds,
                 max_points: settings.max_points as usize,
-                checkpoint: Some(&path),
+                checkpoint: if settings.walk_nonce.is_some() {
+                    None
+                } else {
+                    Some(&path)
+                },
             },
         )?;
         let d = stats.scalar.ok_or_else(|| {
+            let recovery = if settings.walk_nonce.is_some() {
+                "no checkpoint (fixed offline walk nonce)".to_string()
+            } else {
+                format!("checkpoint {}", path.display())
+            };
             format!(
-                "CUDA solver stopped: {}; {} ops, {} DPs; checkpoint {}",
-                stats.reason,
-                stats.ops,
-                stats.dps,
-                path.display()
+                "CUDA solver stopped: {}; {} ops, {} DPs; {recovery}",
+                stats.reason, stats.ops, stats.dps
             )
         })?;
         if r.scale(&r.generator(), &d) != target {
@@ -1250,6 +1271,7 @@ fn solve_cuda(
             legacy_kernel,
             cubic_orbit,
             negation_orbit,
+            walk_nonce,
             dp_bits,
             seed,
             seconds,
@@ -1264,6 +1286,7 @@ fn solve_cuda(
             legacy_kernel,
             cubic_orbit,
             negation_orbit,
+            walk_nonce,
             dp_bits,
             seed,
             seconds,
@@ -1315,6 +1338,7 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
                 legacy_kernel: false,
                 cubic_orbit: false,
                 negation_orbit: false,
+                walk_nonce: None,
                 dp_bits: cuda::default_dp(cid),
                 seed: 42,
                 seconds,

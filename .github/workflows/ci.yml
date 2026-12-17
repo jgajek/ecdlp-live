@@ -67,6 +67,8 @@ jobs:
         run: python scripts/audit_daily_2026_12_16.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: December 17 signed workstation solve evidence
         run: python scripts/audit_daily_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Fixed-nonce CUDA signed-solve evidence
+        run: python scripts/audit_cuda_fixed_nonce_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Prepared ECDLP-80 sprint signed rehearsal
         run: python scripts/audit_sprint80_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Verify 44-curve official leaderboard snapshot
