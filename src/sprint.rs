@@ -13,6 +13,7 @@ const CUDA_CURVES: [CurveId; 4] = [
 ];
 const CUDA_PRECOMP_64_CURVES: [CurveId; 1] = [CurveId::Ecdlp64];
 const CUDA_PRECOMP_68_CURVES: [CurveId; 1] = [CurveId::Ss68];
+const CUDA_PRECOMP_80_CURVES: [CurveId; 1] = [CurveId::Ecdlp80];
 const ORIGIN: &str = "https://ecdlp.live";
 const BEACON_PREFETCH_MS: i64 = 100;
 
@@ -40,14 +41,23 @@ pub struct Args {
     #[arg(long, value_parser=clap::value_parser!(u32).range(8..=28))]
     cuda_52_baby_bits: Option<u32>,
     /// Precompute the fixed generator for an ECDLP-64 record attempt (about 12 GiB VRAM at 2^29)
-    #[arg(long, conflicts_with_all = ["cuda_52", "cuda_small_curves", "cuda_precomputed_68"])]
+    #[arg(long, conflicts_with_all = ["cuda_52", "cuda_small_curves", "cuda_precomputed_68", "cuda_precomputed_80"])]
     cuda_precomputed_64: bool,
     /// Precompute the fixed generator for an SS-68 attempt (about 1.5 GiB VRAM at 2^26)
-    #[arg(long, conflicts_with_all = ["cuda_52", "cuda_small_curves", "cuda_precomputed_64"])]
+    #[arg(long, conflicts_with_all = ["cuda_52", "cuda_small_curves", "cuda_precomputed_64", "cuda_precomputed_80"])]
     cuda_precomputed_68: bool,
-    /// Public endpoint exponent; defaults to 29 for ECDLP-64 and 26 for SS-68
+    /// Preload a verified ECDLP-80 public table before the midnight beacon
+    #[arg(long, conflicts_with_all = ["cuda_52", "cuda_small_curves", "cuda_precomputed_64", "cuda_precomputed_68"])]
+    cuda_precomputed_80: bool,
+    /// Public endpoint exponent; defaults to 29 for ECDLP-64/80 and 26 for SS-68
     #[arg(long, value_parser=clap::value_parser!(u32).range(8..=29))]
     precomp_table_bits: Option<u32>,
+    /// Reuse a verified public table; required for ECDLP-80 prearming
+    #[arg(long)]
+    precomp_table_cache: Option<PathBuf>,
+    /// Public-table occupancy; defaults to 75% for ECDLP-80 and 50% otherwise
+    #[arg(long, value_parser=clap::value_parser!(u32).range(50..=75))]
+    precomp_table_fill_percent: Option<u32>,
     /// CUDA device index for opt-in GPU attempts
     #[arg(long, default_value_t = 0)]
     device: usize,
@@ -99,6 +109,8 @@ fn selected_curves(args: &Args) -> &'static [CurveId] {
         &CUDA_PRECOMP_64_CURVES
     } else if args.cuda_precomputed_68 {
         &CUDA_PRECOMP_68_CURVES
+    } else if args.cuda_precomputed_80 {
+        &CUDA_PRECOMP_80_CURVES
     } else if args.cuda_52 || args.cuda_small_curves {
         &CUDA_CURVES
     } else {
@@ -110,6 +122,7 @@ fn prepare(args: &Args, ids: &[CurveId]) -> Result<Vec<Solver>> {
         || args.cuda_small_curves
         || args.cuda_precomputed_64
         || args.cuda_precomputed_68
+        || args.cuda_precomputed_80
     {
         require_cuda()?;
     }
@@ -117,21 +130,37 @@ fn prepare(args: &Args, ids: &[CurveId]) -> Result<Vec<Solver>> {
     let mut solvers = ids
         .iter()
         .map(|&id| {
-            if args.cuda_precomputed_64 || args.cuda_precomputed_68 {
+            if args.cuda_precomputed_64 || args.cuda_precomputed_68 || args.cuda_precomputed_80 {
                 #[cfg(feature = "cuda")]
                 {
-                    return Ok(Solver::Precomputed(Box::new(cuda::precomp::Prepared::new(
-                        id,
-                        args.device,
-                        Some(args.precomp_table_bits.unwrap_or(if id == CurveId::Ss68 {
-                            26
-                        } else {
-                            29
-                        })),
-                        Some(if id == CurveId::Ss68 { 8 } else { 9 }),
-                        args.gpu_threads,
-                        Duration::from_secs(900),
-                    )?)));
+                    return Ok(Solver::Precomputed(Box::new(
+                        cuda::precomp::Prepared::new_with_cache(
+                            id,
+                            args.device,
+                            cuda::precomp::TableGeometry {
+                                bits: Some(
+                                    args.precomp_table_bits.unwrap_or(if id == CurveId::Ss68 {
+                                        26
+                                    } else {
+                                        29
+                                    }),
+                                ),
+                                dp: Some(if id == CurveId::Ss68 {
+                                    8
+                                } else if id == CurveId::Ecdlp80 {
+                                    12
+                                } else {
+                                    9
+                                }),
+                                fill_percent: args
+                                    .precomp_table_fill_percent
+                                    .unwrap_or(if id == CurveId::Ecdlp80 { 75 } else { 50 }),
+                            },
+                            args.gpu_threads,
+                            Duration::from_secs(900),
+                            args.precomp_table_cache.as_deref(),
+                        )?,
+                    )));
                 }
                 #[cfg(not(feature = "cuda"))]
                 {
@@ -414,7 +443,8 @@ fn make_proof(
         #[cfg(feature = "cuda")]
         Solver::Precomputed(prepared) => {
             let target = general::Group::for_curve(id).target(&pk)?;
-            let scalar = prepared.solve(&target, Duration::from_secs(5))?;
+            let budget = if id == CurveId::Ecdlp80 { 1800 } else { 5 };
+            let scalar = prepared.solve(&target, Duration::from_secs(budget))?;
             let width = id.spec().sig_bytes;
             (
                 format!("{:0>width$}", scalar.to_str_radix(16)),
@@ -490,10 +520,15 @@ fn attempt(plan: AttemptPlan, solver: &mut Solver) -> Outcome {
         submission_elapsed_seconds: None,
     };
     let result = (|| -> Result<()> {
+        let path = out_dir.join(format!("{}-{}-{}.json", id.as_str(), beacon.round, handle));
+        // Reserve the same proof path used by the daily runner before the
+        // potentially long ECDLP-80 search, so it cannot launch a duplicate.
+        let _lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
+        if path.exists() {
+            return Err("proof already exists; preserving the earlier result".into());
+        }
         let verified = make_proof(id, &beacon, &handle, threads, solver)?;
         let proof = verified.proof();
-        let path = out_dir.join(format!("{}-{}-{}.json", id.as_str(), beacon.round, handle));
-        let _lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
         save_new(&path, proof)?;
         outcome.proof = Some(path.display().to_string());
         outcome.post_beacon_proof_seconds = Some(post_beacon_started.elapsed().as_secs_f64());
@@ -662,15 +697,29 @@ pub fn run(args: Args) -> Result<()> {
     if args.cuda_52_baby_bits.is_some() && !(args.cuda_52 || args.cuda_small_curves) {
         return Err("--cuda-52-baby-bits requires --cuda-52 or --cuda-small-curves".into());
     }
-    if args.precomp_table_bits.is_some() && !(args.cuda_precomputed_64 || args.cuda_precomputed_68)
+    let prepared_mode =
+        args.cuda_precomputed_64 || args.cuda_precomputed_68 || args.cuda_precomputed_80;
+    if (args.precomp_table_bits.is_some()
+        || args.precomp_table_cache.is_some()
+        || args.precomp_table_fill_percent.is_some())
+        && !prepared_mode
     {
-        return Err("--precomp-table-bits requires a prepared CUDA mode".into());
+        return Err("--precomp-table-* requires a prepared CUDA mode".into());
+    }
+    if args.cuda_precomputed_80
+        && !args
+            .precomp_table_cache
+            .as_ref()
+            .is_some_and(|path| path.is_file())
+    {
+        return Err("ECDLP-80 sprint needs an existing public table cache".into());
     }
     let ids = selected_curves(&args);
     if args.cuda_52
         || args.cuda_small_curves
         || args.cuda_precomputed_64
         || args.cuda_precomputed_68
+        || args.cuda_precomputed_80
     {
         require_cuda()?;
     }
@@ -823,11 +872,7 @@ pub fn run(args: Args) -> Result<()> {
     let session_count = requests.len();
     let warmed = warm_sessions(requests, Duration::from_millis(500));
     eprintln!("Session warmup complete: {warmed}/{session_count} ready; proceeding to the anchor");
-    let final_warmup_lead_ms = if args.cuda_precomputed_64 || args.cuda_precomputed_68 {
-        1000
-    } else {
-        250
-    };
+    let final_warmup_lead_ms = if prepared_mode { 1000 } else { 250 };
     wait_until(deadline - ChronoDuration::milliseconds(final_warmup_lead_ms) - adjustment);
     warm_solvers(&mut solvers)?;
     // A future-round GET may remain open at the relay until its signed beacon
@@ -884,6 +929,43 @@ mod tests {
             post_after_anchor(&verified, &http_agent(), "http://127.0.0.1:1", false).unwrap_err();
         assert!(error.to_string().contains("anchor was not confirmed"));
     }
+    #[test]
+    fn sprint_reserves_proof_before_search_when_daily_runner_owns_it() {
+        let proof = crate::tests::fixture();
+        let dir =
+            std::env::temp_dir().join(format!("ecdlp-sprint-locked-proof-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(format!(
+            "{}-{}-{}.json",
+            proof.curve_id, proof.beacon.round, proof.handle
+        ));
+        let lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path)).unwrap();
+        let mut solver = Solver::Cpu;
+        let outcome = attempt(
+            AttemptPlan {
+                id: CurveId::Ecdlp36,
+                beacon: proof.beacon,
+                handle: proof.handle,
+                threads: 1,
+                record_ms: None,
+                live: false,
+                clock_adjustment: ChronoDuration::zero(),
+                out_dir: dir.clone(),
+                agent: http_agent(),
+                online_started: Instant::now(),
+                post_beacon_started: Instant::now(),
+                beacon_elapsed_seconds: 0.0,
+                preparation_seconds: 0.0,
+            },
+            &mut solver,
+        );
+        assert_eq!(outcome.status, "error");
+        assert!(outcome.error.unwrap().contains("another process owns"));
+        assert!(!path.exists());
+        drop(lock);
+        std::fs::remove_file(runtime::proof_lock_path(&path)).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
     fn parse_args(extra: &[&str]) -> Args {
         use clap::Parser;
         let cli = crate::Cli::try_parse_from(
@@ -915,6 +997,10 @@ mod tests {
         assert_eq!(
             selected_curves(&parse_args(&["--cuda-precomputed-68"])),
             &CUDA_PRECOMP_68_CURVES
+        );
+        assert_eq!(
+            selected_curves(&parse_args(&["--cuda-precomputed-80"])),
+            &CUDA_PRECOMP_80_CURVES
         );
         assert_eq!(
             parse_args(&["--cuda-precomputed-68"]).precomp_table_bits,
@@ -957,6 +1043,18 @@ mod tests {
         ])
         .is_err());
         assert!(run(parse_args(&["--precomp-table-bits", "26"])).is_err());
+        assert!(run(parse_args(&["--precomp-table-cache", "missing.bin"])).is_err());
+        assert!(run(parse_args(&["--precomp-table-fill-percent", "75"])).is_err());
+        assert!(run(parse_args(&["--cuda-precomputed-80"])).is_err());
+        assert!(crate::Cli::try_parse_from([
+            "ecdlp",
+            "record-sprint",
+            "--handle",
+            "TEST",
+            "--cuda-precomputed-80",
+            "--cuda-precomputed-64"
+        ])
+        .is_err());
         assert!(crate::Cli::try_parse_from([
             "ecdlp",
             "record-sprint",

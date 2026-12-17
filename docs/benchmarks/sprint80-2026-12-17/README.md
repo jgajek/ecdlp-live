@@ -1,0 +1,9 @@
+# ECDLP-80 prepared sprint rehearsal on a signed target
+
+The experimental CUDA sprint binary preloaded the existing 75%-filled public ECDLP-80 table on the Windows 11 i9-14900K / RTX 4090 workstation while an ECDLP-96 CUDA search also used the GPU. It then solved the **original signed December 17 UTC ECDLP-80 target** in offline mode. No submission was made; the same handle and target had already been [accepted by the site](../daily-2026-12-17/README.md).
+
+The 17,179,869,268-byte cache took 29.385 seconds to load, validate and prewarm before reading the beacon. Reading and verifying the signed beacon, deriving the target, searching, signing, verifying and saving the proof took 6.170 seconds. The proof's internal compute timer is 6.160 seconds. These are one target's observed times, not a median or a site arrival clock. The already-accepted daily solve on this same target used the same public table and completed its target search in 2.258 seconds; randomized collision length explains why the two solves need not match.
+
+The [audited result](audited-result.json) pins the candidate binary and public cache SHA-256 hashes, table geometry and file hashes. [The proof](proof.json) passes the native verifier and an independent ECDSA/curve check. Its beacon, public key, message and signature exactly match the [site-accepted December 17 proof](../daily-2026-12-17/ecdlp-80-34887412-jgajek.json). The [raw outcome](outcome.json) records the offline timing and confirms no site receipt. CI repeats these checks with `scripts/audit_sprint80_2026_12_17.py`.
+
+This validates that the sprint can have ECDLP-80's public table resident before the daily beacon. It does not establish a record-competitive online time: both observed solves exceed the site's 385 ms all-time record in the current leaderboard snapshot.

@@ -4,7 +4,7 @@ The site's clock starts at **00:00:00 UTC**, when the new drand round is release
 
 Run the live command **on the workstation that solves the challenge**. The same process fetches the beacon, saves the verified proof, and sends the HTTPS submission directly from that machine. Copying a proof to another computer before submitting adds transfer and process-start time to the site's clock. The proof and receipt stay in the workstation's output directory for later inspection.
 
-The default mode uses the CPU for `ecdlp-36` and `ss-36`. The CUDA build has four explicit options:
+The default mode uses the CPU for `ecdlp-36` and `ss-36`. The CUDA build has five explicit options:
 
 | Option | Curves and method |
 | --- | --- |
@@ -13,8 +13,11 @@ The default mode uses the CPU for `ecdlp-36` and `ss-36`. The CUDA build has fou
 | `--cuda-small-curves` | Prepared CUDA tables on all four 36/52-bit curves. |
 | `--cuda-precomputed-64` | Fixed-generator CUDA preprocessing and one `ecdlp-64` attempt. |
 | `--cuda-precomputed-68` | Fixed-generator CUDA preprocessing and one `ss-68` attempt. |
+| `--cuda-precomputed-80` | Preload a verified public ECDLP-80 table and attempt the signed target as soon as its beacon arrives. |
 
-The GPU builds a reusable table from each curve's **fixed public parameters** before midnight. The new daily target is first derived after its signed beacon arrives. This moves preparation outside the daily race while retaining original-group scalar verification and all beacon/signature checks. The two 52-bit BSGS tables need about **6 GiB VRAM** by default; `--cuda-52-baby-bits 26` reduces their combined table storage to about **3 GiB** at the cost of more target search. The default `ecdlp-64` fixed-generator table uses **16 GiB VRAM** for its 2²⁹ endpoints; selecting 2²⁸ uses **8 GiB**. The v0.7.31 `ss-68` table uses **1.5 GiB** at its 2²⁶-endpoint default and **12 GiB** at 2²⁹, before driver and work buffers. The previous release used **2 GiB** and **16 GiB** respectively. An optional SS-68 public cache uses the same 12-byte rows on disk. The changed kernel and cache format reject earlier public caches for every curve; they must be rebuilt once. Tables remain allocated while the command waits. These modes can run as separate processes if the GPU has enough free memory. GPU modes require the CUDA executable and the [NVRTC setup](technical.md#nvidia-cuda-development).
+The GPU builds or loads a reusable table from each curve's **fixed public parameters** before midnight. The new daily target is first derived after its signed beacon arrives. This moves preparation outside the daily race while retaining original-group scalar verification and all beacon/signature checks. The two 52-bit BSGS tables need about **6 GiB VRAM** by default; `--cuda-52-baby-bits 26` reduces their combined table storage to about **3 GiB** at the cost of more target search. The default `ecdlp-64` fixed-generator table uses **16 GiB VRAM** for its 2²⁹ endpoints; selecting 2²⁸ uses **8 GiB**. The v0.7.31 `ss-68` table uses **1.5 GiB** at its 2²⁶-endpoint default and **12 GiB** at 2²⁹, before driver and work buffers. The previous release used **2 GiB** and **16 GiB** respectively. An optional SS-68 public cache uses the same 12-byte rows on disk. The changed kernel and cache format reject earlier public caches for every curve; they must be rebuilt once. Tables remain allocated while the command waits. These modes can run as separate processes if the GPU has enough free memory. GPU modes require the CUDA executable and the [NVRTC setup](technical.md#nvidia-cuda-development).
+
+ECDLP-80 sprint mode requires an **existing verified public table cache**. Prepare it once with `cuda-prepare-table`, then pass its path with `--precomp-table-cache`. Its defaults are table exponent 29, 75% occupancy and 12 distinguished-point bits; the 16 GiB GPU table remains resident before and after midnight. The cache loader checks its identity, digest, geometry and sampled rows before accepting it. Budget GPU memory for every concurrent sprint and search: a 16 GiB ECDLP-80 table cannot coexist with a separate 16 GiB ECDLP-64 table on a 24 GiB RTX 4090. A loaded table shortens the online path but does not guarantee a record; the search is randomized and can take much longer than the [385 ms ECDLP-80 record in our last snapshot](benchmarks.md#all-44-daily-curves-and-live-site-records).
 
 On the RTX 4090, three-target simultaneous rehearsals measured full local proof-ready medians of about 6 ms, 11 ms, 16 ms and 15 ms for the four curves in all-CUDA mode. CPU-only 36-bit medians were about 18–19 ms. The [actual signed-solve record](benchmarks-2026-12-11-cuda-bsgs.md) retains setup costs, every proof and exact candidate hashes. These local intervals exclude network delivery. The December 11 site snapshot recorded 205, 225, 187 and 230 ms respectively; the client fetches live limits before each real attempt.
 
@@ -48,6 +51,15 @@ From an extracted CUDA release on Windows, after NVRTC is available on `PATH`:
 ```
 
 Omit the CUDA option for CPU-only use, or choose `--cuda-52` for mixed mode. The CUDA options are mutually exclusive within one process. `--cuda-52-baby-bits` applies only to the two 52-bit BSGS tables in `--cuda-52` or `--cuda-small-curves` mode; the default is 27. `--precomp-table-bits` defaults to 29 for `ecdlp-64` and 26 for `ss-68`; the commands above use measured 2²⁸ tables for this RTX 4090 configuration. Changing either table size trades GPU memory and setup time against target search. `--device` selects a GPU; the default is device 0. The default is 32,768 GPU threads, while the measured SS-68 configuration above uses 65,536. The CPU default is four threads per curve. There is no default handle.
+
+For an ECDLP-80 offline rehearsal, use an original signed beacon file and a fresh output directory:
+
+```powershell
+./ecdlp.exe cuda-prepare-table --curve ecdlp-80 --table-cache D:\tables\ecdlp-80.bin --table-bits 29 --table-fill-percent 75 --dp-bits 12 --gpu-threads 65536 --build-seconds 1800
+./ecdlp.exe record-sprint --handle YOUR_HANDLE --cuda-precomputed-80 --precomp-table-cache D:\tables\ecdlp-80.bin --precomp-table-bits 29 --precomp-table-fill-percent 75 --gpu-threads 65536 --dry-run-beacon signed-beacon.json --out-dir sprint-80-rehearsal
+```
+
+Remove `--dry-run-beacon` and use a fresh live output directory to wait for the next UTC round and submit its verified proof directly from the solving workstation. The ECDLP-80 search budget is 30 minutes; a timeout produces an error outcome rather than a proof or submission.
 
 The readiness check measures clock offset, reads live records, warms HTTPS sessions and verifies the current daily beacon. GPU modes also prepare and check their tables using the public generator. It creates no daily proofs and submits nothing. Its JSON includes `records`, `prepared_backends`, `preparation_seconds`, `warm_sessions_ready` and `beacon_round_verified`.
 
