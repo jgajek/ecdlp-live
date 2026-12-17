@@ -67,6 +67,45 @@ class LeaderboardUpdateTests(unittest.TestCase):
 
 
 class BenchmarkTests(unittest.TestCase):
+    def test_bn96_cubic_orbit_is_an_accepted_original_signed_solve(self):
+        root = bench.ROOT / 'docs/benchmarks/bn96-2026-12-17'
+        report = json.loads((root / 'audited-result.json').read_text(encoding='utf-8'))
+        proof_bytes = (root / report['proof']).read_bytes()
+        receipt_bytes = (root / report['site_receipt']).read_bytes()
+        self.assertEqual(hashlib.sha256(proof_bytes).hexdigest(), report['proof_sha256'])
+        self.assertEqual(hashlib.sha256(receipt_bytes).hexdigest(),
+                         report['site_receipt_sha256'])
+        proof, receipt = json.loads(proof_bytes), json.loads(receipt_bytes)
+        submission = receipt['submission']
+        self.assertEqual((report['curve'], report['date_utc'], report['round']),
+                         ('bn-96', '2026-12-17', 34887412))
+        self.assertEqual((proof['curve_id'], proof['beacon']['round'], proof['handle']),
+                         ('bn-96', report['round'], 'jgajek'))
+        self.assertEqual((proof['compute_ms'], proof['total_ops'], proof['threads']),
+                         (report['proof_compute_ms'], report['total_ops'],
+                          report['gpu_threads']))
+        self.assertEqual((submission['curveId'], submission['round'],
+                          submission['handle'], submission['publicKeyHex'],
+                          submission['signatureHex'], submission['computeMs']),
+                         (proof['curve_id'], proof['beacon']['round'], proof['handle'],
+                          proof['public_key_compressed'], proof['signature_hex'],
+                          proof['compute_ms']))
+        self.assertEqual((submission['id'], submission['solveMs']),
+                         (report['site_proof_id'], report['site_solve_ms']))
+        self.assertTrue(receipt['ok'] and report['site_accepted'])
+        self.assertFalse(receipt['isAllTimeRecord'])
+        self.assertGreater(submission['solveMs'], proof['compute_ms'])
+        proof_path = root / report['proof']
+        independent = subprocess.run(
+            [sys.executable, str(bench.ROOT / 'scripts/audit_ecdsa.py'),
+             str(proof_path)], capture_output=True, text=True, timeout=15)
+        self.assertEqual(independent.returncode, 0,
+                         independent.stdout + independent.stderr)
+        if BINARY is not None:
+            native = subprocess.run([str(BINARY), 'verify', str(proof_path)],
+                                    capture_output=True, text=True, timeout=15)
+            self.assertEqual(native.returncode, 0, native.stdout + native.stderr)
+
     def test_ss128_fresh_target_comparison_uses_two_independent_signed_solves(self):
         import render_workstation_benchmarks as render
 
