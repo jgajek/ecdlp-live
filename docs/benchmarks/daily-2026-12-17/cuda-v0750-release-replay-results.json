@@ -1,0 +1,41 @@
+{
+  "schema": "ecdlp-participant/cuda-tagged-release-signed-replay/v1",
+  "date": "2026-12-17",
+  "round": 34887412,
+  "handle": "jgajek",
+  "tag": "v0.7.50",
+  "source_commit": "c085837c93e4f8fe8a13b47447dca9ea8e3ecec3",
+  "archive": "ecdlp-participant-v0.7.50-x86_64-pc-windows-msvc-cuda.zip",
+  "archive_sha256": "e96d31721654babc8acda6374be6fa4a0090beb1b30c744896bcd71b4e31caba",
+  "binary_sha256": "86ed7afc9714cbad62adf0085835a55cc913f1b92f6f485088f71966f4ddee7c",
+  "beacon_sha256": "26038b741fc9e289ae2a406b99dc08282f7ea1d98ab284b02b4a83726289c080",
+  "hardware": "Windows 11 x64, Intel Core i9-14900K, NVIDIA RTX 4090",
+  "backend": "cuda",
+  "gpu_kernel": "l2",
+  "gpu_threads": 131072,
+  "dp_bits": 4,
+  "max_seconds": 120,
+  "max_points": 500000,
+  "cuda_check": "passed for all nine supported CUDA curves",
+  "submitted": false,
+  "results": [
+    {
+      "curve": "ecdlp-36",
+      "wall_seconds": 0.3259161,
+      "native_compute_ms": 276,
+      "proof": "ecdlp-36-cuda-v0750-replay.json",
+      "proof_sha256": "08557ae38518cdc11a35e4ce5d2549ca5c499dc15618b548cc0aa2f3a83e6209",
+      "native_verified": true,
+      "independent_ecdsa_verified": true
+    },
+    {
+      "curve": "ss-36",
+      "wall_seconds": 0.3045025,
+      "native_compute_ms": 263,
+      "proof": "ss-36-cuda-v0750-replay.json",
+      "proof_sha256": "703ebd0329ca017181d2a7e26221c3f0d800b5914670de5987b201e1fb59facd",
+      "native_verified": true,
+      "independent_ecdsa_verified": true
+    }
+  ]
+}
