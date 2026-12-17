@@ -99,6 +99,14 @@ class DailyProcessTests(unittest.TestCase):
         self.assertEqual(profile['curves'], ['bn-96'])
         self.assertEqual(profile['backend'], 'cuda')
         self.assertFalse(profile['submit'])
+        self.assertNotIn('curve_backends', profile)
+        mixed_gpu_profile = self.root / 'mixed-gpu.json'
+        self.call('daily', 'init', '--handle', 'daily_test', '--curves',
+                  'ecdlp-36,ss-36,ecdlp-52', '--backend', 'cuda', '--out', mixed_gpu_profile)
+        mixed = json.loads(mixed_gpu_profile.read_text())
+        self.assertEqual(mixed['curve_backends'],
+                         {'ecdlp-36': 'auto', 'ss-36': 'auto'})
+        self.assertEqual(mixed['backend'], 'cuda')
         ss68_gpu_profile = self.root / 'ss68-gpu.json'
         self.call('daily', 'init', '--handle', 'daily_test', '--curves', 'ss-68',
                   '--backend', 'cuda', '--out', ss68_gpu_profile)
