@@ -195,6 +195,48 @@ def check(binary: Path) -> None:
         )
         if verified.returncode:
             raise ValueError(f"{curve}: tagged CUDA replay native verification failed: {verified.stderr}")
+    cpu80_dir = EVIDENCE / "cpu80-baseline"
+    cpu80_result_bytes = (cpu80_dir / "results.json").read_bytes()
+    if hashlib.sha256(cpu80_result_bytes).hexdigest() != (
+            "e28455918d3e1eb9150e37b51ffce56ba5fd748e86344ad75075c10ff75a4687"
+    ):
+        raise ValueError("ECDLP-80 CPU baseline result file changed")
+    cpu80 = json.loads(cpu80_result_bytes.decode("utf-8-sig"))
+    cpu80_path = cpu80_dir / "proof.json"
+    cpu80_data = cpu80_path.read_bytes()
+    cpu80_hash = "137cde860463b09cd07952c75379f7b2dd8c51b57c115d0c07b8e6be0e17eb73"
+    if (cpu80["schema"], cpu80["binary_version"], cpu80["binary_sha256"],
+            cpu80["date"], cpu80["round"], cpu80["curve"], cpu80["backend"],
+            cpu80["threads"], cpu80["seconds_budget"], cpu80["handle"],
+            cpu80["beacon_sha256"], cpu80["status"], cpu80["proof"],
+            cpu80["proof_sha256"], cpu80["reported_compute_ms"],
+            cpu80["solve_wall_seconds"]) != (
+            "ecdlp-participant/workstation-cpu-single-solve/v1", "ecdlp 0.7.45",
+            "7b69c39bfd0823f4020883c9666489ffd2db9fe237288bc711fdc6d8799326e1",
+            "2026-12-17", 34887412, "ecdlp-80", "word-seeded-negation",
+            24, 18000, "jgajek",
+            "26038b741fc9e289ae2a406b99dc08282f7ea1d98ab284b02b4a83726289c080",
+            "verified-native", "proof.json", cpu80_hash, 16618568, 16618.6627614
+    ) or hashlib.sha256(cpu80_data).hexdigest() != cpu80_hash:
+        raise ValueError("ECDLP-80 CPU signed baseline metadata or proof hash changed")
+    cpu80_proof = json.loads(cpu80_data)
+    accepted80 = accepted_proofs["ecdlp-80"]
+    if (cpu80_proof["curve_id"], cpu80_proof["handle"],
+            cpu80_proof["compute_ms"], cpu80_proof["total_ops"],
+            cpu80_proof["threads"], cpu80_proof["engine_revision"]) != (
+            "ecdlp-80", "jgajek", 16618568, 2318474977279, 24,
+            "07a74e0560607149c665a9707ae038b182574a82+crandall-word-seeded-negation-v1"
+    ) or any(cpu80_proof[field] != accepted80[field] for field in (
+        "beacon", "public_key_compressed", "message", "signature_hex"
+    )):
+        raise ValueError("ECDLP-80 CPU baseline differs from the accepted signed target")
+    audit(cpu80_proof)
+    verified = subprocess.run(
+        [str(binary), "verify", str(cpu80_path)],
+        capture_output=True, text=True, timeout=30, check=False,
+    )
+    if verified.returncode:
+        raise ValueError(f"ECDLP-80 CPU baseline native verification failed: {verified.stderr}")
     gpu = json.loads((EVIDENCE / "gpu-status.json").read_text(encoding="utf-8"))
     for curve in ("ecdlp-36", "ss-36"):
         failed = next(job for job in gpu["jobs"] if job["curve"] == curve)
@@ -206,7 +248,7 @@ def check(binary: Path) -> None:
             f'"curveId":"{curve}"' not in submitted or "Accepted:" not in submitted
         ):
             raise ValueError(f"{curve}: CPU rescue history changed")
-    print("Eight December 17 accepted proofs and six CUDA replays passed native and independent audits")
+    print("Eight December 17 accepted proofs, six CUDA replays and one CPU-80 replay passed native and independent audits")
 
 
 if __name__ == "__main__":
