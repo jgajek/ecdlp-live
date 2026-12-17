@@ -25,6 +25,15 @@ use std::{
 const SOURCE: &str = include_str!("cuda_kernel.cu");
 const BATCH: usize = 8;
 const CAPACITY: usize = 65536;
+
+// Keep the existing launch cadence, but reserve four times the expected
+// one-step output for dense small-curve walks. At 131,072 threads and
+// dp_bits=4, the old 65,536-slot buffer equaled the mean and overflowed often.
+fn search_output_capacity(gpu_threads: u32, dp_bits: u32) -> usize {
+    let walks_per_iteration = gpu_threads as usize * BATCH;
+    let expected = walks_per_iteration.div_ceil(1usize << dp_bits);
+    CAPACITY.max((expected * 4).min(walks_per_iteration))
+}
 /// Consecutive periodic checkpoint failures tolerated before a search stops.
 const MAX_CHECKPOINT_FAILURES: u32 = 3;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
@@ -114,6 +123,7 @@ pub(crate) struct ClusterDevice {
     table: CudaSlice<Walk>,
     params: CudaSlice<Params>,
     output: CudaSlice<Walk>,
+    output_capacity: u32,
     count: CudaSlice<u32>,
     overflow: CudaSlice<u32>,
     threads: u32,
@@ -152,7 +162,10 @@ impl ClusterDevice {
         let prefix = device
             .stream
             .alloc_zeros::<u32>(threads as usize * BATCH * 3)?;
-        let output = device.stream.alloc_zeros::<Walk>(CAPACITY)?;
+        let output_capacity = u32::try_from(search_output_capacity(threads, dp))?;
+        let output = device
+            .stream
+            .alloc_zeros::<Walk>(output_capacity as usize)?;
         let count = device.stream.alloc_zeros::<u32>(1)?;
         let overflow = device.stream.alloc_zeros::<u32>(1)?;
         let iteration_cap = ((CAPACITY as u64 * (1u64 << dp))
@@ -165,6 +178,7 @@ impl ClusterDevice {
             table,
             params,
             output,
+            output_capacity,
             count,
             overflow,
             threads,
@@ -197,7 +211,7 @@ impl ClusterDevice {
                 .arg(&mut self.output)
                 .arg(&mut self.count)
                 .arg(&mut self.overflow)
-                .arg(&(CAPACITY as u32))
+                .arg(&self.output_capacity)
                 .arg(&self.threads)
                 .arg(&self.iterations)
                 .arg(&((1u32 << self.dp) - 1))
@@ -208,7 +222,9 @@ impl ClusterDevice {
                 })?;
         }
         let count = self.device.stream.clone_dtoh(&self.count)?[0] as usize;
-        if self.device.stream.clone_dtoh(&self.overflow)?[0] != 0 || count > CAPACITY {
+        if self.device.stream.clone_dtoh(&self.overflow)?[0] != 0
+            || count > self.output_capacity as usize
+        {
             return Err(
                 "GPU worker output overflow; increase DP bits or reduce GPU threads".into(),
             );
@@ -1420,8 +1436,10 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let mut prefix = d
         .stream
         .alloc_zeros::<u32>(o.gpu_threads as usize * BATCH * 3)?;
-    let mut output = d.stream.alloc_zeros::<Walk>(CAPACITY)?;
-    let mut output_phases = d.stream.alloc_zeros::<u32>(CAPACITY)?;
+    let output_capacity = search_output_capacity(o.gpu_threads, o.dp_bits);
+    let output_capacity_arg = u32::try_from(output_capacity)?;
+    let mut output = d.stream.alloc_zeros::<Walk>(output_capacity)?;
+    let mut output_phases = d.stream.alloc_zeros::<u32>(output_capacity)?;
     let mut count = d.stream.alloc_zeros::<u32>(1)?;
     let mut overflow = d.stream.alloc_zeros::<u32>(1)?;
     let mut ops = previous_ops;
@@ -1429,8 +1447,8 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let mut reason = "time budget";
     let mut checkpoint_failures = CheckpointFailures::default();
     let mut iterations = 1u32;
-    // Bound expected output to a quarter of capacity, including small-curve
-    // runs whose optimal DP spacing is much shorter than on CPU.
+    // Keep the prior launch length even when the physical output buffer is
+    // larger, so capacity headroom does not increase GPU watchdog latency.
     let iteration_cap = ((CAPACITY as u64 * (1u64 << o.dp_bits))
         / (u64::from(o.gpu_threads) * BATCH as u64 * 4))
         .clamp(1, 32) as u32;
@@ -1484,7 +1502,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         let dp_mask = (1u32 << o.dp_bits) - 1;
         // SAFETY: SoA states contain threads*8*12 words; the quotient table
         // has two or six 64-entry phases; outputs and their phase tags have capacity
-        // slots, and atomic count/overflow each have one u32.
+        // output_capacity slots, and atomic count/overflow each have one u32.
         unsafe {
             let kernel = if o.legacy_kernel {
                 &d.legacy_walk
@@ -1510,7 +1528,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             launch
                 .arg(&mut count)
                 .arg(&mut overflow)
-                .arg(&(CAPACITY as u32))
+                .arg(&output_capacity_arg)
                 .arg(&o.gpu_threads)
                 .arg(&iterations)
                 .arg(&dp_mask);
@@ -1520,7 +1538,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             launch.launch(cfg)?;
         }
         let n = d.stream.clone_dtoh(&count)?[0] as usize;
-        if d.stream.clone_dtoh(&overflow)?[0] != 0 || n > CAPACITY {
+        if d.stream.clone_dtoh(&overflow)?[0] != 0 || n > output_capacity {
             reason = "GPU distinguished-point buffer overflow; increase --dp-bits";
             break;
         }

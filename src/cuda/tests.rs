@@ -1,5 +1,23 @@
 use super::*;
 
+#[test]
+fn dense_small_curve_output_keeps_headroom_without_changing_launch_cadence() {
+    assert_eq!(search_output_capacity(131_072, 4), 262_144);
+    assert_eq!(search_output_capacity(32_768, 4), CAPACITY);
+    for threads in [128, 32_768, 131_072] {
+        for dp_bits in 1..=30 {
+            let walks = threads as usize * BATCH;
+            let expected = walks.div_ceil(1usize << dp_bits);
+            let capacity = search_output_capacity(threads, dp_bits);
+            assert!(capacity >= CAPACITY);
+            assert!(capacity <= CAPACITY.max(walks));
+            if expected * 4 <= walks {
+                assert!(capacity >= expected * 4);
+            }
+        }
+    }
+}
+
 extern "C" {
     fn host_l2_walk(
         states: *mut u32,
