@@ -57,6 +57,8 @@ jobs:
           python scripts/audit_ecdsa.py docs/benchmarks/cuda-negation-2026-12-13/proof.json
       - name: CUDA prefix-layout signed solve evidence
         run: python scripts/audit_cuda_prefix7_benchmark.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: CUDA batch-16 paired signed solve evidence
+        run: python scripts/audit_cuda_batch16_signed_2026_12_16.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: December 16 signed workstation solve evidence
         run: python scripts/audit_daily_2026_12_16.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: ECDLP-80 released CUDA cache-fill signed comparison
