@@ -29,6 +29,7 @@ METHODS={'auto':[], 'native':['--backend','native'],
          'crandall-none':['--backend','crandall','--orbit','none'],
          'word-negation':['--backend','word-negation'],
          'word-seeded':['--backend','word-seeded'],
+         'word-seeded-negation':['--backend','word-seeded-negation'],
          'mov':['--backend','mov'], 'mov-none':['--backend','mov','--orbit','none'],
          'generic':['--backend','generic']}
 
@@ -118,6 +119,9 @@ def validate_proof(proof,item,beacon):
     if item['method']=='word-seeded' and not proof['engine_revision'].endswith(
             '+crandall-word-seeded-v1'):
         raise ValueError('proof did not use the word-seeded engine')
+    if item['method']=='word-seeded-negation' and not proof['engine_revision'].endswith(
+            '+crandall-word-seeded-negation-v1'):
+        raise ValueError('proof did not use the word-seeded-negation engine')
     audit(proof)  # independent curve/subgroup, canonical message and ECDSA checks
 
 
