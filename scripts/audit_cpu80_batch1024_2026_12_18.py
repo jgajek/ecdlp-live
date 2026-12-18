@@ -19,7 +19,7 @@ BINARY_SHA256 = "8317883073934e37b71562201dae76da703b667b0b0ef65da301e885d12ce59
 BEACON_SHA256 = "26038b741fc9e289ae2a406b99dc08282f7ea1d98ab284b02b4a83726289c080"
 EVIDENCE_SHA256 = {
     "proof.json": "59a3c23acee8ea94f556919e8047e8a75f97fff51318d4837fa2ca1ffab98b99",
-    "results.json": "7e9eec2aefce94916a0f80ed3a1c836e7d9567dcee0eb495498806d3839c3e66",
+    "collector-result.json": "7e9eec2aefce94916a0f80ed3a1c836e7d9567dcee0eb495498806d3839c3e66",
     "solve.stderr.log": "8148ff471de2d511d67e54856c91d7fdec78ed7d9c9df19a21c2c01913502b69",
     "solve.stdout.log": "cb24a932a6b6723d3b4eaee7ccb12a3cbde674a6a2e597948b6971333c6d0aa5",
     "verify.stdout.log": "6c3ac1063ec85dbe6b6cde88a5a498774bf0543751be8437d62b918918500546",
@@ -51,7 +51,7 @@ def report(verifier, candidate_binary=None, source=None):
         raise ValueError("candidate source archive hash mismatch")
     checked_files(CANDIDATE, EVIDENCE_SHA256)
     checked_files(BASELINE, BASELINE_SHA256)
-    proof, result = load(CANDIDATE / "proof.json"), load(CANDIDATE / "results.json")
+    proof, result = load(CANDIDATE / "proof.json"), load(CANDIDATE / "collector-result.json")
     control, control_result = load(BASELINE / "proof.json"), load(BASELINE / "collector-result.json")
     if not (
         result["schema"] == "ecdlp-participant/workstation-cpu-single-solve/v1"

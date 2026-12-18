@@ -71,6 +71,6 @@ docs/benchmarks/cpu80-twofold-batch512-2026-12-18/proof.json -text -eol -whitesp
 docs/benchmarks/cpu80-twofold-batch512-2026-12-18/collector-result.json -text -eol -whitespace
 docs/benchmarks/cpu80-twofold-batch512-2026-12-18/*.log -text -eol -whitespace
 docs/benchmarks/cpu80-batch1024-2026-12-17/proof.json -text -eol -whitespace
-docs/benchmarks/cpu80-batch1024-2026-12-17/results.json -text -eol -whitespace
+docs/benchmarks/cpu80-batch1024-2026-12-17/collector-result.json -text -eol -whitespace
 docs/benchmarks/cpu80-batch1024-2026-12-17/*.log -text -eol -whitespace
 docs/benchmarks/ss128-ternary-2026-12-17/candidate.patch -whitespace
