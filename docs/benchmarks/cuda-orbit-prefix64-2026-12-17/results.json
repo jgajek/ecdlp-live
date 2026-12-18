@@ -1,0 +1,53 @@
+{
+  "curve": "ecdlp-64",
+  "date": "2026-12-17",
+  "round": 34887412,
+  "handle": "jgajek",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "concurrent": "production ecdlp-96 CUDA search",
+  "walk_nonce": 2026121701,
+  "gpu_threads": 131072,
+  "dp_bits": 16,
+  "max_points": 1000000,
+  "max_seconds": 120,
+  "baseline_binary_sha256": "2bf54441c76ec96553865315bae3444524e49d85cd89a8f51d454acd3d512580",
+  "candidate_binary_sha256": "fdd397358f30f38d7ece7b2882cb9022332f725250d6bd91daacea9760cc215c",
+  "runs": [
+    {
+      "variant": "baseline-first",
+      "curve": "ecdlp-64",
+      "round": 34887412,
+      "proof": "baseline-first-proof.json",
+      "proof_sha256": "7212f91b895b528674b920ccb35e9cf08d3c38f0bbb6165b469a4adf27f3c2ad",
+      "stderr": "baseline-first.stderr.log",
+      "stderr_sha256": "383f3fbfe5abab7ed34feffa0ba860a35b9954b255073eba2496dc6ee0294216",
+      "compute_ms": 14995,
+      "wall_seconds": 15.1221336,
+      "total_ops": 20467154944
+    },
+    {
+      "variant": "candidate",
+      "curve": "ecdlp-64",
+      "round": 34887412,
+      "proof": "candidate-proof.json",
+      "proof_sha256": "f321e71a5f8be383db4c29fd51a87a5c0aff4f2a666e538d0dd010b403013977",
+      "stderr": "candidate.stderr.log",
+      "stderr_sha256": "d79d7e463a976b98b1e5127db1a77356544cd34ef510ed2f84780d24d4b9d5e9",
+      "compute_ms": 15018,
+      "wall_seconds": 15.1391249,
+      "total_ops": 20467154944
+    },
+    {
+      "variant": "baseline-repeat",
+      "curve": "ecdlp-64",
+      "round": 34887412,
+      "proof": "baseline-repeat-proof.json",
+      "proof_sha256": "9fb6b61edf521aafd543671b23f244a0bd83065d9c4557731aeb950322cfe6a2",
+      "stderr": "baseline-repeat.stderr.log",
+      "stderr_sha256": "5089c6f862bba156aaf79772c9f0632da90af53d481333818fd479a56668d451",
+      "compute_ms": 14975,
+      "wall_seconds": 15.1046589,
+      "total_ops": 20467154944
+    }
+  ]
+}

@@ -250,7 +250,7 @@ struct SolveArgs {
     /// Opt-in BN-96 cubic/negation orbit for CUDA distinguished-point collisions
     #[arg(long)]
     cuda_cubic_orbit: bool,
-    /// Opt-in ECDLP-80/96 negation orbit for CUDA distinguished-point collisions
+    /// Opt-in ECDLP-64/80/96 negation orbit for CUDA distinguished-point collisions
     #[arg(long)]
     cuda_negation_orbit: bool,
     /// Fixed initial CUDA walks for matched offline signed-solve comparisons
@@ -439,10 +439,10 @@ fn solve(args: SolveArgs) -> Result<()> {
     }
     if cuda_negation_orbit
         && (!matches!(backend, Backend::Cuda)
-            || !matches!(curve.as_str(), "ecdlp-80" | "ecdlp-96")
+            || !matches!(curve.as_str(), "ecdlp-64" | "ecdlp-80" | "ecdlp-96")
             || gpu_kernel != GpuKernel::L2)
     {
-        return Err("--cuda-negation-orbit requires --curve ecdlp-80|ecdlp-96 --backend cuda --gpu-kernel l2".into());
+        return Err("--cuda-negation-orbit requires --curve ecdlp-64|ecdlp-80|ecdlp-96 --backend cuda --gpu-kernel l2".into());
     }
     if cuda_cubic_orbit && cuda_negation_orbit {
         return Err("choose one CUDA orbit mode".into());

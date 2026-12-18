@@ -598,7 +598,7 @@ fn bn96_cubic_checkpoint_requires_canonical_orbit_records() {
 }
 #[test]
 fn nums_negation_checkpoint_isolated_and_canonical() {
-    for id in [CurveId::Ecdlp80, CurveId::Ecdlp96] {
+    for id in [CurveId::Ecdlp64, CurveId::Ecdlp80, CurveId::Ecdlp96] {
         let r = Reference::new(id).unwrap();
         let orbit = CubicOrbit::new_negation(&r);
         let target = r
