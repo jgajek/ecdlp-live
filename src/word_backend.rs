@@ -42,9 +42,13 @@ macro_rules! word_backend {
             // Reduced inputs fit two half-width limbs. Mask the high halves
             // explicitly so LLVM can use widening u64 products for both.
             let (a0, a1, b0, b1) = (a & M, (a >> ($bits / 2)) & M, b & M, (b >> ($bits / 2)) & M);
+            // Independent half-width products shorten the dependency chain on
+            // CPUs where an extra multiply is cheaper than Karatsuba's two
+            // additions and dependent subtractions. Keep this experimental
+            // until a complete signed solve measures the tradeoff.
             let lo = a0 * b0;
             let hi = a1 * b1;
-            let cross = (a0 + a1) * (b0 + b1) - lo - hi;
+            let cross = a0 * b1 + a1 * b0;
             let low = lo + ((cross & M) << ($bits / 2));
             let high = hi + (cross >> ($bits / 2)) + (low >> $bits);
             let t = (low & MASK) + $offset * high;
