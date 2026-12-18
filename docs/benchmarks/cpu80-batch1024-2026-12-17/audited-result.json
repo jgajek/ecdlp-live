@@ -1,0 +1,25 @@
+{
+  "machine": "Windows 11 x64, i9-14900K; RTX 4090 concurrently searching BN-96",
+  "target": "original signed 2026-12-17 ECDLP-80, handle jgajek",
+  "candidate_source_commit": "808ea76d1cc17dc3182f3fb5f1f04006cdab2b58",
+  "candidate_source_archive_sha256": "d4ddfb053617678b26748f937478cc18569d482f14f6e7667056094965b6f549",
+  "candidate_binary_sha256": "8317883073934e37b71562201dae76da703b667b0b0ef65da301e885d12ce595",
+  "candidate_evidence_sha256": {
+    "proof.json": "59a3c23acee8ea94f556919e8047e8a75f97fff51318d4837fa2ca1ffab98b99",
+    "results.json": "7e9eec2aefce94916a0f80ed3a1c836e7d9567dcee0eb495498806d3839c3e66",
+    "solve.stderr.log": "8148ff471de2d511d67e54856c91d7fdec78ed7d9c9df19a21c2c01913502b69",
+    "solve.stdout.log": "cb24a932a6b6723d3b4eaee7ccb12a3cbde674a6a2e597948b6971333c6d0aa5",
+    "verify.stdout.log": "6c3ac1063ec85dbe6b6cde88a5a498774bf0543751be8437d62b918918500546"
+  },
+  "baseline_512": {
+    "wall_seconds": 6215.013080199999,
+    "operations": 1094918753548,
+    "operations_per_second": 176173201.797
+  },
+  "candidate_1024": {
+    "wall_seconds": 8689.2176464,
+    "operations": 1566086625645,
+    "operations_per_second": 180233329.326
+  },
+  "change_vs_512_percent": 2.305
+}
