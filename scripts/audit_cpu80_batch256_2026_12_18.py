@@ -59,7 +59,7 @@ def report(verifier):
         21600, verifier,
     )
     new_report, new_proof, report_sha = load(
-        CANDIDATE, "results.json", EXPECTED_BINARY, EXPECTED_PROOF, 43200, verifier
+        CANDIDATE, "collector-result.json", EXPECTED_BINARY, EXPECTED_PROOF, 43200, verifier
     )
     if report_sha != EXPECTED_REPORT:
         raise ValueError("candidate report differs from archived workstation output")
