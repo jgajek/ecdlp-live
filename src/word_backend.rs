@@ -44,8 +44,8 @@ macro_rules! word_backend {
             let (a0, a1, b0, b1) = (a & M, (a >> ($bits / 2)) & M, b & M, (b >> ($bits / 2)) & M);
             // Independent half-width products shorten the dependency chain on
             // CPUs where an extra multiply is cheaper than Karatsuba's two
-            // additions and dependent subtractions. Keep this experimental
-            // until a complete signed solve measures the tradeoff.
+            // additions and dependent subtractions. The complete signed
+            // ECDLP-80 comparison is archived with the workstation benchmarks.
             let lo = a0 * b0;
             let hi = a1 * b1;
             let cross = a0 * b1 + a1 * b0;
