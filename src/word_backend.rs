@@ -18,7 +18,7 @@ macro_rules! word_backend {
         const MASK: u128 = (1u128 << $bits) - 1;
         pub const P: u128 = (1u128 << $bits) - $offset;
         pub const N: u128 = $order;
-        const BATCH: usize = 256;
+        const BATCH: usize = 512;
         const BRANCHES: usize = 64;
         const SHARDS: usize = 64;
         const CYCLE_WINDOW: usize = 12;

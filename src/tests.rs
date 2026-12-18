@@ -210,6 +210,7 @@ fn duplicate_submission_reconciles_from_exact_public_proof_bundle() {
                     Err(e) => panic!("{e}"),
                 }
             };
+            stream.set_nonblocking(false).unwrap();
             stream
                 .set_read_timeout(Some(Duration::from_secs(3)))
                 .unwrap();
@@ -224,6 +225,7 @@ fn duplicate_submission_reconciles_from_exact_public_proof_bundle() {
                 if line == "\r\n" {
                     break;
                 }
+                assert!(!line.is_empty(), "truncated mock request");
                 if let Some(value) = line.to_ascii_lowercase().strip_prefix("content-length:") {
                     length = value.trim().parse::<usize>().unwrap();
                 }
