@@ -17,6 +17,8 @@ macro_rules! word_backend {
 
         const MASK: u128 = (1u128 << $bits) - 1;
         pub const P: u128 = (1u128 << $bits) - $offset;
+        // Two folds need only one final subtraction when offset^2 + 2*offset < 2^bits.
+        const _: () = assert!(($offset as u128) * (($offset as u128) + 2) < (1u128 << $bits));
         pub const N: u128 = $order;
         const BATCH: usize = 512;
         const BRANCHES: usize = 64;
@@ -47,7 +49,10 @@ macro_rules! word_backend {
             let high = hi + (cross >> ($bits / 2)) + (low >> $bits);
             let t = (low & MASK) + $offset * high;
             let t = (t & MASK) + $offset * (t >> $bits);
-            let t = (t & MASK) + $offset * (t >> $bits);
+            // After the first fold, t < (offset + 1) * 2^bits, so the
+            // second fold is below 2^bits + offset^2. For offsets 65 and 17,
+            // this is below 2P and one subtraction finishes the reduction.
+            debug_assert!(t < 2 * P);
             if t >= P {
                 t - P
             } else {
