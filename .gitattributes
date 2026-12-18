@@ -43,4 +43,5 @@ docs/benchmarks/leaderboard-2026-12-17-source.json -text
 docs/benchmarks/leaderboard-2026-12-18-source.json -text
 docs/benchmarks/daily-2026-12-18/**/*.json -text -whitespace
 docs/benchmarks/daily-2026-12-18/**/*.log -text -whitespace
+docs/benchmarks/onepass-verify-2026-12-18/evidence.zip binary
 docs/benchmarks/ss128-ternary-2026-12-17/candidate.patch -whitespace
