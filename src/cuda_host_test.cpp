@@ -51,6 +51,9 @@ extern "C" void host_arithmetic(const U *a,const U *b,U *out,const Params *param
         out[4*i+2]=sub(a[i],b[i],params->p); out[4*i+3]=inv(a[i],*params);
     }
 }
+extern "C" void host_legacy_mul(const U *a,const U *b,U *out,const Params *params,u32 n) {
+    for(u32 i=0;i<n;++i) out[i]=mul_legacy(a[i],b[i],*params);
+}
 extern "C" void host_batch(W *w,const W *table,const Params *params) { batch(w,table,*params); }
 extern "C" void host_walk(u32 *states,const W *table,const Params *params,W *output,
                           u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask) {

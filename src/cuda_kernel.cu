@@ -30,7 +30,7 @@ __device__ __forceinline__ U add(U a,U b,U m) {
 __device__ __forceinline__ U sub(U a,U b,U m) {
     return ge(a,b) ? rawsub(a,b) : rawsub(m,rawsub(b,a));
 }
-__device__ __forceinline__ U mul(U a,U b,const Params &c) {
+__device__ __forceinline__ U mul_legacy(U a,U b,const Params &c) {
     u32 t[7]={0,0,0,0,0,0,0};
     // Schoolbook product; each sum is bounded by 2^64-1.
     for(int i=0;i<3;++i) {
@@ -45,6 +45,33 @@ __device__ __forceinline__ U mul(U a,U b,const Params &c) {
     }
     U r={{t[3],t[4],t[5]}};
     return t[6] || ge(r,c.p) ? rawsub(r,c.p) : r;
+}
+__device__ __forceinline__ U mul(U a,U b,const Params &c) {
+    // Coarsely integrated operand scanning keeps a four-word accumulator
+    // plus one carry word. Each outer iteration multiplies one limb and
+    // immediately cancels the low
+    // word modulo 2^32, instead of materializing a six-word product first.
+    u32 t[5]={0,0,0,0,0};
+    for(int i=0;i<3;++i) {
+        u64 carry=0;
+        for(int j=0;j<3;++j) {
+            u64 z=(u64)a.v[j]*b.v[i]+t[j]+carry;
+            t[j]=(u32)z;carry=z>>32;
+        }
+        u64 z=(u64)t[3]+carry;
+        t[3]=(u32)z;t[4]=(u32)(z>>32);
+        u32 q=t[0]*c.n0;
+        carry=0;
+        for(int j=0;j<3;++j) {
+            z=(u64)q*c.p.v[j]+t[j]+carry;
+            t[j]=(u32)z;carry=z>>32;
+        }
+        z=(u64)t[3]+carry;
+        t[3]=(u32)z;t[4]+=(u32)(z>>32);
+        t[0]=t[1];t[1]=t[2];t[2]=t[3];t[3]=t[4];t[4]=0;
+    }
+    U r={{t[0],t[1],t[2]}};
+    return t[3] || ge(r,c.p) ? rawsub(r,c.p) : r;
 }
 __device__ __forceinline__ U shift(U a,u32 top=0) {
     for(int i=2;i>=0;--i) {u32 next=a.v[i]&1;a.v[i]=(a.v[i]>>1)|(top<<31);top=next;}return a;
