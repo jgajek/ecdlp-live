@@ -4,7 +4,7 @@ The RTX 4090 ran three complete solves of the original signed December 17 ECDLP-
 
 | Run | CUDA compute | Full process wall | Proof operations |
 | --- | ---: | ---: | ---: |
-| [Baseline first](../../validation/cuda-negation64-2026-12-17/proof.json) | 14,995 ms | 15.122 s | 20,467,154,944 |
+| [Baseline first](baseline-first-proof.json) | 14,995 ms | 15.122 s | 20,467,154,944 |
 | [Candidate](candidate-proof.json) | 15,018 ms | 15.139 s | 20,467,154,944 |
 | [Baseline repeat](baseline-repeat-proof.json) | 14,975 ms | 15.105 s | 20,467,154,944 |
 
