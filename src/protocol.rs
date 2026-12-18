@@ -143,7 +143,7 @@ pub fn fetch_beacon_racing_with_agent_for(
 ) -> Result<Beacon> {
     // Start the two lowest-latency workstation paths first; the remaining
     // official relays still race independently as publication fallbacks.
-    let mut sources = Vec::with_capacity(DRAND_HOSTS.len() + 1);
+    let mut sources = Vec::with_capacity(DRAND_HOSTS.len() + 2);
     sources.push(BeaconSource {
         url: format!(
             "https://{}/{DRAND_CHAIN_HASH}/public/{round}",
@@ -155,6 +155,10 @@ pub fn fetch_beacon_racing_with_agent_for(
         url: SITE_BEACON_URL.into(),
         format: BeaconFormat::SiteOverview,
     });
+    sources.push(BeaconSource {
+        url: drand_v2_round_url(round),
+        format: BeaconFormat::DrandV2,
+    });
     sources.extend(DRAND_HOSTS[1..].iter().map(|host| BeaconSource {
         url: format!("https://{host}/{DRAND_CHAIN_HASH}/public/{round}"),
         format: BeaconFormat::Drand,
@@ -165,6 +169,7 @@ pub fn fetch_beacon_racing_with_agent_for(
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BeaconFormat {
     Drand,
+    DrandV2,
     SiteOverview,
 }
 
@@ -187,9 +192,27 @@ struct SiteOverviewBeacon {
     signature_hex: String,
 }
 
+#[derive(Deserialize)]
+struct DrandV2Beacon {
+    round: u64,
+    signature: String,
+}
+
 fn parse_beacon_source(body: &str, format: BeaconFormat) -> Result<Beacon> {
     match format {
         BeaconFormat::Drand => Ok(serde_json::from_str(body)?),
+        BeaconFormat::DrandV2 => {
+            // The official v2 response omits randomness. Quicknet defines it
+            // as SHA-256 of the raw signature, and verify_beacon still checks
+            // both that relationship and the pinned-key BLS signature.
+            let v2: DrandV2Beacon = serde_json::from_str(body)?;
+            let signature = hex::decode(&v2.signature)?;
+            Ok(Beacon {
+                round: v2.round,
+                randomness: hex::encode(Sha256::digest(signature)),
+                signature: v2.signature,
+            })
+        }
         BeaconFormat::SiteOverview => {
             let site: SiteOverview = serde_json::from_str(body)?;
             let beacon = site.beacon.ok_or("site has not published a beacon")?;
@@ -392,6 +415,9 @@ pub fn fetch_beacon(round: u64) -> Result<Beacon> {
 }
 pub(super) const DRAND_CHAIN_HASH: &str =
     "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971";
+pub(super) fn drand_v2_round_url(round: u64) -> String {
+    format!("https://api.drand.sh/v2/chains/{DRAND_CHAIN_HASH}/rounds/{round}")
+}
 pub(super) const SITE_BEACON_URL: &str = "https://ecdlp.live/api/overview";
 // All four are official HTTP relays for the same pinned quicknet chain. The
 // first result is still accepted only after its round and BLS signature pass.
@@ -613,6 +639,48 @@ mod tests {
         let parsed = parse_beacon_source(&forged.to_string(), BeaconFormat::SiteOverview).unwrap();
         assert!(verify_beacon(&parsed).is_err());
         assert!(parse_beacon_source("{\"beacon\":null}", BeaconFormat::SiteOverview).is_err());
+    }
+
+    #[test]
+    fn drand_v2_derives_randomness_but_still_requires_a_valid_signature() {
+        let beacon = crate::tests::fixture().beacon;
+        let body = serde_json::json!({"round": beacon.round, "signature": beacon.signature});
+        let parsed = parse_beacon_source(&body.to_string(), BeaconFormat::DrandV2).unwrap();
+        assert_eq!(parsed.round, beacon.round);
+        assert_eq!(parsed.randomness, beacon.randomness);
+        assert_eq!(parsed.signature, beacon.signature);
+        verify_beacon(&parsed).unwrap();
+
+        let forged = serde_json::json!({"round": beacon.round, "signature": "00".repeat(48)});
+        let parsed = parse_beacon_source(&forged.to_string(), BeaconFormat::DrandV2).unwrap();
+        assert!(verify_beacon(&parsed).is_err());
+        assert!(parse_beacon_source(
+            &serde_json::json!({"round": beacon.round, "signature": "zz"}).to_string(),
+            BeaconFormat::DrandV2
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn drand_v2_race_retries_a_stale_round_and_authenticates_the_next_one() {
+        let beacon = crate::tests::fixture().beacon;
+        let v2 =
+            |round| serde_json::json!({"round": round, "signature": beacon.signature}).to_string();
+        let (url, server) =
+            test_network::serve(vec![(200, v2(beacon.round - 1)), (200, v2(beacon.round))]);
+        let fetched = race_beacon_sources(
+            beacon.round,
+            &http_agent(),
+            &[BeaconSource {
+                url,
+                format: BeaconFormat::DrandV2,
+            }],
+            Duration::from_secs(2),
+        )
+        .unwrap();
+        assert_eq!(fetched.randomness, beacon.randomness);
+        assert_eq!(fetched.signature, beacon.signature);
+        server.join().unwrap();
     }
 
     #[test]
