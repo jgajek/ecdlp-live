@@ -451,6 +451,62 @@ fn prepared_quicknet_points() -> &'static (G2Prepared, G2Prepared) {
     })
 }
 
+// The next quicknet round is public before its signature is published. Keep
+// only one round's pairing target; a different round always takes the original
+// joint-check path until explicitly prepared by its caller.
+static PREPARED_QUICKNET_ROUND: OnceLock<Mutex<Option<(u64, Gt)>>> = OnceLock::new();
+
+fn prepared_round_target(round: u64) -> Option<Gt> {
+    PREPARED_QUICKNET_ROUND
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .expect("prepared quicknet round lock")
+        .as_ref()
+        .and_then(|(cached_round, target)| (*cached_round == round).then_some(*target))
+}
+
+fn quicknet_round_hash(round: u64) -> G1Affine {
+    let msg_digest: [u8; 32] = Sha256::digest(round.to_be_bytes()).into();
+    G1Affine::from(
+        <G1Projective as HashToCurve<ExpandMsgXmd<Sha256>>>::hash_to_curve(
+            [msg_digest.as_slice()],
+            DRAND_QUICKNET_DST,
+        ),
+    )
+}
+
+/// Prepare the public pairing target for a known future round before the
+/// latency-sensitive signature arrives. This never authenticates a beacon.
+pub fn prewarm_beacon_round(round: u64) {
+    if prepared_round_target(round).is_some() {
+        return;
+    }
+    let (_, public_key) = prepared_quicknet_points();
+    let hash = quicknet_round_hash(round);
+    let target = multi_miller_loop(&[(&hash, public_key)]).final_exponentiation();
+    *PREPARED_QUICKNET_ROUND
+        .get_or_init(|| Mutex::new(None))
+        .lock()
+        .expect("prepared quicknet round lock") = Some((round, target));
+}
+
+fn quicknet_pairing_matches(
+    signature: &G1Affine,
+    round: u64,
+    target: Option<Gt>,
+    generator: &G2Prepared,
+    public_key: &G2Prepared,
+) -> bool {
+    if let Some(expected) = target {
+        multi_miller_loop(&[(signature, generator)]).final_exponentiation() == expected
+    } else {
+        let negative_hash = -quicknet_round_hash(round);
+        multi_miller_loop(&[(signature, generator), (&negative_hash, public_key)])
+            .final_exponentiation()
+            == Gt::identity()
+    }
+}
+
 /// Prepare only fixed public parameters before a latency-sensitive beacon fetch.
 /// The arriving beacon still undergoes the full signature and subgroup checks.
 pub fn prewarm_beacon_verification() {
@@ -508,21 +564,17 @@ pub fn verify_drand_quicknet_beacon(
     // 3. Reuse the two fixed, checked G2 points and their Miller-loop lines.
     let (generator, public_key) = prepared_quicknet_points();
 
-    // 4. Hash message = SHA-256(be_u64(round)) to G1 via RFC 9380 SSWU_RO_NUL
-    let msg_digest: [u8; 32] = Sha256::digest(round.to_be_bytes()).into();
-    let hm_proj = <G1Projective as HashToCurve<ExpandMsgXmd<Sha256>>>::hash_to_curve(
-        [msg_digest.as_slice()],
-        DRAND_QUICKNET_DST,
+    // 4. A caller may have prepared e(H(round), PK) before the signature's
+    // publication. Otherwise retain the original joint Miller-loop equation.
+    // Every arriving signature still receives a full pairing check.
+    let valid = quicknet_pairing_matches(
+        &sig_g1,
+        round,
+        prepared_round_target(round),
+        generator,
+        public_key,
     );
-    let hm_g1 = G1Affine::from(hm_proj);
-
-    // 5. The same equation as e(sig, G2) == e(H(m), PK), with one
-    // simultaneous Miller loop and one final exponentiation. Each beacon
-    // remains independently verified; no probabilistic signature batching.
-    let negative_hash = -hm_g1;
-    let check = multi_miller_loop(&[(&sig_g1, generator), (&negative_hash, public_key)])
-        .final_exponentiation();
-    if check != Gt::identity() {
+    if !valid {
         return Err(format!(
             "BLS12-381 pairing verification FAILED for drand quicknet round {}",
             round
@@ -879,6 +931,48 @@ mod tests {
                 );
             }
             verify_beacon(&beacon).unwrap();
+        }
+    }
+
+    #[test]
+    fn prepared_round_target_matches_joint_verification_for_real_and_forged_signatures() {
+        let beacons = [
+            crate::tests::fixture().beacon,
+            serde_json::from_str(include_str!("../fixtures/beacon-2026-12-08.json")).unwrap(),
+        ];
+        let (generator, public_key) = prepared_quicknet_points();
+        for beacon in beacons {
+            let bytes: [u8; 48] = hex::decode(&beacon.signature).unwrap().try_into().unwrap();
+            let signature = G1Affine::from_compressed(&bytes).unwrap();
+            let hash = quicknet_round_hash(beacon.round);
+            let target = multi_miller_loop(&[(&hash, public_key)]).final_exponentiation();
+            for candidate in [
+                signature,
+                -signature,
+                G1Affine::generator(),
+                G1Affine::from(G1Projective::from(signature).double()),
+            ] {
+                let prepared_matches = quicknet_pairing_matches(
+                    &candidate,
+                    beacon.round,
+                    Some(target),
+                    generator,
+                    public_key,
+                );
+                assert_eq!(prepared_matches, candidate == signature);
+                assert_eq!(
+                    prepared_matches,
+                    quicknet_pairing_matches(&candidate, beacon.round, None, generator, public_key,)
+                );
+            }
+            prewarm_beacon_round(beacon.round);
+            verify_beacon(&beacon).unwrap();
+            assert!(verify_drand_quicknet_beacon(
+                beacon.round + 1,
+                &beacon.randomness,
+                &beacon.signature,
+            )
+            .is_err());
         }
     }
 

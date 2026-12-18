@@ -732,6 +732,7 @@ pub fn run(args: Args) -> Result<()> {
         let site_agents = ids.iter().map(|_| http_agent()).collect::<Vec<_>>();
         let limits = records(&site_agents[0], ids, Duration::from_secs(30))?;
         let round = daily_round(Some(&(Utc::now() + offset).date_naive().to_string()))?;
+        crate::protocol::prewarm_beacon_round(round);
         let beacon_agent = beacon_agent();
         let warmed = warm_sessions(
             session_requests(&site_agents, &beacon_agent, round),
@@ -823,6 +824,7 @@ pub fn run(args: Args) -> Result<()> {
     let date = date.expect("live sprint date exists");
     let deadline = midnight(date)?;
     let round = daily_round(Some(&date.to_string()))?;
+    crate::protocol::prewarm_beacon_round(round);
     eprintln!(
         "Record sprint armed for {deadline}, round {round}, handle {}",
         args.handle
