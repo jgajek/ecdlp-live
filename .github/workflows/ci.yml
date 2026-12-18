@@ -59,6 +59,8 @@ jobs:
         run: python scripts/audit_cpu80_compact_history_2026_12_18.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: ECDLP-80 signed CPU batch-256 comparison
         run: python scripts/audit_cpu80_batch256_2026_12_18.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: ECDLP-80 signed CPU batch-64 comparison
+        run: python scripts/audit_cpu80_batch64_2026_12_18.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: CUDA negation signed proof evidence
         run: |
           target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} verify docs/benchmarks/cuda-negation-2026-12-13/proof.json
