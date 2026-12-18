@@ -397,6 +397,10 @@ fn session_requests(
     }));
     requests.push((
         beacon_agent.clone(),
+        crate::protocol::drand_v2_round_url(round - 1),
+    ));
+    requests.push((
+        beacon_agent.clone(),
         crate::protocol::SITE_BEACON_URL.into(),
     ));
     requests

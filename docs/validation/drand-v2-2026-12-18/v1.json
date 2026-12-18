@@ -1,0 +1,72 @@
+﻿[
+    {
+        "mode":  "v1",
+        "round":  34938586,
+        "delay_ms":  683.454,
+        "attempts":  2,
+        "signature":  "b3f918bf84cfa98464c6edc7528a52032a204c949aa0089c96078fc7a2cc260fec23d1cd476b7eeeadbebc6f62acf84b"
+    },
+    {
+        "mode":  "v1",
+        "round":  34938587,
+        "delay_ms":  506.227,
+        "attempts":  1,
+        "signature":  "a5b52f0f7db2a7a37e2ef7031e1187776af333e0d114534f320640351b33d1c75fb32fe5e11ee0a3bad7e1b0dd284b16"
+    },
+    {
+        "mode":  "v1",
+        "round":  34938588,
+        "delay_ms":  219.468,
+        "attempts":  1,
+        "signature":  "8d99dde099960cbf7207daf3eb00e40d58280992a80f1b7a6fb65fb7738ab14df826ff08e3381f3fd65cb703d92ec2f1"
+    },
+    {
+        "mode":  "v1",
+        "round":  34938589,
+        "delay_ms":  223.201,
+        "attempts":  2,
+        "signature":  "81a2573da5388ad2f0542bb33e8b70dd30ed1e276f6eea9ba729beda38515ddf99495d377d2135df7c17dbb2778a01cb"
+    },
+    {
+        "mode":  "v1",
+        "round":  34938590,
+        "delay_ms":  497.413,
+        "attempts":  1,
+        "signature":  "850502f2cb660206b5e36d53ca90bec02d95734033ae0989eae7f15a76f7e94c27d1f84f3ff6808d5e965dd018122f28"
+    },
+    {
+        "mode":  "v1",
+        "round":  34938591,
+        "delay_ms":  233.359,
+        "attempts":  1,
+        "signature":  "8e32b8d4b45976db041041f644c2e0a0603bcf89f07bb4b1255d95278b638969ffab7416f183afac05f14917263dcc99"
+    },
+    {
+        "mode":  "v1",
+        "round":  34938592,
+        "delay_ms":  500.013,
+        "attempts":  1,
+        "signature":  "b378d2815ecd0d9a92c4323d1008fa73c7a10e81047e8aa1b9af4c8906a1fbe63c6ddc06665a7ba522252f99061198d1"
+    },
+    {
+        "mode":  "v1",
+        "round":  34938593,
+        "delay_ms":  234.696,
+        "attempts":  1,
+        "signature":  "9654bee758e2c741b716f1e0d6891abf2d3e667e95860e1c9087f6fb7bbd14da7d6e21fd1a4ee0cd29ae3e4b1310aeaa"
+    },
+    {
+        "mode":  "v1",
+        "round":  34938594,
+        "delay_ms":  219.552,
+        "attempts":  1,
+        "signature":  "b9091ef213a4e4e2b98119f19c58cd2303f505ddfaf0f6ac802d8aef4a363585194a99b390756689037eff2f01b7331c"
+    },
+    {
+        "mode":  "v1",
+        "round":  34938595,
+        "delay_ms":  219.068,
+        "attempts":  2,
+        "signature":  "b93f6aa9e9b35b285391259eaa27f86e749a9fb7792dba59ba9ab6ebcf5b775e7c591ef6865eb4a1e0b746ee643d35de"
+    }
+]

@@ -1,0 +1,15 @@
+Persistent GPU worker on device 0: NVIDIA GeForce RTX 4090; self-test passed
+CUDA device 0 prepared for the next verified assignment
+ecdlp-36: hardware arithmetic, initial-state dimensions and batch self-test passed
+ecdlp-52: hardware arithmetic, initial-state dimensions and batch self-test passed
+ecdlp-64: hardware arithmetic, initial-state dimensions and batch self-test passed
+ecdlp-80: hardware arithmetic, initial-state dimensions and batch self-test passed
+ecdlp-96: hardware arithmetic, initial-state dimensions and batch self-test passed
+ss-36: hardware arithmetic, initial-state dimensions and batch self-test passed
+ss-52: hardware arithmetic, initial-state dimensions and batch self-test passed
+ss-68: hardware arithmetic, initial-state dimensions and batch self-test passed
+bn-96: hardware arithmetic, initial-state dimensions and batch self-test passed
+Persistent GPU worker on device 0: NVIDIA GeForce RTX 4090; self-test passed
+Persistent GPU worker on device 0: NVIDIA GeForce RTX 4090; self-test passed
+Persistent GPU worker on device 0: NVIDIA GeForce RTX 4090; self-test passed
+CUDA session reuse, thread turnover and independent assignment buffers passed
