@@ -4,6 +4,14 @@
 
 For matched CUDA rho comparisons, the development `solve --cuda-walk-nonce N` option fixes the initial walk coordinates for a **fresh offline signed target**. Use the same `--curve`, `--date`, `--beacon`, GPU geometry, orbit, distinguished-point spacing and nonce for both binaries, with separate `--out` paths. The option requires `--backend cuda` and forbids checkpoints, because a checkpoint stores distinguished points but not the live GPU walks; normal resumed solves deliberately choose a new nonce. [Two complete signed ECDLP-36 validations](validation/cuda-fixed-nonce-2026-12-17/README.md) used identical walks and passed native and independent audits. Compare only complete proofs, and report device work and wall time separately. The fixed nonce is an experiment control, not a claim that a particular collision length is representative.
 
+## December 18 live solves: eight site-accepted proofs
+
+The RTX 4090 workstation directly submitted eight original signed December 18 targets: ECDLP-36/52/64/80 and SS-36/52/68/128. [Their proofs, site receipts, exact executable hashes and CI audit](benchmarks/daily-2026-12-18/README.md) are archived. Six prearmed CUDA sprint proofs were ready 262–301 ms after beacon read, with separate site midnight-to-arrival clocks of 295–559 ms. The verified 75%-filled ECDLP-80 CUDA generator table took 74.782 s of native target compute on this round; its site clock was 119.809 s. The SS-128 CPU run took 15.762 s of native target compute including certified-log replay; its site clock was 30.428 s. Earlier public table construction and SS-128 field-log construction are excluded. These are single-target outcomes with different methods, not matched algorithm medians. None beat the all-time site record.
+
+## CUDA negation-orbit prefix writes: matched signed solve
+
+The [ECDLP-64 matched experiment](benchmarks/cuda-orbit-prefix64-2026-12-17/README.md) used the same original signed December 17 target, walk nonce, GPU geometry and 16-bit distinguished-point spacing for three complete solves. The baseline took 14.995 and 14.975 s of CUDA compute; omitting two final prefix stores took 15.018 s. Each proof recorded the same 20,467,154,944 group operations and passed native and independent audits. The 23–43 ms difference provides no evidence of a gain, so the prefix-store change stays out of the default CUDA kernel. ECDLP-96 shared the GPU during these runs.
+
 ## December 17 live solves: nine site-accepted proofs
 
 The RTX 4090 workstation initially completed and directly submitted original signed ECDLP-36/52/64/80 and SS-36/52/68/128 targets. [Those eight proofs, exact site receipts, hashes and a CI audit](benchmarks/daily-2026-12-17/README.md) are archived. ECDLP-80 took 2.258 s of native compute with a previously verified 75%-filled CUDA generator table; its site midnight-to-arrival clock was 55.912 s. The preloaded SS-128 CPU search took 74.457 s after the beacon and reached the site at 91.467 s. These are single target outcomes, not method medians; public table construction and SS-128 field-log construction/replay are excluded from the native timers. The two 36-bit CUDA attempts stopped on distinguished-point buffer overflow; released CPU `auto` solved and submitted those targets, with site clocks of 136.065 s and 137.043 s that include the recovery delay. Later [complete signed CUDA replays](benchmarks/daily-2026-12-17/README.md) solved both 36-bit targets without overflow using either 5-bit spacing, a capacity-adjusted development build, or the checksum-verified tagged v0.7.50 CUDA release at the original 4-bit spacing; none were resubmitted or used as a speed ranking. The runner later completed a ninth signed target, [BN-96 #3511](benchmarks/bn96-2026-12-17/README.md), after 45,570.486 s of cubic-orbit CUDA compute and then started ECDLP-96. The BN-96 proof and site receipt are independently audited; its 45,629.541 s site clock includes earlier daily work and submission.
@@ -298,7 +306,7 @@ The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/au
 
 This table includes the 35 main-ladder curves and nine auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 17, 2026 at 01:58:48 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-17.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 18, 2026 at 00:16:46 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-18.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
@@ -334,10 +342,10 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 | `ss-36` | 18 | CPU + CUDA | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
 | `ss-52` | 26 | CPU + CUDA | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
 | `ss-68` (aux) | 30 | CPU + CUDA | [0.223 s](https://ecdlp.live/proof/3334) · gunnar |
-| `ss-128` | 34 | CPU (prepared NFS) | [0.243 s](https://ecdlp.live/proof/3328) · grittygrease |
+| `ss-128` | 34 | CPU (prepared NFS) | [0.228 s](https://ecdlp.live/proof/3531) · grittygrease |
 | `ss-192` | 42 | — | [0.276 s](https://ecdlp.live/proof/3331) · grittygrease |
 | `ss-224` (aux) | 46 | — | [4.678 s](https://ecdlp.live/proof/3475) · lockbox |
-| `bn-96` | 47 | [CUDA cubic orbit, #3511](benchmarks/bn96-2026-12-17/README.md) | [204.765 s](https://ecdlp.live/proof/3493) · lockbox |
+| `bn-96` | 47 | [CUDA cubic orbit, #3511](benchmarks/bn96-2026-12-17/README.md) | [124.572 s](https://ecdlp.live/proof/3556) · mjos |
 | `ss-256` (aux) | 49 | — | [1.204 s](https://ecdlp.live/proof/3104) · zkgbo |
 | `mnt4-126` | 52 | — | [2.105 s](https://ecdlp.live/proof/3472) · lockbox |
 | `mnt6-124` | 54 | — | [214.889 s](https://ecdlp.live/proof/3423) · mjos |

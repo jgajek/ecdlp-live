@@ -1,0 +1,42 @@
+{
+  "schema": "ecdlp-participant/daily-state/v1",
+  "date": "2026-12-18",
+  "round": 34916212,
+  "handle": "jgajek",
+  "updated_utc": "2026-12-18T00:00:30.915108900+00:00",
+  "jobs": [
+    {
+      "curve": "ss-128",
+      "status": "submitted",
+      "budget_used_ms": 0,
+      "attempts": 0,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "dailyRank": 2,
+        "isAllTimeRecord": false,
+        "isFirstBlood": false,
+        "ok": true,
+        "submission": {
+          "computeMs": 15762,
+          "curveId": "ss-128",
+          "handle": "jgajek",
+          "id": 3552,
+          "publicKeyHex": "035445d6016e558753d801e1a20dc563d9",
+          "receivedAtMs": 1797552030428,
+          "round": 34916212,
+          "signatureHex": "08e0eebb11ee24fe8153c17c494d91630691509a847cefd28eca0b1880f3371f",
+          "solveMs": 30428,
+          "utcDate": "2026-12-18",
+          "verifiedAtMs": 1797552030519,
+          "verifiedBy": "bigint-weierstrass"
+        },
+        "transparencyLog": {
+          "bucketKey": "curve:2026-12-18:ss-128",
+          "contentHashHex": "0dbba5e592ff6b8cdf4af9e62d8098589bf05c299f9e79ed0cfb06348e52e01d",
+          "leafIndex": 1
+        }
+      }
+    }
+  ]
+}
