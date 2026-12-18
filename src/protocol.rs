@@ -143,7 +143,7 @@ pub fn fetch_beacon_racing_with_agent_for(
 ) -> Result<Beacon> {
     // Start the two lowest-latency workstation paths first; the remaining
     // official relays still race independently as publication fallbacks.
-    let mut sources = Vec::with_capacity(DRAND_HOSTS.len() + 2);
+    let mut sources = Vec::with_capacity(DRAND_HOSTS.len() + 3);
     sources.push(BeaconSource {
         url: format!(
             "https://{}/{DRAND_CHAIN_HASH}/public/{round}",
@@ -154,6 +154,13 @@ pub fn fetch_beacon_racing_with_agent_for(
     sources.push(BeaconSource {
         url: SITE_BEACON_URL.into(),
         format: BeaconFormat::SiteOverview,
+    });
+    // The official v2 next-round endpoint holds the request until a new
+    // quicknet signature is available. An early or stale response is treated
+    // exactly like any other mirror: only the requested, verified round wins.
+    sources.push(BeaconSource {
+        url: drand_v2_next_round_url(),
+        format: BeaconFormat::DrandV2,
     });
     sources.push(BeaconSource {
         url: drand_v2_round_url(round),
@@ -417,6 +424,9 @@ pub(super) const DRAND_CHAIN_HASH: &str =
     "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971";
 pub(super) fn drand_v2_round_url(round: u64) -> String {
     format!("https://api.drand.sh/v2/chains/{DRAND_CHAIN_HASH}/rounds/{round}")
+}
+pub(super) fn drand_v2_next_round_url() -> String {
+    format!("https://api.drand.sh/v2/chains/{DRAND_CHAIN_HASH}/rounds/next")
 }
 pub(super) const SITE_BEACON_URL: &str = "https://ecdlp.live/api/overview";
 // All four are official HTTP relays for the same pinned quicknet chain. The
