@@ -1,0 +1,184 @@
+diff --git a/src/word_backend.rs b/src/word_backend.rs
+index 6a96648..901713a 100644
+--- a/src/word_backend.rs
++++ b/src/word_backend.rs
+@@ -18,7 +18,7 @@ macro_rules! word_backend {
+         const MASK: u128 = (1u128 << $bits) - 1;
+         pub const P: u128 = (1u128 << $bits) - $offset;
+         pub const N: u128 = $order;
+-        const BATCH: usize = 128;
++        const BATCH: usize = 256;
+         const BRANCHES: usize = 64;
+         const SHARDS: usize = 64;
+         const CYCLE_WINDOW: usize = 12;
+@@ -225,6 +225,40 @@ macro_rules! word_backend {
+                 self.next = 0;
+             }
+         }
++        // The search only needs coordinates to recognize and escape a cycle.
++        // Exact coefficients are kept in the full history used by replay.
++        #[derive(Clone, Copy)]
++        struct CyclePoint {
++            x: u128,
++            y: u128,
++        }
++        #[derive(Clone, Copy)]
++        struct CompactHistory {
++            recent: [CyclePoint; CYCLE_WINDOW],
++            len: usize,
++            next: usize,
++        }
++        impl CompactHistory {
++            fn new() -> Self {
++                Self {
++                    recent: [CyclePoint { x: 0, y: 0 }; CYCLE_WINDOW],
++                    len: 0,
++                    next: 0,
++                }
++            }
++            fn push(&mut self, walk: CyclePoint) {
++                self.recent[self.next] = walk;
++                self.next = (self.next + 1) % CYCLE_WINDOW;
++                self.len = (self.len + 1).min(CYCLE_WINDOW);
++            }
++            fn ago(&self, steps: usize) -> CyclePoint {
++                self.recent[(self.next + CYCLE_WINDOW - steps) % CYCLE_WINDOW]
++            }
++            fn clear(&mut self) {
++                self.len = 0;
++                self.next = 0;
++            }
++        }
+         #[inline(always)]
+         fn branch(x: u128, y: u128) -> usize {
+             // A deterministic hash independent of the distinguished-point low-bit mask.
+@@ -357,7 +391,7 @@ macro_rules! word_backend {
+             table: &[Walk; BRANCHES],
+             q: Point,
+             rng: &mut SplitMix64,
+-            mut histories: Option<&mut [History; BATCH]>,
++            mut histories: Option<&mut [CompactHistory; BATCH]>,
+         ) {
+             let mut prefix = [0u128; BATCH];
+             let mut diffs = [0u128; BATCH];
+@@ -377,7 +411,7 @@ macro_rules! word_backend {
+             let mut inv = inverse(product, P).expect("nonzero batch product");
+             for i in (0..BATCH).rev() {
+                 let w = &mut walks[i];
+-                let old = *w;
++                let old = CyclePoint { x: w.x, y: w.y };
+                 let t = table[indices[i]];
+                 let next = if diffs[i] == 0 {
+                     point_add(Point::Affine(w.x, w.y), Point::Affine(t.x, t.y))
+@@ -431,13 +465,30 @@ macro_rules! word_backend {
+             }
+             None
+         }
++        fn seeded_cycle_candidate_compact(w: Walk, history: &CompactHistory) -> Option<CyclePoint> {
++            let max_length = cycle_check_length(w.steps);
++            for length in (2..=max_length.min(history.len)).step_by(2) {
++                if w.x != history.ago(length).x {
++                    continue;
++                }
++                let mut least = CyclePoint { x: w.x, y: w.y };
++                for back in 1..length {
++                    let candidate = history.ago(back);
++                    if (candidate.x, candidate.y) < (least.x, least.y) {
++                        least = candidate;
++                    }
++                }
++                return Some(least);
++            }
++            None
++        }
+         fn batch_seeded_negating(
+             walks: &mut [Walk; BATCH],
+             table: &[Walk; BRANCHES],
+             q: Point,
+             rng: &mut SplitMix64,
+-            histories: &mut [History; BATCH],
+-            pending: &mut Vec<(usize, Walk)>,
++            histories: &mut [CompactHistory; BATCH],
++            pending: &mut Vec<(usize, CyclePoint)>,
+         ) -> u64 {
+             batch_seeded::<true>(walks, table, q, rng, Some(histories));
+             pending.clear();
+@@ -445,7 +496,7 @@ macro_rules! word_backend {
+                 if walks[i].steps == 0 {
+                     continue;
+                 }
+-                if let Some(least) = seeded_cycle_candidate(walks[i], &histories[i]) {
++                if let Some(least) = seeded_cycle_candidate_compact(walks[i], &histories[i]) {
+                     pending.push((i, least));
+                 }
+             }
+@@ -845,7 +896,7 @@ macro_rules! word_backend {
+                             fresh_seed ^ (tid as u64).wrapping_mul(0x9e3779b97f4a7c15),
+                         );
+                         let mut walks = std::array::from_fn(|_| seed::<NEG>(q, &mut rng));
+-                        let mut histories = [History::new(); BATCH];
++                        let mut histories = [CompactHistory::new(); BATCH];
+                         let mut cycle_scratch = Vec::new();
+                         while !done.load(Ordering::Relaxed) {
+                             let mut points = Vec::new();
+@@ -1482,7 +1533,7 @@ macro_rules! word_backend {
+                 let constant = [step; BRANCHES];
+                 let mut rng = SplitMix64::new(123);
+                 let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
+-                let mut histories = [History::new(); BATCH];
++                let mut histories = [CompactHistory::new(); BATCH];
+                 let mut scratch = Vec::new();
+                 let mut escapes = 0;
+                 for _ in 0..16 {
+@@ -1536,7 +1587,7 @@ macro_rules! word_backend {
+                 let steps = table::<true>(q, 91);
+                 let mut rng = SplitMix64::new(1234);
+                 let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
+-                let mut histories = [History::new(); BATCH];
++                let mut histories = [CompactHistory::new(); BATCH];
+                 let mut scratch = Vec::new();
+                 let mut escapes = 0;
+                 for _ in 0..2048 {
+@@ -1568,6 +1619,33 @@ macro_rules! word_backend {
+                 }
+             }
+ 
++            #[test]
++            fn compact_seeded_cycle_history_matches_full_history() {
++                for period in [2u64, 4, 6, 8, 10, 12, 13] {
++                    let mut full = History::new();
++                    let mut compact = CompactHistory::new();
++                    for step in 1..=256u64 {
++                        let place = (step - 1) % period;
++                        let walk = Walk {
++                            x: 13 * place as u128 + 7,
++                            y: 17 * place as u128 + 5,
++                            a: step as u128,
++                            b: (step * 3) as u128,
++                            steps: step,
++                        };
++                        let expected = seeded_cycle_candidate(walk, &full).map(|w| (w.x, w.y));
++                        let actual = seeded_cycle_candidate_compact(walk, &compact)
++                            .map(|point| (point.x, point.y));
++                        assert_eq!(actual, expected, "period={period}, step={step}");
++                        full.push(walk);
++                        compact.push(CyclePoint {
++                            x: walk.x,
++                            y: walk.y,
++                        });
++                    }
++                }
++            }
++
+             #[test]
+             fn seeded_negation_checkpoint_has_separate_checked_identity() {
+                 let path = std::env::temp_dir().join(format!(
+@@ -1586,7 +1664,7 @@ macro_rules! word_backend {
+                 let mut rng = SplitMix64::new(7);
+                 let table = table::<true>(q, options.seed);
+                 let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
+-                let mut histories = [History::new(); BATCH];
++                let mut histories = [CompactHistory::new(); BATCH];
+                 let mut scratch = Vec::new();
+                 for _ in 0..16 {
+                     batch_seeded_negating(

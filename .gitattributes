@@ -51,4 +51,8 @@ docs/benchmarks/cpu80-compact-history-2026-12-18/collector-result.json -text -wh
 docs/benchmarks/cpu80-compact-history-2026-12-18/proof.json -text -whitespace
 docs/benchmarks/cpu80-compact-history-2026-12-18/*.log -text -whitespace
 docs/benchmarks/cpu80-compact-history-2026-12-18/candidate.patch text eol=lf -whitespace
+docs/benchmarks/cpu80-batch256-2026-12-18/proof.json -text -whitespace
+docs/benchmarks/cpu80-batch256-2026-12-18/collector-result.json -text -whitespace
+docs/benchmarks/cpu80-batch256-2026-12-18/*.log -text -whitespace
+docs/benchmarks/cpu80-batch256-2026-12-18/candidate.patch text eol=lf -whitespace
 docs/benchmarks/ss128-ternary-2026-12-17/candidate.patch -whitespace
