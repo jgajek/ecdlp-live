@@ -74,6 +74,30 @@ pub(super) fn fixture() -> Proof {
 }
 
 #[test]
+fn proof_verifier_reuses_signature_result_without_accepting_tampered_fields() {
+    let proof = fixture();
+    verify(&proof).unwrap();
+
+    let mut wrong_key = proof.clone();
+    wrong_key.public_key_compressed.replace_range(..2, "00");
+    assert!(verify(&wrong_key)
+        .unwrap_err()
+        .to_string()
+        .contains("public key mismatch"));
+
+    let mut wrong_message = proof.clone();
+    wrong_message.message.push('!');
+    assert!(verify(&wrong_message)
+        .unwrap_err()
+        .to_string()
+        .contains("canonical message mismatch"));
+
+    let mut wrong_signature = proof;
+    wrong_signature.signature_hex.replace_range(..2, "ff");
+    assert!(verify(&wrong_signature).is_err());
+}
+
+#[test]
 fn submission_acknowledgements_must_identify_the_exact_saved_proof() {
     let proof = fixture();
     let valid = serde_json::json!({"ok":true,"submission":{"id":6,"curveId":proof.curve_id,

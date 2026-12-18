@@ -318,13 +318,6 @@ fn verify(proof: &Proof) -> Result<()> {
     verify_beacon(&proof.beacon)?;
     let randomness = randomness_bytes(&proof.beacon.randomness)?;
     let cid = CurveId::from_str(&proof.curve_id).ok_or("unknown curve")?;
-    let pk = derive_public_key(cid, proof.beacon.round, &randomness)?;
-    if pk.compressed_hex != proof.public_key_compressed {
-        return Err("public key mismatch".into());
-    }
-    if canonical_message(cid, proof.beacon.round, &proof.handle) != proof.message {
-        return Err("canonical message mismatch".into());
-    }
     let result = verify_signature(
         cid,
         proof.beacon.round,
@@ -332,6 +325,15 @@ fn verify(proof: &Proof) -> Result<()> {
         &proof.handle,
         &proof.signature_hex,
     )?;
+    // The signature verifier already derived the beacon-bound target and
+    // canonical message. Reuse those checked values instead of deriving both
+    // again on the latency-sensitive proof path.
+    if result.public_key.compressed_hex != proof.public_key_compressed {
+        return Err("public key mismatch".into());
+    }
+    if result.message != proof.message {
+        return Err("canonical message mismatch".into());
+    }
     if !result.valid {
         return Err(format!("signature verification failed: {:?}", result.error).into());
     }
