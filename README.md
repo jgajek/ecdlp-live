@@ -26,7 +26,7 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 | CPU | [Early quartic leaf screening](docs/benchmarks/ss128-leaf-screen-2026-12-17/README.md), SS-128 | Target trial rate +3.345% and +3.692%; complete wall time fell in both pairs | Merged for v0.7.48 |
 | CPU | [Shortest ternary quartic lifts](docs/benchmarks/ss128-ternary-2026-12-17/README.md), SS-128 | One signed target 2.023 s faster; another 241.756 s slower | Keep v0.7.48 selection |
 | CPU | [Avoid full walk-batch history copies](docs/benchmarks/cpu80-history-copy-2026-12-18/README.md), ECDLP-80 | +4.526% proof-normalized operation rate on one signed target; collision lengths differed | Candidate verified; more targets needed |
-| CPU | [256-step compact-history batch](docs/benchmarks/cpu80-batch256-2026-12-18/README.md), ECDLP-80 | +4.694% proof-normalized operation rate against 128-step compact history on the same signed target | Adopted for the opt-in word backend; 64-step comparison underway |
+| CPU | [256-step compact-history batch](docs/benchmarks/cpu80-batch256-2026-12-18/README.md), ECDLP-80 | +4.694% proof-normalized operation rate against 128-step compact history on the same signed target | Adopted for 80/96-bit word modes; 64-step comparison underway |
 
 CUDA operation rate accounts for random differences in Pollard-rho collision length; complete wall times can move in the opposite direction. The SS-128 CPU comparisons reuse earlier certified field logs, whose construction cost is excluded. These small samples do not establish future solve-time distributions.
 
