@@ -29,7 +29,8 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 | CPU | [256-step compact-history batch](docs/benchmarks/cpu80-batch256-2026-12-18/README.md), ECDLP-80 | +4.694% proof-normalized operation rate against 128-step compact history on the same signed target | Superseded by 512 steps |
 | CPU | [64-step compact-history batch](docs/benchmarks/cpu80-batch64-2026-12-18/README.md), ECDLP-80 | −12.862% proof-normalized operation rate against 256-step compact history on the same signed target | Rejected |
 | CPU | [512-step compact-history batch](docs/benchmarks/cpu80-batch512-2026-12-18/README.md), ECDLP-80 | +3.774% proof-normalized operation rate against 256-step compact history on the same signed target | Adopted for 80/96-bit word modes; ECDLP-96 unmeasured |
-| CPU | [Two-fold Crandall reduction](docs/benchmarks/cpu80-twofold-2026-12-18/README.md), ECDLP-80 | +10.536% proof-normalized operation rate against the prior 256-step build on the same signed target | Adopted for word modes; combined 512-step speed and ECDLP-96 unmeasured |
+| CPU | [Two-fold Crandall reduction](docs/benchmarks/cpu80-twofold-2026-12-18/README.md), ECDLP-80 | +10.536% proof-normalized operation rate against the prior 256-step build on the same signed target | Adopted for word modes; ECDLP-96 unmeasured |
+| CPU | [Combined two-fold reduction and 512-step batch](docs/benchmarks/cpu80-twofold-batch512-2026-12-18/README.md), ECDLP-80 | 176.173 M/s; +10.603% against prior 512-step build and +3.837% against two-fold 256-step build on the same signed target | Current ECDLP-80 word-mode combination; ECDLP-96 unmeasured |
 
 CUDA operation rate accounts for random differences in Pollard-rho collision length; complete wall times can move in the opposite direction. The SS-128 CPU comparisons reuse earlier certified field logs, whose construction cost is excluded. These small samples do not establish future solve-time distributions.
 
