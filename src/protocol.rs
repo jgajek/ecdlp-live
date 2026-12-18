@@ -160,7 +160,7 @@ pub fn fetch_beacon_racing_with_agent_for(
     // exactly like any other mirror: only the requested, verified round wins.
     sources.push(BeaconSource {
         url: drand_v2_next_round_url(),
-        format: BeaconFormat::DrandV2,
+        format: BeaconFormat::DrandV2Next,
     });
     sources.push(BeaconSource {
         url: drand_v2_round_url(round),
@@ -177,6 +177,7 @@ pub fn fetch_beacon_racing_with_agent_for(
 enum BeaconFormat {
     Drand,
     DrandV2,
+    DrandV2Next,
     SiteOverview,
 }
 
@@ -208,7 +209,7 @@ struct DrandV2Beacon {
 fn parse_beacon_source(body: &str, format: BeaconFormat) -> Result<Beacon> {
     match format {
         BeaconFormat::Drand => Ok(serde_json::from_str(body)?),
-        BeaconFormat::DrandV2 => {
+        BeaconFormat::DrandV2 | BeaconFormat::DrandV2Next => {
             // The official v2 response omits randomness. Quicknet defines it
             // as SHA-256 of the raw signature, and verify_beacon still checks
             // both that relationship and the pinned-key BLS signature.
@@ -295,12 +296,17 @@ fn race_beacon_sources(
                         break;
                     }
                     let attempt = || -> Result<Beacon> {
+                        let request_limit = if source.format == BeaconFormat::DrandV2Next {
+                            Duration::from_secs(3)
+                        } else {
+                            Duration::from_millis(500)
+                        };
                         let response = agent
                             .get(&source.url)
                             .timeout(
                                 deadline
                                     .saturating_duration_since(Instant::now())
-                                    .min(Duration::from_millis(500)),
+                                    .min(request_limit),
                             )
                             .call()?;
                         let beacon = parse_beacon_source(&read_response(response)?, source.format)?;
@@ -742,6 +748,33 @@ mod tests {
         .unwrap();
         assert_eq!(fetched.randomness, beacon.randomness);
         assert_eq!(fetched.signature, beacon.signature);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn drand_v2_next_feed_can_deliver_after_the_short_poll_limit() {
+        let beacon = crate::tests::fixture().beacon;
+        let body =
+            serde_json::json!({"round": beacon.round, "signature": beacon.signature}).to_string();
+        let (release_send, release_receive) = mpsc::channel();
+        let (url, server) = test_network::serve_after(vec![(200, body)], Some(release_receive));
+        let release = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(800));
+            release_send.send(()).unwrap();
+        });
+        let fetched = race_beacon_sources(
+            beacon.round,
+            &http_agent(),
+            &[BeaconSource {
+                url,
+                format: BeaconFormat::DrandV2Next,
+            }],
+            Duration::from_secs(3),
+        )
+        .unwrap();
+        assert_eq!(fetched.randomness, beacon.randomness);
+        assert_eq!(fetched.signature, beacon.signature);
+        release.join().unwrap();
         server.join().unwrap();
     }
 
