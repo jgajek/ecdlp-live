@@ -357,6 +357,7 @@ macro_rules! word_backend {
             table: &[Walk; BRANCHES],
             q: Point,
             rng: &mut SplitMix64,
+            mut histories: Option<&mut [History; BATCH]>,
         ) {
             let mut prefix = [0u128; BATCH];
             let mut diffs = [0u128; BATCH];
@@ -376,6 +377,7 @@ macro_rules! word_backend {
             let mut inv = inverse(product, P).expect("nonzero batch product");
             for i in (0..BATCH).rev() {
                 let w = &mut walks[i];
+                let old = *w;
                 let t = table[indices[i]];
                 let next = if diffs[i] == 0 {
                     point_add(Point::Affine(w.x, w.y), Point::Affine(t.x, t.y))
@@ -387,13 +389,27 @@ macro_rules! word_backend {
                     Point::Affine(xx, sub(mul(slope, sub(w.x, xx, P)), w.y, P))
                 };
                 match next {
-                    Point::Infinity => *w = seed::<NEG>(q, rng),
+                    Point::Infinity => {
+                        *w = seed::<NEG>(q, rng);
+                        if NEG {
+                            histories.as_deref_mut().expect("negation history")[i].clear();
+                        }
+                    }
                     Point::Affine(x, y) => {
                         w.x = x;
                         // Seeded walks retain their starting coefficients. A
                         // sign change is reconstructed only on collision.
                         w.y = if NEG && y & 1 != 0 { P - y } else { y };
                         w.steps += 1;
+                        if NEG {
+                            let history =
+                                &mut histories.as_deref_mut().expect("negation history")[i];
+                            if w.steps == 0 {
+                                history.clear();
+                            } else {
+                                history.push(old);
+                            }
+                        }
                     }
                 }
             }
@@ -423,15 +439,12 @@ macro_rules! word_backend {
             histories: &mut [History; BATCH],
             pending: &mut Vec<(usize, Walk)>,
         ) -> u64 {
-            let old = *walks;
-            batch_seeded::<true>(walks, table, q, rng);
+            batch_seeded::<true>(walks, table, q, rng, Some(histories));
             pending.clear();
             for i in 0..BATCH {
                 if walks[i].steps == 0 {
-                    histories[i].clear();
                     continue;
                 }
-                histories[i].push(old[i]);
                 if let Some(least) = seeded_cycle_candidate(walks[i], &histories[i]) {
                     pending.push((i, least));
                 }
@@ -848,7 +861,7 @@ macro_rules! word_backend {
                                         &mut cycle_scratch,
                                     );
                                 } else {
-                                    batch_seeded::<false>(&mut walks, table, q, &mut rng);
+                                    batch_seeded::<false>(&mut walks, table, q, &mut rng, None);
                                 }
                                 for (i, w) in walks.iter_mut().enumerate() {
                                     if w.x & mask == 0 {
@@ -1433,7 +1446,7 @@ macro_rules! word_backend {
                 let mut histories = [History::new(); BATCH];
                 let mut scratch = Vec::new();
                 for _ in 0..16 {
-                    batch_seeded::<false>(&mut seeded, &table, q, &mut rng_seeded);
+                    batch_seeded::<false>(&mut seeded, &table, q, &mut rng_seeded, None);
                     batch::<false>(
                         &mut tracked,
                         &table,

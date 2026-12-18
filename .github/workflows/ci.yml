@@ -53,6 +53,8 @@ jobs:
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: Signed CPU and CUDA one-pass proof-verification comparison
         run: python scripts/audit_onepass_verify_2026_12_18.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: ECDLP-80 signed CPU history-copy comparison
+        run: python scripts/audit_cpu80_history_copy_2026_12_18.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: CUDA negation signed proof evidence
         run: |
           target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} verify docs/benchmarks/cuda-negation-2026-12-13/proof.json
