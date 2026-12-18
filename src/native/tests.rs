@@ -250,6 +250,7 @@ fn native_rho_escapes_long_cycles_with_sparse_distinguished_points() {
     // A 2^-30 DP rule exercises the long-cycle escape path. Whether one of
     // those random collisions reveals the log before a wall-clock deadline is
     // platform dependent; the preceding test requires a complete solve.
+    // Leave enough time for unoptimized CI builds to reach the escape path.
     let group = general::Group::for_curve(CurveId::Ecdlp36);
     let secret = BigUint::from(0x123456789u64);
     let target = group.scale(&group.generator(), &secret);
@@ -261,7 +262,7 @@ fn native_rho_escapes_long_cycles_with_sparse_distinguished_points() {
                 threads: 1,
                 dp_bits: 30,
                 seed: 42,
-                seconds: 5,
+                seconds: 60,
                 max_points: 1000,
                 checkpoint: None,
                 orbit,
