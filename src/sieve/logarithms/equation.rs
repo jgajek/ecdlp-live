@@ -1,5 +1,6 @@
 //! Canonical named equations, independent of any finite matrix column table.
 use super::*;
+use std::collections::btree_map::Entry;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -71,11 +72,20 @@ impl Normalizer {
                 } else {
                     value
                 };
-                let value = (row.get(&column).cloned().unwrap_or_default() + value) % p;
-                if value.is_zero() {
-                    row.remove(&column);
-                } else {
-                    row.insert(column, value);
+                match row.entry(column) {
+                    Entry::Occupied(mut entry) => {
+                        let current = entry.get_mut();
+                        *current += value;
+                        *current %= p;
+                        if current.is_zero() {
+                            entry.remove();
+                        }
+                    }
+                    Entry::Vacant(entry) => {
+                        if !value.is_zero() {
+                            entry.insert(value);
+                        }
+                    }
                 }
             }
         }
