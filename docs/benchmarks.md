@@ -328,7 +328,7 @@ The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/au
 
 This table includes the 35 main-ladder curves and nine auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 18, 2026 at 00:16:46 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-18.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 19, 2026 at 00:44:27 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-19.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
@@ -367,7 +367,7 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 | `ss-128` | 34 | CPU (prepared NFS) | [0.228 s](https://ecdlp.live/proof/3531) · grittygrease |
 | `ss-192` | 42 | — | [0.276 s](https://ecdlp.live/proof/3331) · grittygrease |
 | `ss-224` (aux) | 46 | — | [4.678 s](https://ecdlp.live/proof/3475) · lockbox |
-| `bn-96` | 47 | [CUDA cubic orbit, #3511](benchmarks/bn96-2026-12-17/README.md) | [124.572 s](https://ecdlp.live/proof/3556) · mjos |
+| `bn-96` | 47 | [CUDA cubic orbit, #3511](benchmarks/bn96-2026-12-17/README.md) | [71.891 s](https://ecdlp.live/proof/3615) · zkgbo |
 | `ss-256` (aux) | 49 | — | [1.204 s](https://ecdlp.live/proof/3104) · zkgbo |
 | `mnt4-126` | 52 | — | [2.105 s](https://ecdlp.live/proof/3472) · lockbox |
 | `mnt6-124` | 54 | — | [214.889 s](https://ecdlp.live/proof/3423) · mjos |
