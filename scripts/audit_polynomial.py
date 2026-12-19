@@ -98,7 +98,9 @@ def resultant(f, g):
 
 def audit(certificate):
     require(isinstance(certificate, dict) and set(certificate) == KEYS, "unknown/missing certificate fields")
-    expanded = (certificate['schema'],certificate['method']) == ('ecdlp-participant/sieve-fp2-polynomial/v2','cyclotomic8-conjugation-lattice-v2')
+    narrow = (certificate['schema'],certificate['method']) == ('ecdlp-participant/sieve-fp2-polynomial/v2','cyclotomic8-conjugation-lattice-v2')
+    wide = (certificate['schema'],certificate['method']) == ('ecdlp-participant/sieve-fp2-polynomial/v3','cyclotomic8-conjugation-lattice-v3')
+    expanded = narrow or wide
     require(expanded or (certificate['schema'],certificate['method']) == ('ecdlp-participant/sieve-fp2-polynomial/v1','cyclotomic8-conjugation-gauss-v1'), 'unsupported schema/method')
     require(certificate["curve"] in CURVES, "unsupported curve")
     p, order = CURVES[certificate["curve"]]
@@ -125,7 +127,7 @@ def audit(certificate):
     g = array(certificate["g"], 3, decimal)
     require(f == [1, 0, 0, 0, 1] and g[0] == c*g[2] and (expanded or g == [c*v,u,v]), "polynomial coefficient mismatch")
     u,v = g[1],g[2]
-    require(v>0 and math.gcd(u,v)==1 and (not expanded or max(abs(x).bit_length() for x in g)<=128), 'invalid bounded primitive quadratic')
+    require(v>0 and math.gcd(u,v)==1 and (not expanded or max(abs(x).bit_length() for x in g)<=(256 if wide else 128)), 'invalid bounded primitive quadratic')
     require(v%p and (u-s*v)%p==0,'selected quadratic is outside the reconstruction lattice')
     shifted = [sum(f[j]*math.comb(j, k) for j in range(k, 5)) for k in range(5)]
     require(shifted[-1] % 2 and all(x % 2 == 0 for x in shifted[:-1]) and shifted[0] % 4 != 0,

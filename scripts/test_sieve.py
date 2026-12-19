@@ -613,6 +613,38 @@ class SieveTests(unittest.TestCase):
                     self.call('sieve',command,proof_path)
                     self.assertTrue(auditor(proof)['valid'])
 
+    def test_ss256_wide_polynomial_reaches_verified_field_setup(self):
+        out=self.root/'ss256-wide.json';report=self.root/'ss256-wide-report.json'
+        options=['sieve','search-fp2','--curve','ss-256','--search-radius','4',
+                 '--prime-bound','31','--sample-radius','1024','--samples','64',
+                 '--seed','17','--out',out,'--report',report]
+        status=json.loads(self.call(*options).stdout)
+        data=json.loads(report.read_text(encoding='utf-8'))
+        chosen=json.loads(out.read_text(encoding='utf-8'))
+        self.assertEqual((status['candidates'],len(data['candidates'])),(24,24))
+        self.assertEqual(sum(c['polynomial']['schema'].endswith('/v3') for c in data['candidates']),22)
+        self.assertTrue(chosen['schema'].endswith('/v3'))
+        self.assertEqual(audit_polynomial_search(data,chosen)['selected_sha256'],status['selected_sha256'])
+        self.call('sieve','verify-fp2',out)
+        base=self.root/'ss256-wide-base.json'
+        self.call('sieve','build-factor-base','--polynomial',out,'--bound','101','--out',base)
+        self.assertTrue(audit_factor_base(json.loads(base.read_text(encoding='utf-8')),brute_force=True)['valid'])
+        maps=self.root/'ss256-wide-maps.json'
+        self.call('sieve','schirokauer','--polynomial',out,'--coefficients=1,-2','--out',maps)
+        self.assertTrue(audit_schirokauer(json.loads(maps.read_text(encoding='utf-8')))['valid'])
+        relations=self.root/'ss256-wide-relations'
+        collection=json.loads(self.call('sieve','collect-relations','--factor-base',base,
+                                        '--directory',relations,'--radius','8','--b-max','8',
+                                        '--large-primes','0','--seconds','30').stdout)
+        self.assertEqual(collection['grid_points'],136)
+        self.call('sieve','verify-relations',relations)
+        mislabeled=json.loads(json.dumps(chosen))
+        mislabeled['schema']='ecdlp-participant/sieve-fp2-polynomial/v2'
+        mislabeled['method']='cyclotomic8-conjugation-lattice-v2'
+        with self.assertRaises(ValueError):audit_polynomial(mislabeled)
+        bad=self.root/'ss256-mislabeled.json';bad.write_text(json.dumps(mislabeled),encoding='utf-8')
+        self.call('sieve','verify-fp2',bad,ok=False)
+
     def test_polynomial_search_refuses_tampering_incomplete_coverage_and_bad_cli_inputs(self):
         out=self.root/'search.json';report=self.root/'scores.json'
         common=['sieve','search-fp2','--search-radius','2','--prime-bound','31','--samples','64',

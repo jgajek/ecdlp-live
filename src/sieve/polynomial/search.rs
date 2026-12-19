@@ -84,8 +84,8 @@ fn vectors(baseline: &Certificate, radius: u32) -> Result<Vec<Certificate>> {
                 v = -v;
             }
             if !v.is_positive()
-                || u.bits() > 128
-                || v.bits() > 128
+                || u.bits() > 256
+                || v.bits() > 256
                 || gcd(u.magnitude().clone(), v.magnitude().clone()) != BigUint::one()
                 || !seen.insert((u.clone(), v.clone()))
             {
@@ -98,8 +98,19 @@ fn vectors(baseline: &Certificate, radius: u32) -> Result<Vec<Certificate>> {
                 v.clone(),
             ];
             if candidate.g != g.clone().map(|x| x.to_str_radix(10)) {
-                candidate.schema = LATTICE_SCHEMA.into();
-                candidate.method = LATTICE_METHOD.into();
+                let wide = g.iter().any(|x| x.bits() > 128);
+                candidate.schema = if wide {
+                    LATTICE_WIDE_SCHEMA
+                } else {
+                    LATTICE_SCHEMA
+                }
+                .into();
+                candidate.method = if wide {
+                    LATTICE_WIDE_METHOD
+                } else {
+                    LATTICE_METHOD
+                }
+                .into();
                 candidate.g = g.map(|x| x.to_str_radix(10));
             }
             let n = (&u * &u - BigInt::from(2 * baseline.quadratic_constant) * &v * &v)

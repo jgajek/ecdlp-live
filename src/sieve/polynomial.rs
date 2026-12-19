@@ -14,6 +14,8 @@ const SCHEMA: &str = "ecdlp-participant/sieve-fp2-polynomial/v1";
 const METHOD: &str = "cyclotomic8-conjugation-gauss-v1";
 const LATTICE_SCHEMA: &str = "ecdlp-participant/sieve-fp2-polynomial/v2";
 const LATTICE_METHOD: &str = "cyclotomic8-conjugation-lattice-v2";
+const LATTICE_WIDE_SCHEMA: &str = "ecdlp-participant/sieve-fp2-polynomial/v3";
+const LATTICE_WIDE_METHOD: &str = "cyclotomic8-conjugation-lattice-v3";
 const MAX_INDEX: u32 = 65536;
 type Vector = [BigInt; 2];
 mod search;
@@ -268,7 +270,9 @@ impl Certificate {
         Ok(self.verify()?.alpha)
     }
     fn check(&self, p: &BigUint, order: &BigUint) -> Result<Selected> {
-        let expanded = self.schema == LATTICE_SCHEMA && self.method == LATTICE_METHOD;
+        let narrow = self.schema == LATTICE_SCHEMA && self.method == LATTICE_METHOD;
+        let wide = self.schema == LATTICE_WIDE_SCHEMA && self.method == LATTICE_WIDE_METHOD;
+        let expanded = narrow || wide;
         if !(expanded || (self.schema == SCHEMA && self.method == METHOD))
             || self.characteristic != p.to_str_radix(16)
             || self.subgroup_order != order.to_str_radix(16)
@@ -340,7 +344,7 @@ impl Certificate {
         }
         if g[2] <= BigInt::zero()
             || gcd(g[1].magnitude().clone(), g[2].magnitude().clone()) != BigUint::one()
-            || (expanded && g.iter().any(|x| x.bits() > 128))
+            || (expanded && g.iter().any(|x| x.bits() > if wide { 256 } else { 128 }))
         {
             return Err(
                 "quadratic coefficients must be primitive, positive-leading and bounded".into(),

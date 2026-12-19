@@ -548,6 +548,28 @@ mod tests {
         }
     }
     #[test]
+    fn ss256_selected_wide_polynomial_norms_match_exact_resultants() {
+        let certificate: polynomial::Certificate = serde_json::from_str(include_str!(
+            "../../../fixtures/sieve-fp2-ss256-selected-v3.json"
+        ))
+        .unwrap();
+        let fields = certificate.polynomials().unwrap();
+        assert!(fields[1].iter().any(|x| x.bits() > 128));
+        let model = Model::new(&fields[1]).unwrap();
+        assert_eq!(model.bits(), 320);
+        let prepared = Huge::prepare(&model);
+        for a in [-1_000_000, -31, -1, 0, 1, 31, 1_000_000] {
+            for b in [0, 1, 31, 1_000_000] {
+                let actual = Huge::forms(&prepared, a, b);
+                for (side, polynomial) in fields.iter().enumerate() {
+                    let expected =
+                        polynomial::resultant(polynomial, &[a.into(), b.into()]).unwrap();
+                    assert_eq!(actual[side].big(), *expected.magnitude(), "{a} {b} {side}");
+                }
+            }
+        }
+    }
+    #[test]
     fn bucketed_strip_cells_match_scalar_factorization_on_all_five_fields() {
         for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
             let mut job = super::super::tests::job(curve, 4096);
