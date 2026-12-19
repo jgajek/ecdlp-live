@@ -141,6 +141,8 @@ Get-ScheduledTask -TaskName ecdlp-live-daily-workstation
 
 The task runs immediately and again after reboot. The runner's own lock prevents overlapping instances, while its state and curve checkpoints allow it to resume after a restart. The supervisor log and runner stdout/stderr are in `$Daily`; per-curve logs, proofs, checkpoints, and receipts are under `$Daily/daily-state/YOUR_HANDLE/YYYY-MM-DD/`. Inspect `daily status` to see the active job and whether its proof lock is held. To stop, use `Stop-ScheduledTask -TaskName ecdlp-live-daily-workstation`; to remove it, use `Unregister-ScheduledTask -TaskName ecdlp-live-daily-workstation -Confirm:$false`.
 
+For a CPU-only profile on a measured Windows machine, the supervisor installer accepts optional `-AffinityMask 65535` (hex `0x0000ffff`, logical CPUs 0–15). The supervisor applies it before starting the native runner; Windows passes it to the runner and its solve children, including after a task restart. The RTX 4090 workstation's [one-target SS-128 comparison](benchmarks/ss128-affinity-2026-12-19/README.md) measured a 7.505% higher effective trial rate with 16 workers and this mask. Processor numbering differs by machine, so check the intended CPUs locally. The default mask `0` leaves Windows scheduling unchanged. Keep the GPU profile unrestricted unless its own complete solves establish a benefit.
+
 The v0.7.24 daily runner can use the verified `cuda-precomputed` route for selected curves with a reusable public table. Add this optional field to the same profile, for example:
 
 ```json
@@ -205,6 +207,8 @@ $args = @{
 ```
 
 The task keeps the daily runner's proof lock through preload and beacon wait, writes separate preloader logs in that round's state directory, and verifies the finished proof. The daily runner remains responsible for durable site submission. Register the next UTC date separately; the one-time trigger avoids a daylight-saving shift. An already existing task of the same name is rejected rather than overwritten.
+
+The preloader installer also accepts optional `-AffinityMask 65535` for the tested workstation CPU profile. It validates the mask in `-PlanOnly`, records it in the plan, and passes it to the one-time task. Use the same mask for that CPU profile's daily supervisor so its fallback solve inherits the same placement. Omit the option on machines without a measured affinity benefit.
 
 The field-log bundle is specific to its finite field and polynomial setup; a wrong or incomplete bundle is rejected by the solver. The logs are large, and the relation collection, matrix and log construction took substantial unmeasured precomputation. These three solves do not establish a predictable daily success rate. They use CPU cores while the GPU profile runs, so measure throughput if the GPU host is CPU constrained. SS-192 and larger fields have no completed comparable log bundle yet.
 

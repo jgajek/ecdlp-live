@@ -8,10 +8,19 @@ param(
     [ValidateRange(1, 86400)][int]$PreloadSeconds = 600,
     [ValidateRange(1, 86400)][int]$BeaconWaitSeconds = 1800,
     [ValidateRange(1, 86400)][int]$MaxSeconds = 3600,
+    [long]$AffinityMask = 0,
     [switch]$PlanOnly
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+if ($AffinityMask -lt 0) { throw 'AffinityMask must be nonnegative' }
+if ($AffinityMask -ne 0) {
+    $SupervisorProcess = [Diagnostics.Process]::GetCurrentProcess()
+    $AvailableMask = [long]$SupervisorProcess.ProcessorAffinity
+    if (($AffinityMask -band $AvailableMask) -ne $AffinityMask) {
+        throw 'AffinityMask includes an unavailable logical processor'
+    }
+}
 $Binary = (Resolve-Path -LiteralPath $Binary).Path
 $Config = (Resolve-Path -LiteralPath $Config).Path
 $Date = [datetime]::ParseExact($Date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture).ToString('yyyy-MM-dd')
@@ -50,6 +59,7 @@ $plan = [pscustomobject]@{
     preload_seconds = $PreloadSeconds
     beacon_wait_seconds = $BeaconWaitSeconds
     max_seconds = $MaxSeconds
+    affinity_mask = $AffinityMask
 }
 if ($plan.threads -lt 1 -or $plan.trials -lt 1) { throw 'Invalid SS-128 resource settings' }
 if ($PlanOnly) { $plan | ConvertTo-Json -Compress; return }
@@ -62,6 +72,10 @@ if (Test-Path -LiteralPath $proof) {
     if ($LASTEXITCODE -ne 0) { throw "Existing proof failed verification: $proof" }
     Write-Output "Existing verified SS-128 proof: $proof"
     return
+}
+if ($AffinityMask -ne 0) {
+    # The native preloader inherits this mask from its PowerShell parent.
+    $SupervisorProcess.ProcessorAffinity = [IntPtr]$AffinityMask
 }
 function Quote([string]$value) {
     if ($value.Contains('"')) { throw 'Paths with double quotes are unsupported' }
