@@ -5,6 +5,7 @@ mod parallel;
 use super::*;
 use num_traits::Signed;
 use std::sync::OnceLock;
+use std::time::Instant;
 
 type Vector = [BigInt; 4];
 const MAX_SINGLE_MISSING_PRIME: u64 = 1_000_000;
@@ -24,6 +25,29 @@ fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
     }
     a
 }
+
+fn gcd_binary(mut a: BigUint, mut b: BigUint) -> BigUint {
+    if a.is_zero() {
+        return b;
+    }
+    if b.is_zero() {
+        return a;
+    }
+    let common = a.trailing_zeros().unwrap().min(b.trailing_zeros().unwrap());
+    a >>= a.trailing_zeros().unwrap();
+    b >>= b.trailing_zeros().unwrap();
+    loop {
+        if a > b {
+            std::mem::swap(&mut a, &mut b);
+        }
+        b -= &a;
+        if b.is_zero() {
+            return a << common;
+        }
+        b >>= b.trailing_zeros().unwrap();
+    }
+}
+
 fn norm(v: &Vector) -> BigUint {
     // Norm_{Q(i)/Q}((a+c*i)^2-i*(b+d*i)^2).
     let [a, b, c, d] = v;
@@ -123,13 +147,30 @@ impl Product {
         norms: impl Iterator<Item = &'a BigUint> + Clone,
         control: &linear::Control,
     ) -> Result<Vec<BigUint>> {
+        self.cofactors_with_profile(norms, control, None)
+    }
+    // Optional per-worker diagnostics: calls, candidate norms, combined bits,
+    // multiplication, large-product reduction, combined GCD, per-norm strips.
+    // No shared synchronization or timers are used on the regular path.
+    fn cofactors_with_profile<'a>(
+        &self,
+        norms: impl Iterator<Item = &'a BigUint> + Clone,
+        control: &linear::Control,
+        mut profile: Option<&mut [u128; 7]>,
+    ) -> Result<Vec<BigUint>> {
         control.check()?;
-        if norms.clone().count() <= 1 {
+        let count = norms.clone().count();
+        if let Some(metrics) = profile.as_mut() {
+            metrics[0] += 1;
+            metrics[1] += count as u128;
+        }
+        if count <= 1 {
             return norms.map(|norm| self.cofactor(norm, control)).collect();
         }
         // P is a squarefree product of allowed primes. One gcd with the
         // product of this shift's norms finds every allowed prime needed by
         // any candidate. Each norm then strips just its own small divisor.
+        let started = profile.is_some().then(Instant::now);
         let mut combined = BigUint::one();
         let mut previous = None;
         for norm in norms.clone().filter(|norm| !norm.is_zero()) {
@@ -142,8 +183,23 @@ impl Product {
             combined *= norm;
             previous = Some(norm);
         }
-        let allowed = gcd(combined.clone(), &self.0 % &combined);
-        norms
+        if let Some(started) = started {
+            let metrics = profile.as_mut().unwrap();
+            metrics[2] += u128::from(combined.bits());
+            metrics[3] += started.elapsed().as_nanos();
+        }
+        let started = profile.is_some().then(Instant::now);
+        let remainder = &self.0 % &combined;
+        if let Some(started) = started {
+            profile.as_mut().unwrap()[4] += started.elapsed().as_nanos();
+        }
+        let started = profile.is_some().then(Instant::now);
+        let allowed = gcd_binary(combined, remainder);
+        if let Some(started) = started {
+            profile.as_mut().unwrap()[5] += started.elapsed().as_nanos();
+        }
+        let started = profile.is_some().then(Instant::now);
+        let result = norms
             .map(|norm| {
                 control.check()?;
                 if norm.is_zero() {
@@ -161,7 +217,11 @@ impl Product {
                 }
                 Ok(remaining)
             })
-            .collect()
+            .collect();
+        if let Some(started) = started {
+            profile.as_mut().unwrap()[6] += started.elapsed().as_nanos();
+        }
+        result
     }
 }
 enum LiftLog {
