@@ -79,6 +79,8 @@ jobs:
           python scripts/audit_ecdsa.py docs/validation/cuda-negation64-2026-12-17/proof.json
       - name: Matched CUDA negation orbit signed comparison
         run: python scripts/audit_cuda_orbit_prefix64_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Matched CUDA CIOS signed comparison
+        run: python scripts/audit_cuda96_cios_2026_12_19.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: CUDA prefix-layout signed solve evidence
         run: python scripts/audit_cuda_prefix7_benchmark.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: CUDA batch-16 paired signed solve evidence

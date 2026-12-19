@@ -19,6 +19,7 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 | Processor | Candidate and signed curve | Matched result | Decision |
 | --- | --- | --- | --- |
 | CUDA | [L2 prefix-write omission](docs/benchmarks/cuda-prefix7-2026-12-15/README.md), ECDLP-80 | +0.8–1.5% proof-normalized operation rate across three pairs | Small measured gain; wall times varied |
+| CUDA | [Integrated Montgomery multiplication](docs/benchmarks/cuda96-cios-2026-12-19/README.md), ECDLP-64 | −12.254% and −2.620% proof-normalized operation rate in two same-walk signed pairs | Keep released L2 multiplication for this curve; 96-bit curves unmeasured |
 | CUDA | [16-way affine batch](docs/benchmarks/cuda-batch16-2026-12-16/README.md), ECDLP-64/SS-68 | Lower operation rate in 7 of 8 pairs | Keep published L2 default |
 | CUDA | [4-way affine batch](docs/benchmarks/cuda-batch4-2026-12-17/README.md), ECDLP-64/SS-68 | 34.9–37.1% lower operation rate in all four pairs | Keep published L2 default |
 | CUDA | [32-lane warp inversion](docs/benchmarks/cuda-warp-2026-12-17/README.md), ECDLP-64 | 45.7–46.6% lower operation rate in both pairs against matching v0.7.13 | Do not port older prototype |
