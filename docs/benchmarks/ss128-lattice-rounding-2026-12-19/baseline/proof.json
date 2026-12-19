@@ -1,0 +1,17 @@
+{
+  "schema": "ecdlp-participant/proof/v1",
+  "curve_id": "ss-128",
+  "handle": "jgajek",
+  "beacon": {
+    "round": 34945012,
+    "randomness": "cd2699b6572d689ed3abc7a93e95479da23c9d4de51a3ad272fb80af4b237d56",
+    "signature": "96a8ceb4c27178d146d62c527ad4f4ca1ac0d14c398fe071b1ccada4aa57ce39b7533dd75998d7d16632e6da5ee15dd7"
+  },
+  "public_key_compressed": "0231905d4a807ab21e63047f9f9b46330b",
+  "message": "ecdlp.live|v1|ss-128|34945012|jgajek",
+  "signature_hex": "170840bf2630ec7603e92e7f6ade64140fe570aff082c92561f9e3bb7a579112",
+  "compute_ms": 9443,
+  "total_ops": 0,
+  "threads": 16,
+  "engine_revision": "07a74e0560607149c665a9707ae038b182574a82+tate-quartic-smooth-lift-v1"
+}

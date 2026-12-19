@@ -202,6 +202,10 @@ fn exact_lattice_rounding_and_invalid_or_stopped_inputs_are_bounded() {
         (-3, 2, -1),
         (4, 3, 1),
         (-5, 3, -2),
+        (7, 3, 2),
+        (-7, 3, -2),
+        (5, 2, 2),
+        (-5, 2, -2),
     ] {
         assert_eq!(nearest(&Rat::new(n.into(), d.into())), BigInt::from(q));
         assert_eq!(nearest_fraction(&n.into(), &d.into()), BigInt::from(q));

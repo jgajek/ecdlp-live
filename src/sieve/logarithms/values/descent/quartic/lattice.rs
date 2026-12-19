@@ -22,8 +22,21 @@ fn nearest(value: &Rat) -> BigInt {
     q
 }
 fn nearest_fraction(numerator: &BigInt, denominator: &BigInt) -> BigInt {
+    // Gram determinants are positive. Most size-reduction coefficients are
+    // already within (-1/2, 1/2), so avoid a large-integer division there.
+    if numerator.magnitude() < denominator.magnitude() {
+        if (numerator.magnitude() << 1) <= *denominator.magnitude() {
+            return BigInt::zero();
+        }
+        return if numerator.is_negative() {
+            -BigInt::one()
+        } else {
+            BigInt::one()
+        };
+    }
     let mut q = numerator / denominator;
-    if BigInt::from(2u32) * (numerator.abs() % denominator) > *denominator {
+    // Reuse the quotient to obtain the remainder instead of dividing twice.
+    if BigInt::from(2u32) * (numerator - &q * denominator).abs() > *denominator {
         q += if numerator.is_negative() { -1 } else { 1 };
     }
     q
@@ -101,6 +114,7 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
     // Row operations on the basis induce exact updates to its integer Gram
     // matrix. Rebuilding all 16 dot products on every LLL pass is avoidable.
     let mut dots = integer_gram(&basis);
+    let (mut lambda, mut determinants) = fraction_free_gram(&dots)?;
     let mut k = 1;
     let mut iterations = 0;
     while k < 4 {
@@ -109,7 +123,6 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
         if iterations > 4096 {
             return Err("quartic lattice reduction exceeded its work bound".into());
         }
-        let (mut lambda, determinants) = fraction_free_gram(&dots)?;
         for j in (0..k).rev() {
             control.check()?;
             let q = nearest_fraction(&lambda[k][j], &determinants[j]);
@@ -146,6 +159,11 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
         }
         #[cfg(test)]
         assert_eq!(dots, integer_gram(&basis));
+        #[cfg(test)]
+        assert_eq!(
+            (lambda.clone(), determinants.clone()),
+            fraction_free_gram(&dots)?
+        );
         let previous = &lambda[k][k - 1];
         let prior_prior = if k == 1 {
             BigInt::one()
@@ -165,6 +183,9 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
             }
             #[cfg(test)]
             assert_eq!(dots, integer_gram(&basis));
+            // A swap changes the orthogonal basis. Size reductions and a
+            // successful Lovasz step do not, so only swaps need a rebuild.
+            (lambda, determinants) = fraction_free_gram(&dots)?;
             k = k.saturating_sub(1).max(1);
         }
     }
