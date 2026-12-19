@@ -26,7 +26,7 @@ In another terminal:
 ./ecdlp.exe daily status --date 2026-12-06
 ```
 
-The output includes each puzzle's selected method, status, consumed budget, attempts, errors and submission receipt. `process_lock_held` says whether a solver currently owns that proof's operating-system lock. A saved process number by itself does not establish that a solver is still alive.
+The output includes `attempt_order` for the selected UTC date, plus each puzzle's method, status, consumed budget, attempts, errors and submission receipt. `process_lock_held` says whether a solver currently owns that proof's operating-system lock. A saved process number by itself does not establish that a solver is still alive.
 
 Files live under `daily-state/YOUR_HANDLE/YYYY-MM-DD/`, next to the configuration. Each day has `status.json`, a verified `beacon.json`, proofs, solver logs, and checkpoints for backends that support them. Keep these files when restarting. A stopped runner resumes the same day's remaining budget and reuses completed proofs, without generating replacement signatures. The fast automatic small-curve solvers do not save partial mathematical searches; choose `"backend": "native"` for checkpointed small-curve attempts.
 

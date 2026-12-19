@@ -1038,6 +1038,7 @@ pub fn run(command: Command) -> Result<()> {
             let dir = config.root(&path).join(date.to_string());
             let state = State::load_or_new(&dir.join("status.json"), &config, date)?;
             let mut output = serde_json::to_value(&state)?;
+            output["attempt_order"] = serde_json::to_value(config.curves_for_date(date))?;
             for job in output["jobs"].as_array_mut().unwrap() {
                 let curve = job["curve"].as_str().unwrap();
                 let method = if config.field_logs.contains_key(curve) {
