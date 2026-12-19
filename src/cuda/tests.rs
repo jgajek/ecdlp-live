@@ -398,6 +398,75 @@ fn failed_periodic_checkpoint_retries_resets_and_preserves_final_snapshot() {
     assert_eq!((ops, ms), (1234, 56));
     fs::remove_file(path).unwrap();
 }
+#[cfg(windows)]
+#[test]
+fn locked_windows_checkpoint_recovers_the_newer_synced_sidecar() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let id = CurveId::Ecdlp36;
+    let r = Reference::new(id).unwrap();
+    let target = r
+        .group
+        .scale(&r.group.generator(), &BigUint::from(1234567u32));
+    let w = r
+        .states(&target, 42, 100)
+        .into_iter()
+        .find(|w| w.x.0[0] & 1 == 0)
+        .unwrap();
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!(
+        "ecdlp-cuda-locked-checkpoint-{}-{nonce}.json",
+        std::process::id()
+    ));
+    let snapshot = |ops| Snapshot {
+        schema: SCHEMA.into(),
+        curve: id.as_str().into(),
+        target: hex::encode(r.group.key(&target)),
+        seed: 42,
+        dp_bits: 1,
+        ops,
+        compute_ms: ops,
+        entries: vec![w],
+    };
+    let options = Options {
+        device: 0,
+        gpu_threads: 128,
+        legacy_kernel: false,
+        cubic_orbit: false,
+        negation_orbit: false,
+        walk_nonce: None,
+        dp_bits: 1,
+        seed: 42,
+        seconds: 1,
+        max_points: 10,
+        checkpoint: Some(&path),
+    };
+    save(&path, snapshot(10)).unwrap();
+    // Deny FILE_SHARE_DELETE to reproduce the real Windows replacement
+    // failure while still allowing the reader to validate the old snapshot.
+    let locked = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(1)
+        .open(&path)
+        .unwrap();
+    save(&path, snapshot(20)).unwrap();
+    assert_eq!(
+        load_single(&path, id, &r, &target, &options, None)
+            .unwrap()
+            .1,
+        10
+    );
+    assert!(crate::runtime::sidecar(&path, ".cuda.tmp").is_file());
+    assert_eq!(load(&path, id, &r, &target, &options, None).unwrap().1, 20);
+    drop(locked);
+    save(&path, snapshot(30)).unwrap();
+    assert!(!crate::runtime::sidecar(&path, ".cuda.tmp").exists());
+    assert_eq!(load(&path, id, &r, &target, &options, None).unwrap().1, 30);
+    fs::remove_file(path).unwrap();
+}
 #[test]
 fn opposite_point_collision_in_existing_checkpoint_is_recovered_before_device_work() {
     for id in [CurveId::Ecdlp36, CurveId::Bn96] {

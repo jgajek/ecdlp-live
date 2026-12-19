@@ -15,7 +15,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
     fs::{self, File},
-    io::{BufReader, BufWriter, Write},
+    io::{self, BufReader, BufWriter, Write},
     path::Path,
     sync::{Arc, OnceLock},
     thread::{self, JoinHandle},
@@ -1231,8 +1231,30 @@ fn save(path: &Path, snapshot: Snapshot) -> Result<()> {
     file.write_all(b"\"}")?;
     file.sync_all()?;
     drop(file);
-    fs::rename(tmp, path)?;
-    Ok(())
+    // A scanner or another reader on Windows can temporarily deny replacing
+    // the published checkpoint. The fully synced sidecar remains a valid,
+    // recoverable snapshot even if the destination stays locked.
+    for attempt in 0..=20 {
+        match fs::rename(&tmp, path) {
+            Ok(()) => return Ok(()),
+            Err(error)
+                if path.is_file()
+                    && (error.kind() == io::ErrorKind::PermissionDenied
+                        || matches!(error.raw_os_error(), Some(32 | 33))) =>
+            {
+                if attempt == 20 {
+                    eprintln!(
+                        "CUDA checkpoint replacement blocked; preserving synced sidecar {} for recovery: {error}",
+                        tmp.display()
+                    );
+                    return Ok(());
+                }
+                thread::sleep(Duration::from_millis(100));
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
+    unreachable!("checkpoint rename loop always returns")
 }
 
 struct CheckpointWriter(Option<JoinHandle<std::result::Result<(), String>>>);
@@ -1296,6 +1318,50 @@ impl CheckpointFailures {
     }
 }
 fn load(
+    path: &Path,
+    id: CurveId,
+    r: &Reference,
+    target: &Point,
+    o: &Options<'_>,
+    orbit: Option<&CubicOrbit>,
+) -> Result<(Points, u64, u64)> {
+    let primary = load_single(path, id, r, target, o, orbit);
+    let tmp = crate::runtime::sidecar(path, ".cuda.tmp");
+    if !tmp.is_file() {
+        return primary;
+    }
+    let sidecar = load_single(&tmp, id, r, target, o, orbit);
+    match (primary, sidecar) {
+        (Ok(stable), Ok(recovered))
+            if (recovered.1, recovered.0.len(), recovered.2)
+                > (stable.1, stable.0.len(), stable.2) =>
+        {
+            eprintln!("Recovering newer CUDA checkpoint from {}", tmp.display());
+            Ok(recovered)
+        }
+        (Ok(stable), Ok(_)) => Ok(stable),
+        (Err(error), Ok(recovered)) => {
+            eprintln!(
+                "Recovering CUDA checkpoint from {} after primary load failed: {error}",
+                tmp.display()
+            );
+            Ok(recovered)
+        }
+        (Ok(stable), Err(error)) => {
+            eprintln!(
+                "Ignoring invalid CUDA checkpoint sidecar {}: {error}",
+                tmp.display()
+            );
+            Ok(stable)
+        }
+        (Err(primary_error), Err(sidecar_error)) => Err(format!(
+            "CUDA primary checkpoint: {primary_error}; sidecar {}: {sidecar_error}",
+            tmp.display()
+        )
+        .into()),
+    }
+}
+fn load_single(
     path: &Path,
     id: CurveId,
     r: &Reference,
@@ -1389,7 +1455,10 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     // Strict target validation is performed by Group::target in solve and CPU
     // scalar multiplication here, before any untrusted device work.
     r.group.validate(target)?;
-    let (mut points, previous_ops, previous_ms) = match o.checkpoint.filter(|p| p.exists()) {
+    let (mut points, previous_ops, previous_ms) = match o
+        .checkpoint
+        .filter(|p| p.exists() || crate::runtime::sidecar(p, ".cuda.tmp").is_file())
+    {
         Some(p) => load(p, id, &r, target, &o, orbit.as_ref())?,
         None => (Points::new(), 0, 0),
     };
