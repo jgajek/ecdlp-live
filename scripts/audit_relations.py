@@ -249,8 +249,8 @@ def audit_row(row, context):
     require(type(row["quadratic_denominator_exponent"]) is int and row["quadratic_denominator_exponent"] == -1,
             "missing nonmonic denominator")
     require(isinstance(row["powers"], list) and len(row["powers"]) == 2, "wrong side dimensions")
-    norm_bits = (320 if max(v.bit_length(), abs(u).bit_length()) > 128 else
-                 128 if v < 2**64 and abs(u) < 2**64 and abs(d) < 2**128 else 192)
+    norm_bits = (128 if (abs(u) + 2*v)*10**12 <= 2**127-1 else
+                 192 if max(v.bit_length(), abs(u).bit_length()) <= 128 else 320)
     for side, powers in enumerate(row["powers"]):
         require(isinstance(powers, list) and len(powers) <= norm_bits, "too many factors")
         if quadratic_only and side == 0:
