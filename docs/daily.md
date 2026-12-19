@@ -81,6 +81,7 @@ Configuration fields:
 | Field | Meaning |
 | --- | --- |
 | `curves` | Ordered, unique curve IDs from `curves`; one to the current catalog size. |
+| `alternate_curves` | Optional second order containing every selected curve exactly once. The runner uses `curves` on even UTC days since January 1, 1970, and `alternate_curves` on odd UTC days. Leave it absent to keep one order every day. |
 | `backend` | `auto`, `native`, `generic`, `mov` or `cuda`; MOV accepts only supersingular curves. |
 | `curve_backends` | Optional backend overrides by curve ID. Each route is validated for that curve and uses its own checkpoint; available in v0.7.29. |
 | `threads` | CPU workers, 1–1024; `null` lets the executable choose. |
@@ -110,7 +111,7 @@ $Binary = 'C:\path\to\cuda-release\ecdlp.exe'
 $NvrtcBin = 'C:\path\to\cuda-nvrtc\bin'
 $Daily = 'C:\path\to\persistent\daily'
 New-Item -ItemType Directory -Force -Path $Daily | Out-Null
-& $Binary daily init --handle YOUR_HANDLE --out (Join-Path $Daily 'daily.json') --backend cuda --curves ecdlp-36,ss-36,ecdlp-52,ss-52,ecdlp-64,ss-68,ecdlp-80,ecdlp-96,bn-96 --max-seconds 82800 --submit
+& $Binary daily init --handle YOUR_HANDLE --out (Join-Path $Daily 'daily.json') --backend cuda --curves ecdlp-36,ss-36,ecdlp-52,ss-52,ecdlp-64,ss-68,ecdlp-80,bn-96,ecdlp-96 --max-seconds 82800 --submit
 ```
 
 Edit `daily.json` before starting: set `"gpu_threads": 131072`, `"max_points": 4000000`, `"dp_bits": null`, and `"beacon_wait_seconds": 3600`. v0.7.47 generates the 36-bit CPU overrides when initializing a CUDA profile; for v0.7.46, also add `"curve_backends": {"ecdlp-36": "auto", "ss-36": "auto"}`. The CPU overrides avoid the [observed 36-bit CUDA buffer overflows](benchmarks/daily-2026-12-17/README.md) and save the GPU for harder curves. The null distinguished-point setting lets the client choose for each CUDA curve; one high fixed value would starve small-curve collision collection. The initialized 23-hour default and any curve overrides are also capped by the remaining time before UTC midnight. `--submit` is explicit: omit it to keep verified proofs local. The profile can be changed between rounds without losing the saved state, but keep its handle and state directory stable.
@@ -118,6 +119,14 @@ Edit `daily.json` before starting: set `"gpu_threads": 131072`, `"max_points": 4
 Starting in v0.7.26, add `"curve_dp_bits": {"ecdlp-96": 27, "bn-96": 27}` for this four-million-point workstation profile. This preserves the short curves' individual defaults while recording long-search distinguished points eight times as often as their conservative 30-bit default. At the observed RTX 4090 rates, the 12-hour ECDLP-96 and 10-hour BN-96 limits below would produce roughly two million and one million records respectively if neither solves, below the configured point cap and the one-gibibyte checkpoint-file limit. Denser records can shorten the delay between a collision and its detection, at the cost of larger checkpoints and more host work. A BN-96 cubic-orbit solve completed at 27 distinguished bits after 12.658 hours of compute; the shorter example budgets below have not been benchmarked as a pair. Keep the same setting when resuming an existing checkpoint: the solver rejects a changed distinguished-point mask rather than mixing incompatible records.
 
 Version 0.7.25 can give both long 48-bit searches time in one UTC round. For example, add `"curve_max_seconds": {"ecdlp-36": 600, "ss-36": 600, "ecdlp-52": 600, "ss-52": 600, "ecdlp-64": 600, "ss-68": 600, "ecdlp-80": 600, "ecdlp-96": 43200, "bn-96": 36000}`. This reserves at most 70 minutes for the seven shorter curves, 12 hours for ECDLP-96, and 10 hours for BN-96, leaving 50 minutes for startup and submission. A curve that finishes early passes its unused time to the next job. `daily status` shows the selected budget for each curve. Later curves still depend on the earlier jobs ending before UTC midnight, so adjust the allocations using measured signed solves. Changed budgets affect future launches; they do not interrupt an already-running child.
+
+To give each long search a full first-priority window on alternating days, keep `bn-96` before `ecdlp-96` in `curves` and add the same nine IDs in `alternate_curves` with just those two swapped. For the example above:
+
+```json
+"alternate_curves": ["ecdlp-36", "ss-36", "ecdlp-52", "ss-52", "ecdlp-64", "ss-68", "ecdlp-80", "ecdlp-96", "bn-96"]
+```
+
+December 19, 2026 uses the base order; December 20 uses the alternate. Every selected job stays in the daily state, and the chosen order depends only on its UTC date, so a restart does not change priority mid-round. The current GPU profile's measured BN-96 and ECDLP-96 individual solves took 12.658 and 15.038 hours; trying BN-96 first every day can leave ECDLP-96 with too little time. Alternation improves access to a full window, not the speed or chance of either stochastic search. An older executable that does not recognize this field will reject the configuration; deploy the updated executable before adding it to a running profile.
 
 Version 0.7.43 and later can set `"table_fill_percent": 75` inside an `ecdlp-80` prepared-job object to store more public endpoints in the same table allocation. Omit it for the existing 50% table and cache. A higher-fill table needs a new cache path and a complete public rebuild; use `cuda-prepare-table` before the UTC round. One [complete signed same-target comparison](benchmarks/daily-2026-12-16/ecdlp-80-precomputed-fill75.json) finished faster at 75%, but each fill level had only one stochastic solve, so this is not yet a reliable speed ranking.
 

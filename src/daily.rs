@@ -80,6 +80,8 @@ struct Config {
     schema: String,
     handle: String,
     curves: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    alternate_curves: Vec<String>,
     backend: Backend,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     curve_backends: BTreeMap<String, Backend>,
@@ -212,6 +214,12 @@ impl Config {
                 return Err(format!("CUDA does not yet support {curve}").into());
             }
         }
+        if !self.alternate_curves.is_empty() {
+            let alternate: HashSet<_> = self.alternate_curves.iter().collect();
+            if self.alternate_curves.len() != self.curves.len() || alternate != seen {
+                return Err("alternate daily curves must be a permutation of curves".into());
+            }
+        }
         for curve in self.curve_backends.keys() {
             if !self.curves.contains(curve) {
                 return Err(format!("daily backend override for unselected curve {curve}").into());
@@ -296,6 +304,15 @@ impl Config {
             }
         }
         Ok(())
+    }
+    fn curves_for_date(&self, date: NaiveDate) -> &[String] {
+        let epoch = NaiveDate::from_ymd_opt(1970, 1, 1).expect("valid Unix epoch");
+        let odd_utc_day = date.signed_duration_since(epoch).num_days().rem_euclid(2) == 1;
+        if odd_utc_day && !self.alternate_curves.is_empty() {
+            &self.alternate_curves
+        } else {
+            &self.curves
+        }
     }
     fn backend_for(&self, curve: &str) -> Backend {
         self.curve_backends
@@ -695,7 +712,7 @@ fn round(
     verify_beacon(&beacon)?;
     runtime::atomic_json(&beacon_path, &beacon)?;
     let mut all_successful = true;
-    for curve in &config.curves {
+    for curve in config.curves_for_date(date) {
         if !historical && Utc::now().date_naive() != date {
             return Ok(false);
         }
@@ -983,6 +1000,7 @@ pub fn run(command: Command) -> Result<()> {
                 schema: SCHEMA.into(),
                 handle: args.handle,
                 curves: args.curves,
+                alternate_curves: Vec::new(),
                 backend: args.backend,
                 curve_backends,
                 threads: args.threads,
@@ -1181,6 +1199,7 @@ mod tests {
             schema: SCHEMA.into(),
             handle: "daily_test".into(),
             curves: vec!["ecdlp-36".into()],
+            alternate_curves: Vec::new(),
             backend: Backend::Auto,
             curve_backends: BTreeMap::new(),
             threads: Some(1),
@@ -1199,6 +1218,37 @@ mod tests {
             field_logs: BTreeMap::new(),
             cuda_orbits: BTreeMap::new(),
         }
+    }
+    #[test]
+    fn alternate_daily_order_is_date_stable_and_preserves_every_job() {
+        let mut config = test_config();
+        config.backend = Backend::Cuda;
+        config.curves = vec!["ecdlp-80".into(), "bn-96".into(), "ecdlp-96".into()];
+        config.alternate_curves = vec!["ecdlp-80".into(), "ecdlp-96".into(), "bn-96".into()];
+        config.validate().unwrap();
+        let saved = serde_json::to_string(&config).unwrap();
+        let reloaded: Config = serde_json::from_str(&saved).unwrap();
+        let day = |year, month, day| NaiveDate::from_ymd_opt(year, month, day).unwrap();
+        assert_eq!(reloaded.curves_for_date(day(2026, 12, 19)), config.curves);
+        assert_eq!(
+            reloaded.curves_for_date(day(2026, 12, 20)),
+            config.alternate_curves
+        );
+        assert_eq!(reloaded.curves_for_date(day(2026, 12, 21)), config.curves);
+        assert_ne!(
+            reloaded.curves_for_date(day(2026, 12, 31)),
+            reloaded.curves_for_date(day(2027, 1, 1))
+        );
+
+        config.alternate_curves = vec!["ecdlp-80".into(), "bn-96".into(), "bn-96".into()];
+        assert!(config.validate().is_err());
+        config.alternate_curves = vec!["ecdlp-80".into(), "ecdlp-96".into()];
+        assert!(config.validate().is_err());
+        config.alternate_curves = vec!["ecdlp-80".into(), "ecdlp-96".into(), "ss-36".into()];
+        assert!(config.validate().is_err());
+        config.alternate_curves.clear();
+        config.validate().unwrap();
+        assert_eq!(config.curves_for_date(day(2026, 12, 20)), config.curves);
     }
     #[test]
     fn daily_cuda_capabilities_match_the_shared_kernel_catalog() {
