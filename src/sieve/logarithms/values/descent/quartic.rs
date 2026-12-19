@@ -205,11 +205,11 @@ impl Product {
                 if norm.is_zero() {
                     return Ok(BigUint::zero());
                 }
-                let divisors = gcd(norm.clone(), allowed.clone());
+                let divisors = gcd_binary(norm.clone(), allowed.clone());
                 let mut remaining = norm / &divisors;
                 while !remaining.is_one() {
                     control.check()?;
-                    let factor = gcd(remaining.clone(), divisors.clone());
+                    let factor = gcd_binary(remaining.clone(), divisors.clone());
                     if factor.is_one() {
                         break;
                     }
