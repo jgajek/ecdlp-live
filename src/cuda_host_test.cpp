@@ -51,7 +51,8 @@ extern "C" void host_arithmetic(const U *a,const U *b,U *out,const Params *param
         out[4*i+2]=sub(a[i],b[i],params->p); out[4*i+3]=inv(a[i],*params);
     }
 }
-extern "C" void host_batch(W *w,const W *table,const Params *params) { batch(w,table,*params); }
+extern "C" void host_batch(W *w,const W *table,const Params *params) { batch_cpu(w,table,*params); }
+extern "C" void host_device_batch(W *w,const W *table,const Params *params) { batch(w,table,*params); }
 extern "C" void host_walk(u32 *states,const W *table,const Params *params,W *output,
                           u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask) {
     blockDim.x=128;
