@@ -1,0 +1,24 @@
+2026-12-18T20:30:08.4441706Z Release, NVRTC, both public caches and fresh sprint destinations validated
+2026-12-18T20:30:28.5152139Z Registered ecdlp-live-sprint-2026-12-19 for 2026-12-18T23:55:00.0000000Z
+2026-12-18T22:17:58.2426317Z Release, NVRTC, both public caches and fresh sprint destinations validated
+2026-12-18T23:38:11.4408551Z Release, NVRTC, both public caches and fresh sprint destinations validated
+2026-12-18T23:55:01.0343293Z Launching co-resident sprint with 22167 MiB free; leaving the daily runner and its search active
+2026-12-18T23:55:01.0599939Z Started small PID 11020
+2026-12-18T23:55:01.0681195Z Started ecdlp-64 PID 15804
+2026-12-18T23:55:01.0761197Z Started ss-68 PID 9348
+2026-12-19T00:00:04.4296817Z small exit code unavailable; checking outcomes
+2026-12-19T00:00:04.4316821Z ecdlp-64 exit code unavailable; checking outcomes
+2026-12-19T00:00:04.4326825Z ss-68 exit code unavailable; checking outcomes
+2026-12-19T00:00:04.5201937Z Daily proof already matches verified sprint proof for ecdlp-36
+2026-12-19T00:00:04.5241939Z ecdlp-36 accepted-outside-record proof=C:\Users\jgaje\ecdlp-live-runtime\record-sprint\2026-12-19-v0.7.54-six\small\ecdlp-36-34945012-jgajek.json
+2026-12-19T00:00:04.5446889Z Daily proof already matches verified sprint proof for ss-36
+2026-12-19T00:00:04.5466887Z ss-36 accepted-outside-record proof=C:\Users\jgaje\ecdlp-live-runtime\record-sprint\2026-12-19-v0.7.54-six\small\ss-36-34945012-jgajek.json
+2026-12-19T00:00:04.5786930Z Saved verified sprint proof for daily recovery: C:\Users\jgaje\ecdlp-live-runtime\daily\state\jgajek\2026-12-19\ecdlp-52-34945012-jgajek.json
+2026-12-19T00:00:04.5816929Z ecdlp-52 accepted-outside-record proof=C:\Users\jgaje\ecdlp-live-runtime\record-sprint\2026-12-19-v0.7.54-six\small\ecdlp-52-34945012-jgajek.json
+2026-12-19T00:00:04.6031998Z Saved verified sprint proof for daily recovery: C:\Users\jgaje\ecdlp-live-runtime\daily\state\jgajek\2026-12-19\ss-52-34945012-jgajek.json
+2026-12-19T00:00:04.6051995Z ss-52 accepted-outside-record proof=C:\Users\jgaje\ecdlp-live-runtime\record-sprint\2026-12-19-v0.7.54-six\small\ss-52-34945012-jgajek.json
+2026-12-19T00:00:04.6272005Z Saved verified sprint proof for daily recovery: C:\Users\jgaje\ecdlp-live-runtime\daily\state\jgajek\2026-12-19\ecdlp-64-34945012-jgajek.json
+2026-12-19T00:00:04.6302006Z ecdlp-64 accepted-outside-record proof=C:\Users\jgaje\ecdlp-live-runtime\record-sprint\2026-12-19-v0.7.54-six\ecdlp-64\ecdlp-64-34945012-jgajek.json
+2026-12-19T00:00:04.6552017Z Saved verified sprint proof for daily recovery: C:\Users\jgaje\ecdlp-live-runtime\daily\state\jgajek\2026-12-19\ss-68-34945012-jgajek.json
+2026-12-19T00:00:04.6602016Z ss-68 accepted-outside-record proof=C:\Users\jgaje\ecdlp-live-runtime\record-sprint\2026-12-19-v0.7.54-six\ss-68\ss-68-34945012-jgajek.json
+2026-12-19T00:00:04.6612014Z All six signed sprint proofs were directly submitted and reverified
