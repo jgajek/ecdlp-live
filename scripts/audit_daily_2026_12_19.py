@@ -1,4 +1,4 @@
-"""Independently audit six directly submitted December 19 sprint proofs."""
+"""Independently audit eight submitted December 19 workstation proofs."""
 
 import argparse
 import json
@@ -22,6 +22,8 @@ IDS = {
     "ss-36": 3598,
     "ss-52": 3585,
     "ss-68": 3596,
+    "ecdlp-80": 3617,
+    "ss-128": 3621,
 }
 
 
@@ -38,17 +40,24 @@ def main():
         folder = DATA / ("small" if curve in ("ecdlp-36", "ecdlp-52", "ss-36", "ss-52") else curve)
         stem = f"{curve}-{ROUND}-{HANDLE}"
         proof_path = folder / f"{stem}.json"
-        outcome = json.loads((folder / f"{stem}-outcome.json").read_text(encoding="utf-8"))
         proof = json.loads(proof_path.read_text(encoding="utf-8"))
-        check(outcome["curve"] == curve and outcome["round"] == ROUND, f"{curve}: outcome identity")
-        check(outcome["status"] == "accepted-outside-record", f"{curve}: outcome status")
         check(proof["curve_id"] == curve and proof["handle"] == HANDLE, f"{curve}: proof identity")
         check(proof["beacon"]["round"] == ROUND, f"{curve}: proof round")
         check(proof["message"] == f"ecdlp.live|v1|{curve}|{ROUND}|{HANDLE}", f"{curve}: message")
         audit(proof)
         subprocess.run([str(args.binary), "verify", str(proof_path)], check=True)
 
-        receipt = outcome["receipt"]
+        if curve in ("ecdlp-80", "ss-128"):
+            state = json.loads((folder / "status.json").read_text(encoding="utf-8"))
+            check(state["date"] == DATE and state["round"] == ROUND and state["handle"] == HANDLE, f"{curve}: daily state")
+            job = next(job for job in state["jobs"] if job["curve"] == curve)
+            check(job["status"] == "submitted", f"{curve}: daily job status")
+            receipt = job["receipt"]
+        else:
+            outcome = json.loads((folder / f"{stem}-outcome.json").read_text(encoding="utf-8"))
+            check(outcome["curve"] == curve and outcome["round"] == ROUND, f"{curve}: outcome identity")
+            check(outcome["status"] == "accepted-outside-record", f"{curve}: outcome status")
+            receipt = outcome["receipt"]
         check(receipt["ok"], f"{curve}: site rejected proof")
         submitted = receipt["submission"]
         check(submitted["id"] == expected_id, f"{curve}: site proof ID")

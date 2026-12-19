@@ -1,0 +1,208 @@
+{
+  "schema": "ecdlp-participant/daily-state/v1",
+  "date": "2026-12-19",
+  "round": 34945012,
+  "handle": "jgajek",
+  "updated_utc": "2026-12-19T00:01:46.308743500+00:00",
+  "jobs": [
+    {
+      "curve": "ecdlp-36",
+      "status": "submitted",
+      "budget_used_ms": 111,
+      "attempts": 1,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "dailyRank": 2,
+        "isAllTimeRecord": false,
+        "isFirstBlood": false,
+        "ok": true,
+        "submission": {
+          "computeMs": 13,
+          "curveId": "ecdlp-36",
+          "handle": "jgajek",
+          "id": 3581,
+          "publicKeyHex": "020106b9c8ef",
+          "receivedAtMs": 1797638400618,
+          "round": 34945012,
+          "signatureHex": "09e1c4efa90474bdbdc5",
+          "solveMs": 618,
+          "utcDate": "2026-12-19",
+          "verifiedAtMs": 1797638401074,
+          "verifiedBy": "bigint-weierstrass"
+        },
+        "transparencyLog": {
+          "bucketKey": "curve:2026-12-19:ecdlp-36",
+          "contentHashHex": "4f109de115e0fd7e03938197fc0d33bc2373ce4080484330cfb6df6ce61831f7",
+          "leafIndex": 4
+        }
+      }
+    },
+    {
+      "curve": "ss-36",
+      "status": "submitted",
+      "budget_used_ms": 125,
+      "attempts": 1,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "ok": true,
+        "reconciled": true,
+        "source": "published-proof-bundle",
+        "submission": {
+          "curveId": "ss-36",
+          "handle": "jgajek",
+          "id": 3598,
+          "publicKeyHex": "03101e059436",
+          "round": 34945012,
+          "signatureHex": "0e2fa24f8204d66dd18b",
+          "solveMs": 452,
+          "verifiedAtMs": 1797638401693
+        }
+      }
+    },
+    {
+      "curve": "ecdlp-52",
+      "status": "submitted",
+      "budget_used_ms": 0,
+      "attempts": 0,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "ok": true,
+        "reconciled": true,
+        "source": "published-proof-bundle",
+        "submission": {
+          "curveId": "ecdlp-52",
+          "handle": "jgajek",
+          "id": 3588,
+          "publicKeyHex": "020a95089e07a23d",
+          "round": 34945012,
+          "signatureHex": "04f19ce5fcf9db04bbade8ba6655",
+          "solveMs": 453,
+          "verifiedAtMs": 1797638401308
+        }
+      }
+    },
+    {
+      "curve": "ss-52",
+      "status": "submitted",
+      "budget_used_ms": 0,
+      "attempts": 0,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "ok": true,
+        "reconciled": true,
+        "source": "published-proof-bundle",
+        "submission": {
+          "curveId": "ss-52",
+          "handle": "jgajek",
+          "id": 3585,
+          "publicKeyHex": "02153e5d1ea586eb",
+          "round": 34945012,
+          "signatureHex": "09dd0401cc9a660739c4d1d5c798",
+          "solveMs": 300,
+          "verifiedAtMs": 1797638401282
+        }
+      }
+    },
+    {
+      "curve": "ecdlp-64",
+      "status": "submitted",
+      "budget_used_ms": 0,
+      "attempts": 0,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "ok": true,
+        "reconciled": true,
+        "source": "published-proof-bundle",
+        "submission": {
+          "curveId": "ecdlp-64",
+          "handle": "jgajek",
+          "id": 3578,
+          "publicKeyHex": "03fa4b612f98b9c08f",
+          "round": 34945012,
+          "signatureHex": "770346d0f1f2898b4c2f9c3a288abef9",
+          "solveMs": 276,
+          "verifiedAtMs": 1797638400856
+        }
+      }
+    },
+    {
+      "curve": "ss-68",
+      "status": "submitted",
+      "budget_used_ms": 0,
+      "attempts": 0,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "ok": true,
+        "reconciled": true,
+        "source": "published-proof-bundle",
+        "submission": {
+          "curveId": "ss-68",
+          "handle": "jgajek",
+          "id": 3596,
+          "publicKeyHex": "030198c11cc13b3078b3",
+          "round": 34945012,
+          "signatureHex": "078d23a4a296a40304561b1e022e0c60",
+          "solveMs": 452,
+          "verifiedAtMs": 1797638401551
+        }
+      }
+    },
+    {
+      "curve": "ecdlp-80",
+      "status": "submitted",
+      "budget_used_ms": 94088,
+      "attempts": 1,
+      "process_id": null,
+      "error": null,
+      "receipt": {
+        "dailyRank": 5,
+        "isAllTimeRecord": false,
+        "isFirstBlood": false,
+        "ok": true,
+        "submission": {
+          "computeMs": 50116,
+          "curveId": "ecdlp-80",
+          "handle": "jgajek",
+          "id": 3617,
+          "publicKeyHex": "02e774076a2e31ce2cda6f",
+          "receivedAtMs": 1797638505839,
+          "round": 34945012,
+          "signatureHex": "e42205a2766ed53ab1ba0e4e30581c9308a49e10",
+          "solveMs": 105839,
+          "utcDate": "2026-12-19",
+          "verifiedAtMs": 1797638505915,
+          "verifiedBy": "bigint-weierstrass"
+        },
+        "transparencyLog": {
+          "bucketKey": "curve:2026-12-19:ecdlp-80",
+          "contentHashHex": "f7254036bb848186e882a2ef3afb963be55901b6c9643174d14ae1cbefc7f60c",
+          "leafIndex": 4
+        }
+      }
+    },
+    {
+      "curve": "bn-96",
+      "status": "running",
+      "budget_used_ms": 72000000,
+      "attempts": 1,
+      "process_id": 25460,
+      "error": null,
+      "receipt": null
+    },
+    {
+      "curve": "ecdlp-96",
+      "status": "ready",
+      "budget_used_ms": 0,
+      "attempts": 0,
+      "process_id": null,
+      "error": null,
+      "receipt": null
+    }
+  ]
+}
