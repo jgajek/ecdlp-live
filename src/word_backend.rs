@@ -20,7 +20,14 @@ macro_rules! word_backend {
         // Two folds need only one final subtraction when offset^2 + 2*offset < 2^bits.
         const _: () = assert!(($offset as u128) * (($offset as u128) + 2) < (1u128 << $bits));
         pub const N: u128 = $order;
-        const BATCH: usize = 512;
+        const BATCH: usize = 1024;
+        fn boxed_batch<T>(items: Vec<T>) -> Box<[T; BATCH]> {
+            items
+                .into_boxed_slice()
+                .try_into()
+                .ok()
+                .expect("exact batch length")
+        }
         const BRANCHES: usize = 64;
         const SHARDS: usize = 64;
         const CYCLE_WINDOW: usize = 12;
@@ -904,8 +911,9 @@ macro_rules! word_backend {
                         let mut rng = SplitMix64::new(
                             fresh_seed ^ (tid as u64).wrapping_mul(0x9e3779b97f4a7c15),
                         );
-                        let mut walks = std::array::from_fn(|_| seed::<NEG>(q, &mut rng));
-                        let mut histories = [CompactHistory::new(); BATCH];
+                        let mut walks =
+                            boxed_batch((0..BATCH).map(|_| seed::<NEG>(q, &mut rng)).collect());
+                        let mut histories = boxed_batch(vec![CompactHistory::new(); BATCH]);
                         let mut cycle_scratch = Vec::new();
                         while !done.load(Ordering::Relaxed) {
                             let mut points = Vec::new();
@@ -1072,8 +1080,9 @@ macro_rules! word_backend {
                         let mut rng = SplitMix64::new(
                             fresh_seed ^ (tid as u64).wrapping_mul(0x9e3779b97f4a7c15),
                         );
-                        let mut walks = std::array::from_fn(|_| seed::<NEG>(q, &mut rng));
-                        let mut histories = [History::new(); BATCH];
+                        let mut walks =
+                            boxed_batch((0..BATCH).map(|_| seed::<NEG>(q, &mut rng)).collect());
+                        let mut histories = boxed_batch(vec![History::new(); BATCH]);
                         let mut cycle_scratch = Vec::new();
                         let mut iteration_count = 0u64;
                         while !done.load(Ordering::Relaxed) {
@@ -1252,7 +1261,7 @@ macro_rules! word_backend {
                 let q = point_mul(G, 987654321);
                 let table = table::<false>(q, 42);
                 let mut walks = std::array::from_fn(|_| seed::<false>(q, &mut rng));
-                let mut histories = [History::new(); BATCH];
+                let mut histories = boxed_batch(vec![History::new(); BATCH]);
                 let mut cycle_scratch = Vec::new();
                 // A constant table forces the zero-denominator doubling and infinity paths.
                 let constant = [table[0]; BRANCHES];
@@ -1299,7 +1308,7 @@ macro_rules! word_backend {
                 let constant = [step; BRANCHES];
                 let mut rng = SplitMix64::new(123);
                 let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
-                let mut histories = [History::new(); BATCH];
+                let mut histories = boxed_batch(vec![History::new(); BATCH]);
                 let mut cycle_scratch = Vec::new();
                 let mut escapes = 0;
                 for iteration in 1..=16 {
@@ -1356,12 +1365,12 @@ macro_rules! word_backend {
                             .then_some((first, second))
                     })
                     .expect("no short cycle found");
-                let mut forward = [first; BATCH];
-                let mut reverse = [second; BATCH];
+                let mut forward = boxed_batch(vec![first; BATCH]);
+                let mut reverse = boxed_batch(vec![second; BATCH]);
                 forward[0] = second;
                 reverse[0] = first;
-                let mut forward_history = [History::new(); BATCH];
-                let mut reverse_history = [History::new(); BATCH];
+                let mut forward_history = boxed_batch(vec![History::new(); BATCH]);
+                let mut reverse_history = boxed_batch(vec![History::new(); BATCH]);
                 let mut forward_scratch = Vec::new();
                 let mut reverse_scratch = Vec::new();
                 forward_history[0].push(first);
@@ -1406,8 +1415,8 @@ macro_rules! word_backend {
                     canonicalize::<true>(&mut walk);
                     walk
                 });
-                let mut walks = [points[0]; BATCH];
-                let mut histories = [History::new(); BATCH];
+                let mut walks = boxed_batch(vec![points[0]; BATCH]);
+                let mut histories = boxed_batch(vec![History::new(); BATCH]);
                 let mut cycle_scratch = Vec::new();
                 for point in &points {
                     histories[0].push(*point);
@@ -1499,11 +1508,11 @@ macro_rules! word_backend {
                     b,
                     steps: 0,
                 };
-                let mut seeded = [initial; BATCH];
-                let mut tracked = [initial; BATCH];
+                let mut seeded = boxed_batch(vec![initial; BATCH]);
+                let mut tracked = boxed_batch(vec![initial; BATCH]);
                 let mut rng_seeded = SplitMix64::new(7);
                 let mut rng_tracked = SplitMix64::new(7);
-                let mut histories = [History::new(); BATCH];
+                let mut histories = boxed_batch(vec![History::new(); BATCH]);
                 let mut scratch = Vec::new();
                 for _ in 0..16 {
                     batch_seeded::<false>(&mut seeded, &table, q, &mut rng_seeded, None);
@@ -1542,7 +1551,7 @@ macro_rules! word_backend {
                 let constant = [step; BRANCHES];
                 let mut rng = SplitMix64::new(123);
                 let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
-                let mut histories = [CompactHistory::new(); BATCH];
+                let mut histories = boxed_batch(vec![CompactHistory::new(); BATCH]);
                 let mut scratch = Vec::new();
                 let mut escapes = 0;
                 for _ in 0..16 {
@@ -1596,7 +1605,7 @@ macro_rules! word_backend {
                 let steps = table::<true>(q, 91);
                 let mut rng = SplitMix64::new(1234);
                 let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
-                let mut histories = [CompactHistory::new(); BATCH];
+                let mut histories = boxed_batch(vec![CompactHistory::new(); BATCH]);
                 let mut scratch = Vec::new();
                 let mut escapes = 0;
                 for _ in 0..2048 {
@@ -1673,7 +1682,7 @@ macro_rules! word_backend {
                 let mut rng = SplitMix64::new(7);
                 let table = table::<true>(q, options.seed);
                 let mut walks = std::array::from_fn(|_| seed::<true>(q, &mut rng));
-                let mut histories = [CompactHistory::new(); BATCH];
+                let mut histories = boxed_batch(vec![CompactHistory::new(); BATCH]);
                 let mut scratch = Vec::new();
                 for _ in 0..16 {
                     batch_seeded_negating(
