@@ -174,7 +174,7 @@ def prepare(job, verified_base=None):
     v, u = g[2], g[1]
     exceptions = job.get('quadratic_exceptions') is not None
     require(not exceptions or g[0] == -v, 'unsupported exceptional polynomial')
-    require(0 < v < 2**128 and abs(u) < 2**128 and g[0] in (-v, v), "unsupported coefficient range")
+    require(0 < v < 2**256 and abs(u) < 2**256 and g[0] in (-v, v), "unsupported coefficient range")
     d = u*u-4*g[0]*v
     require(math.gcd(u, v) == math.gcd(v, d) == 1, "unproved denominator ideal")
     require(job["quadratic_denominator"] == dict(norm=str(v), theta_polynomial=[str(g[0]*v), str(u), "1"],
@@ -249,7 +249,8 @@ def audit_row(row, context):
     require(type(row["quadratic_denominator_exponent"]) is int and row["quadratic_denominator_exponent"] == -1,
             "missing nonmonic denominator")
     require(isinstance(row["powers"], list) and len(row["powers"]) == 2, "wrong side dimensions")
-    norm_bits = 128 if v < 2**64 and abs(u) < 2**64 and abs(d) < 2**128 else 192
+    norm_bits = (320 if max(v.bit_length(), abs(u).bit_length()) > 128 else
+                 128 if v < 2**64 and abs(u) < 2**64 and abs(d) < 2**128 else 192)
     for side, powers in enumerate(row["powers"]):
         require(isinstance(powers, list) and len(powers) <= norm_bits, "too many factors")
         if quadratic_only and side == 0:

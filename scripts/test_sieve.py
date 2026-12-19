@@ -2649,6 +2649,18 @@ class SieveTests(unittest.TestCase):
             self.assertEqual(audit_relations(directory)["rows"], expected)
             self.call("sieve", "verify-relations", directory)
 
+    def test_larger_ss_fields_collect_and_replay_five_limb_grids(self):
+        for curve in ("ss-320", "ss-384", "ss-512"):
+            _, base, _ = self.make_factor_base(curve=curve, bound=257)
+            directory = self.root / (curve + "-relations")
+            status = self.collect(directory, "--factor-base", base,
+                                  "--radius", "8", "--b-max", "16")
+            self.assertEqual(status["curve"], curve)
+            self.assertTrue(status["grid_finished"])
+            self.assertEqual(status["grid_points"], 272)
+            self.assertEqual(audit_relations(directory)["rows"], status["rows"])
+            self.call("sieve", "verify-relations", directory)
+
     def test_relation_journal_recovers_torn_tail_but_rejects_complete_corruption(self):
         base = self.relation_base()
         directory = self.root / "relations"
