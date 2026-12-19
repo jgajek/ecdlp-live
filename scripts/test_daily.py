@@ -246,6 +246,27 @@ class DailyProcessTests(unittest.TestCase):
         self.assertEqual(original, {p: p.read_bytes() for p in proofs})
         self.assertTrue(all(j["attempts"] == 1 for j in self.status()["jobs"]))
 
+    def test_alternate_date_order_runs_signed_targets_and_survives_replay(self):
+        self.init("ecdlp-36,ss-36")
+        config = json.loads(self.config.read_text(encoding="utf-8"))
+        config["alternate_curves"] = ["ss-36", "ecdlp-36"]
+        self.config.write_text(json.dumps(config), encoding="utf-8")
+        self.assertEqual(self.status()["attempt_order"], ["ss-36", "ecdlp-36"])
+
+        first = self.call(*self.run_args())
+        self.assertLess(first.stderr.index(f"Daily {DATE}: ss-36,"),
+                        first.stderr.index(f"Daily {DATE}: ecdlp-36,"))
+        proofs = sorted((self.root / "daily-state/daily_test" / DATE).glob("*-daily_test.json"))
+        self.assertEqual(len(proofs), 2)
+        original = {path: path.read_bytes() for path in proofs}
+        for path in proofs:
+            self.call("verify", path)
+            audit(json.loads(path.read_text(encoding="utf-8")))
+
+        self.call(*self.run_args())
+        self.assertEqual(original, {path: path.read_bytes() for path in proofs})
+        self.assertTrue(all(job["attempts"] == 1 for job in self.status()["jobs"]))
+
     def test_curve_budget_is_reported_and_exhaustion_survives_restart(self):
         self.init("p256", "native", seconds=10)
         config = json.loads(self.config.read_text(encoding="utf-8"))
