@@ -1,4 +1,4 @@
-﻿{
+{
     "schema":  "ecdlp-participant/cuda-matched-signed-solves/v1",
     "curve":  "ecdlp-64",
     "date":  "2026-12-18",
