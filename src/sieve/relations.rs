@@ -12,7 +12,7 @@ pub(super) mod reader;
 mod reciprocal;
 mod sampling;
 mod storage;
-use norms::{Norm, Wide};
+use norms::{Huge, Norm, Wide};
 mod secondary;
 use super::{
     cofactor::{self, BatchResult},
@@ -657,7 +657,8 @@ impl Context {
     fn admissible(&self, a: i32, b: u32) -> bool {
         b != 0
             && gcd(u128::from(a.unsigned_abs()), u128::from(b)) == 1
-            && (self.exceptions.is_some() || gcd(u128::from(b), self.model.v) == 1)
+            && (self.exceptions.is_some()
+                || gcd(u128::from(b), u128::from(self.model.v_mod(u64::from(b)))) == 1)
     }
     fn vectors(&self, a: i32, b: u32) -> Result<[Vec<String>; 2]> {
         if self.quadratic_only {
@@ -680,10 +681,10 @@ impl Context {
             return true;
         }
         if let (Some(d), Some(n)) = (self.model.small.and_then(|f| f.discriminant), n.to_u128()) {
-            return gcd(n, self.model.v) == 1 && gcd(n, d) == 1;
+            return gcd(n, self.model.v.to_u128().unwrap()) == 1 && gcd(n, d) == 1;
         }
         let n = n.big();
-        [&BigUint::from(self.model.v), &self.model.discriminant]
+        [&self.model.v, &self.model.discriminant]
             .into_iter()
             .all(|d| {
                 let (mut a, mut b) = (n.clone(), d.clone());
@@ -713,13 +714,14 @@ impl Context {
         if r >= q || !self.prime(q) {
             return false;
         }
+        let q_word = q;
         let (q, r) = (u128::from(q), u128::from(r));
         if side == 0 {
             let square = r * r % q;
             (square * square + 1) % q == 0 && (4 * square * r) % q != 0
         } else {
-            let v = self.model.v % q;
-            let unsigned_u = self.model.u % q;
+            let v = u128::from(self.model.v_mod(q_word));
+            let unsigned_u = u128::from(self.model.u_mod(q_word));
             let u = if self.model.negative_u {
                 (q - unsigned_u) % q
             } else {
@@ -748,11 +750,18 @@ impl Context {
         for field in &self.fields {
             forms.push(polynomial::resultant(field, &input)?);
         }
-        if row.forms != [forms[0].to_string(), forms[1].to_string()]
-            || forms.iter().any(Zero::is_zero)
-            || !self.ordinary_norm(
+        let ordinary = if self.model.bits() <= 192 {
+            self.ordinary_norm(
                 Wide::from_big(forms[1].magnitude()).ok_or("relation norm overflow")?,
             )
+        } else {
+            self.ordinary_norm(
+                Huge::from_big(forms[1].magnitude()).ok_or("relation norm overflow")?,
+            )
+        };
+        if row.forms != [forms[0].to_string(), forms[1].to_string()]
+            || forms.iter().any(Zero::is_zero)
+            || !ordinary
         {
             return Err("relation resultant or exceptional-prime exclusion mismatch".into());
         }
@@ -954,7 +963,8 @@ fn block_with<N: Norm>(
     len: usize,
 ) -> [Sieve<N>; 2] {
     let mut values: [Vec<N>; 2] = std::array::from_fn(|_| Vec::with_capacity(len));
-    let denominator_unit = ctx.exceptions.is_some() || gcd(u128::from(b), ctx.model.v) == 1;
+    let denominator_unit = ctx.exceptions.is_some()
+        || gcd(u128::from(b), u128::from(ctx.model.v_mod(u64::from(b)))) == 1;
     for offset in 0..len {
         let a = lo + offset as i32;
         let forms = N::forms(form, a, b);
@@ -1327,8 +1337,10 @@ fn collect_with(
     }
     if ctx.model.small.is_some() {
         collect_grid::<u128>(&args, &job, &ctx, log, stop, deadline)
-    } else {
+    } else if ctx.model.bits() == 192 {
         collect_grid::<Wide>(&args, &job, &ctx, log, stop, deadline)
+    } else {
+        collect_grid::<Huge>(&args, &job, &ctx, log, stop, deadline)
     }
 }
 fn collect_grid<N: Norm>(

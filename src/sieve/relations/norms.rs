@@ -1,8 +1,10 @@
 //! Fixed-width norms for the verified Phi8/quadratic family.
-//! With coefficient magnitudes <2^128 and |a|,b<=10^6, norms fit 170 bits.
-//! Three limbs leave headroom without allocating arbitrary precision per cell.
+//! Narrow and three-limb modes preserve the established small-field paths;
+//! five limbs cover coefficients through 256 bits at physical coordinates <=10^6.
 use super::*;
 use std::cmp::Ordering as Cmp;
+mod huge;
+pub(super) use huge::Huge;
 
 // Every accepted grid proves |a|,b<=10^6. The sum of the absolute
 // quadratic terms is at most (|u|+2v)*10^12, including intermediate sums.
@@ -17,23 +19,42 @@ pub(super) struct Small {
 }
 #[derive(Clone)]
 pub(super) struct Model {
-    pub u: u128,
+    pub u: BigUint,
     pub negative_u: bool,
-    pub v: u128,
+    pub v: BigUint,
     pub c: i128,
     pub discriminant: BigUint,
     pub small: Option<Small>,
 }
 impl Model {
+    fn residue(value: &BigUint, modulus: u64) -> u64 {
+        if let Some(word) = value.to_u128() {
+            return (word % u128::from(modulus)) as u64;
+        }
+        let mut remainder = 0u128;
+        for limb in value.iter_u64_digits().rev() {
+            remainder = ((remainder << 64) | u128::from(limb)) % u128::from(modulus);
+        }
+        remainder as u64
+    }
+    pub fn u_mod(&self, modulus: u64) -> u64 {
+        Self::residue(&self.u, modulus)
+    }
+    pub fn v_mod(&self, modulus: u64) -> u64 {
+        Self::residue(&self.v, modulus)
+    }
     pub fn new(g: &[BigInt]) -> Result<Self> {
-        let u = g[1]
-            .magnitude()
-            .to_u128()
-            .ok_or("quadratic coefficient magnitude exceeds 128 bits")?;
+        let u = g[1].magnitude().clone();
         let v = g[2]
-            .to_u128()
-            .filter(|&v| v != 0)
+            .to_biguint()
+            .filter(|v| !v.is_zero())
             .ok_or("invalid quadratic leading coefficient")?;
+        // Physical coefficients are bounded by one million. Each quadratic
+        // norm is the sum of at most two 256-bit coefficients times a
+        // 40-bit product, so five limbs leave more than 20 bits of headroom.
+        if u.bits() > 256 || v.bits() > 256 {
+            return Err("quadratic coefficient exceeds the five-limb norm bound".into());
+        }
         let c = if g[0] == g[2] {
             1
         } else if g[0] == -&g[2] {
@@ -44,14 +65,29 @@ impl Model {
         let discriminant = (&g[1] * &g[1] - BigInt::from(4) * &g[0] * &g[2])
             .magnitude()
             .clone();
-        if gcd(u, v) != 1 || gcd(v, (&discriminant % BigUint::from(v)).to_u128().unwrap()) != 1 {
+        let big_gcd = |mut a: BigUint, mut b: BigUint| {
+            while !b.is_zero() {
+                let r = &a % &b;
+                a = b;
+                b = r;
+            }
+            a
+        };
+        if big_gcd(u.clone(), v.clone()) != BigUint::one()
+            || big_gcd(v.clone(), &discriminant % &v) != BigUint::one()
+        {
             return Err("unproved quadratic denominator ideal".into());
         }
         let small = v
-            .checked_mul(2)
-            .and_then(|twice| twice.checked_add(u))
-            .filter(|&weight| weight <= MAX_NARROW_WEIGHT)
-            .map(|_| Small {
+            .to_u128()
+            .zip(u.to_u128())
+            .and_then(|(v, u)| {
+                v.checked_mul(2)
+                    .and_then(|twice| twice.checked_add(u))
+                    .filter(|&weight| weight <= MAX_NARROW_WEIGHT)
+                    .map(|_| (u, v))
+            })
+            .map(|(_, v)| Small {
                 u: g[1].to_i128().unwrap(),
                 v: i128::try_from(v).unwrap(),
                 c,
@@ -74,19 +110,21 @@ impl Model {
             } else {
                 num_bigint::Sign::Plus
             },
-            self.u.into(),
+            self.u.clone(),
         );
         [
             (a.pow(4) + b.pow(4)).to_string(),
-            (BigInt::from(self.v) * (&a * &a + BigInt::from(self.c) * &b * &b) - u * a * b)
+            (BigInt::from(self.v.clone()) * (&a * &a + BigInt::from(self.c) * &b * &b) - u * a * b)
                 .to_string(),
         ]
     }
     pub fn bits(&self) -> u64 {
         if self.small.is_some() {
             128
-        } else {
+        } else if self.u.bits() <= 128 && self.v.bits() <= 128 {
             192
+        } else {
+            320
         }
     }
 }
@@ -241,7 +279,12 @@ impl Norm for u128 {
 impl Norm for Wide {
     type Form = (u128, bool, u128, i128);
     fn prepare(m: &Model) -> Self::Form {
-        (m.u, m.negative_u, m.v, m.c)
+        (
+            m.u.to_u128().expect("selected three-limb norm model"),
+            m.negative_u,
+            m.v.to_u128().expect("selected three-limb norm model"),
+            m.c,
+        )
     }
     fn forms(f: &Self::Form, a: i32, b: u32) -> [Self; 2] {
         let (u, negative_u, v, c) = *f;
@@ -448,13 +491,13 @@ mod tests {
         assert_eq!(ctx.model.bits(), 128);
         assert!(ctx.model.small.unwrap().discriminant.is_none());
         for p in crate::sieve::factor_base::primes(97).unwrap() {
-            let expected = !ctx.model.v.is_multiple_of(p.into())
+            let expected = (&ctx.model.v % p) != BigUint::zero()
                 && (&ctx.model.discriminant % p) != BigUint::zero();
             assert_eq!(ctx.ordinary_norm(u128::from(p)), expected);
             assert_eq!(ctx.ordinary_norm(Wide::from_u128(p.into())), expected);
         }
         assert!(!ctx.ordinary_norm(Wide::from_big(&ctx.model.discriminant).unwrap()));
-        assert!(!ctx.ordinary_norm(ctx.model.v));
+        assert!(!ctx.ordinary_norm(ctx.model.v.to_u128().unwrap()));
         assert!(ctx.ordinary_norm(1u128));
     }
     #[test]
@@ -593,6 +636,32 @@ mod tests {
         }
     }
     #[test]
+    fn five_limb_blocks_match_independent_factorization_on_large_fields() {
+        for curve in ["ss-320", "ss-384", "ss-512"] {
+            let mut job = super::super::tests::job(curve, 257);
+            job.radius = 8;
+            job.b_max = 16;
+            let ctx = Context::new(&job).unwrap();
+            assert_eq!(ctx.model.bits(), 320, "{curve}");
+            let form = Huge::prepare(&ctx.model);
+            for b in [1, 2, 15] {
+                let block = block_with::<Huge>(&ctx, &form, -8, b, 17);
+                check_cells(&ctx, &block, |cell| (-8 + cell as i32, b));
+            }
+            let (prime, root) = ctx.entries[1]
+                .iter()
+                .copied()
+                .find(|&(prime, _)| prime > 2)
+                .unwrap();
+            job.special_q = Some(lattice::Plan::new(1, u64::from(prime), u64::from(root)).unwrap());
+            job.method = LATTICE_METHOD.into();
+            let ctx = Context::new(&job).unwrap();
+            let plan = job.special_q.as_ref().unwrap();
+            let block = lattice::block_with::<Huge>(&ctx, &form, plan, -8, 1, 17).unwrap();
+            check_cells(&ctx, &block, |cell| plan.pair(-8 + cell as i32, 1));
+        }
+    }
+    #[test]
     fn wide_rectangular_and_transformed_sieves_match_scalar_factorization() {
         for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
             let mut job = super::super::tests::job(curve, 257);
@@ -644,7 +713,11 @@ mod tests {
             check_cells(&ctx, &sieves, |i| plan.pair(-16 + i as i32, j));
         }
     }
-    fn check_cells(ctx: &Context, sieves: &[Sieve<Wide>; 2], pair: impl Fn(usize) -> (i32, u32)) {
+    fn check_cells<N: Norm>(
+        ctx: &Context,
+        sieves: &[Sieve<N>; 2],
+        pair: impl Fn(usize) -> (i32, u32),
+    ) {
         for cell in 0..sieves[0].remaining.len() {
             let (a, b) = pair(cell);
             for (side, sieve) in sieves.iter().enumerate() {

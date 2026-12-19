@@ -22,14 +22,14 @@ impl Plan {
     }
     fn slope(job: &Manifest, model: &norms::Model) -> Result<BigInt> {
         let basis = job.special_q.as_ref().map_or([[1, 0], [0, 1]], |q| q.basis);
-        let v = BigInt::from(model.v);
+        let v = BigInt::from(model.v.clone());
         let u = BigInt::from_biguint(
             if model.negative_u {
                 num_bigint::Sign::Minus
             } else {
                 num_bigint::Sign::Plus
             },
-            model.u.into(),
+            model.u.clone(),
         );
         let [[a, b], [c, d]] = basis.map(|v| v.map(BigInt::from));
         let c0 = BigInt::from(model.c);
@@ -146,8 +146,12 @@ mod tests {
         let basis = job.special_q.as_ref().map_or([[1, 0], [0, 1]], |q| q.basis);
         // Obtain the transformed coefficients by evaluating the independent
         // generic resultant rather than repeating the collector's expansion.
-        let u = BigInt::from(model.u) * if model.negative_u { -1 } else { 1 };
-        let polynomial = vec![BigInt::from(model.v) * model.c, u, BigInt::from(model.v)];
+        let u = BigInt::from(model.u.clone()) * if model.negative_u { -1 } else { 1 };
+        let polynomial = vec![
+            BigInt::from(model.v.clone()) * model.c,
+            u,
+            BigInt::from(model.v.clone()),
+        ];
         let value = |i: i64, j: i64| {
             polynomial::resultant(
                 &polynomial,
