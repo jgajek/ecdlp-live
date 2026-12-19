@@ -76,4 +76,7 @@ docs/benchmarks/cpu80-batch1024-2026-12-17/*.log -text -eol -whitespace
 docs/benchmarks/cpu80-four-product-2026-12-17/proof.json -text -eol -whitespace
 docs/benchmarks/cpu80-four-product-2026-12-17/collector-result.json -text -eol -whitespace
 docs/benchmarks/cpu80-four-product-2026-12-17/*.log -text -eol -whitespace
+docs/benchmarks/cpu80-four-product-batch1024-2026-12-17/proof.json -text -eol -whitespace
+docs/benchmarks/cpu80-four-product-batch1024-2026-12-17/collector-result.json -text -eol -whitespace
+docs/benchmarks/cpu80-four-product-batch1024-2026-12-17/*.log -text -eol -whitespace
 docs/benchmarks/ss128-ternary-2026-12-17/candidate.patch -whitespace
