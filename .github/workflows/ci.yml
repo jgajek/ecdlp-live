@@ -105,6 +105,8 @@ jobs:
         run: python scripts/audit_ss128_fractionfree_2026_12_19.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 signed binary-GCD cofactor comparison
         run: python scripts/audit_ss128_binary_gcd_2026_12_19.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: SS-128 signed per-norm binary-GCD comparison
+        run: python scripts/audit_ss128_binary_strip_2026_12_19.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Fixed-nonce CUDA signed-solve evidence
         run: python scripts/audit_cuda_fixed_nonce_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Prepared ECDLP-80 sprint signed rehearsal
