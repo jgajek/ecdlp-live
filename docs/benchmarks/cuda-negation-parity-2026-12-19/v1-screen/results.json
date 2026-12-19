@@ -1,0 +1,66 @@
+﻿{
+    "schema":  "ecdlp-participant/cuda-negation-matched-signed-solves/v1",
+    "curve":  "ecdlp-64",
+    "date":  "2026-12-18",
+    "round":  34916212,
+    "handle":  "jgajek",
+    "binary_sha256":  "4bc0b8148a8a771691293df3e016c5839e648a067d4e4f50b46f7b1c48ea7649",
+    "beacon_sha256":  "67d51fee5692df331b82548b090495f3a1244be54789171f9ed511bdf196160d",
+    "gpu_threads":  32768,
+    "dp_bits":  20,
+    "runs":  [
+                 {
+                     "tag":  "baseline-1",
+                     "nonce":  "2026121801",
+                     "orbit":  false,
+                     "cuda_peer_pids":  [
+                                            14268
+                                        ],
+                     "wall_seconds":  22.1427579,
+                     "compute_ms":  21311,
+                     "total_ops":  23110352896,
+                     "proof_sha256":  "f04dd10d236421a75f39a124ed64ef6e655926e87eabe4323671e158ceddf3b0",
+                     "proof":  "baseline-1/proof.json"
+                 },
+                 {
+                     "tag":  "orbit-1",
+                     "nonce":  "2026121801",
+                     "orbit":  true,
+                     "cuda_peer_pids":  [
+                                            14268
+                                        ],
+                     "wall_seconds":  46.2309096,
+                     "compute_ms":  46030,
+                     "total_ops":  35827482624,
+                     "proof_sha256":  "38a9e38fc87f74f4db524b1b1b0b5d480c8cb23d31bee2128d5e12037c1aa1f6",
+                     "proof":  "orbit-1/proof.json"
+                 },
+                 {
+                     "tag":  "orbit-2",
+                     "nonce":  "2026121802",
+                     "orbit":  true,
+                     "cuda_peer_pids":  [
+                                            14268
+                                        ],
+                     "wall_seconds":  28.1755109,
+                     "compute_ms":  27743,
+                     "total_ops":  18446286848,
+                     "proof_sha256":  "3f2a47f4a900ede0b7d4cd93cf9ed5a7886967183be34bdc314e75640dcd97eb",
+                     "proof":  "orbit-2/proof.json"
+                 },
+                 {
+                     "tag":  "baseline-2",
+                     "nonce":  "2026121802",
+                     "orbit":  false,
+                     "cuda_peer_pids":  [
+                                            14268
+                                        ],
+                     "wall_seconds":  18.1111079,
+                     "compute_ms":  17126,
+                     "total_ops":  15636103168,
+                     "proof_sha256":  "7913618286afc7b6ec5da2236b5fe805885a9e777bdeffc8938aa0a789ba2a4e",
+                     "proof":  "baseline-2/proof.json"
+                 }
+             ],
+    "complete":  true
+}

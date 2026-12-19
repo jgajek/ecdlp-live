@@ -32,6 +32,22 @@ The RTX 4090 workstation directly submitted six original signed December 19 UTC 
 
 The RTX 4090 workstation directly submitted eight original signed December 18 targets: ECDLP-36/52/64/80 and SS-36/52/68/128. [Their proofs, site receipts, exact executable hashes and CI audit](benchmarks/daily-2026-12-18/README.md) are archived. Six prearmed CUDA sprint proofs were ready 262–301 ms after beacon read, with separate site midnight-to-arrival clocks of 295–559 ms. The verified 75%-filled ECDLP-80 CUDA generator table took 74.782 s of native target compute on this round; its site clock was 119.809 s. The SS-128 CPU run took 15.762 s of native target compute including certified-log replay; its site clock was 30.428 s. Earlier public table construction and SS-128 field-log construction are excluded. These are single-target outcomes with different methods, not matched algorithm medians. None beat the all-time site record.
 
+## CUDA negation-orbit parity: two signed targets
+
+The RTX 4090 first compared released full-point L2 and released negation-orbit
+CUDA walks in two same-target signed ECDLP-64 pairs. Negation retained
+71.775–72.825% of the full-point operation rate, near the theoretical
+break-even point for a two-point quotient. A candidate that selects the
+canonical sign from the Montgomery y-coordinate's low bit then completed
+eight more signed solves over two original targets, alternating with the
+released negation mode. Three pairs with periodic samples logged 0.894–0.979%
+higher on-device operation rate for parity. Proof-normalized rates varied
+substantially with search length and startup. The [twelve proofs, raw logs,
+fixed-nonce runners, hashes and independent audit](benchmarks/cuda-negation-parity-2026-12-19/README.md)
+are archived. The candidate remains opt-in; ECDLP-80 and 96-bit signed
+parity solves have not been benchmarked, and the active ECDLP-96 search
+continues on the full-point kernel.
+
 ## CUDA negation-orbit prefix writes: matched signed solve
 
 The [ECDLP-64 matched experiment](benchmarks/cuda-orbit-prefix64-2026-12-17/README.md) used the same original signed December 17 target, walk nonce, GPU geometry and 16-bit distinguished-point spacing for three complete solves. The baseline took 14.995 and 14.975 s of CUDA compute; omitting two final prefix stores took 15.018 s. Each proof recorded the same 20,467,154,944 group operations and passed native and independent audits. The 23–43 ms difference provides no evidence of a gain, so the prefix-store change stays out of the default CUDA kernel. ECDLP-96 shared the GPU during these runs.

@@ -55,8 +55,9 @@ __device__ __forceinline__ u32 cubic_fingerprint(U x);
 __device__ __forceinline__ u32 cubic_tag(W w,u32 phase);
 __device__ __forceinline__ u32 negation_canonical(W &w,u32 phase,const Params &c){
     if(inf(w))return phase;
-    U ny=sub(zero(),w.y,c.p);
-    if(!ge(ny,w.y)){w.y=ny;phase^=1u;}
+    // p is odd, so exactly one of nonzero y and p-y has an even residue.
+    // Test its low bit before paying for a full field negation.
+    if(w.y.v[0]&1u){w.y=sub(zero(),w.y,c.p);phase^=1u;}
     return phase;
 }
 #ifdef __CUDACC__

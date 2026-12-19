@@ -604,6 +604,18 @@ fn nums_negation_checkpoint_isolated_and_canonical() {
         let target = r
             .group
             .scale(&r.group.generator(), &BigUint::from(1234567u32));
+        for w in r.states(&target, 42, 100) {
+            let (canonical, phase) = orbit.canonical_position(&r, w);
+            let opposite = Walk {
+                y: r.negative_y(w.y),
+                ..w
+            };
+            let (other, other_phase) = orbit.canonical_position(&r, opposite);
+            assert_eq!(canonical.y.0[0] & 1, 0);
+            assert_eq!((canonical.x, canonical.y), (other.x, other.y));
+            assert_eq!(phase ^ other_phase, 1);
+            assert!(r.valid(orbit.normalize(&r, canonical, phase)));
+        }
         let original = r
             .states(&target, 42, 100)
             .into_iter()
@@ -643,6 +655,9 @@ fn nums_negation_checkpoint_isolated_and_canonical() {
         assert!(load(&path, id, &r, &target, &options, Some(&orbit)).is_ok());
         assert!(load(&path, id, &r, &target, &options, None).is_err());
         snapshot.entries = vec![original];
+        save(&path, snapshot.clone()).unwrap();
+        assert!(load(&path, id, &r, &target, &options, Some(&orbit)).is_err());
+        snapshot.schema = "ecdlp-participant/cuda-mont96-negation-orbit/v1".into();
         save(&path, snapshot.clone()).unwrap();
         assert!(load(&path, id, &r, &target, &options, Some(&orbit)).is_err());
         snapshot.schema = SCHEMA.into();

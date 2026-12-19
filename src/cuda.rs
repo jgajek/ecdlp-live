@@ -38,7 +38,7 @@ fn search_output_capacity(gpu_threads: u32, dp_bits: u32) -> usize {
 const MAX_CHECKPOINT_FAILURES: u32 = 3;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
 const CUBIC_SCHEMA: &str = "ecdlp-participant/cuda-mont96-bn96-cubic-orbit/v4";
-const NEGATION_SCHEMA: &str = "ecdlp-participant/cuda-mont96-negation-orbit/v1";
+const NEGATION_SCHEMA: &str = "ecdlp-participant/cuda-mont96-negation-orbit/v2";
 pub(crate) mod bsgs;
 pub(crate) mod precomp;
 mod resident;
