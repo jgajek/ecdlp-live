@@ -641,8 +641,16 @@ class BenchmarkTests(unittest.TestCase):
                     self.assertTrue(path.is_relative_to(report_path.parent.resolve()))
                     self.assertEqual(bench.sha(path),item['proof_sha256'])
                     proof=json.loads(path.read_text(encoding='utf-8'))
-                    self.assertEqual(proof['curve_id'],item['curve'])
-                    self.assertEqual(proof['beacon']['round'],item['round'])
+                    curve=item.get('curve',report.get('curve'))
+                    round_number=item.get('round',report.get('round'))
+                    self.assertIsNotNone(curve)
+                    self.assertIsNotNone(round_number)
+                    self.assertEqual(proof['curve_id'],curve)
+                    self.assertEqual(proof['beacon']['round'],round_number)
+                    if 'curve' in report:
+                        self.assertEqual(proof['curve_id'],report['curve'])
+                    if 'round' in report:
+                        self.assertEqual(proof['beacon']['round'],report['round'])
                     bench.audit(proof)
                     if BINARY is not None:
                         result=subprocess.run([str(BINARY),'verify',str(path)],capture_output=True,text=True,timeout=30)

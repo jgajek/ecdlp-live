@@ -1,0 +1,66 @@
+{
+    "schema":  "ecdlp-participant/cuda-matched-signed-solves/v1",
+    "curve":  "ecdlp-64",
+    "date":  "2026-12-18",
+    "handle":  "jgajek",
+    "round":  34916212,
+    "beacon_sha256":  "67d51fee5692df331b82548b090495f3a1244be54789171f9ed511bdf196160d",
+    "baseline_sha256":  "7f5b04b88072a7f2909cad17ebf23d95c6c408fd08342d261728e42004c919c0",
+    "candidate_sha256":  "afa571b499225ce2131e97cb5501d61c4e455d5e526faa7873a94cfb0dcd9000",
+    "conditions":  "Four fresh full signed target solves in ABBA order with two fixed nonces; prior BN-96 CUDA search may share the GPU. No submissions. Native proof checks included; independent audit pending.",
+    "runs":  [
+                 {
+                     "tag":  "baseline-1",
+                     "nonce":  "2026121801",
+                     "status":  "verified-native",
+                     "concurrent_cuda_pids_at_start":  [
+                                                           25460
+                                                       ],
+                     "wall_seconds":  21.508983,
+                     "compute_ms":  20931,
+                     "ops":  null,
+                     "proof_sha256":  "597bc72539f26b9f01afddeefe01414de84aa5ad292839af4d6c02242fe7ac30",
+                     "proof":  "baseline-1/proof.json"
+                 },
+                 {
+                     "tag":  "candidate-1",
+                     "nonce":  "2026121801",
+                     "status":  "verified-native",
+                     "concurrent_cuda_pids_at_start":  [
+                                                           25460
+                                                       ],
+                     "wall_seconds":  23.902662199999998,
+                     "compute_ms":  23854,
+                     "ops":  null,
+                     "proof_sha256":  "70ca988eee5195454bc5d3ba7a0937ce5c3fd136ff13f5a29641647dd11ba6bc",
+                     "proof":  "candidate-1/proof.json"
+                 },
+                 {
+                     "tag":  "candidate-2",
+                     "nonce":  "2026121802",
+                     "status":  "verified-native",
+                     "concurrent_cuda_pids_at_start":  [
+                                                           25460
+                                                       ],
+                     "wall_seconds":  17.1749026,
+                     "compute_ms":  17097,
+                     "ops":  null,
+                     "proof_sha256":  "e16754aa387ffacfe30d5ca672957b585c5234eda64a0eb599b8355120feb74b",
+                     "proof":  "candidate-2/proof.json"
+                 },
+                 {
+                     "tag":  "baseline-2",
+                     "nonce":  "2026121802",
+                     "status":  "verified-native",
+                     "concurrent_cuda_pids_at_start":  [
+                                                           25460
+                                                       ],
+                     "wall_seconds":  16.695142699999998,
+                     "compute_ms":  16649,
+                     "ops":  null,
+                     "proof_sha256":  "0c2a3c835c879e8b89dd4fb50bdc72dd7d9c386e9a150d864db2a17585e78dd9",
+                     "proof":  "baseline-2/proof.json"
+                 }
+             ],
+    "complete":  true
+}
