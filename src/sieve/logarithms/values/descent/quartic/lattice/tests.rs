@@ -108,7 +108,23 @@ fn cached_exact_gram_updates_match_full_replay_at_all_ss_widths() {
                 row[i] = BigInt::one();
             }
             let c = control();
-            assert_eq!(gram(&input).unwrap(), reference_gram(&input).unwrap());
+            let reference = reference_gram(&input).unwrap();
+            assert_eq!(gram(&input).unwrap(), reference);
+            let (lambda, determinants) = fraction_free_gram(&integer_gram(&input)).unwrap();
+            for j in 0..4 {
+                let previous = if j == 0 {
+                    BigInt::one()
+                } else {
+                    determinants[j - 1].clone()
+                };
+                assert_eq!(Rat::new(determinants[j].clone(), previous), reference.1[j]);
+                for (i, row) in lambda.iter().enumerate().skip(j + 1) {
+                    assert_eq!(
+                        Rat::new(row[j].clone(), determinants[j].clone()),
+                        reference.0[i][j]
+                    );
+                }
+            }
             assert_eq!(
                 reduce(input.clone(), &c).unwrap(),
                 reduce_with_full_gram_replay(input, &c).unwrap()
@@ -118,7 +134,10 @@ fn cached_exact_gram_updates_match_full_replay_at_all_ss_widths() {
 }
 #[test]
 fn exact_rank_four_lattices_preserve_index_kernel_and_lll_shortness_at_all_ss_widths() {
-    for curve in ["ss-36", "ss-52", "ss-128", "ss-192", "ss-256"] {
+    for curve in [
+        "ss-36", "ss-52", "ss-68", "ss-128", "ss-192", "ss-224", "ss-256", "ss-320", "ss-384",
+        "ss-512",
+    ] {
         let certificate = polynomial::Certificate::for_curve(curve).unwrap();
         let alpha = certificate.pairing_root().unwrap();
         let group = Supersingular::new(CurveId::from_str(curve).unwrap()).unwrap();
@@ -185,6 +204,7 @@ fn exact_lattice_rounding_and_invalid_or_stopped_inputs_are_bounded() {
         (-5, 3, -2),
     ] {
         assert_eq!(nearest(&Rat::new(n.into(), d.into())), BigInt::from(q));
+        assert_eq!(nearest_fraction(&n.into(), &d.into()), BigInt::from(q));
     }
     let certificate = polynomial::Certificate::for_curve("ss-36").unwrap();
     let alpha = certificate.pairing_root().unwrap();
