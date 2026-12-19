@@ -1,4 +1,4 @@
-"""Audit three complete signed SS-128 lattice-reduction solves."""
+"""Audit five complete signed SS-128 lattice-reduction solves."""
 
 import argparse
 import hashlib
@@ -21,6 +21,12 @@ CASES = (
     ("reuse", 7951, 1462515, 91407, 76935898700,
      "d069219b407e0f1ea176a275c389f635a9b80ea068473ee48206643f96a2498e"),
 )
+DEC18 = (
+    ("dec18-baseline", 1456, 83875, 5242, 5628510600,
+     "973e68cd5a2ae4f91c69d3c31bf83dc63e839e63c159eaf5621d230bc9fe57aa"),
+    ("dec18-reuse", 1425, 91811, 5738, 4630701400,
+     "ff669682399f6c5fcb4ae5c302f9d15a9b0a46d678d38dad25df818632be8f3d"),
+)
 
 
 def require(condition: bool, message: str) -> None:
@@ -28,7 +34,7 @@ def require(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
-def inspect(case: tuple, binary: Path) -> dict:
+def inspect(case: tuple, binary: Path, round_number: int) -> dict:
     name, milliseconds, trials, families, basis_ns, digest = case
     directory = DIRECTORY / name
     path = directory / "proof.json"
@@ -36,7 +42,7 @@ def inspect(case: tuple, binary: Path) -> dict:
             f"{name}: proof hash changed")
     proof = json.loads(path.read_text(encoding="utf-8"))
     require(proof["curve_id"] == "ss-128" and proof["handle"] == "jgajek"
-            and proof["beacon"]["round"] == 34945012 and proof["threads"] == 16,
+            and proof["beacon"]["round"] == round_number and proof["threads"] == 16,
             f"{name}: wrong signed target or worker count")
     require(proof["compute_ms"] == milliseconds and
             proof["engine_revision"].endswith("+tate-quartic-smooth-lift-v1"),
@@ -69,14 +75,21 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     args = parser.parse_args()
-    proofs = [inspect(case, args.binary) for case in CASES]
+    proofs = [inspect(case, args.binary, 34945012) for case in CASES]
     for proof in proofs[1:]:
         for field in ("beacon", "public_key_compressed", "message", "signature_hex"):
             require(proofs[0][field] == proof[field], f"signed target changed: {field}")
     rates = [case[2] * 1000 / case[1] for case in CASES]
     require(rates[0] < rates[1] < rates[2], "trial rate did not improve")
-    print(f"SS-128 signed trial rates: {rates[0]:.0f} -> {rates[1]:.0f} -> "
+    repeat = [inspect(case, args.binary, 34916212) for case in DEC18]
+    for field in ("beacon", "public_key_compressed", "message", "signature_hex"):
+        require(repeat[0][field] == repeat[1][field], f"Dec 18 signed target changed: {field}")
+    repeat_rates = [case[2] * 1000 / case[1] for case in DEC18]
+    require(repeat_rates[1] > repeat_rates[0], "Dec 18 trial rate did not improve")
+    print(f"SS-128 Dec 19 signed trial rates: {rates[0]:.0f} -> {rates[1]:.0f} -> "
           f"{rates[2]:.0f}/s ({rates[2] / rates[0] - 1:.2%} above v0.7.59)")
+    print(f"SS-128 Dec 18 signed trial rates: {repeat_rates[0]:.0f} -> "
+          f"{repeat_rates[1]:.0f}/s ({repeat_rates[1] / repeat_rates[0] - 1:.2%})")
 
 
 if __name__ == "__main__":
