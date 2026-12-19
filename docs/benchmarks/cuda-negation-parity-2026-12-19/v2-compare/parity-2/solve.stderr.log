@@ -1,0 +1,6 @@
+Verified beacon. Solving ecdlp-64, round 34916212, handle jgajek, CUDA device 0, 32768 GPU threads.
+CUDA device 0: NVIDIA GeForce RTX 4090; L2 kernel; CPU/device self-test passed
+[cuda] fixed offline walk nonce: 2026121802
+[cuda] 18.4s | 960.51 M ops/s | 9090 DPs
+[cuda] 28.4s | 960.05 M ops/s | 18268 DPs
+[cuda] 38.4s | 960.53 M ops/s | 27539 DPs

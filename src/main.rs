@@ -901,7 +901,7 @@ fn solve(args: SolveArgs) -> Result<()> {
             if cuda_cubic_orbit {
                 format!("{ENGINE_REVISION}+cuda-mont96-v2+cubic-orbit-v4")
             } else if cuda_negation_orbit {
-                format!("{ENGINE_REVISION}+cuda-mont96-v2+negation-orbit-v1")
+                format!("{ENGINE_REVISION}+cuda-mont96-v2+negation-orbit-v2")
             } else if gpu_kernel == GpuKernel::Legacy {
                 format!("{ENGINE_REVISION}+cuda-mont96-v2+legacy")
             } else {

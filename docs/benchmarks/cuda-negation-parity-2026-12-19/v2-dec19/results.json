@@ -1,0 +1,67 @@
+﻿{
+    "schema":  "ecdlp-participant/cuda-negation-parity-matched-signed-solves/v1",
+    "curve":  "ecdlp-64",
+    "date":  "2026-12-19",
+    "round":  34945012,
+    "handle":  "jgajek",
+    "released_sha256":  "4bc0b8148a8a771691293df3e016c5839e648a067d4e4f50b46f7b1c48ea7649",
+    "candidate_sha256":  "07781b11e221863a64b4a6dbf3d8f5b08030b518c9470717d8fc7c0a5158de35",
+    "beacon_sha256":  "f00042e318cbecaab83bd48c6029c10b7aeb419164317c3edd03bab80115d512",
+    "gpu_threads":  32768,
+    "dp_bits":  20,
+    "runs":  [
+                 {
+                     "tag":  "released-1",
+                     "nonce":  "2026121901",
+                     "revision":  "negation-orbit-v1",
+                     "cuda_peer_pids":  [
+                                            14268
+                                        ],
+                     "wall_seconds":  14.1096721,
+                     "compute_ms":  13954,
+                     "total_ops":  5318115328,
+                     "proof_sha256":  "2b525280e674e92b6f70a783f3f124ea3caaabe666181ca4e5226a548a1bee9e",
+                     "proof":  "released-1/proof.json"
+                 },
+                 {
+                     "tag":  "parity-1",
+                     "nonce":  "2026121901",
+                     "revision":  "negation-orbit-v2",
+                     "cuda_peer_pids":  [
+                                            14268
+                                        ],
+                     "wall_seconds":  41.2529669,
+                     "compute_ms":  40969,
+                     "total_ops":  31222136832,
+                     "proof_sha256":  "12c18d28b9b93c08fe5aece5a206aa722030a33c805f435303da00bf4b8b2ba9",
+                     "proof":  "parity-1/proof.json"
+                 },
+                 {
+                     "tag":  "parity-2",
+                     "nonce":  "2026121902",
+                     "revision":  "negation-orbit-v2",
+                     "cuda_peer_pids":  [
+                                            14268
+                                        ],
+                     "wall_seconds":  32.1868202,
+                     "compute_ms":  31994,
+                     "total_ops":  22648979456,
+                     "proof_sha256":  "733a8c4a4d154473078e14e239c62233b82213dc21d975c659154d190b77a4b3",
+                     "proof":  "parity-2/proof.json"
+                 },
+                 {
+                     "tag":  "released-2",
+                     "nonce":  "2026121902",
+                     "revision":  "negation-orbit-v1",
+                     "cuda_peer_pids":  [
+                                            14268
+                                        ],
+                     "wall_seconds":  25.135522899999998,
+                     "compute_ms":  24464,
+                     "total_ops":  15300558848,
+                     "proof_sha256":  "c8a1a7718ccbeca4aa8c72142c78b05d443dea1629b37f9f1794c7283a353773",
+                     "proof":  "released-2/proof.json"
+                 }
+             ],
+    "complete":  true
+}

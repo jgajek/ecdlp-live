@@ -71,6 +71,8 @@ jobs:
           python scripts/audit_ed448_model.py
       - name: Check actual daily-solve benchmark evidence and independent proofs
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
+      - name: Check CUDA negation parity signed solve evidence
+        run: python scripts/audit_cuda_negation_parity_2026_12_19.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check SS-128 ternary-lift signed solve comparison
         run: python scripts/audit_ss128_ternary_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check December 16 signed workstation proofs and site receipts

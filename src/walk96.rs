@@ -212,9 +212,10 @@ impl CubicOrbit {
             return (w, 0);
         }
         if self.negation_only {
-            let neg_y = reference.negative_y(w.y);
-            if Self::less_numeric(neg_y, w.y) {
-                w.y = neg_y;
+            // Device coordinates are Montgomery encoded. In an odd field,
+            // negation flips this residue's parity unless y is zero.
+            if w.y.0[0] & 1 != 0 {
+                w.y = reference.negative_y(w.y);
                 return (w, 1);
             }
             return (w, 0);
