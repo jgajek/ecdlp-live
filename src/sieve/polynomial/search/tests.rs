@@ -25,6 +25,27 @@ fn alternate_lattice_polynomials_preserve_all_five_fields_and_map_plans() {
     }
 }
 #[test]
+fn ss256_wide_lattice_search_preserves_old_certificates_and_verifies_new_ones() {
+    let baseline = Certificate::for_curve("ss-256").unwrap();
+    let candidates = vectors(&baseline, 4).unwrap();
+    assert_eq!(candidates.len(), 24);
+    let wide: Vec<_> = candidates
+        .iter()
+        .filter(|p| p.schema == LATTICE_WIDE_SCHEMA)
+        .collect();
+    assert_eq!(wide.len(), 22);
+    for polynomial in &candidates {
+        polynomial.verify().unwrap();
+    }
+    let mut mislabeled = (*wide[0]).clone();
+    mislabeled.schema = LATTICE_SCHEMA.into();
+    mislabeled.method = LATTICE_METHOD.into();
+    assert!(mislabeled.verify().is_err());
+    assert!(candidates
+        .iter()
+        .any(|p| p.digest().unwrap() == baseline.digest().unwrap()));
+}
+#[test]
 fn expanded_certificates_reject_invalid_identity_multiplier_and_coefficients() {
     let baseline = Certificate::for_curve("ss-128").unwrap();
     let candidate = vectors(&baseline, 2)

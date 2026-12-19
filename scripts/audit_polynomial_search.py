@@ -37,15 +37,16 @@ def expected_candidates(baseline,radius):
         for j in range(-radius,radius+1):
             u,v=[i*x+j*y for x,y in zip(a,b)]
             if v<0:u,v=-u,-v
-            if v<=0 or max(abs(u).bit_length(),v.bit_length())>128 or math.gcd(u,v)!=1 or (u,v) in seen:continue
+            if v<=0 or max(abs(u).bit_length(),v.bit_length())>256 or math.gcd(u,v)!=1 or (u,v) in seen:continue
             seen.add((u,v))
             n=abs(u*u-2*c*v*v)
             if n%p or n//p>65536:continue
             candidate=copy.deepcopy(baseline)
             g=list(map(str,[c*v,u,v]))
             if g!=baseline['g']:
-                candidate['schema']='ecdlp-participant/sieve-fp2-polynomial/v2'
-                candidate['method']='cyclotomic8-conjugation-lattice-v2'
+                wide=max(abs(int(x)).bit_length() for x in g)>128
+                candidate['schema']=f'ecdlp-participant/sieve-fp2-polynomial/v{3 if wide else 2}'
+                candidate['method']=f'cyclotomic8-conjugation-lattice-v{3 if wide else 2}'
                 candidate['g']=g
             candidate['resultant']=str(n*n)
             out.append(candidate)
