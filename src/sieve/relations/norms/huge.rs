@@ -268,4 +268,38 @@ mod tests {
         let beyond = vec![BigInt::one(), largest + 1, BigInt::one()];
         assert!(Model::new(&beyond).is_err());
     }
+
+    #[test]
+    fn five_limb_selective_factor_queries_preserve_large_remainders() {
+        let primes = [3u32, 5, 7, 11, 65537];
+        let tree = secondary::ProductTree::new(
+            &primes
+                .map(|prime| (prime, 0))
+                .into_iter()
+                .collect::<Vec<_>>(),
+        );
+        for n in [
+            BigUint::from(3u32).pow(180),
+            BigUint::from(65537u32).pow(19),
+            BigUint::from(3u32).pow(70) * BigUint::from(5u32).pow(35) * 7u32,
+            (BigUint::one() << 319) - BigUint::one(),
+        ] {
+            let mut expected = n.clone();
+            let mut factors = Vec::new();
+            for prime in primes {
+                let mut exponent = 0;
+                while (&expected % prime).is_zero() {
+                    expected /= prime;
+                    exponent += 1;
+                }
+                if exponent != 0 {
+                    factors.push((prime, exponent));
+                }
+            }
+            let (remaining, mut actual) = Huge::from_big(&n).unwrap().secondary(&tree);
+            actual.sort_unstable();
+            assert_eq!(remaining.big(), expected);
+            assert_eq!(actual, factors);
+        }
+    }
 }
