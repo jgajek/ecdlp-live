@@ -1,15 +1,27 @@
 //! Rank-one modular kernel, reduced by exact dimension-four LLL (delta=3/4).
 use super::*;
+#[cfg(test)]
 use num_rational::BigRational;
 
+#[cfg(test)]
 type Rat = BigRational;
 type Matrix = [Vector; 4];
+#[cfg(test)]
 type Gram = ([[Rat; 4]; 4], [Rat; 4]);
 type IntegerGram = [[BigInt; 4]; 4];
+type FractionFreeGram = ([[BigInt; 4]; 4], [BigInt; 4]);
 
+#[cfg(test)]
 fn nearest(value: &Rat) -> BigInt {
     let numerator = value.numer();
     let denominator = value.denom();
+    let mut q = numerator / denominator;
+    if BigInt::from(2u32) * (numerator.abs() % denominator) > *denominator {
+        q += if numerator.is_negative() { -1 } else { 1 };
+    }
+    q
+}
+fn nearest_fraction(numerator: &BigInt, denominator: &BigInt) -> BigInt {
     let mut q = numerator / denominator;
     if BigInt::from(2u32) * (numerator.abs() % denominator) > *denominator {
         q += if numerator.is_negative() { -1 } else { 1 };
@@ -26,6 +38,7 @@ fn integer_gram(basis: &Matrix) -> IntegerGram {
         })
     })
 }
+#[cfg(test)]
 fn gram_from_dots(dots: &IntegerGram) -> Result<Gram> {
     let mut mu: [[Rat; 4]; 4] = std::array::from_fn(|_| std::array::from_fn(|_| Rat::zero()));
     let mut norms: [Rat; 4] = std::array::from_fn(|_| Rat::zero());
@@ -46,12 +59,45 @@ fn gram_from_dots(dots: &IntegerGram) -> Result<Gram> {
     }
     Ok((mu, norms))
 }
+// Fraction-free Gram-Schmidt. D[j] is the determinant of the leading
+// (j+1)-square Gram matrix and lambda[i][j] = D[j] * mu[i][j]. Thus all
+// rounding and Lovasz comparisons can use integers without reducing a
+// BigRational at every LLL step.
+fn fraction_free_gram(dots: &IntegerGram) -> Result<FractionFreeGram> {
+    let mut lambda: [[BigInt; 4]; 4] =
+        std::array::from_fn(|_| std::array::from_fn(|_| BigInt::zero()));
+    let mut determinants: [BigInt; 4] = std::array::from_fn(|_| BigInt::zero());
+    for j in 0..4 {
+        for i in j..4 {
+            let mut value = dots[i][j].clone();
+            for h in 0..j {
+                let numerator = &determinants[h] * value - &lambda[i][h] * &lambda[j][h];
+                value = if h == 0 {
+                    numerator
+                } else {
+                    let quotient = &numerator / &determinants[h - 1];
+                    if &quotient * &determinants[h - 1] != numerator {
+                        return Err("nonintegral fraction-free quartic Gram update".into());
+                    }
+                    quotient
+                };
+            }
+            if i == j {
+                if value <= BigInt::zero() {
+                    return Err("singular exact quartic lattice".into());
+                }
+                determinants[j] = value.clone();
+            }
+            lambda[i][j] = value;
+        }
+    }
+    Ok((lambda, determinants))
+}
 #[cfg(test)]
 fn gram(basis: &Matrix) -> Result<Gram> {
     gram_from_dots(&integer_gram(basis))
 }
 fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
-    let delta = Rat::new(3.into(), 4.into());
     // Row operations on the basis induce exact updates to its integer Gram
     // matrix. Rebuilding all 16 dot products on every LLL pass is avoidable.
     let mut dots = integer_gram(&basis);
@@ -63,10 +109,10 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
         if iterations > 4096 {
             return Err("quartic lattice reduction exceeded its work bound".into());
         }
-        let (mut mu, norms) = gram_from_dots(&dots)?;
+        let (mut lambda, determinants) = fraction_free_gram(&dots)?;
         for j in (0..k).rev() {
             control.check()?;
-            let q = nearest(&mu[k][j]);
+            let q = nearest_fraction(&lambda[k][j], &determinants[j]);
             if !q.is_zero() {
                 let old_kj = dots[k][j].clone();
                 let next_kk = &dots[k][k] - (&q * &old_kj * 2u32) + (&q * &q * &dots[j][j]);
@@ -89,21 +135,27 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
                 if basis[k].iter().any(|x| x.bits() > 1024) {
                     return Err("quartic lattice coefficient exceeds its resource bound".into());
                 }
-                // Subtracting q*b_j leaves the orthogonal component of b_k
-                // unchanged. Update only its Gram-Schmidt coefficients;
-                // b_0..b_{k-1} and every squared orthogonal norm stay fixed.
-                let q_rat = Rat::from_integer(q);
-                let (earlier, current) = mu.split_at_mut(k);
+                // Subtracting q*b_j leaves every leading Gram determinant
+                // fixed. Update only the integer Gram-Schmidt numerators.
+                let (earlier, current) = lambda.split_at_mut(k);
                 for (component, source) in current[0].iter_mut().zip(&earlier[j]).take(j) {
-                    *component -= &q_rat * source;
+                    *component -= &q * source;
                 }
-                current[0][j] -= q_rat;
+                current[0][j] -= &q * &determinants[j];
             }
         }
         #[cfg(test)]
         assert_eq!(dots, integer_gram(&basis));
-        let previous = &mu[k][k - 1];
-        if norms[k] >= (&delta - previous * previous) * &norms[k - 1] {
+        let previous = &lambda[k][k - 1];
+        let prior_prior = if k == 1 {
+            BigInt::one()
+        } else {
+            determinants[k - 2].clone()
+        };
+        if BigInt::from(4u32) * &determinants[k] * prior_prior
+            >= BigInt::from(3u32) * &determinants[k - 1] * &determinants[k - 1]
+                - BigInt::from(4u32) * previous * previous
+        {
             k += 1;
         } else {
             basis.swap(k, k - 1);
