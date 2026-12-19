@@ -250,6 +250,9 @@ struct SolveArgs {
     /// Opt-in BN-96 cubic/negation orbit for CUDA distinguished-point collisions
     #[arg(long)]
     cuda_cubic_orbit: bool,
+    /// Opt-in BN-96 endpoint orbit: ordinary CUDA walks, invariant distinguished points
+    #[arg(long)]
+    cuda_endpoint_orbit: bool,
     /// Opt-in ECDLP-64/80/96 negation orbit for CUDA distinguished-point collisions
     #[arg(long)]
     cuda_negation_orbit: bool,
@@ -425,6 +428,7 @@ fn solve(args: SolveArgs) -> Result<()> {
         gpu_threads,
         gpu_kernel,
         cuda_cubic_orbit,
+        cuda_endpoint_orbit,
         cuda_negation_orbit,
         cuda_walk_nonce,
         orbit,
@@ -439,6 +443,13 @@ fn solve(args: SolveArgs) -> Result<()> {
             "--cuda-cubic-orbit requires --curve bn-96 --backend cuda --gpu-kernel l2".into(),
         );
     }
+    if cuda_endpoint_orbit
+        && (!matches!(backend, Backend::Cuda) || curve != "bn-96" || gpu_kernel != GpuKernel::L2)
+    {
+        return Err(
+            "--cuda-endpoint-orbit requires --curve bn-96 --backend cuda --gpu-kernel l2".into(),
+        );
+    }
     if cuda_negation_orbit
         && (!matches!(backend, Backend::Cuda)
             || !matches!(curve.as_str(), "ecdlp-64" | "ecdlp-80" | "ecdlp-96")
@@ -446,7 +457,9 @@ fn solve(args: SolveArgs) -> Result<()> {
     {
         return Err("--cuda-negation-orbit requires --curve ecdlp-64|ecdlp-80|ecdlp-96 --backend cuda --gpu-kernel l2".into());
     }
-    if cuda_cubic_orbit && cuda_negation_orbit {
+    if u8::from(cuda_cubic_orbit) + u8::from(cuda_endpoint_orbit) + u8::from(cuda_negation_orbit)
+        > 1
+    {
         return Err("choose one CUDA orbit mode".into());
     }
     if cuda_walk_nonce.is_some()
@@ -637,6 +650,7 @@ fn solve(args: SolveArgs) -> Result<()> {
                 gpu_threads,
                 legacy_kernel: gpu_kernel == GpuKernel::Legacy,
                 cubic_orbit: cuda_cubic_orbit,
+                endpoint_orbit: cuda_endpoint_orbit,
                 negation_orbit: cuda_negation_orbit,
                 walk_nonce: cuda_walk_nonce,
                 dp_bits,
@@ -898,7 +912,9 @@ fn solve(args: SolveArgs) -> Result<()> {
         engine_revision: if use_sieve {
             format!("{ENGINE_REVISION}+tate-quartic-smooth-lift-v1")
         } else if use_cuda {
-            if cuda_cubic_orbit {
+            if cuda_endpoint_orbit {
+                format!("{ENGINE_REVISION}+cuda-mont96-v2+endpoint-orbit-v1")
+            } else if cuda_cubic_orbit {
                 format!("{ENGINE_REVISION}+cuda-mont96-v2+cubic-orbit-v4")
             } else if cuda_negation_orbit {
                 format!("{ENGINE_REVISION}+cuda-mont96-v2+negation-orbit-v1")
@@ -1192,6 +1208,7 @@ struct CudaSettings {
     gpu_threads: u32,
     legacy_kernel: bool,
     cubic_orbit: bool,
+    endpoint_orbit: bool,
     negation_orbit: bool,
     walk_nonce: Option<u64>,
     dp_bits: Option<u32>,
@@ -1214,7 +1231,9 @@ fn solve_cuda(
                 "checkpoints/{}-{}-cuda{}.json",
                 cid.as_str(),
                 settings.seed,
-                if settings.cubic_orbit {
+                if settings.endpoint_orbit {
+                    "-endpoint-orbit"
+                } else if settings.cubic_orbit {
                     "-cubic"
                 } else if settings.negation_orbit {
                     "-negation"
@@ -1231,6 +1250,7 @@ fn solve_cuda(
                 gpu_threads: settings.gpu_threads,
                 legacy_kernel: settings.legacy_kernel,
                 cubic_orbit: settings.cubic_orbit,
+                endpoint_orbit: settings.endpoint_orbit,
                 negation_orbit: settings.negation_orbit,
                 walk_nonce: settings.walk_nonce,
                 dp_bits: settings.dp_bits.unwrap_or_else(|| cuda::default_dp(cid)),
@@ -1272,6 +1292,7 @@ fn solve_cuda(
             gpu_threads,
             legacy_kernel,
             cubic_orbit,
+            endpoint_orbit,
             negation_orbit,
             walk_nonce,
             dp_bits,
@@ -1287,6 +1308,7 @@ fn solve_cuda(
             gpu_threads,
             legacy_kernel,
             cubic_orbit,
+            endpoint_orbit,
             negation_orbit,
             walk_nonce,
             dp_bits,
@@ -1339,6 +1361,7 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
                 gpu_threads,
                 legacy_kernel: false,
                 cubic_orbit: false,
+                endpoint_orbit: false,
                 negation_orbit: false,
                 walk_nonce: None,
                 dp_bits: cuda::default_dp(cid),

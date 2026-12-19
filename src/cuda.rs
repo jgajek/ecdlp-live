@@ -38,6 +38,7 @@ fn search_output_capacity(gpu_threads: u32, dp_bits: u32) -> usize {
 const MAX_CHECKPOINT_FAILURES: u32 = 3;
 const SCHEMA: &str = "ecdlp-participant/cuda-mont96/v1";
 const CUBIC_SCHEMA: &str = "ecdlp-participant/cuda-mont96-bn96-cubic-orbit/v4";
+const ENDPOINT_ORBIT_SCHEMA: &str = "ecdlp-participant/cuda-mont96-bn96-endpoint-orbit/v1";
 const NEGATION_SCHEMA: &str = "ecdlp-participant/cuda-mont96-negation-orbit/v1";
 pub(crate) mod bsgs;
 pub(crate) mod precomp;
@@ -105,6 +106,7 @@ struct Device {
     context: Arc<CudaContext>,
     stream: Arc<CudaStream>,
     walk: CudaFunction,
+    endpoint_walk: CudaFunction,
     cubic_walk: CudaFunction,
     cubic_initial: CudaFunction,
     negation_walk: CudaFunction,
@@ -375,6 +377,7 @@ impl Device {
             context,
             stream,
             walk: sequence_module.load_function("l2_walk")?,
+            endpoint_walk: sequence_module.load_function("l2_walk_endpoint_orbit")?,
             cubic_walk: sequence_module.load_function("l2_walk_cubic_orbit")?,
             cubic_initial: sequence_module.load_function("l2_canonicalize_initial")?,
             negation_walk: sequence_module.load_function("l2_walk_negation_orbit")?,
@@ -865,7 +868,17 @@ impl Device {
             expected.sort_unstable();
             let final_states = soa(&states, threads);
             let table = self.stream.clone_htod(&table)?;
-            for legacy in [false, true] {
+            for (legacy, endpoint, dp_mask) in [
+                (false, false, 0u32),
+                (true, false, 0),
+                (false, true, 0),
+                (false, true, 7),
+            ] {
+                let mut expected_records = expected.clone();
+                if endpoint {
+                    expected_records
+                        .retain(|&w| CubicOrbit::endpoint_distinguished_y(r, w, dp_mask));
+                }
                 for capacity in [4096usize, 8] {
                     let mut states = self.stream.clone_htod(&input)?;
                     let mut prefix = self.stream.alloc_zeros::<u32>(threads * BATCH * 3)?;
@@ -878,6 +891,8 @@ impl Device {
                     let mut overflow = self.stream.alloc_zeros::<u32>(1)?;
                     let kernel = if legacy {
                         &self.legacy_walk
+                    } else if endpoint {
+                        &self.endpoint_walk
                     } else {
                         &self.walk
                     };
@@ -904,23 +919,23 @@ impl Device {
                             .arg(&(capacity as u32))
                             .arg(&(threads as u32))
                             .arg(&3u32)
-                            .arg(&0u32)
+                            .arg(&dp_mask)
                             .launch(launch)?;
                     }
                     let n = self.stream.clone_dtoh(&count)?[0] as usize;
                     let overflow = self.stream.clone_dtoh(&overflow)?[0];
                     let mut output = self.stream.clone_dtoh(&output)?;
-                    if n != expected.len()
+                    if n != expected_records.len()
                         || overflow != u32::from(n > capacity)
                         || output[capacity] != sentinel
                         || self.stream.clone_dtoh(&states)? != final_states
                     {
-                        return Err(format!("CUDA L2/legacy state or overflow mismatch: legacy={legacy}, exceptional={exceptional}, capacity={capacity}").into());
+                        return Err(format!("CUDA walk state or overflow mismatch: legacy={legacy}, endpoint={endpoint}, exceptional={exceptional}, capacity={capacity}").into());
                     }
                     if n <= capacity {
                         output.truncate(n);
                         output.sort_unstable();
-                        if output != expected {
+                        if output != expected_records {
                             return Err(
                                 "CUDA L2/legacy records differ from independent CPU replay".into(),
                             );
@@ -1012,7 +1027,7 @@ pub fn diagnose(device: usize) -> Result<()> {
     let d = Device::new(device)?;
     println!(
         "{}",
-        serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v2-l2","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"cubic_orbit_registers_per_thread":d.cubic_walk.num_regs()?,"cubic_orbit_local_bytes_per_thread":d.cubic_walk.local_size_bytes()?,"negation_orbit_registers_per_thread":d.negation_walk.num_regs()?,"negation_orbit_local_bytes_per_thread":d.negation_walk.local_size_bytes()?,"prefix_bytes_per_state":12,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
+        serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v2-l2","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"endpoint_orbit_registers_per_thread":d.endpoint_walk.num_regs()?,"endpoint_orbit_local_bytes_per_thread":d.endpoint_walk.local_size_bytes()?,"cubic_orbit_registers_per_thread":d.cubic_walk.num_regs()?,"cubic_orbit_local_bytes_per_thread":d.cubic_walk.local_size_bytes()?,"negation_orbit_registers_per_thread":d.negation_walk.num_regs()?,"negation_orbit_local_bytes_per_thread":d.negation_walk.local_size_bytes()?,"prefix_bytes_per_state":12,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
     );
     for id in CURVES {
         let r = Reference::new(id)?;
@@ -1078,6 +1093,7 @@ pub struct Options<'a> {
     pub gpu_threads: u32,
     pub legacy_kernel: bool,
     pub cubic_orbit: bool,
+    pub endpoint_orbit: bool,
     pub negation_orbit: bool,
     pub walk_nonce: Option<u64>,
     pub dp_bits: u32,
@@ -1313,6 +1329,7 @@ fn load(
     }
     if s.schema
         != match orbit {
+            Some(_) if o.endpoint_orbit => ENDPOINT_ORBIT_SCHEMA,
             Some(orbit) if orbit.negation_only() => NEGATION_SCHEMA,
             Some(_) => CUBIC_SCHEMA,
             None => SCHEMA,
@@ -1333,9 +1350,14 @@ fn load(
         if !r.valid(w) {
             return Err("invalid or duplicate CUDA checkpoint record".into());
         }
-        let distinguished = orbit.map_or(w.x.0[0] & mask == 0, |orbit| {
-            orbit.distinguished(r, w, mask) && orbit.canonical(r, w) == w
-        });
+        let distinguished = if o.endpoint_orbit {
+            CubicOrbit::endpoint_distinguished_y(r, w, mask)
+                && orbit.is_some_and(|orbit| orbit.canonical(r, w) == w)
+        } else {
+            orbit.map_or(w.x.0[0] & mask == 0, |orbit| {
+                orbit.distinguished(r, w, mask) && orbit.canonical(r, w) == w
+            })
+        };
         if !distinguished || map.insert((w.x, w.y), w).is_some() {
             return Err("invalid or duplicate CUDA checkpoint record".into());
         }
@@ -1370,6 +1392,13 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     if o.cubic_orbit && (id != CurveId::Bn96 || o.legacy_kernel) {
         return Err("cubic CUDA orbit requires BN-96 and the L2 kernel".into());
     }
+    if o.endpoint_orbit
+        && (id != CurveId::Bn96 || o.legacy_kernel || o.cubic_orbit || o.negation_orbit)
+    {
+        return Err(
+            "endpoint CUDA orbit requires BN-96, the L2 kernel and no other CUDA orbit".into(),
+        );
+    }
     if o.negation_orbit
         && (!matches!(id, CurveId::Ecdlp64 | CurveId::Ecdlp80 | CurveId::Ecdlp96)
             || o.legacy_kernel
@@ -1379,7 +1408,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     }
     let start = Instant::now();
     let r = Reference::new(id)?;
-    let orbit = if o.cubic_orbit {
+    let orbit = if o.cubic_orbit || o.endpoint_orbit {
         Some(CubicOrbit::new(&r)?)
     } else if o.negation_orbit {
         Some(CubicOrbit::new_negation(&r))
@@ -1412,10 +1441,10 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     }
     let d = Device::new(o.device)?;
     d.check(&r, target)?;
-    if let Some(orbit) = &orbit {
+    if let Some(orbit) = orbit.as_ref().filter(|_| !o.endpoint_orbit) {
         d.check_orbit(&r, target, orbit)?;
     }
-    if o.legacy_kernel {
+    if o.legacy_kernel || o.endpoint_orbit {
         d.check_l2_equivalence(&r, target)?;
     }
     eprintln!(
@@ -1425,7 +1454,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         if o.legacy_kernel { "legacy" } else { "L2" }
     );
     let base_table = r.table(target, o.seed);
-    let table_data = match &orbit {
+    let table_data = match orbit.as_ref().filter(|_| !o.endpoint_orbit) {
         Some(orbit) => orbit.phase_table(&r, &base_table)?,
         None => base_table,
     };
@@ -1442,7 +1471,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let mut phases = d
         .stream
         .alloc_zeros::<u32>(o.gpu_threads as usize * BATCH)?;
-    if let Some(orbit) = &orbit {
+    if let Some(orbit) = orbit.as_ref().filter(|_| !o.endpoint_orbit) {
         d.canonicalize_initial(&mut states, &mut phases, &params, o.gpu_threads, orbit)?;
     }
     let mut prefix = d
@@ -1471,6 +1500,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     let mut checkpoint_writer: Option<CheckpointWriter> = None;
     let header = |points: &Points, ops: u64| Snapshot {
         schema: match &orbit {
+            Some(_) if o.endpoint_orbit => ENDPOINT_ORBIT_SCHEMA,
             Some(orbit) if orbit.negation_only() => NEGATION_SCHEMA,
             Some(_) => CUBIC_SCHEMA,
             None => SCHEMA,
@@ -1518,6 +1548,8 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         unsafe {
             let kernel = if o.legacy_kernel {
                 &d.legacy_walk
+            } else if o.endpoint_orbit {
+                &d.endpoint_walk
             } else if orbit.as_ref().is_some_and(CubicOrbit::negation_only) {
                 &d.negation_walk
             } else if orbit.is_some() {
@@ -1530,11 +1562,11 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             if !o.legacy_kernel {
                 launch.arg(&mut prefix);
             }
-            if orbit.is_some() {
+            if orbit.is_some() && !o.endpoint_orbit {
                 launch.arg(&mut phases);
             }
             launch.arg(&table).arg(&params).arg(&mut output);
-            if orbit.is_some() {
+            if orbit.is_some() && !o.endpoint_orbit {
                 launch.arg(&mut output_phases);
             }
             launch
@@ -1544,7 +1576,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
                 .arg(&o.gpu_threads)
                 .arg(&iterations)
                 .arg(&dp_mask);
-            if let Some(orbit) = &orbit {
+            if let Some(orbit) = orbit.as_ref().filter(|_| !o.endpoint_orbit) {
                 launch.arg(&orbit.beta_mont);
             }
             launch.launch(cfg)?;
@@ -1560,7 +1592,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         age += u64::from(iterations);
         if n > 0 {
             let records = d.stream.clone_dtoh(&output.slice(..n))?;
-            let phase_tags = if orbit.is_some() {
+            let phase_tags = if orbit.is_some() && !o.endpoint_orbit {
                 d.stream.clone_dtoh(&output_phases.slice(..n))?
             } else {
                 vec![0; n]
@@ -1570,16 +1602,27 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
                     return Err("CUDA emitted invalid distinguished point; stopping".into());
                 }
                 let mask = (1u32 << o.dp_bits) - 1;
-                if w.x.0[0] & mask != 0
-                    || orbit
-                        .as_ref()
-                        .is_some_and(|orbit| orbit.canonical_position(&r, w).0 != w)
-                {
+                let distinguished = if o.endpoint_orbit {
+                    CubicOrbit::endpoint_distinguished_y(&r, w, mask)
+                } else {
+                    w.x.0[0] & mask == 0
+                        && orbit
+                            .as_ref()
+                            .is_none_or(|orbit| orbit.canonical_position(&r, w).0 == w)
+                };
+                if !distinguished {
                     return Err("CUDA emitted invalid distinguished point; stopping".into());
                 }
-                let w = orbit
-                    .as_ref()
-                    .map_or(w, |orbit| orbit.normalize(&r, w, phase));
+                let w = if o.endpoint_orbit {
+                    orbit
+                        .as_ref()
+                        .ok_or("missing endpoint orbit")?
+                        .canonical(&r, w)
+                } else {
+                    orbit
+                        .as_ref()
+                        .map_or(w, |orbit| orbit.normalize(&r, w, phase))
+                };
                 if let Some(&old) = points.get(&(w.x, w.y)) {
                     if let Some(secret) = r.recover(target, w, old) {
                         scalar = Some(secret);
@@ -1622,7 +1665,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
                 o.gpu_threads,
                 &params,
             )?;
-            if let Some(orbit) = &orbit {
+            if let Some(orbit) = orbit.as_ref().filter(|_| !o.endpoint_orbit) {
                 d.canonicalize_initial(&mut states, &mut phases, &params, o.gpu_threads, orbit)?;
             }
         }

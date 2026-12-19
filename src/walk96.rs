@@ -204,6 +204,21 @@ impl CubicOrbit {
     pub(crate) fn distinguished(&self, reference: &Reference, w: Walk, mask: u32) -> bool {
         self.canonical_position(reference, w).0.x.0[0] & mask == 0
     }
+    /// The BN-96 cubic automorphism fixes y; negation only changes its sign.
+    /// This predicate is identical on all six physical representatives while
+    /// leaving the device's ordinary (noncanonicalized) walk untouched.
+    pub(crate) fn endpoint_distinguished_y(reference: &Reference, w: Walk, mask: u32) -> bool {
+        if w.x == U::default() && w.y == U::default() {
+            return false;
+        }
+        let negative_y = reference.negative_y(w.y);
+        let canonical_y = if Self::less_numeric(negative_y, w.y) {
+            negative_y
+        } else {
+            w.y
+        };
+        canonical_y.0[0] & mask == 0
+    }
     /// Transform the physical point only. `phase` records the automorphism
     /// applied to its original coefficient relation, without doing scalar
     /// multiplication in the GPU hot path.
@@ -522,6 +537,14 @@ mod tests {
                     assert_eq!(
                         orbit.distinguished(&r, w, mask),
                         orbit.distinguished(&r, base, mask)
+                    );
+                    assert_eq!(
+                        CubicOrbit::endpoint_distinguished_y(&r, w, mask),
+                        CubicOrbit::endpoint_distinguished_y(&r, base, mask)
+                    );
+                    assert_eq!(
+                        CubicOrbit::endpoint_distinguished_y(&r, w, mask),
+                        canonical.y.0[0] & mask == 0
                     );
                 }
                 for _ in 0..10 {

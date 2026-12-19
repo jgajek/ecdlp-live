@@ -347,6 +347,7 @@ fn failed_periodic_checkpoint_retries_resets_and_preserves_final_snapshot() {
         gpu_threads: 128,
         legacy_kernel: false,
         cubic_orbit: false,
+        endpoint_orbit: false,
         negation_orbit: false,
         walk_nonce: None,
         dp_bits: 1,
@@ -438,6 +439,7 @@ fn opposite_point_collision_in_existing_checkpoint_is_recovered_before_device_wo
             gpu_threads: 128,
             legacy_kernel: false,
             cubic_orbit: false,
+            endpoint_orbit: false,
             negation_orbit: false,
             walk_nonce: None,
             dp_bits: 1,
@@ -465,6 +467,7 @@ fn check_checkpoint(id: CurveId) {
         gpu_threads: 128,
         legacy_kernel: false,
         cubic_orbit: false,
+        endpoint_orbit: false,
         negation_orbit: false,
         walk_nonce: None,
         dp_bits: 1,
@@ -565,6 +568,7 @@ fn bn96_cubic_checkpoint_requires_canonical_orbit_records() {
         gpu_threads: 128,
         legacy_kernel: false,
         cubic_orbit: true,
+        endpoint_orbit: false,
         negation_orbit: false,
         walk_nonce: None,
         dp_bits: 2,
@@ -597,6 +601,63 @@ fn bn96_cubic_checkpoint_requires_canonical_orbit_records() {
     fs::remove_file(path).unwrap();
 }
 #[test]
+fn bn96_endpoint_checkpoint_requires_invariant_canonical_records() {
+    let id = CurveId::Bn96;
+    let r = Reference::new(id).unwrap();
+    let orbit = CubicOrbit::new(&r).unwrap();
+    let target = r
+        .group
+        .scale(&r.group.generator(), &BigUint::from(1234567u32));
+    let original = r
+        .states(&target, 42, 100)
+        .into_iter()
+        .find(|&w| CubicOrbit::endpoint_distinguished_y(&r, w, 3) && orbit.canonical(&r, w) != w)
+        .unwrap();
+    let canonical = orbit.canonical(&r, original);
+    assert!(r.valid(canonical));
+    assert!(CubicOrbit::endpoint_distinguished_y(&r, canonical, 3));
+    let path = std::env::temp_dir().join(format!(
+        "ecdlp-cuda-bn96-endpoint-checkpoint-{}.json",
+        std::process::id()
+    ));
+    let o = Options {
+        device: 0,
+        gpu_threads: 128,
+        legacy_kernel: false,
+        cubic_orbit: false,
+        endpoint_orbit: true,
+        negation_orbit: false,
+        walk_nonce: None,
+        dp_bits: 2,
+        seed: 42,
+        seconds: 1,
+        max_points: 10,
+        checkpoint: Some(&path),
+    };
+    let mut snapshot = Snapshot {
+        schema: ENDPOINT_ORBIT_SCHEMA.into(),
+        curve: id.as_str().into(),
+        target: hex::encode(r.group.key(&target)),
+        seed: o.seed,
+        dp_bits: o.dp_bits,
+        ops: 1234,
+        compute_ms: 56,
+        entries: vec![canonical],
+    };
+    save(&path, snapshot.clone()).unwrap();
+    let (points, ops, ms) = load(&path, id, &r, &target, &o, Some(&orbit)).unwrap();
+    assert_eq!((ops, ms), (1234, 56));
+    assert_eq!(points[&(canonical.x, canonical.y)], canonical);
+    snapshot.entries = vec![original];
+    save(&path, snapshot.clone()).unwrap();
+    assert!(load(&path, id, &r, &target, &o, Some(&orbit)).is_err());
+    snapshot.entries = vec![canonical];
+    snapshot.schema = CUBIC_SCHEMA.into();
+    save(&path, snapshot).unwrap();
+    assert!(load(&path, id, &r, &target, &o, Some(&orbit)).is_err());
+    fs::remove_file(path).unwrap();
+}
+#[test]
 fn nums_negation_checkpoint_isolated_and_canonical() {
     for id in [CurveId::Ecdlp64, CurveId::Ecdlp80, CurveId::Ecdlp96] {
         let r = Reference::new(id).unwrap();
@@ -621,6 +682,7 @@ fn nums_negation_checkpoint_isolated_and_canonical() {
             gpu_threads: 128,
             legacy_kernel: false,
             cubic_orbit: false,
+            endpoint_orbit: false,
             negation_orbit: true,
             walk_nonce: None,
             dp_bits: 2,
@@ -692,6 +754,7 @@ fn rebased_checkpoint_loads_with_stronger_mask_and_preserves_counters() {
         gpu_threads: 128,
         legacy_kernel: false,
         cubic_orbit: false,
+        endpoint_orbit: false,
         negation_orbit: false,
         walk_nonce: None,
         dp_bits: 2,
@@ -755,6 +818,7 @@ fn nvrtc_compiles_device_kernels() {
         "bsgs_search",
         "rho_sequence",
         "l2_walk",
+        "l2_walk_endpoint_orbit",
         "l2_walk_cubic_orbit",
         "l2_canonicalize_initial",
         "l2_walk_negation_orbit",
@@ -798,6 +862,7 @@ fn hardware_self_test_and_small_known_answer() {
                 gpu_threads: 32768,
                 legacy_kernel,
                 cubic_orbit: false,
+                endpoint_orbit: false,
                 negation_orbit: false,
                 walk_nonce: None,
                 dp_bits: 10,

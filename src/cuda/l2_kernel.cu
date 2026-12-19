@@ -46,6 +46,56 @@ extern "C" __global__ void l2_walk(W *states,u32 *prefix,const W *table,const Pa
         }
     }
 }
+// BN-96's cubic map preserves y, and negation changes only its sign. The
+// minimum of y and -y is therefore a six-orbit-invariant DP predicate. Keep
+// the fast ordinary walk; the rare emitted endpoints are canonicalized on the
+// host, where their coefficient relation is transformed and checked exactly.
+extern "C" __global__ void l2_walk_endpoint_orbit(W *states,u32 *prefix,const W *table,const Params *params,
+    W *output,u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask){
+    u32 tid=blockIdx.x*blockDim.x+threadIdx.x;if(tid>=threads)return;
+    CoalescedWalks walks={(u32*)states,tid,threads};
+    const Params c=*params;
+    for(u32 step=0;step<iterations;++step){
+        U product=c.one;
+        #ifdef __CUDA_ARCH__
+        #pragma unroll 1
+        #endif
+        for(int i=0;i<BATCH-1;++i){
+            W w=walks.get(i),t=table[branch(w)];
+            U diff=sub(t.x,w.x,c.p);
+            if(!inf(w)&&!inf(t)&&!eq(diff,zero()))product=mul(product,diff,c);
+            l2_prefix_set(prefix,tid,threads,i,product);
+        }
+        W last=walks.get(BATCH-1),last_jump=table[branch(last)];
+        U last_diff=sub(last_jump.x,last.x,c.p);
+        if(!inf(last)&&!inf(last_jump)&&!eq(last_diff,zero()))product=mul(product,last_diff,c);
+        U inverse=inv(product,c);
+        #ifdef __CUDA_ARCH__
+        #pragma unroll 1
+        #endif
+        for(int i=BATCH-1;i>=0;--i){
+            W w=walks.get(i),t=table[branch(w)];
+            U diff=sub(t.x,w.x,c.p);
+            if(inf(w)||inf(t)||eq(diff,zero()))w=pointadd(w,t,c);
+            else{
+                U den_inverse=mul(inverse,i?l2_prefix_get(prefix,tid,threads,i-1):c.one,c);
+                inverse=mul(inverse,diff,c);
+                U slope=mul(sub(t.y,w.y,c.p),den_inverse,c);
+                U x=sub(sub(mul(slope,slope,c),w.x,c.p),t.x,c.p);
+                w=W{x,sub(mul(slope,sub(w.x,x,c.p),c),w.y,c.p),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
+            }
+            walks.set(i,w);
+            if(!inf(w)){
+                U negative_y=sub(zero(),w.y,c.p);
+                U canonical_y=ge(negative_y,w.y)?w.y:negative_y;
+                if((canonical_y.v[0]&mask)==0){
+                    u32 slot=atomicAdd(count,1u);
+                    if(slot<capacity)output[slot]=w;else atomicExch(overflow,1u);
+                }
+            }
+        }
+    }
+}
 #endif
 
 // The two-point quotient needs only a conditional sign change. Keep the
