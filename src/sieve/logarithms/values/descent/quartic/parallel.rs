@@ -402,6 +402,7 @@ pub(super) fn search_workers(
     // the inexpensive false branch; no timings or shared counters are taken.
     let profile = std::env::var_os("ECDLP_PROFILE_QUARTIC").is_some();
     let phase_totals = Mutex::new([0u128; 5]);
+    let cofactor_totals = Mutex::new([0u128; 7]);
     let mut restored = BTreeMap::<Column, Vec<PartialEquation>>::new();
     for item in saved_partials {
         if item.equations.iter().any(|equation| {
@@ -415,6 +416,7 @@ pub(super) fn search_workers(
     let outcome = control.run_workers(workers, |worker| {
         let attempt = || -> Result<()> {
             let mut phases = [0u128; 5];
+            let mut cofactor_phases = [0u128; 7];
             let mut completed = cursors[worker].load(Ordering::Acquire);
             let offset = family_offset(worker, completed, workers);
             let mut family_shift = (shift + &offset) % n;
@@ -436,8 +438,15 @@ pub(super) fn search_workers(
                     phases[1] += started.elapsed().as_nanos();
                 }
                 let phase_started = profile.then(Instant::now);
-                let cofactors = setup.products[0]
-                    .cofactors(candidates.iter().map(|(norm, _)| norm), control)?;
+                let cofactors = if profile {
+                    setup.products[0].cofactors_with_profile(
+                        candidates.iter().map(|(norm, _)| norm),
+                        control,
+                        Some(&mut cofactor_phases),
+                    )?
+                } else {
+                    setup.products[0].cofactors(candidates.iter().map(|(norm, _)| norm), control)?
+                };
                 if let Some(started) = phase_started {
                     phases[2] += started.elapsed().as_nanos();
                 }
@@ -589,6 +598,12 @@ pub(super) fn search_workers(
                 for (total, local) in totals.iter_mut().zip(phases) {
                     *total += local;
                 }
+                let mut totals = cofactor_totals
+                    .lock()
+                    .map_err(|_| "quartic cofactor profile lock poisoned")?;
+                for (total, local) in totals.iter_mut().zip(cofactor_phases) {
+                    *total += local;
+                }
             }
             Ok(())
         };
@@ -607,6 +622,16 @@ pub(super) fn search_workers(
             serde_json::json!({"basis_ns":totals[0], "candidates_ns":totals[1],
                 "cofactors_ns":totals[2], "families_ns":totals[3],
                 "completed_families":totals[4]})
+        );
+        let totals = cofactor_totals
+            .lock()
+            .map_err(|_| "quartic cofactor profile lock poisoned")?;
+        eprintln!(
+            "Quartic cofactor profile: {}",
+            serde_json::json!({"calls":totals[0], "candidate_norms":totals[1],
+                "combined_bits":totals[2], "multiply_ns":totals[3],
+                "product_mod_ns":totals[4], "gcd_ns":totals[5],
+                "strip_ns":totals[6]})
         );
     }
     let result = winner

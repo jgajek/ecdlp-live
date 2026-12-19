@@ -11,6 +11,32 @@ fn control() -> linear::Control {
     )
 }
 #[test]
+fn binary_gcd_matches_euclidean_gcd_for_large_inputs() {
+    let mut rng = SplitMix64::new(0x6c9d_1a73_52e4_b810);
+    for (a, b) in [
+        (BigUint::zero(), BigUint::zero()),
+        (BigUint::zero(), BigUint::one()),
+        (BigUint::one(), BigUint::zero()),
+        (BigUint::one(), BigUint::one()),
+    ] {
+        assert_eq!(gcd_binary(a.clone(), b.clone()), gcd(a, b));
+    }
+    for width in [1, 8, 32, 64, 128, 256] {
+        for _ in 0..64 {
+            let mut a_bytes = vec![0u8; width];
+            let mut b_bytes = vec![0u8; width];
+            for (a, b) in a_bytes.iter_mut().zip(&mut b_bytes) {
+                *a = rng.next_u64() as u8;
+                *b = rng.next_u64() as u8;
+            }
+            let a = BigUint::from_bytes_le(&a_bytes);
+            let b = BigUint::from_bytes_le(&b_bytes);
+            assert_eq!(gcd_binary(a.clone(), b.clone()), gcd(a.clone(), b.clone()));
+            assert_eq!(gcd_binary(&a << 37, &b << 37), gcd(a, b) << 37);
+        }
+    }
+}
+#[test]
 fn quartic_norms_match_independent_fraction_free_resultants() {
     let mut rng = SplitMix64::new(444);
     let f = [1.into(), 0.into(), 0.into(), 0.into(), 1.into()];
@@ -63,6 +89,13 @@ fn batched_smoothness_cofactors_match_independent_trial_division() {
     for start in (0..4096u64).step_by(16) {
         let norms: Vec<_> = (start..start + 16).map(BigUint::from).collect();
         let actual = product.cofactors(norms.iter(), &c).unwrap();
+        let mut profile = [0u128; 7];
+        let profiled = product
+            .cofactors_with_profile(norms.iter(), &c, Some(&mut profile))
+            .unwrap();
+        assert_eq!(profiled, actual);
+        assert_eq!(profile[0], 1);
+        assert_eq!(profile[1], norms.len() as u128);
         for (offset, cofactor) in actual.into_iter().enumerate() {
             let mut expected = start + offset as u64;
             if expected != 0 {
