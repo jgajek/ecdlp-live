@@ -30,22 +30,44 @@ message, and recovered signature. Their respective proof SHA-256 hashes are
 and `d069219b407e0f1ea176a275c389f635a9b80ea068473ee48206643f96a2498e`.
 The paired stdout and stderr logs are archived in each proof directory.
 
+A second signed target from December 18 used the same machine, affinity,
+field logs, and fresh generator-only forest. Its beacon round was `34916212`.
+This shorter target adds a separate complete-solve comparison:
+
+| Same signed December 18 SS-128 target | Official v0.7.59 | Rounding + Gram reuse |
+| --- | ---: | ---: |
+| Complete post-preload target solve | 1.456 s | 1.425 s |
+| Quartic candidate trials | 83,875 | 91,811 |
+| Trials / target-search second | 57,606 | 64,429 (+11.84%) |
+| Lattice-basis CPU time / completed family | 1.074 ms | 0.807 ms (-24.84%) |
+| Fresh-process wall time, including certified log replay | 117.004 s | 116.541 s |
+
+The [December 18 control](dec18-baseline/proof.json) and
+[candidate](dec18-reuse/proof.json) proofs have matching signed targets and
+solutions. Their proof SHA-256 hashes are
+`973e68cd5a2ae4f91c69d3c31bf83dc63e839e63c159eaf5621d230bc9fe57aa`
+and `ff669682399f6c5fcb4ae5c302f9d15a9b0a46d678d38dad25df818632be8f3d`.
+Their stdout and stderr logs are archived beside the proofs. The shorter
+search spends a larger fraction of its time on fixed startup work, so its
+wall-time gain is smaller than its trial-rate gain.
+
 The official release executable SHA-256 was
 `41b7ac42ec6de226472e5324af8529432df52ef55b90860f868d586f02fa1300`.
 The exact-rounding candidate was
 `908a8a71cb206f1f0491ee8bc16d5265a71cb34acac81b7cc63f24cb8e7ccd50`,
 and the Gram-reuse candidate was
 `70e8715c31c8d455e56ec9d8f73ea25a281e00571321cef63ae8d193fff18509`.
-The [hash-pinned runner](../ss128-binary-gcd-2026-12-19/run-profile.ps1)
-checks the signed inputs before each fresh run. The [CI archive
+The [December 19 runner](../ss128-binary-gcd-2026-12-19/run-profile.ps1)
+and [December 18 runner](run-dec18-profile.ps1) check the signed inputs and
+binary hashes before each fresh run. The [CI archive
 audit](../../../scripts/audit_ss128_lattice_rounding_2026_12_19.py) checks
 proof hashes, matching targets, phase telemetry, and native plus independent
 ECDSA verification. In test builds, every reused Gram–Schmidt state is
 compared with a fresh exact reconstruction on each LLL pass; the real-curve
 lattice test exercises all supported SS widths.
 
-This three-way same-target comparison supports the measured improvement but
-does not establish a future solve-time distribution. Field-log construction
+These two same-target comparisons support the measured improvement but do
+not establish a future solve-time distribution. Field-log construction
 is excluded. The fresh-process wall figures include loading and replaying
 the already-certified logs. Aggregated CPU phase times sum over workers and
 are not wall times.
