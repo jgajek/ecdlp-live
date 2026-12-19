@@ -1,0 +1,8 @@
+Public parameter preparation complete in 1.032s: cuda-bsgs, cuda-bsgs, cuda-bsgs, cuda-bsgs
+Record sprint armed for 2026-12-19 00:00:00 UTC, round 34945012, handle jgajek
+Workstation UTC offset: +2.29 ms (remote minus local)
+All-time record ecdlp-36: 205 ms
+All-time record ss-36: 184 ms
+All-time record ecdlp-52: 187 ms
+All-time record ss-52: 193 ms
+Session warmup complete: 8/10 ready; proceeding to the anchor
