@@ -134,9 +134,30 @@ jobs:
             fi
             gh release create "$RELEASE_TAG" --verify-tag --draft --title "$RELEASE_TAG" "${ARGS[@]}"
           fi
-          gh release upload "$RELEASE_TAG" dist/* --clobber
+          # GitHub can briefly report a newly created draft as missing even after
+          # accepting its assets. Retrying with --clobber is safe for a draft.
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$RELEASE_TAG" dist/* --clobber 2>release-upload.err; then
+              break
+            fi
+            if ! grep -qi 'release not found' release-upload.err || [[ $attempt -eq 5 ]]; then
+              cat release-upload.err >&2
+              exit 1
+            fi
+            sleep $((attempt * 3))
+          done
           if [[ "$RELEASE_TAG" == *-* ]]; then
-            gh release edit "$RELEASE_TAG" --draft=false --prerelease --latest=false
+            EDIT_ARGS=(--draft=false --prerelease --latest=false)
           else
-            gh release edit "$RELEASE_TAG" --draft=false --latest
+            EDIT_ARGS=(--draft=false --latest)
           fi
+          for attempt in 1 2 3 4 5; do
+            if gh release edit "$RELEASE_TAG" "${EDIT_ARGS[@]}" 2>release-edit.err; then
+              break
+            fi
+            if ! grep -qi 'release not found' release-edit.err || [[ $attempt -eq 5 ]]; then
+              cat release-edit.err >&2
+              exit 1
+            fi
+            sleep $((attempt * 3))
+          done
