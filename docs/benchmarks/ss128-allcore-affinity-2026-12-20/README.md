@@ -1,0 +1,14 @@
+# SS-128 CPU affinity across P-cores and E-cores
+
+The Windows 11 RTX 4090 workstation's i9-14900K completed six retrospective solves of two **original signed** SS-128 daily targets with the exact published v0.7.64 CPU executable. Each solve replayed the same certified field logs before reading its beacon, then searched from a fresh generator-only descent workspace. The BN-96 CUDA search continued concurrently. The three placements ran in opposite order on the two dates. These duplicate-target proofs were not submitted to the site.
+
+| Signed target | 16 workers, P-core logical CPUs 0–15 | 24 workers, one per P-core plus 16 E-cores | 32 workers, all logical CPUs |
+| --- | ---: | ---: | ---: |
+| Dec 19, round 34945012 | **207,032 trials/s**; 7.038 s; 1,457,091 trials | 191,933 trials/s; 4.742 s; 910,147 trials | 193,961 trials/s; 3.591 s; 696,515 trials |
+| Dec 20, round 34973812 | **207,656 trials/s**; 14.968 s; 3,108,199 trials | 194,526 trials/s; 9.763 s; 1,899,159 trials | 197,798 trials/s; 8.136 s; 1,609,287 trials |
+
+Relative to the 16-worker rate, the 24-worker placement was **7.293% and 6.323% slower**, and all 32 workers were **6.313% and 4.747% slower**. The 24/32-worker runs happened to finish sooner because their deterministic parallel searches found the target in substantially fewer trials. Their shorter proof times do **not** show greater throughput. All proof timers include the post-beacon target search, signature and proof creation; the certified precomputation replay occurred before beacon read.
+
+Windows `GetLogicalProcessorInformation` reported eight two-thread P-core masks covering logical CPUs 0–15 and 16 single-thread E-core masks covering CPUs 16–31. The tested affinity masks were `0x0000ffff`, `0xffff5555`, and `0xffffffff`, respectively. The [manifest](results.json) pins the exact core masks, process order, binary, field-log digest, per-proof rates and SHA-256 hashes. The [evidence archive](signed-evidence.tar.gz) contains all six proofs, stdout/stderr logs, process records, the exact runner, and the public generator-only forest. The [independent audit](../../../scripts/audit_ss128_allcore_affinity_2026_12_20.py) checks signed beacon and ECDSA validity, native proof verification, run order, target equality within dates, timers, trial counts and hashes. The one-time scheduled task returned success and was removed after the audit.
+
+**Decision:** retain the current 16-worker `0x0000ffff` SS-128 daily profile on this machine. This comparison covers three placements on two targets while BN-96 used the GPU. It does not prove that every future target or every possible affinity configuration will have the same ranking. The earlier [P-core-only comparison](../ss128-pcore-affinity-2026-12-20/README.md) found the same 16-worker setting faster than eight workers on one logical CPU per P-core.

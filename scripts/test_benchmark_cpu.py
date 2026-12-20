@@ -623,6 +623,7 @@ class BenchmarkTests(unittest.TestCase):
             if report.get('schema') in (
                 'ecdlp-participant/benchmark/cuda-bsgs-streams-v1',
                 'ecdlp-participant/benchmark/ss128-pcore-affinity-v1',
+                'ecdlp-participant/benchmark/ss128-allcore-affinity-v1',
             ):
                 continue  # Audited by dedicated signed-proof scripts in CI.
             if report.get('schema') in ('ecdlp-participant/cpu64-matched-signed-solve-audit/v1',
