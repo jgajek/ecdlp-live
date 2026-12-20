@@ -16,6 +16,7 @@ ROUNDS = (34801012, 34829812, 34858612, 34887412, 34916212, 34945012, 34973812)
 BINARY_SHA256 = {
     "baseline": "ef74c0be43be7fe5bff06e2560959605f32bc738cdc32caece81d16e9f57894c",
     "candidate": "4a28ea69d96a9303ff3788b5d2884a644dbb6f4e52ed2a27ef3e05303655275b",
+    "candidate-fill75": "4a28ea69d96a9303ff3788b5d2884a644dbb6f4e52ed2a27ef3e05303655275b",
 }
 PROOF_SHA256 = {
     "baseline": (
@@ -36,13 +37,22 @@ PROOF_SHA256 = {
         "ecc99d76f4875cc0a448d9b389205fddf91e7bfd4786bcfc9c619bfdab9367e1",
         "022f7f97a2aa3ef65fd5eddee5bfdcf5e63b98b7d3d938da7271b7916ac283d4",
     ),
+    "candidate-fill75": (
+        "69ef327d104daf09f3c9985d537c3a39ddbd2f88289a6c7aeeefd39fff1f4450",
+        "b4b31d1c9728d2b6638986c44fcde0678cb6760e453fe15f19b81c146a437bc6",
+        "6fd54c1189729dc3fbb850cbdf78f60b44f35b1480ecac7eb3edeb96d6929071",
+        "9a175ce5f454edfe9ad55c32d2955902f370875df4c6126ff4cf6362cc7ddf48",
+        "643e920d9975627f2515624aefd52334d23264c744a6509870235f0b6ac10b1a",
+        "a0a69db66cb70426f2cb330b0d9681465b9c15c64ab639cfeee99b8b29983d6e",
+        "8a3b0c8118add9cd440f8d114d6695463e697a8a403b9299083af66effcc0540",
+    ),
 }
 SIGNED_FIELDS = ("beacon", "public_key_compressed", "message", "signature_hex")
 
 
 def check(binary: Path) -> dict:
     cases = {}
-    for variant in ("baseline", "candidate"):
+    for variant in ("baseline", "candidate", "candidate-fill75"):
         meta = json.loads((EVIDENCE / f"{variant}-series-meta.json").read_text(encoding="utf-8"))
         if meta["exit"] != 0 or meta["binary_sha256"] != BINARY_SHA256[variant]:
             raise ValueError(f"{variant}: process or binary identity mismatch")
@@ -58,10 +68,12 @@ def check(binary: Path) -> dict:
             if digest != PROOF_SHA256[variant][index]:
                 raise ValueError(f"{variant}/{round_number}: proof bytes changed")
             proof = json.loads(path.read_text(encoding="utf-8"))
+            fill_percent = 75 if variant == "candidate-fill75" else 50
             if (PureWindowsPath(row["proof"]).name != name
                     or row["curve"] != "ecdlp-64" or row["round"] != round_number
-                    or row["stored_endpoints"] != 1 << 28 or row["table_slots"] != 1 << 29
-                    or row["table_fill_percent"] != 50
+                    or row["stored_endpoints"] != (1 << 29) * fill_percent // 100
+                    or row["table_slots"] != 1 << 29
+                    or row["table_fill_percent"] != fill_percent
                     or row["table_reused"] is not (index > 0)
                     or row["cache_loaded"] is not False
                     or row["prepared_before_beacon"] is not True
@@ -85,16 +97,20 @@ def check(binary: Path) -> dict:
         cases[variant] = proofs
 
     for index, round_number in enumerate(ROUNDS):
-        left, right = cases["baseline"][index], cases["candidate"][index]
-        if any(left[field] != right[field] for field in SIGNED_FIELDS):
-            raise ValueError(f"{round_number}: baseline and candidate solved different targets")
+        left = cases["baseline"][index]
+        for variant in ("candidate", "candidate-fill75"):
+            right = cases[variant][index]
+            if any(left[field] != right[field] for field in SIGNED_FIELDS):
+                raise ValueError(f"{round_number}: {variant} solved a different target")
 
     return {
         "rounds": list(ROUNDS),
         "baseline_compute_ms": [proof["compute_ms"] for proof in cases["baseline"]],
         "candidate_compute_ms": [proof["compute_ms"] for proof in cases["candidate"]],
+        "candidate_fill75_compute_ms": [proof["compute_ms"] for proof in cases["candidate-fill75"]],
         "baseline_median_ms": statistics.median(proof["compute_ms"] for proof in cases["baseline"]),
         "candidate_median_ms": statistics.median(proof["compute_ms"] for proof in cases["candidate"]),
+        "candidate_fill75_median_ms": statistics.median(proof["compute_ms"] for proof in cases["candidate-fill75"]),
         "baseline_table_bytes": (1 << 29) * 16,
         "candidate_table_bytes": (1 << 29) * 12,
     }
