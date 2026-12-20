@@ -1,0 +1,38 @@
+﻿{
+    "schema":  "ecdlp-participant/cuda64-orbit-mode-signed-solve/v1",
+    "binary_sha256":  "91ac5ec94950e59d4b501281df9f9737584a6dd72566c322da393a05514a1cd8",
+    "beacon_sha256":  "26038b741fc9e289ae2a406b99dc08282f7ea1d98ab284b02b4a83726289c080",
+    "curve":  "ecdlp-64",
+    "date":  "2026-12-17",
+    "round":  34887412,
+    "handle":  "jgajek",
+    "gpu_threads":  131072,
+    "dp_bits":  16,
+    "nonce":  2026121701,
+    "conditions":  "Two fresh original signed-target solves on RTX 4090; fixed nonce, same geometry and DP spacing; BN-96 co-resident; no submission. Independent audit required before publication.",
+    "complete":  true,
+    "runs":  [
+                 {
+                     "mode":  "full",
+                     "status":  "verified-native",
+                     "exit_code":  0,
+                     "wall_seconds":  35.693041199999996,
+                     "compute_ms":  34589,
+                     "total_ops":  19661848576,
+                     "ops_per_compute_second":  568442238.168,
+                     "proof_sha256":  "6e6054fa15cf1590f31195a4161490cde7cbf9d93a1c03fdd7f19e39822ce79d",
+                     "stderr_sha256":  "066684849f89691cef4768c4d9dd88c978bc7aec18d111f4fa8c78c5fefbb75b"
+                 },
+                 {
+                     "mode":  "negation",
+                     "status":  "verified-native",
+                     "exit_code":  0,
+                     "wall_seconds":  35.6872246,
+                     "compute_ms":  34904,
+                     "total_ops":  12816744448,
+                     "ops_per_compute_second":  367199875.315,
+                     "proof_sha256":  "da6bba10bb93821586e285e262b033bc588ced8af3245c9cf9f256cba3d9dbef",
+                     "stderr_sha256":  "066684849f89691cef4768c4d9dd88c978bc7aec18d111f4fa8c78c5fefbb75b"
+                 }
+             ]
+}
