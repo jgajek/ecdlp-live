@@ -55,9 +55,14 @@ fn dimensions_and_supported_curves_are_bounded() {
 }
 
 #[test]
-fn compact_ss68_rows_preserve_the_full_scalar_and_reject_oversize_cache_rows() {
+fn compact_rows_preserve_full_scalars_and_reject_oversize_cache_rows() {
+    for id in [CurveId::Ecdlp64, CurveId::Ss68] {
+        let r = Reference::new(id).unwrap();
+        assert_eq!(stored_scalar_words(id), 2);
+        assert!(r.c.n.bits() > 32 && r.c.n.bits() <= 64);
+    }
+    assert_eq!(stored_scalar_words(CurveId::Ecdlp80), 3);
     let r = Reference::new(CurveId::Ss68).unwrap();
-    assert!(r.c.n.bits() > 32 && r.c.n.bits() <= 64);
     let high = U([0x89ab_cdef, 0x0123_4567, 0]);
     let hash = 0x1234_5678_9abc_def0;
     let key = fingerprint(hash);
@@ -206,7 +211,7 @@ fn run_host_case(id: CurveId, goal: u32, dp_mask: u32, solve_targets: bool) {
     let table = jumps(&r);
     let mut prefix = vec![0u32; THREADS * BATCH * 3];
     let mut keys = vec![u32::MAX; slots];
-    let value_words = if id == CurveId::Ss68 { 2 } else { 3 };
+    let value_words = stored_scalar_words(id);
     let mut values = vec![0u32; slots * value_words as usize];
     let mut count = 0;
     let mut error = 0;

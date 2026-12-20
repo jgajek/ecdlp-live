@@ -103,6 +103,8 @@ jobs:
         run: python scripts/audit_daily_2026_12_19.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: December 20 signed workstation solve evidence
         run: python scripts/audit_daily_2026_12_20.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: ECDLP-64 compact CUDA table signed comparison
+        run: python scripts/audit_cuda64_compact_2026_12_20.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 signed CPU-affinity comparison
         run: python scripts/audit_ss128_affinity_2026_12_19.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 signed fraction-free lattice comparison
