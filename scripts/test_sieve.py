@@ -164,8 +164,10 @@ class SieveTests(unittest.TestCase):
         early_error = self.call('solve', '--curve', 'ss-36', '--handle', 'CPU_BENCH',
                                 '--date', '2026-12-08', '--beacon', self.root/'missing-beacon.json',
                                 '--field-logs', logs, '--sieve-descent', invalid_forest,
-                                '--preload-field-logs', '--threads', '3', '--max-seconds', '600',
-                                '--out', self.root/'invalid-preload-proof.json', ok=False)
+                                '--preload-field-logs', '--preload-seconds', '600',
+                                '--beacon-wait-seconds', '5', '--threads', '3', '--max-seconds', '600',
+                                '--out', self.root/'invalid-preload-proof.json', ok=False,
+                                timeout=630)
         self.assertIn('not a prepared field-descent workspace', early_error.stderr)
         invalid_path = self.root/'preload-without-date.json'
         self.call('solve', '--curve', 'ss-36', '--handle', 'CPU_BENCH',
