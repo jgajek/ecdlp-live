@@ -197,6 +197,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "scripts/audit_ecdsa.py": (root / "scripts/audit_ecdsa.py").read_bytes(),
         "scripts/audit_cuda64_table29_2026_12_20.py": (root / "scripts/audit_cuda64_table29_2026_12_20.py").read_bytes(),
         "scripts/audit_ss68_table27_2026_12_20.py": (root / "scripts/audit_ss68_table27_2026_12_20.py").read_bytes(),
+        "scripts/audit_small_sprint_modes_2026_12_20.py": (root / "scripts/audit_small_sprint_modes_2026_12_20.py").read_bytes(),
         "scripts/audit_cuda_sprint_memory_2026_12_20.py": (root / "scripts/audit_cuda_sprint_memory_2026_12_20.py").read_bytes(),
         "scripts/audit_polynomial.py": (root / "scripts/audit_polynomial.py").read_bytes(),
         "scripts/audit_polynomial_search.py": (root / "scripts/audit_polynomial_search.py").read_bytes(),
