@@ -44,21 +44,20 @@ macro_rules! word_backend {
 
         #[inline(always)]
         pub fn mul(a: u128, b: u128) -> u128 {
-            // Exact double-width product in half-width limbs; 2^bits = offset mod p.
-            const M: u128 = (1u128 << ($bits / 2)) - 1;
-            // Reduced inputs fit two half-width limbs. Mask the high halves
-            // explicitly so LLVM can use widening u64 products for both.
-            let (a0, a1, b0, b1) = (a & M, (a >> ($bits / 2)) & M, b & M, (b >> ($bits / 2)) & M);
-            // Independent half-width products shorten the dependency chain on
-            // CPUs where an extra multiply is cheaper than Karatsuba's two
-            // additions and dependent subtractions. The complete signed
-            // ECDLP-80 comparison is archived with the workstation benchmarks.
+            // Form the exact 160/192-bit product in three 64-bit limbs. The
+            // upper input limbs are only 16/32 bits, so each term fits u128.
+            const LIMB_MASK: u128 = u64::MAX as u128;
+            const TOP_MASK: u128 = (1u128 << ($bits - 64)) - 1;
+            let (a0, a1, b0, b1) = (a & LIMB_MASK, a >> 64, b & LIMB_MASK, b >> 64);
             let lo = a0 * b0;
             let hi = a1 * b1;
             let cross = a0 * b1 + a1 * b0;
-            let low = lo + ((cross & M) << ($bits / 2));
-            let high = hi + (cross >> ($bits / 2)) + (low >> $bits);
-            let t = (low & MASK) + $offset * high;
+            let middle = (lo >> 64) + (cross & LIMB_MASK);
+            let limb1 = middle & LIMB_MASK;
+            let limb2 = hi + (cross >> 64) + (middle >> 64);
+            let low = (lo & LIMB_MASK) | ((limb1 & TOP_MASK) << 64);
+            let high = (limb1 >> ($bits - 64)) | (limb2 << (128 - $bits));
+            let t = low + $offset * high;
             let t = (t & MASK) + $offset * (t >> $bits);
             // After the first fold, t < (offset + 1) * 2^bits, so the
             // second fold is below 2^bits + offset^2. For offsets 65 and 17,
