@@ -25,7 +25,7 @@ $report = [ordered]@{
 }
 function Save-Report {
     $pending = Join-Path $runDir 'results.pending.json'
-    $report | ConvertTo-Json -Depth 8 | Set-Content -Encoding UTF8 -LiteralPath $pending
+    [IO.File]::WriteAllText($pending, ($report | ConvertTo-Json -Depth 8), [Text.UTF8Encoding]::new($false))
     Move-Item -Force -LiteralPath $pending -Destination (Join-Path $runDir 'results.json')
 }
 Save-Report
@@ -54,6 +54,7 @@ foreach ($mode in @('full', 'negation')) {
     $verified = Start-Process -FilePath $binary -ArgumentList @('verify', $proofPath) -WorkingDirectory $case -WindowStyle Hidden -RedirectStandardOutput (Join-Path $case 'verify.stdout.log') -RedirectStandardError (Join-Path $case 'verify.stderr.log') -PassThru -Wait
     if ($verified.ExitCode -ne 0) { throw "The $mode proof failed native verification" }
     $entry.status = 'verified-native'
+    $entry.proof = "$mode/proof.json"
     $entry.compute_ms = [int64]$proof.compute_ms
     $entry.total_ops = [int64]$proof.total_ops
     $entry.ops_per_compute_second = [math]::Round($entry.total_ops * 1000.0 / $entry.compute_ms, 3)
