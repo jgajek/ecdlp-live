@@ -1,0 +1,16 @@
+{
+  "curve": "ss-68",
+  "round": 34858612,
+  "record_ms": null,
+  "local_ready_ms": 361488123,
+  "proof": "\\\\?\\C:\\Users\\jgaje\\ecdlp-live-runtime\\comparisons\\ss68-bits27-v64-2026-12-20\\ss-68-34858612-jgajek.json",
+  "status": "dry-run-verified",
+  "receipt": null,
+  "error": null,
+  "backend": "cuda-precomputed",
+  "preparation_seconds": 26.3844341,
+  "beacon_elapsed_seconds": 0.00157,
+  "post_beacon_proof_seconds": 0.0560245,
+  "online_elapsed_seconds": 0.0575948,
+  "submission_elapsed_seconds": null
+}

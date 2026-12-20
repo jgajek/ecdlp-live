@@ -18,6 +18,8 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 
 | Processor | Candidate and signed curve | Matched result | Decision |
 | --- | --- | --- | --- |
+| CUDA | [Larger compact public table](docs/benchmarks/cuda64-table29-2026-12-20/README.md), ECDLP-64 | Seven signed solves: 2²⁸→2²⁹ endpoints, online median 160.2→116.8 ms; preparation 68.3→125.8 s, memory 6→12 GiB | Prearm with the smaller SS-68 table to retain [3.4 GiB free](docs/validation/cuda-sprint-memory-2026-12-20/README.md) |
+| CUDA | [Smaller public table](docs/benchmarks/ss68-table27-2026-12-20/README.md), SS-68 | Eight signed solves: 2²⁸→2²⁷ endpoints, online median 40.6→57.6 ms; memory 6→3 GiB | Use for six-curve co-residency; larger table faster alone |
 | CUDA | [64-bit precomputed-table values](docs/benchmarks/cuda64-compact-2026-12-20/README.md), ECDLP-64 | 2 GiB less GPU memory at 2²⁸ endpoints; seven signed-solve median 160→157 ms | Keep compact representation; online speed gain unproven |
 | CPU | [Pre-beacon descent runtime](docs/benchmarks/ss128-runtime-preload-2026-12-20/README.md), SS-128 cached target | Post-beacon proof timer 1,628→52 ms; complete process 168.908→166.943 s | Move setup before beacon; fresh target and live result still unmeasured |
 | CUDA | [L2 prefix-write omission](docs/benchmarks/cuda-prefix7-2026-12-15/README.md), ECDLP-80 | +0.8–1.5% proof-normalized operation rate across three pairs | Small measured gain; wall times varied |

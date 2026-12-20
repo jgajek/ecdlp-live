@@ -65,7 +65,7 @@ def check_variant(catalog, variant: str):
 
 def tracked_public_notes(root: Path) -> dict[str, bytes]:
     paths = subprocess.check_output(
-        ["git", "ls-files", "--", "docs/releases/*.md", "docs/benchmarks-*.md", "docs/benchmarks/"], cwd=root, text=True
+        ["git", "ls-files", "--", "docs/releases/*.md", "docs/benchmarks-*.md", "docs/benchmarks/", "docs/validation/cuda-sprint-memory-2026-12-20/"], cwd=root, text=True
     ).splitlines()
     return {path: (root / path).read_bytes() for path in paths}
 
@@ -106,6 +106,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "docs/validation-daily-field-logs-2026-12-15/proof.json": (root / "docs/validation-daily-field-logs-2026-12-15/proof.json").read_bytes(),
         "docs/validation-daily-field-logs-2026-12-15/result.json": (root / "docs/validation-daily-field-logs-2026-12-15/result.json").read_bytes(),
         "scripts/workstation-daily.ps1": (root / "scripts/workstation-daily.ps1").read_bytes(),
+        "scripts/rehearse-cuda-sprint-memory.ps1": (root / "scripts/rehearse-cuda-sprint-memory.ps1").read_bytes(),
         "scripts/install-workstation-daily.ps1": (root / "scripts/install-workstation-daily.ps1").read_bytes(),
         "scripts/workstation-ss128-preload.ps1": (root / "scripts/workstation-ss128-preload.ps1").read_bytes(),
         "scripts/install-workstation-ss128-preload.ps1": (root / "scripts/install-workstation-ss128-preload.ps1").read_bytes(),
@@ -194,6 +195,9 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/field-logs-ss36.json": (root / "fixtures/field-logs-ss36.json").read_bytes(),
         "fixtures/field-logs-ss36.zip": (root / "fixtures/field-logs-ss36.zip").read_bytes(),
         "scripts/audit_ecdsa.py": (root / "scripts/audit_ecdsa.py").read_bytes(),
+        "scripts/audit_cuda64_table29_2026_12_20.py": (root / "scripts/audit_cuda64_table29_2026_12_20.py").read_bytes(),
+        "scripts/audit_ss68_table27_2026_12_20.py": (root / "scripts/audit_ss68_table27_2026_12_20.py").read_bytes(),
+        "scripts/audit_cuda_sprint_memory_2026_12_20.py": (root / "scripts/audit_cuda_sprint_memory_2026_12_20.py").read_bytes(),
         "scripts/audit_polynomial.py": (root / "scripts/audit_polynomial.py").read_bytes(),
         "scripts/audit_polynomial_search.py": (root / "scripts/audit_polynomial_search.py").read_bytes(),
         "fixtures/sieve-polynomial-search-ss128.json": (root / "fixtures/sieve-polynomial-search-ss128.json").read_bytes(),
