@@ -225,6 +225,9 @@ mod tests {
                 Group::Ed => (BigUint::one() << 255usize) - 19u32,
                 Group::Ed448 => ecdlp_core::ed448::field_p(),
                 Group::FourQ => ecdlp_core::fourq::field_p(),
+                Group::Char3(_) => {
+                    unreachable!("core catalog excludes characteristic-three curves")
+                }
             };
             for modulus in [p, n] {
                 if modulus.bits() > 9 * u64::from(Word::BITS) {

@@ -82,6 +82,7 @@ pub enum Point {
     Ed(EdwardsPoint),
     Ed448((BigUint, BigUint)),
     FourQ(ecdlp_core::fourq::FourQPoint),
+    Char3(Option<crate::char3::Point>),
 }
 #[derive(Clone)]
 pub enum Group {
@@ -89,6 +90,7 @@ pub enum Group {
     Ed,
     Ed448,
     FourQ,
+    Char3(&'static crate::char3::Parameters),
 }
 
 impl Group {
@@ -152,6 +154,7 @@ impl Group {
             Self::Ed => (BigUint::one() << 252) + hexnum("14def9dea2f79cd65812631a5cf5d3ed"),
             Self::Ed448 => ecdlp_core::ed448::order_l(),
             Self::FourQ => ecdlp_core::fourq::order_n(),
+            Self::Char3(p) => p.order(),
         }
     }
     pub fn generator(&self) -> Point {
@@ -160,6 +163,7 @@ impl Group {
             Self::Ed => Point::Ed(ED25519_BASEPOINT_POINT),
             Self::Ed448 => Point::Ed448(ecdlp_core::ed448::basepoint()),
             Self::FourQ => Point::FourQ(ecdlp_core::fourq::basepoint()),
+            Self::Char3(p) => Point::Char3(Some(p.generator())),
         }
     }
     fn identity(&self) -> Point {
@@ -171,6 +175,7 @@ impl Group {
                 (BigUint::zero(), BigUint::zero()),
                 (BigUint::one(), BigUint::zero()),
             )),
+            Self::Char3(_) => Point::Char3(None),
         }
     }
     pub fn key(&self, q: &Point) -> Vec<u8> {
@@ -184,11 +189,14 @@ impl Group {
             (Self::Ed, Point::Ed(p)) => p.compress().to_bytes().to_vec(),
             (Self::Ed448, Point::Ed448(p)) => ecdlp_core::ed448::encode_point(p).to_vec(),
             (Self::FourQ, Point::FourQ(p)) => ecdlp_core::fourq::encode_point(p).to_vec(),
+            (Self::Char3(p), Point::Char3(Some(q))) => q.compressed(p),
+            (Self::Char3(_), Point::Char3(None)) => vec![0],
             _ => unreachable!("group point type mismatch"),
         }
     }
     pub(crate) fn decode(&self, key: &[u8]) -> crate::Result<Point> {
         match self {
+            Self::Char3(p) => Ok(Point::Char3(Some(p.decode_compressed(key)?))),
             Self::Ed448 => Ok(Point::Ed448(ecdlp_core::ed448::decode_point(key)?)),
             Self::FourQ => Ok(Point::FourQ(ecdlp_core::fourq::decode_point_strict(key)?)),
             Self::Ed => {
@@ -236,6 +244,7 @@ impl Group {
             Self::Ed => CurveId::Ed25519,
             Self::Ed448 => CurveId::Ed448,
             Self::FourQ => CurveId::FourQ,
+            Self::Char3(_) => return Err("core public key cannot represent char3".into()),
         };
         if pk.curve_id != expected {
             return Err("public key curve mismatch".into());
@@ -259,6 +268,9 @@ impl Group {
                     && self.scale(q, &self.order()) == self.identity()
             }
             (Self::FourQ, Point::FourQ(p)) => ecdlp_core::fourq::is_prime_order_point(p),
+            (Self::Char3(p), Point::Char3(Some(q))) => {
+                q.on_curve(p) && crate::char3::scalar_mul(*q, &p.order(), p).is_none()
+            }
             _ => false,
         };
         if !valid {
@@ -273,6 +285,12 @@ impl Group {
             (Self::FourQ, Point::FourQ(a), Point::FourQ(b)) => {
                 Point::FourQ(ecdlp_core::fourq::fourq_add(a, b))
             }
+            (Self::Char3(p), Point::Char3(a), Point::Char3(b)) => Point::Char3(match (a, b) {
+                (Some(a), Some(b)) => crate::char3::add_points(*a, *b, p),
+                (Some(a), None) => Some(*a),
+                (None, Some(b)) => Some(*b),
+                (None, None) => None,
+            }),
             (Self::Big(c), Point::Big(a), Point::Big(b)) => Point::Big(affine_add(c, a, b)),
             _ => unreachable!("group point type mismatch"),
         }
@@ -289,6 +307,9 @@ impl Group {
                 let bytes = (k % self.order()).to_bytes_le();
                 raw[..bytes.len()].copy_from_slice(&bytes);
                 Point::Ed(p * Scalar::from_bytes_mod_order(raw))
+            }
+            (Self::Char3(p), Point::Char3(q)) => {
+                Point::Char3(q.and_then(|q| crate::char3::scalar_mul(q, k, p)))
             }
             _ => unreachable!("group point type mismatch"),
         }
@@ -316,6 +337,11 @@ impl Group {
                 y0.iter_u64_digits().next().unwrap_or(0)
                     ^ y1.iter_u64_digits().next().unwrap_or(0).rotate_left(31)
             }
+            Point::Char3(Some(q)) => q.selector(match self {
+                Self::Char3(p) => p,
+                _ => unreachable!("group point type mismatch"),
+            }),
+            Point::Char3(None) => 0,
         }
     }
 }
@@ -560,6 +586,24 @@ fn batch(
             .map(|(w, &i)| group.plus(&w.q, &table[i].q))
             .collect(),
         Group::FourQ => fourq_batch::add(walks, table, &indices),
+        Group::Char3(p) => {
+            let pairs: Vec<_> = walks
+                .iter()
+                .zip(&indices)
+                .map(|(walk, &index)| {
+                    let (Point::Char3(Some(left)), Point::Char3(Some(right))) =
+                        (&walk.q, &table[index].q)
+                    else {
+                        unreachable!("characteristic-three walk reached identity")
+                    };
+                    (*left, *right)
+                })
+                .collect();
+            crate::char3::batch_add(&pairs, p)
+                .into_iter()
+                .map(Point::Char3)
+                .collect()
+        }
         Group::Big(c) => {
             let mut prefix = Vec::with_capacity(walks.len());
             let mut diffs = Vec::with_capacity(walks.len());
@@ -740,7 +784,7 @@ fn save(path: &Path, header: Snapshot, shards: &[Shard]) -> crate::Result<()> {
 }
 fn load(
     path: &Path,
-    id: CurveId,
+    id: &str,
     group: &Group,
     target: &Point,
     options: &Options<'_>,
@@ -756,7 +800,7 @@ fn load(
         return Err("checkpoint checksum mismatch".into());
     }
     if s.schema != schema
-        || s.curve != id.as_str()
+        || s.curve != id
         || s.target != hex::encode(group.key(target))
         || s.seed != options.seed
         || s.dp_bits != options.dp_bits
@@ -793,7 +837,20 @@ fn load(
 }
 
 pub fn solve(id: CurveId, target: &Point, options: Options<'_>) -> crate::Result<Stats> {
-    solve_inner(id, target, options, false)
+    solve_inner(GroupSource::Core(id), target, options, false)
+}
+
+pub fn solve_char3(
+    params: &'static crate::char3::Parameters,
+    target: crate::char3::Point,
+    options: Options<'_>,
+) -> crate::Result<Stats> {
+    solve_inner(
+        GroupSource::Char3(params),
+        &Point::Char3(Some(target)),
+        options,
+        false,
+    )
 }
 
 pub fn solve_fourq_negating(
@@ -804,17 +861,39 @@ pub fn solve_fourq_negating(
     if id != CurveId::FourQ {
         return Err("FourQ negation solver requires fourq".into());
     }
-    solve_inner(id, target, options, true)
+    solve_inner(GroupSource::Core(id), target, options, true)
+}
+
+#[derive(Clone, Copy)]
+enum GroupSource {
+    Core(CurveId),
+    Char3(&'static crate::char3::Parameters),
+}
+
+impl GroupSource {
+    fn id(self) -> &'static str {
+        match self {
+            Self::Core(id) => id.as_str(),
+            Self::Char3(p) => p.id,
+        }
+    }
+
+    fn group(self) -> Group {
+        match self {
+            Self::Core(id) => Group::for_curve(id),
+            Self::Char3(p) => Group::Char3(p),
+        }
+    }
 }
 
 fn solve_inner(
-    id: CurveId,
+    source: GroupSource,
     target: &Point,
     options: Options<'_>,
     fourq_negation: bool,
 ) -> crate::Result<Stats> {
     let _checkpoint_lock = crate::runtime::lock_checkpoint(options.checkpoint)?;
-    let group = Group::for_curve(id);
+    let group = source.group();
     group.validate(target)?;
     if options.threads == 0 || !(1..=30).contains(&options.dp_bits) || options.max_points == 0 {
         return Err("invalid generic solver options".into());
@@ -839,7 +918,7 @@ fn solve_inner(
     let shards: Vec<Shard> = (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect();
     let (previous_ops, previous_ms, previous_points) =
         if let Some(path) = options.checkpoint.filter(|p| p.exists()) {
-            load(path, id, &group, target, &options, &shards, schema)?
+            load(path, source.id(), &group, target, &options, &shards, schema)?
         } else {
             (0, 0, 0)
         };
@@ -1000,7 +1079,7 @@ fn solve_inner(
             if reported.elapsed() >= Duration::from_secs(10) {
                 eprintln!(
                     "[generic {}] {:.1}s | {:.0} ops/s | {} DPs",
-                    id.as_str(),
+                    source.id(),
                     started.elapsed().as_secs_f64(),
                     (ops.load(Ordering::Relaxed) - previous_ops) as f64
                         / started.elapsed().as_secs_f64(),
@@ -1014,7 +1093,7 @@ fn solve_inner(
                         path,
                         Snapshot {
                             schema: schema.into(),
-                            curve: id.as_str().into(),
+                            curve: source.id().into(),
                             target: hex::encode(group.key(target)),
                             seed: options.seed,
                             dp_bits: options.dp_bits,
@@ -1038,7 +1117,7 @@ fn solve_inner(
             path,
             Snapshot {
                 schema: schema.into(),
-                curve: id.as_str().into(),
+                curve: source.id().into(),
                 target: hex::encode(group.key(target)),
                 seed: options.seed,
                 dp_bits: options.dp_bits,

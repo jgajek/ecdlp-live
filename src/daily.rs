@@ -154,12 +154,9 @@ impl Config {
         }
         crate::parse_handle(&self.handle)?;
         let mut seen = HashSet::new();
-        if self.curves.is_empty() || self.curves.len() > ecdlp_core::curves::ALL_CURVES.len() {
-            return Err(format!(
-                "choose between one and {} daily curves",
-                ecdlp_core::curves::ALL_CURVES.len()
-            )
-            .into());
+        let catalog_size = ecdlp_core::curves::ALL_CURVES.len() + 2;
+        if self.curves.is_empty() || self.curves.len() > catalog_size {
+            return Err(format!("choose between one and {} daily curves", catalog_size).into());
         }
         for curve in &self.curves {
             crate::parse_curve(curve)?;

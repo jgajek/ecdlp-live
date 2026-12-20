@@ -288,7 +288,7 @@ fn fourq_negation_checkpoint_is_not_reused_by_plain_generic_rho() {
     };
     assert!(load(
         &path,
-        id,
+        id.as_str(),
         &group,
         &target,
         &options,
@@ -299,7 +299,7 @@ fn fourq_negation_checkpoint_is_not_reused_by_plain_generic_rho() {
     assert_eq!(
         load(
             &path,
-            id,
+            id.as_str(),
             &group,
             &target,
             &options,
