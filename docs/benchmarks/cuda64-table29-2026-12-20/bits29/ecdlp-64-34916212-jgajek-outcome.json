@@ -1,0 +1,16 @@
+{
+  "curve": "ecdlp-64",
+  "round": 34916212,
+  "record_ms": null,
+  "local_ready_ms": 187896035,
+  "proof": "\\\\?\\C:\\Users\\jgaje\\ecdlp-live-runtime\\comparisons\\cuda64-bits29-v64-2026-12-20\\ecdlp-64-34916212-jgajek.json",
+  "status": "dry-run-verified",
+  "receipt": null,
+  "error": null,
+  "backend": "cuda-precomputed",
+  "preparation_seconds": 125.7793563,
+  "beacon_elapsed_seconds": 0.001579,
+  "post_beacon_proof_seconds": 0.1208467,
+  "online_elapsed_seconds": 0.1224259,
+  "submission_elapsed_seconds": null
+}

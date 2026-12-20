@@ -81,6 +81,12 @@ jobs:
         run: python scripts/audit_daily_2026_12_20.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check ECDLP-64 compact CUDA table signed comparison
         run: python scripts/audit_cuda64_compact_2026_12_20.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Check ECDLP-64 compact table-size signed comparison
+        run: python scripts/audit_cuda64_table29_2026_12_20.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Check SS-68 compact table-size signed comparison
+        run: python scripts/audit_ss68_table27_2026_12_20.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Check RTX 4090 co-resident sprint memory evidence
+        run: python scripts/audit_cuda_sprint_memory_2026_12_20.py
       - name: Check SS-128 signed pre-beacon runtime comparison
         run: python scripts/audit_ss128_runtime_preload_2026_12_20.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check ECDLP-80 prearmed sprint signed proof
