@@ -1,0 +1,15 @@
+{
+    "variant":  "batch4-p16",
+    "date":  "2026-12-20",
+    "profile_quartic":  true,
+    "batch_families":  4,
+    "threads":  16,
+    "affinity_mask":  "0x0000ffff",
+    "process_id":  13340,
+    "started_utc":  "2026-12-20T23:34:17.0447465Z",
+    "completed_utc":  "2026-12-20T23:36:32.0229733Z",
+    "exit_code":  null,
+    "proof_sha256":  "74fcfd10d88c9a46611bac336a1462b1608552c298c24a038057b1d7a36f309e",
+    "forest_sha256":  "4044073861bdadb0cc0e27d68515987592f7c63742f9ab6db396a4eed6beb96f",
+    "generator_sha256":  "23c5f097b18216d35b1c7938008ef51381aea3e05a92d869d524f5d84cc2f56b"
+}
