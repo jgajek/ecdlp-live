@@ -48,7 +48,7 @@ extern "C" void host_bsgs_search(const u32 *seeds,u32 *states,const Params *para
 extern "C" void host_arithmetic(const U *a,const U *b,U *out,const Params *params,u32 n) {
     for(u32 i=0;i<n;++i) {
         out[4*i]=mul(a[i],b[i],*params); out[4*i+1]=add(a[i],b[i],params->p);
-        out[4*i+2]=sub(a[i],b[i],params->p); out[4*i+3]=inv(a[i],*params);
+        out[4*i+2]=subp(a[i],b[i],*params); out[4*i+3]=inv(a[i],*params);
     }
 }
 extern "C" void host_batch(W *w,const W *table,const Params *params) { batch(w,table,*params); }

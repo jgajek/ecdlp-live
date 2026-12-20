@@ -30,6 +30,23 @@ __device__ __forceinline__ U add(U a,U b,U m) {
 __device__ __forceinline__ U sub(U a,U b,U m) {
     return ge(a,b) ? rawsub(a,b) : rawsub(m,rawsub(b,a));
 }
+__device__ __forceinline__ U subp(U a,U b,const Params &c) {
+#ifdef ECDLP96_SPECIAL
+    // For p=2^96-17, the wrapped difference is at least 18 when a<b.
+    // Correct its wrap by subtracting 17, avoiding a comparison and a
+    // second full-width subtraction on the common field-subtraction path.
+    U r; u64 borrow=0;
+    for(int i=0;i<3;++i) {
+        u64 t=(u64)b.v[i]+borrow;
+        u32 x=a.v[i];
+        r.v[i]=x-(u32)t;
+        borrow=((u64)x<t);
+    }
+    return borrow ? rawsub(r,U{{17,0,0}}) : r;
+#else
+    return sub(a,b,c.p);
+#endif
+}
 __device__ __forceinline__ U mul(U a,U b,const Params &c) {
     u32 t[7]={0,0,0,0,0,0,0};
     // Schoolbook product; each sum is bounded by 2^64-1.
@@ -73,8 +90,8 @@ __device__ U inv(U a,const Params &c) {
         if(eq(a,zero()) || eq(b,zero())) return zero();
         while(!(a.v[0]&1)){a=shift(a);x=half_mod(x,c.p);}
         while(!(b.v[0]&1)){b=shift(b);y=half_mod(y,c.p);}
-        if(ge(a,b)){a=rawsub(a,b);x=sub(x,y,c.p);}
-        else {b=rawsub(b,a);y=sub(y,x,c.p);}
+        if(ge(a,b)){a=rawsub(a,b);x=subp(x,y,c);}
+        else {b=rawsub(b,a);y=subp(y,x,c);}
     }
     return eq(a,one)?x:y;
 }
@@ -162,7 +179,7 @@ extern "C" __global__ void walk(W *states,const W *table,const Params *params,
 extern "C" __global__ void arithmetic(const U *a,const U *b,U *out,const Params *params,u32 n) {
     u32 i=blockIdx.x*blockDim.x+threadIdx.x; if(i>=n) return;
     Params c=*params; out[4*i]=mul(a[i],b[i],c); out[4*i+1]=add(a[i],b[i],c.p);
-    out[4*i+2]=sub(a[i],b[i],c.p); out[4*i+3]=inv(a[i],c);
+    out[4*i+2]=subp(a[i],b[i],c); out[4*i+3]=inv(a[i],c);
 }
 extern "C" __global__ void batch_test(W *w,const W *table,const Params *params) {
     if(blockIdx.x==0 && threadIdx.x==0) batch(w,table,*params);
