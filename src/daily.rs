@@ -406,8 +406,52 @@ struct Job {
     budget_used_ms: u64,
     attempts: u32,
     process_id: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    attempt_started_unix_ms: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    attempt_reserved_ms: Option<u64>,
     error: Option<String>,
     receipt: Option<serde_json::Value>,
+}
+// Call only after the proof lock is free. Until then, an orphan solver may
+// still be using its entire reservation, even if the daily parent has exited.
+fn settle_abandoned_attempt(job: &mut Job, now_unix_ms: i64) -> Result<bool> {
+    if job.status != Status::Running {
+        return Ok(false);
+    }
+    let (Some(started), Some(reserved)) = (job.attempt_started_unix_ms, job.attempt_reserved_ms)
+    else {
+        if job.process_id.is_none() {
+            // An external preloader can hold this proof lock without a daily
+            // attempt. Its release must leave the normal fallback eligible.
+            return Ok(false);
+        }
+        // Older state files lack a trustworthy start time. Retain their
+        // conservative full charge rather than inventing elapsed time.
+        job.status = Status::Stopped;
+        job.process_id = None;
+        return Ok(true);
+    };
+    if reserved == 0 || reserved > job.budget_used_ms {
+        return Err("daily attempt reservation exceeds the charged budget".into());
+    }
+    // A backward clock jump cannot justify refunding time we cannot prove
+    // unused. A forward jump merely retains a conservative full charge.
+    let charged = if now_unix_ms >= started {
+        (now_unix_ms - started) as u64
+    } else {
+        reserved
+    }
+    .min(reserved);
+    job.budget_used_ms -= reserved - charged;
+    job.attempt_started_unix_ms = None;
+    job.attempt_reserved_ms = None;
+    job.process_id = None;
+    job.status = Status::Stopped;
+    job.error = Some(format!(
+        "daily parent exited during solve; charged {charged} ms of {reserved} ms after proof lock released"
+    ));
+    Ok(true)
 }
 #[derive(Debug, Serialize, Deserialize)]
 struct State {
@@ -455,6 +499,8 @@ impl State {
                     budget_used_ms: 0,
                     attempts: 0,
                     process_id: None,
+                    attempt_started_unix_ms: None,
+                    attempt_reserved_ms: None,
                     error: None,
                     receipt: None,
                 });
@@ -730,9 +776,26 @@ fn round(
                 state.jobs[index].status = Status::Running;
                 all_successful = false;
                 state.save(&state_path)?;
+                // This profile has one CUDA device. Do not launch a later
+                // CUDA curve while an orphan from an earlier curve owns it.
+                if !historical && matches!(config.backend_for(curve), Backend::Cuda) {
+                    return Err(format!(
+                        "daily {curve} solver still holds its proof lock; waiting before the next CUDA curve"
+                    )
+                    .into());
+                }
                 continue;
             };
             drop(probe);
+            if settle_abandoned_attempt(&mut state.jobs[index], Utc::now().timestamp_millis())? {
+                state.save(&state_path)?;
+                if config.field_logs.contains_key(curve) {
+                    // A deterministic bounded field-log attempt may already
+                    // have completed all of its trials before the parent died.
+                    all_successful = false;
+                    continue;
+                }
+            }
             let available = config.available_seconds(curve, state.jobs[index].budget_used_ms);
             if available == 0 {
                 state.jobs[index].status = Status::Stopped;
@@ -760,6 +823,8 @@ fn round(
             // Reserve the whole budget durably before launch. A parent crash must
             // not silently grant another full budget while an orphan is still alive.
             state.jobs[index].budget_used_ms += seconds * 1000;
+            state.jobs[index].attempt_started_unix_ms = Some(Utc::now().timestamp_millis());
+            state.jobs[index].attempt_reserved_ms = Some(seconds * 1000);
             state.jobs[index].attempts = state.jobs[index].attempts.saturating_add(1);
             state.jobs[index].status = Status::Running;
             state.jobs[index].error = None;
@@ -769,6 +834,8 @@ fn round(
                 Ok(child) => OwnedChild(child),
                 Err(error) => {
                     state.jobs[index].budget_used_ms -= seconds * 1000;
+                    state.jobs[index].attempt_started_unix_ms = None;
+                    state.jobs[index].attempt_reserved_ms = None;
                     state.jobs[index].status = Status::Failed;
                     state.jobs[index].error = Some(format!("could not start solver: {error}"));
                     state.save(&state_path)?;
@@ -797,6 +864,8 @@ fn round(
             };
             let spent = (started.elapsed().as_millis() as u64).min(seconds * 1000);
             state.jobs[index].budget_used_ms -= seconds * 1000 - spent;
+            state.jobs[index].attempt_started_unix_ms = None;
+            state.jobs[index].attempt_reserved_ms = None;
             state.jobs[index].process_id = None;
             if !proof.exists() {
                 state.jobs[index].status = if success {
@@ -1187,10 +1256,30 @@ mod tests {
         assert!(!abandoned_preloader(&config, &root, date).unwrap());
         drop(lock);
         assert!(abandoned_preloader(&config, &root, date).unwrap());
+        assert!(!settle_abandoned_attempt(&mut state.jobs[0], 1_000).unwrap());
+        assert_eq!(state.jobs[0].status, Status::Running);
         state.jobs[0].process_id = Some(std::process::id());
         state.save(&state_path).unwrap();
         assert!(!abandoned_preloader(&config, &root, date).unwrap());
         fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn backward_clock_does_not_refund_an_abandoned_reservation() {
+        let mut job = Job {
+            curve: "ecdlp-96".into(),
+            status: Status::Running,
+            budget_used_ms: 10_000,
+            attempts: 1,
+            process_id: Some(42),
+            attempt_started_unix_ms: Some(5_000),
+            attempt_reserved_ms: Some(10_000),
+            error: None,
+            receipt: None,
+        };
+        assert!(settle_abandoned_attempt(&mut job, 4_000).unwrap());
+        assert_eq!(job.budget_used_ms, 10_000);
+        assert_eq!(job.status, Status::Stopped);
+        assert_eq!(job.process_id, None);
     }
     pub(super) fn test_config() -> Config {
         Config {
