@@ -12,6 +12,7 @@ docs/benchmarks/**/*.json text eol=lf
 docs/benchmarks/daily-2026-12-17/*-receipt.json -text -whitespace
 docs/benchmarks/daily-2026-12-17/cpu80-baseline/results.json -text -whitespace
 docs/benchmarks/**/*.ps1 text eol=lf
+docs/benchmarks/daily-2026-12-20/sprint-launch.ps1 -text -eol -whitespace
 docs/benchmarks/cuda-warp-2026-12-17/*.log -text -whitespace
 docs/benchmarks/cuda-warp-2026-12-17/*.patch text eol=lf -whitespace
 docs/benchmarks/ss128-batch-smoothness-2026-12-15/** text eol=lf
