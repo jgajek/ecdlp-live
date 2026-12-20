@@ -1,6 +1,7 @@
-"""Independently audit eight submitted December 20 workstation proofs."""
+"""Independently audit nine submitted December 20 workstation proofs."""
 
 import argparse
+import gzip
 import hashlib
 import json
 import re
@@ -28,6 +29,7 @@ IDS = {
     "ss-68": 3647,
     "ecdlp-80": 3682,
     "ss-128": 3679,
+    "bn-96": 3710,
 }
 
 
@@ -49,7 +51,7 @@ def main():
           "sprint candidate source path")
     for curve, expected_id in IDS.items():
         folder = DATA / (
-            curve if curve in ("ecdlp-80", "ss-128") else
+            curve if curve in ("ecdlp-80", "ss-128", "bn-96") else
             "sprint/small" if curve in ("ecdlp-36", "ecdlp-52", "ss-36", "ss-52") else
             f"sprint/{curve}"
         )
@@ -62,12 +64,25 @@ def main():
         audit(proof)
         subprocess.run([str(args.binary), "verify", str(proof_path)], check=True)
 
-        if curve in ("ecdlp-80", "ss-128"):
+        if curve in ("ecdlp-80", "ss-128", "bn-96"):
             state = json.loads((folder / "status.json").read_text(encoding="utf-8"))
             check(state["date"] == DATE and state["round"] == ROUND and state["handle"] == HANDLE, f"{curve}: daily state")
             job = next(job for job in state["jobs"] if job["curve"] == curve)
             check(job["status"] == "submitted", f"{curve}: daily job status")
             receipt = job["receipt"]
+            if curve == "bn-96":
+                check(job["method"] == "cuda-cubic-orbit", "bn-96: solver method")
+                check(proof["compute_ms"] == 70641937, "bn-96: signed compute time")
+                check(proof["total_ops"] == 217859765567488, "bn-96: signed operation count")
+                check(proof["threads"] == 131072, "bn-96: GPU thread count")
+                check(receipt["isFirstBlood"] is True and receipt["isAllTimeRecord"] is False,
+                      "bn-96: site ranking")
+                progress = re.findall(
+                    r"\[cuda\] ([0-9.]+)s \| ([0-9.]+) M ops/s \| ([0-9]+) DPs",
+                    gzip.decompress((folder / "bn-96.stderr.log.gz").read_bytes()).decode("utf-8-sig"),
+                )
+                check(progress and tuple(progress[-1]) == ("70632.9", "3084.52", "1621961"),
+                      "bn-96: final CUDA progress log")
         else:
             outcome = json.loads((folder / f"{stem}-outcome.json").read_text(encoding="utf-8"))
             check(outcome["curve"] == curve and outcome["round"] == ROUND, f"{curve}: outcome identity")
@@ -80,6 +95,8 @@ def main():
         check(submitted["handle"] == HANDLE and submitted["round"] == ROUND, f"{curve}: site identity")
         check(submitted["publicKeyHex"] == proof["public_key_compressed"], f"{curve}: site public key")
         check(submitted["signatureHex"] == proof["signature_hex"], f"{curve}: site signature")
+        if curve == "bn-96":
+            check(submitted["computeMs"] == proof["compute_ms"], "bn-96: site compute time")
         bundle = json.loads((DATA / "published-bundles" / f"{expected_id}.json").read_text(encoding="utf-8"))
         check(bundle["schema"] == "ecdlp.live/offline-verification-bundle/v1", f"{curve}: bundle schema")
         published = bundle["proof"]

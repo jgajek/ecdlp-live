@@ -1,0 +1,95 @@
+{
+  "schema": "ecdlp.live/offline-verification-bundle/v1",
+  "canonicalUrl": "https://ecdlp.live/proof/3710",
+  "exportedAtUtc": "2026-12-20T19:42:05.760Z",
+  "isProductionCanaryBreach": false,
+  "derivation": {
+    "version": "rfc9380-v1",
+    "suiteId": "BN96G1_XMD:SHA-256_SVDW_RO_",
+    "dst": "ECDLP.LIVE-V1-with-BN96G1_XMD:SHA-256_SVDW_RO_",
+    "rfcSection": "RFC 9380 §6.6.1",
+    "hash": "SHA-256",
+    "map": "SVDW",
+    "L": 28,
+    "zSigned": 1
+  },
+  "publicKeyEncoding": {
+    "standard": "SEC 1 v2.0 §2.3.3",
+    "shortLabel": "SEC 1 v2.0 compressed (13B)",
+    "formatFormula": "02/03 || X (12B BE)",
+    "explanation": "SEC 1 v2.0 §2.3.3 compressed point: 1-byte y-parity prefix (02 = even y, 03 = odd y) followed by the 12-byte big-endian x-coordinate. Uncompressed 04 || X || Y (25B) is also shown below and accepted by the verifier.",
+    "compressedBytes": 13,
+    "uncompressedBytes": 25
+  },
+  "drand": {
+    "network": "quicknet",
+    "scheme": "bls-unchained-g1-rfc9380",
+    "chainHash": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+    "groupPublicKeyHex": "83cf0f2896adee7eb8b5f01fcad3912212c437e0073e911fb90022d3e760183c8c4b450b6a0a6c3ac6a5776a2d1064510d1fec758c921cc22b0e17e63aaf4bcb5ed66304de9cf809bd274ca73bab4af5a6e9c76a4bc09e76eae8991ef5ece45a",
+    "round": 34973812,
+    "utcDate": "2026-12-20",
+    "beaconTimeSec": 1797724800,
+    "randomnessHex": "69bdf7f5d57590a8c60ebd6f914df40ceabcd946a97a7cf6877bb1bcf28cb809",
+    "signatureHex": "a44ae1e0656d9c8f530d444599497f9492428ed24dfc21e3913a958f9a2da963cf09c271426f195b2c3665f508b23e94"
+  },
+  "curve": {
+    "id": "bn-96",
+    "displayName": "BN-96",
+    "alias": "Barreto-Naehrig k=12 (u = 0x57e4b3)",
+    "bits": 96,
+    "sigScheme": "ECDSA-SHA256",
+    "parametersHex": {
+      "p": "0x800edc33324abaad30caa07b",
+      "a": "0x0",
+      "b": "0x3",
+      "n": "0x800edc33324a059dbcf2a185",
+      "gx": "0x1",
+      "gy": "0x2"
+    },
+    "derivedPublicKey": {
+      "curveId": "bn-96",
+      "round": 34973812,
+      "derivationVersion": "rfc9380-v1",
+      "counter": 0,
+      "compressedHex": "03352333795be18746743a68de",
+      "uncompressedHex": "04352333795be18746743a68de1226edb0ade6ee3849f836e1",
+      "xHex": "352333795be18746743a68de",
+      "yHex": "1226edb0ade6ee3849f836e1",
+      "x25519UHex": null
+    }
+  },
+  "proof": {
+    "id": 3710,
+    "curveId": "bn-96",
+    "handle": "jgajek",
+    "canonicalMessage": "ecdlp.live|v1|bn-96|34973812|jgajek",
+    "signatureHex": "07215f010f026248920b565139f675b4877f6eb21abbadad",
+    "verifiedAtMs": 1797795725760,
+    "verifiedAtUtc": "2026-12-20T19:42:05.760Z",
+    "solveMs": 70925690,
+    "computeMsSelfReported": 70641937,
+    "clientMeta": "ecdlp-participant/0.7.62 (131072 threads)"
+  },
+  "transparencyLog": {
+    "protocol": "ecdlp.live/transparency-log/v1",
+    "mtlSuite": "ML-DSA-65-MTL-SHAKE-192",
+    "beta": true,
+    "status": "unsealed",
+    "bucketKey": "curve:2026-12-20:bn-96",
+    "leafIndex": 0,
+    "leafHex": "010000000000000000000001a294f9c17a00000000043a3d7afbaa3d6cc1d23c60d96704608a8221ae630aaae714e49ab7cb2a08ef70751988000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "contentHashHex": "fbaa3d6cc1d23c60d96704608a8221ae630aaae714e49ab7cb2a08ef70751988",
+    "quarantineOrigin": null,
+    "bucketLeafRunHex": [
+      "010000000000000000000001a294f9c17a00000000043a3d7afbaa3d6cc1d23c60d96704608a8221ae630aaae714e49ab7cb2a08ef70751988000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+    ],
+    "bucketHeadHex": "07a81f83a65f731d1f3ed5b54cbd657ef999f43cddb2a052910fc51453c142791de9433c83b35b061be88a93651d00d3"
+  },
+  "offlineVerifyCommands": {
+    "fetchDrandBeacon": "curl -sS https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/34973812",
+    "downloadPrebuiltBinaries": "https://github.com/grittygrease/ecdlp.live/releases/tag/v5.0.0",
+    "installRustCli": "cargo install --git https://github.com/grittygrease/ecdlp.live.git --tag v5.0.0 --locked ecdlp-solver",
+    "verifyBundleWithRustCli": "ecdlp-solver verify --bundle ecdlp-proof-3710-bn-96-jgajek.json",
+    "verifyWithRustCli": "ecdlp-solver verify --curve bn-96 --round 34973812 --randomness 69bdf7f5d57590a8c60ebd6f914df40ceabcd946a97a7cf6877bb1bcf28cb809 --beacon-signature a44ae1e0656d9c8f530d444599497f9492428ed24dfc21e3913a958f9a2da963cf09c271426f195b2c3665f508b23e94 --handle jgajek --signature 07215f010f026248920b565139f675b4877f6eb21abbadad"
+  }
+}
