@@ -90,17 +90,19 @@ __device__ u32 branch(W w) {
     u64 y=(u64)w.y.v[0]|((u64)w.y.v[1]<<32);
     return (u32)(((x^((u64)w.x.v[2]<<17)^((y<<31)|(y>>33)))*0x9e3779b97f4a7c15ULL)>>58);
 }
-const int BATCH=8;
-// One inverse for eight independent walks per CUDA thread. Exceptional
+const int BATCH=16;
+// One inverse for sixteen independent walks per CUDA thread. Exceptional
 // denominators use complete affine handling, including the identity.
-struct LocalWalks {
+template<int N> struct LocalWalks {
+    static const int WIDTH=N;
     W *w;
     __device__ __forceinline__ W get(int i) const {return w[i];}
     __device__ __forceinline__ void set(int i,W v) const {w[i]=v;}
 };
 struct CoalescedWalks {
-    // Keep the eight complete states in coalesced device storage rather than
-    // making every thread retain a 384-byte local W[8] across iterations.
+    static const int WIDTH=BATCH;
+    // Keep the complete states in coalesced device storage rather than
+    // making every thread retain a large local W[BATCH] across iterations.
     u32 *data,tid,threads;
     __device__ __forceinline__ W get(int i) const {
         W w;U *f[4]={&w.x,&w.y,&w.a,&w.b};
@@ -113,15 +115,15 @@ struct CoalescedWalks {
 };
 template<class Walks>
 __device__ void batch_walks(Walks states,const W *table,const Params &c) {
-    U prefix[BATCH],diff[BATCH]; u32 index[BATCH]; U product=c.one;
-    for(int i=0;i<BATCH;++i) {
+    U prefix[Walks::WIDTH],diff[Walks::WIDTH]; u32 index[Walks::WIDTH]; U product=c.one;
+    for(int i=0;i<Walks::WIDTH;++i) {
         W w=states.get(i); index[i]=branch(w); W t=table[index[i]];
         diff[i]=sub(t.x,w.x,c.p);
         if(!eq(diff[i],zero()) && !inf(w)) product=mul(product,diff[i],c);
         prefix[i]=product;
     }
     U inverse=inv(product,c);
-    for(int i=BATCH-1;i>=0;--i) {
+    for(int i=Walks::WIDTH-1;i>=0;--i) {
         W w=states.get(i); W t=table[index[i]];
         if(eq(diff[i],zero()) || inf(w)) { states.set(i,pointadd(w,t,c)); continue; }
         U d=mul(inverse,i ? prefix[i-1]:c.one,c); inverse=mul(inverse,diff[i],c);
@@ -130,7 +132,8 @@ __device__ void batch_walks(Walks states,const W *table,const Params &c) {
         states.set(i,W{x,sub(mul(s,sub(w.x,x,c.p),c),w.y,c.p),add(w.a,t.a,c.n),add(w.b,t.b,c.n)});
     }
 }
-__device__ void batch(W *w,const W *table,const Params &c){batch_walks(LocalWalks{w},table,c);}
+__device__ void batch(W *w,const W *table,const Params &c){batch_walks(LocalWalks<BATCH>{w},table,c);}
+__device__ void batch_cpu(W *w,const W *table,const Params &c){batch_walks(LocalWalks<8>{w},table,c);}
 #ifdef __CUDACC__
 extern "C" __global__ void walk(W *states,const W *table,const Params *params,
                                 W *output,u32 *count,u32 *overflow,u32 capacity,

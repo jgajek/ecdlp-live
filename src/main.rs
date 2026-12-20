@@ -242,7 +242,7 @@ struct SolveArgs {
     /// NVIDIA device index, used with --backend cuda
     #[arg(long, default_value_t = 0)]
     device: usize,
-    /// CUDA threads, each carrying eight walks (independent of CPU --threads)
+    /// CUDA threads, each carrying a fixed batch of walks (independent of CPU --threads)
     #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=131072))]
     gpu_threads: u32,
     /// Experimental CUDA walk kernel; legacy uses the same checkpoint and walk rule

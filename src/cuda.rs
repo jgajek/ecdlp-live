@@ -23,7 +23,7 @@ use std::{
 };
 
 const SOURCE: &str = include_str!("cuda_kernel.cu");
-const BATCH: usize = 8;
+const BATCH: usize = 16;
 const CAPACITY: usize = 65536;
 
 // Keep the existing launch cadence, but reserve four times the expected
@@ -401,7 +401,7 @@ impl Device {
         let mut states = self
             .stream
             .alloc_zeros::<u32>(threads as usize * BATCH * 12)?;
-        // SAFETY: output has threads*8*12 words in the legacy SoA layout.
+        // SAFETY: output has threads*BATCH*12 words in the legacy SoA layout.
         // Both points and the matching parameters come from the CPU reference;
         // the largest index is below 2^20 and every supported group order.
         unsafe {
@@ -431,7 +431,7 @@ impl Device {
         threads: u32,
         orbit: &CubicOrbit,
     ) -> Result<()> {
-        // SAFETY: states and phases each contain eight complete SoA lanes per
+        // SAFETY: states and phases each contain BATCH complete SoA lanes per
         // thread; the kernel owns one thread's lanes and writes valid phases.
         unsafe {
             self.stream
@@ -464,7 +464,7 @@ impl Device {
                 let states = self.initial_states(r, target, nonce, threads, &params)?;
                 let words = self.stream.clone_dtoh(&states)?;
                 let t = threads as usize;
-                for i in [0, 1, t - 1, t, t + 1, 7 * t, 8 * t - 1] {
+                for i in [0, 1, t - 1, t, t + 1, (BATCH - 1) * t, BATCH * t - 1] {
                     let a = (integer(origin.a) + i) % &r.c.n;
                     let b = integer(origin.b);
                     let expected = r.encode(
@@ -512,7 +512,7 @@ impl Device {
         let (states, table, expected) = batch_vectors(r, target);
         let mut w = self.stream.clone_htod(&states)?;
         let dt = self.stream.clone_htod(&table)?;
-        // SAFETY: exactly eight states and 64 table entries; one thread executes.
+        // SAFETY: exactly BATCH states and 64 table entries; one thread executes.
         unsafe {
             self.stream
                 .launch_builder(&self.batch_test)
@@ -549,10 +549,11 @@ impl Device {
             return Err("CUDA initial states differ from the independent CPU sequence".into());
         }
         let device_table = self.stream.clone_htod(&table)?;
-        let mut records = self.stream.alloc_zeros::<Walk>(2048)?;
+        let test_capacity = 128 * BATCH * 2;
+        let mut records = self.stream.alloc_zeros::<Walk>(test_capacity)?;
         let mut count = self.stream.alloc_zeros::<u32>(1)?;
         let mut overflow = self.stream.alloc_zeros::<u32>(1)?;
-        // SAFETY: 128 threads * 8 walks * 2 iterations fit 2048 output records;
+        // SAFETY: 128 threads * BATCH walks * 2 iterations fit the output;
         // state and parameter layouts are identical to the production launch.
         unsafe {
             self.stream
@@ -564,7 +565,7 @@ impl Device {
                 .arg(&mut records)
                 .arg(&mut count)
                 .arg(&mut overflow)
-                .arg(&2048u32)
+                .arg(&(test_capacity as u32))
                 .arg(&128u32)
                 .arg(&2u32)
                 .arg(&0u32)
@@ -672,11 +673,12 @@ impl Device {
         let mut prefix = self
             .stream
             .alloc_zeros::<u32>(threads as usize * BATCH * 3)?;
-        let mut output = self.stream.alloc_zeros::<Walk>(2048)?;
-        let mut output_phases = self.stream.alloc_zeros::<u32>(2048)?;
+        let test_capacity = threads as usize * BATCH * 2;
+        let mut output = self.stream.alloc_zeros::<Walk>(test_capacity)?;
+        let mut output_phases = self.stream.alloc_zeros::<u32>(test_capacity)?;
         let mut count = self.stream.alloc_zeros::<u32>(1)?;
         let mut overflow = self.stream.alloc_zeros::<u32>(1)?;
-        // SAFETY: two steps of 128*8 walks cannot exceed 2048 records.
+        // SAFETY: two steps of threads*BATCH walks fit the output.
         unsafe {
             self.stream
                 .launch_builder(if orbit.negation_only() {
@@ -693,7 +695,7 @@ impl Device {
                 .arg(&mut output_phases)
                 .arg(&mut count)
                 .arg(&mut overflow)
-                .arg(&2048u32)
+                .arg(&(test_capacity as u32))
                 .arg(&threads)
                 .arg(&2u32)
                 .arg(&mask)
@@ -776,7 +778,7 @@ impl Device {
         self.canonicalize_initial(&mut cycle_states, &mut cycle_tags, &params, threads, orbit)?;
         self.stream.memcpy_htod(&[0u32], &mut count)?;
         self.stream.memcpy_htod(&[0u32], &mut overflow)?;
-        // SAFETY: at most two outputs per one of 128*8 lanes fit 2048 slots.
+        // SAFETY: at most two outputs per lane fit the output.
         unsafe {
             self.stream
                 .launch_builder(if orbit.negation_only() {
@@ -793,7 +795,7 @@ impl Device {
                 .arg(&mut output_phases)
                 .arg(&mut count)
                 .arg(&mut overflow)
-                .arg(&2048u32)
+                .arg(&(test_capacity as u32))
                 .arg(&threads)
                 .arg(&2u32)
                 .arg(&u32::MAX)
@@ -866,7 +868,7 @@ impl Device {
             let final_states = soa(&states, threads);
             let table = self.stream.clone_htod(&table)?;
             for legacy in [false, true] {
-                for capacity in [4096usize, 8] {
+                for capacity in [threads * BATCH * 3, 8] {
                     let mut states = self.stream.clone_htod(&input)?;
                     let mut prefix = self.stream.alloc_zeros::<u32>(threads * BATCH * 3)?;
                     let sentinel = Walk {
@@ -886,7 +888,7 @@ impl Device {
                         block_dim: (128, 1, 1),
                         shared_mem_bytes: 0,
                     };
-                    // SAFETY: each launch receives the same 129*8-state SoA,
+                    // SAFETY: each launch receives the same threads*BATCH-state SoA,
                     // 64-entry table and initialized counters; one guard record
                     // follows the output capacity. Each prefix scratch element belongs to one thread.
                     unsafe {
@@ -1581,7 +1583,7 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             shared_mem_bytes: 0,
         };
         let dp_mask = (1u32 << o.dp_bits) - 1;
-        // SAFETY: SoA states contain threads*8*12 words; the quotient table
+        // SAFETY: SoA states contain threads*BATCH*12 words; the quotient table
         // has two or six 64-entry phases; outputs and their phase tags have capacity
         // output_capacity slots, and atomic count/overflow each have one u32.
         unsafe {
