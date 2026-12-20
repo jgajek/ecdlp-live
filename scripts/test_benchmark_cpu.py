@@ -485,9 +485,9 @@ class BenchmarkTests(unittest.TestCase):
     def test_current_workstation_matrix_covers_entire_dated_leaderboard(self):
         import render_workstation_benchmarks as render
         snapshot=json.loads(render.SITE.read_text(encoding='utf-8'))
-        self.assertEqual(len(snapshot['curves']),44)
+        self.assertEqual(len(snapshot['curves']),46)
         page=(bench.ROOT/'docs/benchmarks.md').read_text(encoding='utf-8')
-        catalog=page.split('## All 44 daily curves and live-site records',1)[1]
+        catalog=page.split(f'## All {len(snapshot["curves"])} daily curves and live-site records',1)[1]
         shown=re.findall(r'^\| `([a-z0-9-]+)`(?: \(aux\))? \|',catalog,re.MULTILINE)
         self.assertEqual(shown,[curve['id'] for curve in snapshot['curves']])
         for curve in snapshot['curves']:

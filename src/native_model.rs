@@ -54,6 +54,9 @@ impl Model {
                 "this curve uses the generic native CPU backend; select --backend generic or auto"
                     .into(),
             ),
+            Group::Char3(_) => {
+                Err("characteristic-three curves have no prime-field native model".into())
+            }
             Group::Big(c) => {
                 let Point::Big(BigPoint::Affine(x, y)) = target else {
                     return Err("invalid Weierstrass target".into());
@@ -152,6 +155,7 @@ impl Model {
                 self.ed_scale.as_ref().ok_or("missing Edwards scale")?,
             )?)),
             Point::FourQ(_) => Err("point has no prime-field Weierstrass model".into()),
+            Point::Char3(_) => Err("point has no prime-field Weierstrass model".into()),
         }
     }
     pub fn mov(id: CurveId, target: &Point) -> Result<Self> {

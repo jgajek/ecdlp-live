@@ -653,6 +653,7 @@ pub fn supported(id: CurveId) -> bool {
         general::Group::Ed => 255,
         general::Group::Ed448 => 448,
         general::Group::FourQ => return false,
+        general::Group::Char3(_) => return false,
     };
     bits <= 9 * u64::from(Word::BITS)
 }

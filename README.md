@@ -12,7 +12,7 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 
 ## Current benchmarks
 
-Recent matched comparisons on the RTX 4090 workstation use complete, independently verified signed solves. Each result compares the candidate with its stated baseline on the **same target**; different rows use different builds and targets. The [full benchmark record](docs/benchmarks.md) has raw proofs, setup costs, all 44 curves and separate site records.
+Recent matched comparisons on the RTX 4090 workstation use complete, independently verified signed solves. Each result compares the candidate with its stated baseline on the **same target**; different rows use different builds and targets. The [full benchmark record](docs/benchmarks.md) has raw proofs, setup costs, all 46 curves and separate site records.
 
 **Latest live round:** the RTX 4090 workstation [solved and submitted eight original signed December 19 UTC targets](docs/benchmarks/daily-2026-12-19/README.md). Its six prearmed CUDA sprint proofs were ready 244–271 ms after the beacon; ECDLP-64 reached the site in [276 ms](https://ecdlp.live/proof/3578). The daily CUDA and CPU runners added ECDLP-80 and SS-128. None beat an all-time record. These are daily outcomes, separate from the matched algorithm comparisons below.
 
@@ -50,7 +50,7 @@ CUDA operation rate accounts for random differences in Pollard-rho collision len
 
 | Curve | CPU complete solve | CUDA complete solve | CUDA prepared* | Site all-time record* |
 | --- | ---: | ---: | ---: | ---: |
-| `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 0.293 s (rho L2, dev) | 3.702 ms (BSGS) | [0.205 s](https://ecdlp.live/proof/3102) · gunnar |
+| `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 0.293 s (rho L2, dev) | 3.702 ms (BSGS) | [0.200 s](https://ecdlp.live/proof/3666) · grittygrease |
 | `ecdlp-52` | 0.368 s (`auto`, 16 threads) | 0.451 s (BSGS, dev) | 7.311 ms (fixed generator) | [0.187 s](https://ecdlp.live/proof/3085) · gunnar |
 | `ecdlp-64` | 17.042 s (`auto`, 12 threads; 7 solves) | 3.708 s (rho L2, dev) | 93.686 ms (fixed generator) | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
 | `ecdlp-80` | 4399.556 s (`word-seeded-negation`, 20 threads; single solve) | 250.569 s (rho L2, dev) | [2.258 s](docs/benchmarks/daily-2026-12-17/README.md) (fixed generator; one live solve) | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
@@ -61,7 +61,7 @@ CUDA operation rate accounts for random differences in Pollard-rho collision len
 | `ss-128` | [15.762 s](docs/benchmarks/daily-2026-12-18/README.md) (certified-log CPU target run, 16 threads; one live signed solve) | — | — | [0.228 s](https://ecdlp.live/proof/3531) · grittygrease |
 | `bn-96` | — | [12.658 h](docs/benchmarks/bn96-2026-12-17/README.md) (cubic orbit, one live signed solve) | — | [71.891 s](https://ecdlp.live/proof/3615) · zkgbo |
 
-*Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow. Earlier comparisons used a beacon file; the live ECDLP-80 run fetched the signed beacon after preparation. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The [matched ECDLP-64 CPU comparison](docs/benchmarks/cpu64-matched-2026-12-13/results.json) favors `auto` on six of seven original signed targets, retaining the current default. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. A [December 14 `auto` CPU proof](docs/benchmarks/cpu80-auto-2026-12-14/audited-result.json) took 11,921.334 s on another signed target; the same-target negation attempt did not finish within 14,400 s. The [full algorithm comparison, setup costs and all 44 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
+*Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow. Earlier comparisons used a beacon file; the live ECDLP-80 run fetched the signed beacon after preparation. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The [matched ECDLP-64 CPU comparison](docs/benchmarks/cpu64-matched-2026-12-13/results.json) favors `auto` on six of seven original signed targets, retaining the current default. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. A [December 14 `auto` CPU proof](docs/benchmarks/cpu80-auto-2026-12-14/audited-result.json) took 11,921.334 s on another signed target; the same-target negation attempt did not finish within 14,400 s. The [full algorithm comparison, setup costs and all 46 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
 
 The [seven paired SS-68 CPU repeats](docs/benchmarks/ss68-cpu-repeated-2026-12-13/results.json) each solved the same active signed December 13 target in fresh v0.7.20 processes. `mov` took 8.204 s median versus 14.724 s for v0.7.20 `auto` (then native), and won 6 pairs. All fourteen proofs passed native and independent checks. Fresh SS-68 CPU `auto` now selects MOV while existing native checkpoints still resume with native rho. The repeated target and random collision times limit how far this result generalizes.
 
@@ -201,7 +201,7 @@ If a submission times out, the site might have received it even though your comp
 
 ## 4. Choose what to try next
 
-The v0.7.57 release understands all 44 challenges listed by the live project on December 17, 2026, including `ss-512-trapdoor` and `rfc6509`. v0.7.46 covered the preceding 42-curve catalog; v0.7.17 covered 40, v0.7.3 covered 34, and v0.7.0 covered 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
+Version 0.7.63 adds the December 19 `char3-97` and `char3-163` challenges, bringing the current catalog to 46. Version 0.7.62 covered the prior 44 challenges, including `ss-512-trapdoor` and `rfc6509`; v0.7.46 covered 42, v0.7.17 covered 40, v0.7.3 covered 34, and v0.7.0 covered 22. Being able to attempt a challenge does not mean your computer can finish it in a useful amount of time. The [solver catalog](docs/solvers.md#current-curve-catalog) lists the available routes and their limits.
 
 | Challenge | A useful starting expectation |
 | --- | --- |
@@ -227,7 +227,7 @@ and `SS` refer to the corresponding curve names, such as `ecdlp-52` and `ss-52`.
 | Small-curve Pollard rho (`solve`, default) | ECDLP-36/52/64; SS-36/52 | **Solved:** all five. | — |
 | Specialized word Pollard rho (`solve`, default) | ECDLP-80/96 | **Implemented:** historical ECDLP-80 solves; no workstation ECDLP-96 CPU proof. | — |
 | Fixed-width, batched curve rho (`--backend native`; default for many larger curves) | All 44 except FourQ and RFC 6509 | **Solved:** five small curves and SS-68; larger curves are implemented but mostly lack complete proofs. Negation and verified six-point symmetry are optional where applicable. | — |
-| General-purpose curve rho (`--backend generic`) | All 44, including RFC 6509 | **Implemented:** correctness-tested fallback; no separate workstation solve series. | — |
+| General-purpose curve rho (`--backend generic`) | All 46 curves, including RFC 6509 and Char3-97/163 | **Implemented:** correctness-tested fallback; no complete characteristic-three workstation solve. The new curves have 151/259-bit subgroups, far beyond practical generic rho on this machine. | — |
 | Specialized-prime batched rho (`--backend crandall`) | ECDLP-36/52/64/80/96; SS-36/52 | **Solved:** five small curves; ECDLP-80/96 lack a complete proof with this route. | — |
 | Word-sized rho with point negation (`--backend word-negation`) | ECDLP-80/96 | **Solved:** two original ECDLP-80 targets, including a same-target comparison with `word-seeded-negation`; ECDLP-96 unmeasured. | — |
 | Seed replay instead of per-step coefficients (`--backend word-seeded`) | ECDLP-80/96 | **Solved:** ECDLP-80 once, with [accepted site proof #3215](https://ecdlp.live/proof/3215); ECDLP-96 unmeasured. | — |
@@ -247,7 +247,7 @@ The v0.7.23 `cuda-precomputed` build can save and reload the public generator ta
 
 The [complete solve evidence and timings](docs/benchmarks.md) show which method
 finished each target. The [algorithm guide](docs/solvers.md) explains the curve
-arithmetic, checkpoints, and unfinished NFS/TNFS work. Recognition of all 44
+arithmetic, checkpoints, and unfinished NFS/TNFS work. Recognition of all 46
 curves does not imply that the largest ones are practical to solve here.
 
 The numbers in the small challenge names describe their approximate size in **bits**. More bits mean many more possibilities. With this kind of search, adding two bits roughly doubles the expected work, even before differences between curves and implementations are considered.

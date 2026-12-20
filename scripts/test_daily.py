@@ -81,7 +81,13 @@ class DailyProcessTests(unittest.TestCase):
 
     def test_all_current_curves_can_be_configured_and_new_mov_routes_are_validated(self):
         catalog = json.loads(self.call('curves').stdout)
-        self.assertEqual(len(catalog), 44)
+        self.assertEqual(len(catalog), 46)
+        char3 = {row['curve']: row for row in catalog if row['curve'].startswith('char3-')}
+        self.assertEqual(set(char3), {'char3-97', 'char3-163'})
+        for row in char3.values():
+            self.assertEqual(row['backend'], 'generic-char3-rho-v1')
+            self.assertFalse(row['native_supported'])
+            self.assertFalse(row['cuda_supported'])
         bn96 = next(row for row in catalog if row['curve'] == 'bn-96')
         self.assertTrue(bn96['native_supported'])
         self.assertEqual(bn96['endomorphism_orbit_size'], 6)
@@ -118,7 +124,7 @@ class DailyProcessTests(unittest.TestCase):
                  'ss-68', 'ss-224', 'ss-512-trapdoor', 'rfc6509'}
         self.assertTrue(added <= {row['curve'] for row in catalog})
         self.init(','.join(row['curve'] for row in catalog))
-        self.assertEqual(len(self.status()['jobs']), 44)
+        self.assertEqual(len(self.status()['jobs']), 46)
         for curve in ('ss-68', 'ss-192', 'ss-224', 'ss-256', 'ss-320', 'ss-384', 'ss-512', 'ss-512-trapdoor', 'mnt4-126'):
             output = self.root / (curve+'.json')
             self.call('daily', 'init', '--handle', 'daily_test', '--curves', curve,

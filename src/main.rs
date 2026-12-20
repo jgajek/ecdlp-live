@@ -1,6 +1,7 @@
 mod protocol;
 #[macro_use]
 mod word_backend;
+mod char3;
 mod cluster;
 #[cfg(feature = "cuda")]
 mod cuda;
@@ -262,9 +263,11 @@ struct SolveArgs {
 }
 
 fn parse_curve(s: &str) -> std::result::Result<String, String> {
-    CurveId::from_str(s)
-        .map(|_| s.into())
-        .ok_or_else(|| "unknown challenge; use `curves` to list supported IDs".into())
+    if char3::parameters(s).is_some() || CurveId::from_str(s).is_some() {
+        Ok(s.into())
+    } else {
+        Err("unknown challenge; use `curves` to list supported IDs".into())
+    }
 }
 fn parse_handle(s: &str) -> std::result::Result<String, String> {
     if validate_handle(s) {
@@ -311,6 +314,28 @@ const ENGINE_REVISION: &str = "07a74e0560607149c665a9707ae038b182574a82";
 fn verify(proof: &Proof) -> Result<()> {
     if proof.schema != SCHEMA {
         return Err("unsupported proof schema".into());
+    }
+    if let Some(params) = char3::parameters(&proof.curve_id) {
+        parse_handle(&proof.handle)?;
+        validate_daily_round(proof.beacon.round)?;
+        verify_beacon(&proof.beacon)?;
+        let randomness = randomness_bytes(&proof.beacon.randomness)?;
+        let (target, _) = params.target(proof.beacon.round, &randomness)?;
+        if hex::encode(target.compressed(params)) != proof.public_key_compressed {
+            return Err("public key mismatch".into());
+        }
+        let message = format!(
+            "ecdlp.live|v1|{}|{}|{}",
+            proof.curve_id, proof.beacon.round, proof.handle
+        );
+        if proof.message != message {
+            return Err("canonical message mismatch".into());
+        }
+        return params.verify_signature(
+            target,
+            message.as_bytes(),
+            &hex::decode(&proof.signature_hex)?,
+        );
     }
     parse_curve(&proof.curve_id)?;
     parse_handle(&proof.handle)?;
@@ -401,7 +426,114 @@ fn ss68_auto_mov(checkpoint: Option<&Path>, native_path: &Path, mov_path: &Path)
     }
 }
 
+fn solve_char3(args: SolveArgs, params: &'static char3::Parameters) -> Result<()> {
+    if !matches!(args.backend, Backend::Auto | Backend::Generic) {
+        return Err("characteristic-three curves currently support auto or generic CPU rho".into());
+    }
+    if args.field_logs.is_some()
+        || args.preload_field_logs
+        || args.log_extension.is_some()
+        || args.sieve_descent.is_some()
+        || args.sieve_trials.is_some()
+        || args.cuda_cubic_orbit
+        || args.cuda_negation_orbit
+        || args.cuda_walk_nonce.is_some()
+        || args.gpu_kernel != GpuKernel::L2
+        || args.device != 0
+        || args.gpu_threads != 32768
+        || args.orbit != native::Orbit::Endomorphism
+    {
+        return Err(
+            "characteristic-three curves do not support sieve, CUDA or orbit options".into(),
+        );
+    }
+    let round = daily_round(args.date.as_deref())?;
+    let beacon: Beacon = match &args.beacon {
+        Some(path) => serde_json::from_str(&read_bounded(path)?)?,
+        None => fetch_beacon(round)?,
+    };
+    if beacon.round != round {
+        return Err(format!(
+            "beacon round {} differs from requested daily round {round}",
+            beacon.round
+        )
+        .into());
+    }
+    validate_daily_round(round)?;
+    verify_beacon(&beacon)?;
+    let randomness = randomness_bytes(&beacon.randomness)?;
+    let (target, _) = params.target(round, &randomness)?;
+    let path = args.out.unwrap_or_else(|| {
+        PathBuf::from(format!("proofs/{}-{round}-{}.json", params.id, args.handle))
+    });
+    if path.exists() {
+        return Err(format!("{} already exists; verify or submit it", path.display()).into());
+    }
+    let _proof_lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
+    if path.exists() {
+        return Err(format!("{} already exists; verify or submit it", path.display()).into());
+    }
+    let checkpoint = args.checkpoint.unwrap_or_else(|| {
+        PathBuf::from(format!("checkpoints/{}-{round}-generic.json", params.id))
+    });
+    let threads = thread_count(args.threads);
+    eprintln!(
+        "Verified beacon. Solving {}, round {round}, handle {}, {threads} CPU threads.",
+        params.id, args.handle
+    );
+    let stats = general::solve_char3(
+        params,
+        target,
+        general::Options {
+            threads,
+            dp_bits: args.dp_bits.unwrap_or(28),
+            seed: round,
+            seconds: args.max_seconds,
+            max_points: args.max_points as usize,
+            checkpoint: Some(&checkpoint),
+        },
+    )?;
+    let scalar = stats.scalar.ok_or_else(|| {
+        format!(
+            "generic characteristic-three solver stopped: {}; {} ops, {} DPs; checkpoint {}",
+            stats.reason,
+            stats.ops,
+            stats.dps,
+            checkpoint.display()
+        )
+    })?;
+    if char3::scalar_mul(params.generator(), &scalar, params) != Some(target) {
+        return Err("recovered scalar failed d*G == Q".into());
+    }
+    let message = format!("ecdlp.live|v1|{}|{round}|{}", params.id, args.handle);
+    let proof = Proof {
+        schema: SCHEMA.into(),
+        curve_id: params.id.into(),
+        handle: args.handle,
+        beacon,
+        public_key_compressed: hex::encode(target.compressed(params)),
+        message: message.clone(),
+        signature_hex: hex::encode(params.sign_with_scalar(&scalar, message.as_bytes())?),
+        compute_ms: stats.compute_ms,
+        total_ops: stats.ops,
+        threads,
+        engine_revision: format!("{ENGINE_REVISION}+char3-generic-rho-v1"),
+    };
+    verify(&proof)?;
+    save_new(&path, &proof)?;
+    println!(
+        "Saved verified proof: {} ({:.3}s, {} ops)",
+        path.display(),
+        stats.compute_ms as f64 / 1000.,
+        stats.ops
+    );
+    Ok(())
+}
+
 fn solve(args: SolveArgs) -> Result<()> {
+    if let Some(params) = char3::parameters(&args.curve) {
+        return solve_char3(args, params);
+    }
     let SolveArgs {
         curve,
         handle,
@@ -1411,6 +1543,27 @@ fn run() -> Result<()> {
         } => bench_cuda(&curve, seconds, device, gpu_threads),
         Command::Curves => {
             let mut catalog = general::catalog();
+            for params in [
+                char3::parameters("char3-97"),
+                char3::parameters("char3-163"),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                catalog
+                    .as_array_mut()
+                    .expect("catalog array")
+                    .push(serde_json::json!({
+                        "curve": params.id,
+                        "bits": params.order().bits(),
+                        "backend": "generic-char3-rho-v1",
+                        "estimated_rho_log2_ops": params.order().bits() as f64 / 2.0,
+                        "project_estimate": null,
+                    "pairing_nfs": false,
+                    "characteristic": 3,
+                    "embedding_degree": 6
+                    }));
+            }
             for row in catalog.as_array_mut().expect("catalog array") {
                 let supported = row["curve"]
                     .as_str()

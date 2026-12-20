@@ -74,6 +74,42 @@ pub(super) fn fixture() -> Proof {
 }
 
 #[test]
+fn char3_published_proof_verifies_every_binding() {
+    // Site proof #3641 and its signed December 19 beacon.
+    let proof = Proof {
+        schema: SCHEMA.into(),
+        curve_id: "char3-97".into(),
+        handle: "grittygrease".into(),
+        beacon: Beacon {
+            round: 34945012,
+            randomness:
+                "cd2699b6572d689ed3abc7a93e95479da23c9d4de51a3ad272fb80af4b237d56"
+                    .into(),
+            signature: "96a8ceb4c27178d146d62c527ad4f4ca1ac0d14c398fe071b1ccada4aa57ce39b7533dd75998d7d16632e6da5ee15dd7".into(),
+        },
+        public_key_compressed: "030273f6cc61ec1f7d57e31acd3f4d98b6b1a7de6b".into(),
+        message: "ecdlp.live|v1|char3-97|34945012|grittygrease".into(),
+        signature_hex:
+            "079e4883606318dfb53ab55ad05a8c12dda0d90d65e1d7291574dca64ba34c8c80de611a8a17"
+                .into(),
+        compute_ms: 0,
+        total_ops: 0,
+        threads: 1,
+        engine_revision: "site-proof-3641".into(),
+    };
+    verify(&proof).unwrap();
+    let mut wrong_key = proof.clone();
+    wrong_key.public_key_compressed.replace_range(..2, "02");
+    assert!(verify(&wrong_key).is_err());
+    let mut wrong_message = proof.clone();
+    wrong_message.handle.push('x');
+    assert!(verify(&wrong_message).is_err());
+    let mut wrong_signature = proof;
+    wrong_signature.signature_hex.replace_range(..2, "08");
+    assert!(verify(&wrong_signature).is_err());
+}
+
+#[test]
 fn proof_verifier_reuses_signature_result_without_accepting_tampered_fields() {
     let proof = fixture();
     verify(&proof).unwrap();
