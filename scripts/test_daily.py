@@ -288,6 +288,31 @@ class DailyProcessTests(unittest.TestCase):
         self.assertEqual(job["attempts"], 1)
         self.assertEqual(job["status"], "stopped")
 
+    def test_abandoned_short_attempt_refunds_unused_reservation_and_solves(self):
+        self.init("ecdlp-36", seconds=10)
+        initial = self.status()
+        job = {key: initial["jobs"][0][key] for key in
+               ("curve", "status", "budget_used_ms", "attempts", "process_id", "error", "receipt")}
+        job.update(status="running", budget_used_ms=10000, attempts=1,
+                   process_id=999999, attempt_reserved_ms=10000,
+                   attempt_started_unix_ms=int(time.time() * 1000) - 2000)
+        state = {key: initial[key] for key in
+                 ("schema", "date", "round", "handle", "updated_utc")}
+        state["jobs"] = [job]
+        state_path = self.root / "daily-state" / "daily_test" / DATE / "status.json"
+        state_path.parent.mkdir(parents=True, exist_ok=True)
+        state_path.write_text(json.dumps(state), encoding="utf-8")
+
+        self.call(*self.run_args())
+        final = self.status()["jobs"][0]
+        self.assertEqual(final["status"], "solved")
+        self.assertEqual(final["attempts"], 2)
+        self.assertLess(final["budget_used_ms"], 10000)
+        self.assertNotIn("attempt_reserved_ms", final)
+        proof = next(state_path.parent.glob("ecdlp-36-*-daily_test.json"))
+        self.call("verify", proof)
+        audit(json.loads(proof.read_text(encoding="utf-8")))
+
     def test_parent_crash_does_not_duplicate_a_live_worker_or_restore_budget(self):
         self.init("p256", "native", seconds=10)
         # These log handles and the Popen belong exclusively to this test.
