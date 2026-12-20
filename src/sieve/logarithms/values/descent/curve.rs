@@ -177,10 +177,8 @@ fn recover_target(
     Ok((proof, [base_trials, target_trials]))
 }
 pub(crate) struct PreparedCurve {
-    verified: Verified,
+    runtime: Runtime,
     record_digest: String,
-    extension: Option<std::path::PathBuf>,
-    descent_directory: Option<std::path::PathBuf>,
     trials: u64,
     seed: u64,
     control: linear::Control,
@@ -198,16 +196,10 @@ impl PreparedCurve {
             }
             self.control.reset_deadline(seconds)?;
         }
-        let runtime = Runtime::configured(
-            self.verified,
-            self.extension.as_deref(),
-            self.descent_directory.as_deref(),
-            &self.control,
-        )?;
         let (proof, counts) =
-            recover_target(&runtime, point, self.trials, self.seed, &self.control)?;
+            recover_target(&self.runtime, point, self.trials, self.seed, &self.control)?;
         telemetry(&self.record_digest, counts);
-        crate::sieve::number(&proof.scalar, &runtime.group.n)
+        crate::sieve::number(&proof.scalar, &self.runtime.group.n)
     }
 }
 pub(in crate::sieve) fn prepare(
@@ -233,11 +225,13 @@ pub(in crate::sieve) fn prepare(
     if verified.record.curve != id.as_str() {
         return Err("field-log precomputation belongs to a different curve".into());
     }
+    // Finish replaying extensions and the descent workspace before a warm
+    // solve waits for the signed beacon. Runtime initialization is then off
+    // the post-beacon clock; the forest lock stays bound to this prepared run.
+    let runtime = Runtime::configured(verified, extension, descent_directory, &control)?;
     Ok(PreparedCurve {
-        verified,
+        runtime,
         record_digest,
-        extension: extension.map(Path::to_path_buf),
-        descent_directory: descent_directory.map(Path::to_path_buf),
         trials,
         seed,
         control,
