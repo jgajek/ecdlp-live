@@ -616,7 +616,7 @@ class BenchmarkTests(unittest.TestCase):
         reports=sorted((bench.ROOT/'docs/benchmarks').glob('*/results.json'))
         self.assertTrue(reports,'the public benchmark evidence must be packaged')
         for report_path in reports:
-            report=json.loads(report_path.read_text(encoding='utf-8'))
+            report=json.loads(report_path.read_text(encoding='utf-8-sig'))
             if report.get('schema') in ('ecdlp-participant/ss68-precomp-thread-sweep/v1',
                                         'ecdlp-participant/ss68-table29-actual-solves/v1'):
                 continue  # Audited by dedicated seven-target tests above.
@@ -633,6 +633,19 @@ class BenchmarkTests(unittest.TestCase):
                         if BINARY is not None:
                             result=subprocess.run([str(BINARY),'verify',str(path)],capture_output=True,text=True,timeout=30)
                             self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+                continue
+            if report.get('schema') == 'ecdlp-participant/workstation-cpu-single-solve/v1':
+                with self.subTest(report=report_path.parent.name,proof=report['proof']):
+                    path=(report_path.parent/report['proof']).resolve()
+                    self.assertTrue(path.is_relative_to(report_path.parent.resolve()))
+                    self.assertEqual(bench.sha(path),report['proof_sha256'])
+                    proof=json.loads(path.read_text(encoding='utf-8-sig'))
+                    self.assertEqual(proof['curve_id'],report['curve'])
+                    self.assertEqual(proof['beacon']['round'],report['round'])
+                    bench.audit(proof)
+                    if BINARY is not None:
+                        result=subprocess.run([str(BINARY),'verify',str(path)],capture_output=True,text=True,timeout=30)
+                        self.assertEqual(result.returncode,0,result.stdout+result.stderr)
                 continue
             for item in report['runs']:
                 if item.get('status','verified') not in ('verified', 'verified-native'):continue
