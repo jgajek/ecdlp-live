@@ -1,7 +1,9 @@
 """Independently audit eight submitted December 20 workstation proofs."""
 
 import argparse
+import hashlib
 import json
+import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,6 +17,8 @@ DATE = "2026-12-20"
 ROUND = 34973812
 HANDLE = "jgajek"
 ANCHOR_MS = int(datetime(2026, 12, 20, tzinfo=timezone.utc).timestamp() * 1000)
+LAUNCHER_SHA256 = "33ca6ba1f6089beaee867a53740aabdc3bfc43c2bd516f6345322a7e8d83cc94"
+SPRINT_BINARY_SHA256 = "83af84765ca30394c5fcef790344d06d3df9e847d1f284ec2cc5d91b45405778"
 IDS = {
     "ecdlp-36": 3650,
     "ecdlp-52": 3654,
@@ -36,6 +40,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--binary", type=Path, required=True)
     args = parser.parse_args()
+    launcher = (DATA / "sprint-launch.ps1").read_bytes()
+    check(hashlib.sha256(launcher).hexdigest() == LAUNCHER_SHA256, "sprint launcher bytes")
+    binary_pin = re.search(rb"\$ExpectedBinaryHash = '([0-9A-F]{64})'", launcher)
+    check(binary_pin is not None and binary_pin.group(1).decode().lower() == SPRINT_BINARY_SHA256,
+          "sprint candidate binary pin")
+    check(b"candidates\\drand-next-2925c88\\ecdlp.exe" in launcher,
+          "sprint candidate source path")
     for curve, expected_id in IDS.items():
         folder = DATA / (
             curve if curve in ("ecdlp-80", "ss-128") else
