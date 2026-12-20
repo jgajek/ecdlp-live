@@ -1,0 +1,148 @@
+diff --git a/src/cuda/bsgs.rs b/src/cuda/bsgs.rs
+--- a/src/cuda/bsgs.rs
++++ b/src/cuda/bsgs.rs
+@@ -111,7 +111,9 @@
+ }
+ 
+ pub(crate) struct Prepared {
+-    device: Arc<Device>,
++    // Each prepared curve owns a nonblocking stream so concurrent sprint
++    // attempts do not serialize on the device's legacy default stream.
++    stream: Arc<CudaStream>,
+     reference: Reference,
+     geometry: Geometry,
+     threads: u32,
+@@ -141,13 +143,20 @@
+         let seed = module.load_function("bsgs_seed")?;
+         let build = module.load_function("bsgs_build")?;
+         let search = module.load_function("bsgs_search")?;
+-        let params = device.stream.clone_htod(&[reference.params])?;
+-        let mut keys = device.stream.alloc_zeros::<u64>(geometry.slots as usize)?;
+-        let mut values = device.stream.alloc_zeros::<u32>(geometry.slots as usize)?;
++        let stream = if id == CurveId::Ss36 {
++            // Keep the shortest live sprint target responsive when the four
++            // independently prepared searches reach the GPU together.
++            device.context.new_stream_with_priority(-1)?
++        } else {
++            device.context.new_stream()?
++        };
++        let params = stream.clone_htod(&[reference.params])?;
++        let mut keys = stream.alloc_zeros::<u64>(geometry.slots as usize)?;
++        let mut values = stream.alloc_zeros::<u32>(geometry.slots as usize)?;
+         let count = threads as usize * BATCH;
+-        let mut seeds = device.stream.alloc_zeros::<Walk>(count)?;
+-        let mut scratch = device.stream.alloc_zeros::<Walk>(count)?;
+-        let mut error = device.stream.alloc_zeros::<u32>(1)?;
++        let mut seeds = stream.alloc_zeros::<Walk>(count)?;
++        let mut scratch = stream.alloc_zeros::<Walk>(count)?;
++        let mut error = stream.alloc_zeros::<u32>(1)?;
+         let generator = reference.encode(
+             reference.group.generator(),
+             BigUint::zero(),
+@@ -169,14 +178,12 @@
+         // SAFETY: layouts match the unchanged arithmetic source; all buffers are
+         // initialized, sized from bounded geometry, and used on one stream.
+         unsafe {
+-            device
+-                .stream
++            stream
+                 .launch_builder(&clear)
+                 .arg(&mut keys)
+                 .arg(&geometry.slots)
+                 .launch(launch_config(geometry.slots))?;
+-            device
+-                .stream
++            stream
+                 .launch_builder(&seed)
+                 .arg(&mut scratch)
+                 .arg(&params)
+@@ -186,14 +193,13 @@
+                 .arg(&1u32)
+                 .launch(launch_config(threads))?;
+         }
+-        Self::check_seeds(&device, &reference, &scratch, threads, &geometry, true)?;
++        Self::check_seeds(&stream, &reference, &scratch, threads, &geometry, true)?;
+         // SAFETY: mask is slots-1 for a power-of-two table at half load;
+         // builders write only 1..=babies and report insertion/probe failures.
+         for begin in (0..u64::from(geometry.babies)).step_by(count * 32) {
+             let end = (begin + count as u64 * 32).min(u64::from(geometry.babies));
+             unsafe {
+-                device
+-                    .stream
++                stream
+                     .launch_builder(&build)
+                     .arg(&mut scratch)
+                     .arg(&params)
+@@ -209,13 +215,12 @@
+                     .launch(launch_config(threads))?;
+             }
+         }
+-        if device.stream.clone_dtoh(&error)?[0] != 0 {
++        if stream.clone_dtoh(&error)?[0] != 0 {
+             return Err("BSGS table insertion failed".into());
+         }
+         // SAFETY: independent seed buffer has threads*8 complete states.
+         unsafe {
+-            device
+-                .stream
++            stream
+                 .launch_builder(&seed)
+                 .arg(&mut seeds)
+                 .arg(&params)
+@@ -225,9 +230,9 @@
+                 .arg(&0u32)
+                 .launch(launch_config(threads))?;
+         }
+-        Self::check_seeds(&device, &reference, &seeds, threads, &geometry, false)?;
++        Self::check_seeds(&stream, &reference, &seeds, threads, &geometry, false)?;
+         Ok(Self {
+-            device,
++            stream,
+             reference,
+             geometry,
+             threads,
+@@ -242,14 +247,14 @@
+         })
+     }
+     fn check_seeds(
+-        device: &Device,
++        stream: &Arc<CudaStream>,
+         r: &Reference,
+         data: &CudaSlice<Walk>,
+         threads: u32,
+         g: &Geometry,
+         baby: bool,
+     ) -> Result<()> {
+-        let raw = device.stream.clone_dtoh(data)?;
++        let raw = stream.clone_dtoh(data)?;
+         let words: Vec<u32> = raw
+             .iter()
+             .flat_map(|w| [w.x, w.y, w.a, w.b].into_iter().flat_map(|u| u.0))
+@@ -295,7 +300,7 @@
+         let q = self
+             .reference
+             .encode(target.clone(), BigUint::zero(), BigUint::zero());
+-        let mut answer = self.device.stream.alloc_zeros::<u32>(4)?;
++        let mut answer = self.stream.alloc_zeros::<u32>(4)?;
+         self.last_giants = 0;
+         let chunk = u64::from(self.threads) * BATCH as u64 * 4;
+         for begin in (0..u64::from(self.geometry.giants)).step_by(chunk as usize) {
+@@ -303,8 +308,7 @@
+             // SAFETY: immutable half-full table and seeds were completed on this
+             // stream; each chunk advances only this invocation's scratch buffer.
+             unsafe {
+-                self.device
+-                    .stream
++                self.stream
+                     .launch_builder(&self.search)
+                     .arg(&self.seeds)
+                     .arg(&mut self.scratch)
+@@ -322,7 +326,7 @@
+                     .launch(launch_config(self.threads))?;
+             }
+             self.last_giants = end;
+-            let answer = self.device.stream.clone_dtoh(&answer)?;
++            let answer = self.stream.clone_dtoh(&answer)?;
+             if answer[3] != 0 {
+                 return Err("BSGS hash lookup exceeded probe limit".into());
+             }

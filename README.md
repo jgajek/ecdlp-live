@@ -18,6 +18,7 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 
 | Processor | Candidate and signed curve | Matched result | Decision |
 | --- | --- | --- | --- |
+| CUDA | [Dedicated streams for four small curves](docs/benchmarks/cuda-bsgs-streams-2026-12-20/README.md) | 144 signed proofs; rotating-order seven-run slowest-proof median 51.4 ms released versus 51.2 ms dedicated, 50.9 ms with SS-36 priority | Mixed per-curve timings; keep released shared stream |
 | CPU/CUDA | [Mixed versus all-CUDA sprint](docs/benchmarks/small-sprint-modes-2026-12-20/README.md), four 36/52-bit curves | 56 signed proofs; ECDLP-36 post-beacon median 14.9 ms mixed versus 5.4 ms all CUDA; other curves trade small gains | Keep all-CUDA prearming for the next live sprint |
 | CUDA | [Larger compact public table](docs/benchmarks/cuda64-table29-2026-12-20/README.md), ECDLP-64 | Seven signed solves: 2²⁸→2²⁹ endpoints, online median 160.2→116.8 ms; preparation 68.3→125.8 s, memory 6→12 GiB | Prearm with the smaller SS-68 table to retain [3.4 GiB free](docs/validation/cuda-sprint-memory-2026-12-20/README.md) |
 | CUDA | [Smaller public table](docs/benchmarks/ss68-table27-2026-12-20/README.md), SS-68 | Eight signed solves: 2²⁸→2²⁷ endpoints, online median 40.6→57.6 ms; memory 6→3 GiB | Use for six-curve co-residency; larger table faster alone |

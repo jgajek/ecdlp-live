@@ -620,6 +620,8 @@ class BenchmarkTests(unittest.TestCase):
             if report.get('schema') in ('ecdlp-participant/ss68-precomp-thread-sweep/v1',
                                         'ecdlp-participant/ss68-table29-actual-solves/v1'):
                 continue  # Audited by dedicated seven-target tests above.
+            if report.get('schema') == 'ecdlp-participant/benchmark/cuda-bsgs-streams-v1':
+                continue  # Audited by audit_cuda_bsgs_streams_2026_12_20.py in CI.
             if report.get('schema') in ('ecdlp-participant/cpu64-matched-signed-solve-audit/v1',
                                         'ecdlp-participant/ss68-live-repeated-signed-solve-audit/v1'):
                 from render_workstation_benchmarks import cpu64_matched, ss68_cpu_repeated
