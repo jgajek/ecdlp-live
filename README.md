@@ -18,6 +18,7 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 
 | Processor | Candidate and signed curve | Matched result | Decision |
 | --- | --- | --- | --- |
+| CUDA | [64-bit precomputed-table values](docs/benchmarks/cuda64-compact-2026-12-20/README.md), ECDLP-64 | 2 GiB less GPU memory at 2²⁸ endpoints; seven signed-solve median 160→157 ms | Keep compact representation; online speed gain unproven |
 | CPU | [Pre-beacon descent runtime](docs/benchmarks/ss128-runtime-preload-2026-12-20/README.md), SS-128 cached target | Post-beacon proof timer 1,628→52 ms; complete process 168.908→166.943 s | Move setup before beacon; fresh target and live result still unmeasured |
 | CUDA | [L2 prefix-write omission](docs/benchmarks/cuda-prefix7-2026-12-15/README.md), ECDLP-80 | +0.8–1.5% proof-normalized operation rate across three pairs | Small measured gain; wall times varied |
 | CUDA | [Even-Montgomery-y negation orbit](docs/benchmarks/cuda-negation-parity-2026-12-19/README.md), ECDLP-64 | +0.894–0.979% logged GPU operation rate in three signed-solve pairs | Small kernel gain; opt-in, ECDLP-80/96 unmeasured for v2 |

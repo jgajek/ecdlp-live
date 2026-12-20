@@ -187,6 +187,13 @@ fn validate_value(key: u32, value: U, value_words: u32) -> Result<()> {
     }
     Ok(())
 }
+fn stored_scalar_words(id: CurveId) -> u32 {
+    if matches!(id, CurveId::Ecdlp64 | CurveId::Ss68) {
+        2
+    } else {
+        3
+    }
+}
 fn launch(threads: u32) -> LaunchConfig {
     LaunchConfig {
         grid_dim: (threads.div_ceil(128), 1, 1),
@@ -305,9 +312,9 @@ impl Prepared {
             .map(|path| crate::runtime::JobLock::acquire(&crate::runtime::sidecar(path, ".lock")))
             .transpose()?;
         let reference = Reference::new(id)?;
-        let value_words = if id == CurveId::Ss68 { 2 } else { 3 };
+        let value_words = stored_scalar_words(id);
         if value_words == 2 && reference.c.n.bits() > 64 {
-            return Err("compact SS-68 table exceeds its 64-bit scalar bound".into());
+            return Err("compact precomputed table exceeds its 64-bit scalar bound".into());
         }
         let device = Device::new(index)?;
         device.check(&reference, &reference.group.generator())?;
