@@ -40,7 +40,16 @@ __device__ __forceinline__ U mul(U a,U b,const Params &c) {
     }
     for(int i=0;i<3;++i) {
         u32 q=t[i]*c.n0; u64 carry=0;
-        for(int j=0;j<3;++j) { u64 z=(u64)q*c.p.v[j]+t[i+j]+carry; t[i+j]=(u32)z; carry=z>>32; }
+        for(int j=0;j<3;++j) {
+#ifdef ECDLP96_SPECIAL
+            // For p=2^96-17, p's limbs are (2^32-17, 2^32-1, 2^32-1).
+            // Replace each wide q*p limb product with a shift and subtraction.
+            u64 qp=((u64)q<<32)-(j==0 ? (u64)q*17u : (u64)q);
+#else
+            u64 qp=(u64)q*c.p.v[j];
+#endif
+            u64 z=qp+t[i+j]+carry; t[i+j]=(u32)z; carry=z>>32;
+        }
         for(int k=i+3;k<7;++k) { u64 z=(u64)t[k]+carry; t[k]=(u32)z; carry=z>>32; }
     }
     U r={{t[3],t[4],t[5]}};

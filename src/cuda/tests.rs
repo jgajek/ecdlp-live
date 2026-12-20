@@ -851,6 +851,9 @@ fn nvrtc_compiles_device_kernels() {
         .unwrap()
         .unwrap();
     assert!(Arc::ptr_eq(&bsgs, &second));
+    let p96 = bsgs::p96_kernels().unwrap();
+    assert!(p96.to_src().contains(".entry l2_walk"));
+    assert_ne!(p96.to_src(), bsgs.to_src());
     let precomp = precomp::kernels().unwrap();
     for name in [
         "precomp_clear",
