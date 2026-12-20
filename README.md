@@ -14,7 +14,7 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 
 Recent matched comparisons on the RTX 4090 workstation use complete, independently verified signed solves. Each result compares the candidate with its stated baseline on the **same target**; different rows use different builds and targets. The [full benchmark record](docs/benchmarks.md) has raw proofs, setup costs, all 46 curves and separate site records.
 
-**Latest live round:** the RTX 4090 workstation [solved and submitted eight original signed December 20 UTC targets](docs/benchmarks/daily-2026-12-20/README.md). Its six prearmed CUDA sprint proofs were ready 244–339 ms after the beacon; SS-36 reached the site in [279 ms](https://ecdlp.live/proof/3658), and ECDLP-64 earned first blood for the round. The daily CUDA and CPU runners added ECDLP-80 and SS-128. None beat an all-time record. These are daily outcomes, separate from the matched algorithm comparisons below.
+**Latest live round:** the RTX 4090 workstation [solved and submitted nine original signed December 20 UTC targets](docs/benchmarks/daily-2026-12-20/README.md). Its six prearmed CUDA sprint proofs were ready 244–339 ms after the beacon; SS-36 reached the site in [279 ms](https://ecdlp.live/proof/3658), and ECDLP-64 earned first blood for its curve. The daily CUDA and CPU runners added ECDLP-80 and SS-128; cubic-orbit CUDA later solved and submitted [BN-96 #3710](https://ecdlp.live/proof/3710) with first blood. None beat an all-time record. These are daily outcomes, separate from the matched algorithm comparisons below.
 
 | Processor | Candidate and signed curve | Matched result | Decision |
 | --- | --- | --- | --- |
