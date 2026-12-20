@@ -206,7 +206,22 @@ $args = @{
 .\scripts\install-workstation-ss128-preload.ps1 @args
 ```
 
-The task keeps the daily runner's proof lock through preload and beacon wait, writes separate preloader logs in that round's state directory, and verifies the finished proof. The daily runner remains responsible for durable site submission. Register the next UTC date separately; the one-time trigger avoids a daylight-saving shift. An already existing task of the same name is rejected rather than overwritten.
+The task keeps the daily runner's proof lock through preload and beacon wait, writes separate preloader logs in that round's state directory, and verifies the finished proof. The daily runner remains responsible for durable site submission. The one-time trigger avoids a daylight-saving shift. An already existing task of the same name is rejected rather than overwritten.
+
+To keep this ready every day, install `scripts/workstation-ss128-auto-preload.ps1` once. Its recurring local-noon SYSTEM task checks the next UTC round and creates that round's one-time preloader if absent. Running it with `-Install` also ensures the immediate next round is scheduled, even when installation happens after noon. It checks an existing task's date, start time, executable, configuration, script, CPU affinity and account rather than replacing it. Re-run `-Install` after changing the released executable or profile; an already scheduled round must finish or be explicitly removed before switching its executable. For example:
+
+```powershell
+$args = @{
+    Script = '.\scripts\workstation-ss128-preload.ps1'
+    Installer = '.\scripts\install-workstation-ss128-preload.ps1'
+    Binary = 'C:\path\to\ecdlp.exe'
+    Config = 'C:\path\to\ss128-daily.json'
+}
+.\scripts\workstation-ss128-auto-preload.ps1 @args -PlanOnly
+.\scripts\workstation-ss128-auto-preload.ps1 @args -Install
+```
+
+The controller recalculates the one-time start in UTC each day, so local daylight-saving changes do not shift the preloader relative to the round. It skips a round if less than two minutes remain before its preload time and schedules the following day; the daily runner remains the fallback. The controller records the selected executable path, so retain that binary until the controller is updated. Use the optional measured `-AffinityMask` on both installs when applicable.
 
 The preloader installer also accepts optional `-AffinityMask 65535` for the tested workstation CPU profile. It validates the mask in `-PlanOnly`, records it in the plan, and passes it to the one-time task. Use the same mask for that CPU profile's daily supervisor so its fallback solve inherits the same placement. Omit the option on machines without a measured affinity benefit.
 
