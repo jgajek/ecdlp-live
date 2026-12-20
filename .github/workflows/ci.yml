@@ -115,7 +115,7 @@ jobs:
         run: python scripts/audit_cuda_fixed_nonce_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Prepared ECDLP-80 sprint signed rehearsal
         run: python scripts/audit_sprint80_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
-      - name: Verify 44-curve official leaderboard snapshots
+      - name: Verify official leaderboard snapshots through 46 curves
         run: |
           python scripts/snapshot_leaderboard.py --source docs/benchmarks/leaderboard-2026-12-17-source.json --out docs/benchmarks/leaderboard-2026-12-17.json --check
           python scripts/snapshot_leaderboard.py --source docs/benchmarks/leaderboard-2026-12-18-source.json --out docs/benchmarks/leaderboard-2026-12-18.json --check

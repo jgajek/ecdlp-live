@@ -495,8 +495,13 @@ impl System {
                 "invalid sieve matrix schema, dimensions, entry count or column index".into(),
             );
         }
-        let id = CurveId::from_str(&self.curve).ok_or("unknown curve for subgroup modulus")?;
-        let modulus = Group::for_curve(id).order();
+        let modulus = if let Some(parameters) = crate::char3::parameters(&self.curve) {
+            BigUint::parse_bytes(parameters.order_hex.as_bytes(), 16)
+                .ok_or("invalid characteristic-three subgroup modulus")?
+        } else {
+            let id = CurveId::from_str(&self.curve).ok_or("unknown curve for subgroup modulus")?;
+            Group::for_curve(id).order()
+        };
         for (_, coefficient) in self.rows.iter().flatten() {
             if let Coefficient::Residue(s) = coefficient {
                 if self.schema != MODULAR_SYSTEM {
