@@ -355,7 +355,7 @@ All four proofs passed the native verifier and an independent curve/ECDSA audit.
 
 ## 40-bit CPU single-target solve
 
-Eight complete solves of four original signed `ecdlp-80` targets ran on the i9-14900K, using 20 CPU threads except for the three December 17 runs' 24. Each result has its own proof, exact executable hash and independent ECDSA/curve audit:
+Ten complete solves of four original signed `ecdlp-80` targets ran on the i9-14900K, using 20 CPU threads except for the five December 17 runs' 24. Each result has its own proof, exact executable hash and independent ECDSA/curve audit:
 
 | UTC target | CPU method | Solver elapsed | Group operations | Submission |
 | --- | --- | ---: | ---: | --- |
@@ -367,8 +367,12 @@ Eight complete solves of four original signed `ecdlp-80` targets ran on the i9-1
 | December 17 | `word-seeded-negation` | 16618.568 s | 2,318,474,977,279 | Saved locally; same handle and target as [CUDA #3487](https://ecdlp.live/proof/3487) |
 | December 17 | `word-seeded-negation`, history-copy candidate | 4735.940 s | 690,626,447,754 | Saved locally; same handle and target as #3487 |
 | December 17 | `word-seeded-negation`, compact-history candidate | 6282.097 s | 921,025,902,733 | Saved locally; same handle and target as #3487 |
+| December 17 | `word-seeded-negation`, unbalanced-limb candidate | 6937.013 s | 1,338,706,223,614 | Saved locally; same handle and target as #3487 |
+| December 17 | `word-seeded-negation`, tagged v0.7.65 control | 8793.390 s | 1,530,033,462,459 | Saved locally; same handle and target as #3487 |
 
 The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/audited-result.json), [word-seeded evidence and site receipt](benchmarks/cpu80-seeded-2026-12-12/audited-result.json), [combined-method evidence](benchmarks/cpu80-seeded-negation-2026-12-12/audited-result.json), [matched word-negation evidence](benchmarks/cpu80-word-negation-matched-2026-12-12/audited-result.json), [December 14 auto proof](benchmarks/cpu80-auto-2026-12-14/audited-result.json), [December 17 baseline](benchmarks/daily-2026-12-17/cpu80-baseline/results.json), [history-copy candidate](benchmarks/cpu80-history-copy-2026-12-18/README.md), and [compact-history candidate](benchmarks/cpu80-compact-history-2026-12-18/README.md) passed native and independent verification. The three December 12 runs used the same original signed target, handle and signature. Both negation methods finished in about 4,400 seconds, versus 10,927 seconds for `word-seeded` without negation. The combined method used 4.5% fewer operations than `word-negation` while their solver times differed by just 0.2%. On the December 17 target, history-copy avoidance raised observed operation rate from 139.510 to 145.825 million per second, a 4.526% gain. Compact cycle history then reached 146.609 million per second, a further 0.538% on one target; its longer solve took 1.33 times more operations before the random walk found a collision. On the December 14 target, a separate `word-seeded-negation` attempt reached its 14,400-second budget without a proof, while `auto` solved in 11,921.334 seconds. An unfinished run is not a solve-time benchmark. These are single random-walk outcomes, so they do not establish expected method speed or rank. The table uses each proof's monotonic solver timer because host-clock adjustment affected some file timestamps. A CUDA search shared the GPU during the CPU solves. The site's midnight-to-arrival clock for #3215 was 67,643.124 seconds and is a different metric.
+
+The [unbalanced-limb signed pair](benchmarks/cpu80-unbalanced-2026-12-20/README.md) used fresh sequential processes on that same December 17 target, with BN-96 CUDA running concurrently in both. Normalizing each proof's operation count by its full process wall time gives 192.978 M/s for the candidate and 173.997 M/s for tagged v0.7.65: a 10.909% observed throughput gain. Their collision lengths differ, so the shorter candidate wall time alone is not evidence of the arithmetic gain. Both proofs, raw process records and pinned launcher passed the independent audit.
 
 ## All 46 daily curves and live-site records
 
