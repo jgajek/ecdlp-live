@@ -1,0 +1,168 @@
+{
+  "schema": "ecdlp-participant/benchmark/ss128-allcore-affinity-v1",
+  "machine": "Windows 11 x64; Intel Core i9-14900K; RTX 4090 running BN-96",
+  "topology_api": "GetLogicalProcessorInformation RelationProcessorCore on Windows x64",
+  "processor_core_masks": [
+    "0x00000003",
+    "0x0000000c",
+    "0x00000030",
+    "0x000000c0",
+    "0x00000300",
+    "0x00000c00",
+    "0x00003000",
+    "0x0000c000",
+    "0x00010000",
+    "0x00020000",
+    "0x00040000",
+    "0x00080000",
+    "0x00100000",
+    "0x00200000",
+    "0x00400000",
+    "0x00800000",
+    "0x01000000",
+    "0x02000000",
+    "0x04000000",
+    "0x08000000",
+    "0x10000000",
+    "0x20000000",
+    "0x40000000",
+    "0x80000000"
+  ],
+  "binary_sha256": "f0bf6718ef403adde9fb18bcd99a22fa1f6e429f4da387e35ca71128464ec328",
+  "field_logs_sha256": "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
+  "archive_sha256": "152f05541a9abe835ad614a31c3b353d57545d474e02215ecabcdaa90d9c6e23",
+  "runner_sha256": "b7a8465bf27d3d48ff804ac4e087a6829d89fb48a65395242eaa24c0f1547d50",
+  "run_order": [
+    [
+      "2026-12-19",
+      "p16"
+    ],
+    [
+      "2026-12-19",
+      "physical24"
+    ],
+    [
+      "2026-12-19",
+      "all32"
+    ],
+    [
+      "2026-12-20",
+      "all32"
+    ],
+    [
+      "2026-12-20",
+      "physical24"
+    ],
+    [
+      "2026-12-20",
+      "p16"
+    ]
+  ],
+  "files": {
+    "run.ps1": "b7a8465bf27d3d48ff804ac4e087a6829d89fb48a65395242eaa24c0f1547d50",
+    "common/forest.json": "4044073861bdadb0cc0e27d68515987592f7c63742f9ab6db396a4eed6beb96f",
+    "common/generator.json": "23c5f097b18216d35b1c7938008ef51381aea3e05a92d869d524f5d84cc2f56b",
+    "2026-12-19/p16/proof.json": "32a571d1f9f3a8ee2c834fe9db647eaeaaf2fc83b529cb9c79ec451016438dc6",
+    "2026-12-19/p16/solve.stdout.log": "2d7ece6c531c1dfc7cf5423b4fd46fe56022caedece5aadfdd0f055c7b01e0c7",
+    "2026-12-19/p16/solve.stderr.log": "7ac77ebf47190b59a279dfede52cb2ad9a7b9c8ea9bb987cef653eb929c57258",
+    "2026-12-19/p16/result.json": "024e42d8404d5cad2cd11238e70b815b33538911acef0d1694cffb86309835f8",
+    "2026-12-19/physical24/proof.json": "fecf1f0c3f0af82fe22e7dc6afa8250f828df870f7bb4733b52ff6f545dfba03",
+    "2026-12-19/physical24/solve.stdout.log": "accded16f6deb2b64a54fc2675a8d1b1c87eb837ddcba63334c4a2afb3128ec6",
+    "2026-12-19/physical24/solve.stderr.log": "3189b37e4d11c9195342a599ab905474e8813f13b378ebb412741ae878e5dd2f",
+    "2026-12-19/physical24/result.json": "51163307784e238931c023d640017869c869f95100c2f95ee7514e2fc32596af",
+    "2026-12-19/all32/proof.json": "042e628e81a4f1e8170c51aa74cbed802035d10f56d81c905415b4dee09eb7f8",
+    "2026-12-19/all32/solve.stdout.log": "8fa1d120ee0d9748840baac1545c80b0870c261cc579b9c5cbd53a58d389bfdd",
+    "2026-12-19/all32/solve.stderr.log": "f0f37044bd2ce883cfe27ceb534e95f48c1878b7bb1172549bc80798f1e807d9",
+    "2026-12-19/all32/result.json": "98af7cca26a4b2ad44259f57aefd4523b8b910270411ecd262b3d52fd776a8bd",
+    "2026-12-20/p16/proof.json": "3e72d90957b30285b06c9d18a28968f30704fd927a64f83e768892a401cef7d8",
+    "2026-12-20/p16/solve.stdout.log": "b9354f2fa9c0bfd2f3b8de62cba4d2817a639cb2f40a71843b121a12a5df6599",
+    "2026-12-20/p16/solve.stderr.log": "bdf0c34ab59cb3cf166e6367bb6c8a9681ee61aa24971180dd01bbab8a2c7c29",
+    "2026-12-20/p16/result.json": "62f388f994677331fd603223abe0a9336e1ffff7426eefe358d23731bb993144",
+    "2026-12-20/physical24/proof.json": "e1692be0c018dc306a0f68739744cadd0e82a1b2106ed781b9b63584abbe2c17",
+    "2026-12-20/physical24/solve.stdout.log": "a89ed23c9f61f5a787146a2ceeba79b540e19318f81e310604a31ac61e860eb6",
+    "2026-12-20/physical24/solve.stderr.log": "e02d34872f21330a9e394efe2db62402fdada1c66c636f3c23c673f6724976ad",
+    "2026-12-20/physical24/result.json": "7b2353e44609ab15bcc2bf91d9db55a2ebddb83c5142277ad021776b26243e01",
+    "2026-12-20/all32/proof.json": "b5e7bd8f4ec5bd35f1676229782e742c82fd791130411b9b5606bfde063779d1",
+    "2026-12-20/all32/solve.stdout.log": "20a7b43e7ea96fde4c9afa0aafd6e599de1faa0054e3473bc51518f2b9d8661a",
+    "2026-12-20/all32/solve.stderr.log": "9256ce77a5b4f22d93916884327b5d8a8c8ddfd3264cddcc8a42c3cdcea35690",
+    "2026-12-20/all32/result.json": "43e617daf16643f38d9e0bc51265fb022173b05e4956e7c4dd1a38fb4aedf415"
+  },
+  "entries": [
+    {
+      "date": "2026-12-19",
+      "round": 34945012,
+      "variant": "p16",
+      "threads": 16,
+      "affinity_mask": "0x0000ffff",
+      "post_beacon_proof_ms": 7038,
+      "target_trials": 1457091,
+      "trials_per_second": 207032.0,
+      "proof_sha256": "32a571d1f9f3a8ee2c834fe9db647eaeaaf2fc83b529cb9c79ec451016438dc6"
+    },
+    {
+      "date": "2026-12-19",
+      "round": 34945012,
+      "variant": "physical24",
+      "threads": 24,
+      "affinity_mask": "0xffff5555",
+      "post_beacon_proof_ms": 4742,
+      "target_trials": 910147,
+      "trials_per_second": 191933.2,
+      "proof_sha256": "fecf1f0c3f0af82fe22e7dc6afa8250f828df870f7bb4733b52ff6f545dfba03"
+    },
+    {
+      "date": "2026-12-19",
+      "round": 34945012,
+      "variant": "all32",
+      "threads": 32,
+      "affinity_mask": "0xffffffff",
+      "post_beacon_proof_ms": 3591,
+      "target_trials": 696515,
+      "trials_per_second": 193961.3,
+      "proof_sha256": "042e628e81a4f1e8170c51aa74cbed802035d10f56d81c905415b4dee09eb7f8"
+    },
+    {
+      "date": "2026-12-20",
+      "round": 34973812,
+      "variant": "all32",
+      "threads": 32,
+      "affinity_mask": "0xffffffff",
+      "post_beacon_proof_ms": 8136,
+      "target_trials": 1609287,
+      "trials_per_second": 197798.3,
+      "proof_sha256": "b5e7bd8f4ec5bd35f1676229782e742c82fd791130411b9b5606bfde063779d1"
+    },
+    {
+      "date": "2026-12-20",
+      "round": 34973812,
+      "variant": "physical24",
+      "threads": 24,
+      "affinity_mask": "0xffff5555",
+      "post_beacon_proof_ms": 9763,
+      "target_trials": 1899159,
+      "trials_per_second": 194526.2,
+      "proof_sha256": "e1692be0c018dc306a0f68739744cadd0e82a1b2106ed781b9b63584abbe2c17"
+    },
+    {
+      "date": "2026-12-20",
+      "round": 34973812,
+      "variant": "p16",
+      "threads": 16,
+      "affinity_mask": "0x0000ffff",
+      "post_beacon_proof_ms": 14968,
+      "target_trials": 3108199,
+      "trials_per_second": 207656.3,
+      "proof_sha256": "3e72d90957b30285b06c9d18a28968f30704fd927a64f83e768892a401cef7d8"
+    }
+  ],
+  "rate_gain_vs_p16_percent": {
+    "2026-12-19": {
+      "physical24": -7.293,
+      "all32": -6.313
+    },
+    "2026-12-20": {
+      "physical24": -6.323,
+      "all32": -4.747
+    }
+  }
+}
