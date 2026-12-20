@@ -1,0 +1,16 @@
+{
+  "curve": "ecdlp-52",
+  "round": 34973812,
+  "record_ms": null,
+  "local_ready_ms": 20084938,
+  "proof": "C:\\Users\\jgaje\\ecdlp-live-runtime\\sprint-small-mode-2026-12-20\\gpu\\ecdlp-52-34973812-jgajek.json",
+  "status": "dry-run-verified",
+  "receipt": null,
+  "error": null,
+  "backend": "cuda-bsgs",
+  "preparation_seconds": 0.8108276,
+  "beacon_elapsed_seconds": 0.0015685,
+  "post_beacon_proof_seconds": 0.0489432,
+  "online_elapsed_seconds": 0.0505121,
+  "submission_elapsed_seconds": null
+}

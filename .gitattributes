@@ -81,6 +81,7 @@ docs/benchmarks/cpu80-four-product-batch1024-2026-12-17/collector-result.json -t
 docs/benchmarks/cpu80-four-product-batch1024-2026-12-17/*.log -text -eol -whitespace
 docs/benchmarks/cuda64-table29-2026-12-20/**/*.log -text -whitespace
 docs/benchmarks/ss68-table27-2026-12-20/**/*.log -text -whitespace
+docs/benchmarks/small-sprint-modes-2026-12-20/*.log -text -whitespace
 docs/validation/cuda-sprint-memory-2026-12-20/**/*.log -text -whitespace
 docs/validation/cuda-sprint-memory-2026-12-20/*.ps1 -text -whitespace
 docs/benchmarks/ss128-ternary-2026-12-17/candidate.patch -whitespace
