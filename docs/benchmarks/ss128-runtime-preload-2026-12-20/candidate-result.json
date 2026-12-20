@@ -1,0 +1,10 @@
+{
+    "schema":  "ecdlp-participant/ss128-preload-comparison/v1",
+    "variant":  "preconfigured-runtime",
+    "binary_sha256":  "d4d6ecb17183e3c1a85015986fbd57d60523009877f1eb3362dd2ccc7c6a5436",
+    "start_utc":  "2026-12-20T01:54:44.2622628Z",
+    "elapsed_ms":  166943,
+    "compute_ms":  52,
+    "total_ops":  0,
+    "proof":  "candidate-proof.json"
+}
