@@ -25,8 +25,8 @@ Their [candidate](results.json) and [control](control/results.json) process
 records and raw logs bind the target, binaries and elapsed times. The
 [pinned control launcher](control/control-after-candidate.ps1) and its
 [watcher record](control/control-watcher.log) establish that the fresh control
-started only after the candidate finished. Candidate source commit
-`4b3e402` was cherry-picked as `d346993`; the source archive SHA-256 is
+started only after the candidate finished. The candidate was built from
+source commit `4b3e402`; its source archive SHA-256 is
 `CB5C8E1357EE49DC0C6B1ED9A5ED14691F5B221109985236879981A880BC2B1A`,
 and the candidate executable SHA-256 is
 `91AB82498D9C403519688E16F8157A83FCA984BBC59FB6F3371D62FAECEDB5FB`.
