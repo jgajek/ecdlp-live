@@ -170,6 +170,8 @@ jobs:
         run: python scripts/audit_ss128_fixed_norm_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 exact Gram division signed solve comparison
         run: python scripts/audit_ss128_divrem_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: SS-128 exact lattice rounding division signed solve comparison
+        run: python scripts/audit_ss128_round_divrem_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 fixed-width inverse signed solve comparison
         run: python scripts/audit_ss128_u128_inverse_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 squared missing-prime signed solve comparisons

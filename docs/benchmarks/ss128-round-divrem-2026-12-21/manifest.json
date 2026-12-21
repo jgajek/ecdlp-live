@@ -1,0 +1,7 @@
+﻿{
+    "task":  "ss128-round-divrem-2026-12-21",
+    "last_result":  0,
+    "baseline_sha256":  "f40d472ffefeae99cdc93be2fad5075b8503b8ad640c308cf3774d99040d3911",
+    "candidate_sha256":  "c5dc90bdd797dd0cb104b68b225ba0eb97f5634ea28e14b17364f5275ed1ad0e",
+    "run_sha256":  "36f26c88c6e8b3a833fc0f970d66996e40db4748248aae7c09d0080fc5120c1e"
+}
