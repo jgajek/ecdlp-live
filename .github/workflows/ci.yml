@@ -164,6 +164,8 @@ jobs:
         run: python scripts/audit_ss128_symmetric_gram_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 fixed-width inverse signed solve comparison
         run: python scripts/audit_ss128_u128_inverse_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: SS-128 squared missing-prime signed solve comparisons
+        run: python scripts/audit_ss128_prime_power_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 early leaf-screen signed solve comparison
         run: python scripts/audit_ss128_leaf_screen_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 ternary-lift signed solve comparison

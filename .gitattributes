@@ -89,3 +89,7 @@ docs/benchmarks/small-sprint-modes-2026-12-20/*.log -text -whitespace
 docs/validation/cuda-sprint-memory-2026-12-20/**/*.log -text -whitespace
 docs/validation/cuda-sprint-memory-2026-12-20/*.ps1 -text -whitespace
 docs/benchmarks/ss128-ternary-2026-12-17/candidate.patch -whitespace
+docs/benchmarks/ss128-prime-power-2026-12-21/*.json -text -eol -whitespace
+docs/benchmarks/ss128-prime-power-2026-12-21/initial/* -text -eol -whitespace
+docs/benchmarks/ss128-prime-power-2026-12-21/optimized/* -text -eol -whitespace
+docs/benchmarks/ss128-prime-power-2026-12-21/*.patch -whitespace

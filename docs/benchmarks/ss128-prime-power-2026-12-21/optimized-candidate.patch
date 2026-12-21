@@ -1,0 +1,187 @@
+diff --git a/src/sieve/logarithms/values/descent/quartic.rs b/src/sieve/logarithms/values/descent/quartic.rs
+index a8a9192..431adc5 100644
+--- a/src/sieve/logarithms/values/descent/quartic.rs
++++ b/src/sieve/logarithms/values/descent/quartic.rs
+@@ -10,13 +10,51 @@ use std::time::Instant;
+ type Vector = [BigInt; 4];
+ const MAX_SINGLE_MISSING_PRIME: u64 = 1_000_000;
+ 
++fn accept_missing_prime_square() -> bool {
++    static ENABLED: OnceLock<bool> = OnceLock::new();
++    *ENABLED.get_or_init(|| std::env::var("ECDLP_QUARTIC_PRIME_POWER").as_deref() != Ok("0"))
++}
++
+ fn cofactor_may_yield_leaf(cofactor: &BigUint) -> bool {
+     if cofactor.is_one() {
+         return true;
+     }
+-    cofactor
+-        .to_u64()
+-        .is_some_and(|q| q <= MAX_SINGLE_MISSING_PRIME && q % 8 == 1)
++    let Some(value) = cofactor.to_u64() else {
++        return false;
++    };
++    if value <= MAX_SINGLE_MISSING_PRIME {
++        // Preserve the released hot-path screen. Small squares also pass it
++        // and are recognized only if the later exact leaf needs them.
++        return value % 8 == 1;
++    }
++    if value > MAX_SINGLE_MISSING_PRIME * MAX_SINGLE_MISSING_PRIME
++        || value % 16 != 1
++        || !accept_missing_prime_square()
++    {
++        return false;
++    }
++    let root = value.isqrt();
++    root <= MAX_SINGLE_MISSING_PRIME && root % 8 == 1 && root * root == value
++}
++
++// A repeated unknown prime still names one quartic ideal orbit. This cheap
++// shape filter runs before field-image work; primality is checked only after
++// the lift passes that screen.
++fn single_missing_power_shape(cofactor: &BigUint) -> Option<(u64, u32)> {
++    single_missing_power_shape_value(cofactor.to_u64()?)
++}
++
++fn single_missing_power_shape_value(value: u64) -> Option<(u64, u32)> {
++    if accept_missing_prime_square()
++        && value <= MAX_SINGLE_MISSING_PRIME * MAX_SINGLE_MISSING_PRIME
++        && value % 16 == 1
++    {
++        let root = value.isqrt();
++        if root > 2 && root <= MAX_SINGLE_MISSING_PRIME && root % 8 == 1 && root * root == value {
++            return Some((root, 2));
++        }
++    }
++    (value > 2 && value <= MAX_SINGLE_MISSING_PRIME && value % 8 == 1).then_some((value, 1))
+ }
+ 
+ fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
+@@ -470,11 +508,16 @@ impl Prepared {
+     ) -> Result<Option<LiftLog>> {
+         control.check()?;
+         debug_assert_eq!(*exact_norm, norm(lift));
+-        if !cofactor_may_yield_leaf(cofactor)
+-            || (!cofactor.is_one() && !crate::sieve::cofactor::prime64_reference(cofactor))
+-        {
++        if !cofactor_may_yield_leaf(cofactor) {
+             return Ok(None);
+         }
++        if !cofactor.is_one() {
++            let (prime, _) = single_missing_power_shape(cofactor)
++                .ok_or("quartic cofactor shape changed after screening")?;
++            if !crate::sieve::cofactor::prime64_reference(&BigUint::from(prime)) {
++                return Ok(None);
++            }
++        }
+         let mut remaining = exact_norm.clone();
+         while !remaining.bit(0) {
+             remaining >>= 1usize;
+@@ -516,19 +559,16 @@ impl Prepared {
+             }
+         }
+         if !remaining.is_one() {
+-            let Some(q) = remaining.to_u64() else {
++            let Some((q, exponent)) = single_missing_power_shape(&remaining) else {
+                 return Ok(None);
+             };
+             // The product may also contain certified forest primes that are
+             // not present in this runtime's direct logarithm table. Check
+             // the actual leftover after stripping known quartic ideals.
+-            if q > MAX_SINGLE_MISSING_PRIME
+-                || q % 8 != 1
+-                || !crate::sieve::cofactor::prime64_reference(&remaining)
+-            {
++            if !crate::sieve::cofactor::prime64_reference(&BigUint::from(q)) {
+                 return Ok(None);
+             }
+-            let Some(terms) = factored_terms(lift, &[(q, 1)], control)? else {
++            let Some(terms) = factored_terms(lift, &[(q, exponent)], control)? else {
+                 return Ok(None);
+             };
+             for (column, exponent, sign) in terms {
+diff --git a/src/sieve/logarithms/values/descent/quartic/tests.rs b/src/sieve/logarithms/values/descent/quartic/tests.rs
+index 1bc4f18..ea5ef69 100644
+--- a/src/sieve/logarithms/values/descent/quartic/tests.rs
++++ b/src/sieve/logarithms/values/descent/quartic/tests.rs
+@@ -327,6 +327,80 @@ fn a_single_missing_quartic_ideal_keeps_an_exact_linear_log_equation() {
+     assert_eq!(forest_coefficient, coefficient);
+ }
+ #[test]
++fn a_squared_missing_prime_keeps_one_exact_ideal_equation() {
++    let mut runtime = super::super::tests::runtime();
++    let c = control();
++    // (zeta_8 - 2)^2 has norm 17^2 and one ideal with valuation two.
++    let lift = [4, -4, 1, 0].map(BigInt::from);
++    let exact_norm = norm(&lift);
++    assert_eq!(exact_norm, BigUint::from(289u32));
++    let complete = Prepared::new(&runtime, &c)
++        .unwrap()
++        .leaf(&runtime, &lift, &c)
++        .unwrap()
++        .unwrap();
++    let terms = factored_terms(&lift, &[(17, 2)], &c).unwrap().unwrap();
++    assert_eq!(terms.len(), 1);
++    let (column, exponent, sign) = &terms[0];
++    assert_eq!(*exponent, 2);
++    let missing_value = runtime.logs.get(column).unwrap().clone();
++    runtime.logs.retain(|column, _| column.prime() != Some(17));
++    runtime.primes = [Vec::new(), Vec::new()];
++    for column in runtime.logs.keys() {
++        Runtime::register(&mut runtime.primes, column);
++    }
++    for primes in &mut runtime.primes {
++        primes.sort_unstable();
++        primes.dedup();
++    }
++    let prepared = Prepared::new(&runtime, &c).unwrap();
++    assert_eq!(
++        prepared.products[0].cofactor(&exact_norm, &c).unwrap(),
++        exact_norm
++    );
++    let Some(LiftLog::OneMissing {
++        known,
++        column: actual_column,
++        coefficient,
++    }) = prepared
++        .leaf_candidate(&ReadOnly::from(&runtime), &lift, &exact_norm, &c)
++        .unwrap()
++    else {
++        panic!("squared missing prime should remain a one-ideal partial lift")
++    };
++    assert_eq!(&actual_column, column);
++    assert_eq!(coefficient, i64::from(*sign) * 2);
++    let term = missing_value * coefficient.unsigned_abs() % &runtime.group.n;
++    let reconstructed = if coefficient < 0 {
++        (&known + &runtime.group.n - term) % &runtime.group.n
++    } else {
++        (&known + term) % &runtime.group.n
++    };
++    assert_eq!(reconstructed, complete);
++}
++#[test]
++fn missing_prime_power_screen_accepts_only_one_small_split_prime() {
++    for (value, expected) in [
++        (1u64, true),
++        (17, true),
++        (17 * 17, true),
++        (17 * 41, true),     // Cheap shape screen; the leaf checks primality.
++        (65 * 65, true),     // Shape only; the leaf checks primality.
++        (1009 * 1009, true), // The new path above the single-prime limit.
++        (1_000_003 * 1_000_003, false),
++    ] {
++        assert_eq!(cofactor_may_yield_leaf(&BigUint::from(value)), expected);
++    }
++    assert_eq!(
++        single_missing_power_shape(&BigUint::from(17u32).pow(2)),
++        Some((17, 2))
++    );
++    assert_eq!(
++        single_missing_power_shape(&BigUint::from(1009u32).pow(2)),
++        Some((1009, 2))
++    );
++}
++#[test]
+ fn higher_degree_leaves_match_exact_field_powers_with_both_split_orbits() {
+     let runtime = super::super::tests::runtime();
+     let c = control();
