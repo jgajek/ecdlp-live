@@ -41,6 +41,51 @@ fn nearest_fraction(numerator: &BigInt, denominator: &BigInt) -> BigInt {
     }
     q
 }
+
+fn inverse_u128(a: u128, p: u128) -> Option<u128> {
+    if p <= 2 || p & 1 == 0 || a == 0 || a >= p {
+        return None;
+    }
+    let half = |x: u128| {
+        if x & 1 == 0 {
+            x >> 1
+        } else {
+            // Both x and p are odd. Sum the halves to avoid overflowing
+            // u128 when their 129-bit sum is divided by two.
+            (x >> 1) + (p >> 1) + 1
+        }
+    };
+    let sub = |x: u128, y: u128| {
+        if x >= y {
+            x - y
+        } else {
+            p - (y - x)
+        }
+    };
+    let (mut u, mut v) = (a, p);
+    let (mut x, mut y) = (1u128, 0u128);
+    while u != 1 && v != 1 {
+        if u == 0 || v == 0 {
+            return None;
+        }
+        while u & 1 == 0 {
+            u >>= 1;
+            x = half(x);
+        }
+        while v & 1 == 0 {
+            v >>= 1;
+            y = half(y);
+        }
+        if u >= v {
+            u -= v;
+            x = sub(x, y);
+        } else {
+            v -= u;
+            y = sub(y, x);
+        }
+    }
+    Some(if u == 1 { x } else { y })
+}
 fn integer_gram(basis: &Matrix) -> IntegerGram {
     std::array::from_fn(|i| {
         std::array::from_fn(|j| {
@@ -199,6 +244,19 @@ pub(super) fn basis(
     p: &BigUint,
     control: &linear::Control,
 ) -> Result<Matrix> {
+    static FAST_INVERSE: OnceLock<bool> = OnceLock::new();
+    let fast = *FAST_INVERSE
+        .get_or_init(|| std::env::var("ECDLP_QUARTIC_U128_INVERSE").as_deref() == Ok("1"));
+    basis_with_inverse(alpha, target, p, control, fast)
+}
+
+fn basis_with_inverse(
+    alpha: &Fp2,
+    target: &Fp2,
+    p: &BigUint,
+    control: &linear::Control,
+    fast: bool,
+) -> Result<Matrix> {
     control.check()?;
     if p.bits() > 512
         || p <= &BigUint::from(2u32)
@@ -225,9 +283,19 @@ pub(super) fn basis(
         .iter()
         .position(|v| !v.is_zero())
         .ok_or("zero Frobenius constraint")?;
-    let inverse = coefficients[pivot]
-        .modinv(p)
-        .ok_or("noninvertible Frobenius constraint")?;
+    let inverse = if fast && p.bits() <= 128 {
+        let modulus = p.to_u128().ok_or("quartic modulus does not fit u128")?;
+        let coefficient = coefficients[pivot]
+            .to_u128()
+            .ok_or("quartic coefficient does not fit u128")?;
+        BigUint::from(
+            inverse_u128(coefficient, modulus).ok_or("noninvertible Frobenius constraint")?,
+        )
+    } else {
+        coefficients[pivot]
+            .modinv(p)
+            .ok_or("noninvertible Frobenius constraint")?
+    };
     let mut basis: Matrix = std::array::from_fn(|_| std::array::from_fn(|_| BigInt::zero()));
     basis[0][pivot] = BigInt::from(p.clone());
     let mut row = 1;

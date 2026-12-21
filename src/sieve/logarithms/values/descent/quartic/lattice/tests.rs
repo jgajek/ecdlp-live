@@ -10,6 +10,55 @@ fn control() -> linear::Control {
         Arc::new(AtomicBool::new(false)),
     )
 }
+
+#[test]
+fn fixed_width_inverse_matches_big_integer_oracle() {
+    let mut rng = SplitMix64::new(0x526e_7d42_1049);
+    let ss128 = Supersingular::new(CurveId::Ss128).unwrap().p;
+    assert_eq!(ss128.bits(), 128);
+    for modulus in [3u128, 15, 65537, ss128.to_u128().unwrap(), u128::MAX] {
+        for a in
+            [0, 1, 2, modulus / 2, modulus - 1]
+                .into_iter()
+                .chain((0..512).map(|_| {
+                    ((u128::from(rng.next_u64()) << 64) | u128::from(rng.next_u64())) % modulus
+                }))
+        {
+            let expected = BigUint::from(a)
+                .modinv(&BigUint::from(modulus))
+                .and_then(|value| value.to_u128());
+            assert_eq!(
+                inverse_u128(a, modulus),
+                expected,
+                "a={a} modulus={modulus}"
+            );
+        }
+    }
+}
+
+#[test]
+fn ss128_fixed_width_inverse_preserves_exact_reduced_basis() {
+    let certificate = polynomial::Certificate::for_curve("ss-128").unwrap();
+    let alpha = certificate.pairing_root().unwrap();
+    let p = Supersingular::new(CurveId::Ss128).unwrap().p;
+    let mut rng = SplitMix64::new(0x1280_5184_2ced);
+    for _ in 0..16 {
+        let x = Fp2 {
+            re: BigUint::from(rng.next_u64()) % &p,
+            im: BigUint::from(rng.next_u64()) % &p,
+        };
+        let norm = (&x.re * &x.re + &x.im * &x.im) % &p;
+        let inverse = norm.modinv(&p).unwrap();
+        let square = x.multiply(&x, &p);
+        let target = Fp2 {
+            re: square.re * &inverse % &p,
+            im: square.im * inverse % &p,
+        };
+        let reference = basis_with_inverse(&alpha, &target, &p, &control(), false).unwrap();
+        let candidate = basis_with_inverse(&alpha, &target, &p, &control(), true).unwrap();
+        assert_eq!(candidate, reference);
+    }
+}
 fn determinant(b: &Matrix) -> BigInt {
     let mut total = BigInt::zero();
     for a in 0..4 {
