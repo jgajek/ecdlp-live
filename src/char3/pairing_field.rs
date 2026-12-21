@@ -1,0 +1,277 @@
+//! Tower field for the characteristic-three supersingular pairing.
+//!
+//! For both challenge degrees, the extension is
+//! `F_(3^m)[rho,sigma]/(rho^3-rho-b, sigma^2+1)`. The base degree is odd
+//! and coprime to three, so these two polynomials define extensions of
+//! degrees three and two. This module does not yet implement the pairing or
+//! a finite-field discrete logarithm.
+
+use super::{Field, Parameters, Point};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Cubic([Field; 3]);
+
+impl Cubic {
+    const ZERO: Self = Self([Field::ZERO; 3]);
+
+    fn base(value: Field) -> Self {
+        Self([value, Field::ZERO, Field::ZERO])
+    }
+
+    fn rho() -> Self {
+        Self([Field::ZERO, Field::small(1), Field::ZERO])
+    }
+
+    fn add(self, rhs: Self, p: &Parameters) -> Self {
+        Self(std::array::from_fn(|i| self.0[i].add(rhs.0[i], p)))
+    }
+
+    fn sub(self, rhs: Self, p: &Parameters) -> Self {
+        Self(std::array::from_fn(|i| self.0[i].sub(rhs.0[i], p)))
+    }
+
+    fn neg(self, p: &Parameters) -> Self {
+        Self(std::array::from_fn(|i| self.0[i].neg(p)))
+    }
+
+    fn mul(self, rhs: Self, p: &Parameters) -> Self {
+        let mut polynomial = [Field::ZERO; 5];
+        for i in 0..3 {
+            for j in 0..3 {
+                polynomial[i + j] = polynomial[i + j].add(self.0[i].mul(rhs.0[j], p), p);
+            }
+        }
+        // rho^d = rho^(d-2) + b*rho^(d-3), for d=4,3.
+        for degree in (3..=4).rev() {
+            let coefficient = polynomial[degree];
+            polynomial[degree - 2] = polynomial[degree - 2].add(coefficient, p);
+            let b_coefficient = if p.b == 1 {
+                coefficient
+            } else {
+                coefficient.neg(p)
+            };
+            polynomial[degree - 3] = polynomial[degree - 3].add(b_coefficient, p);
+        }
+        Self([polynomial[0], polynomial[1], polynomial[2]])
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Tower {
+    pub(super) real: Cubic,
+    pub(super) imag: Cubic,
+}
+
+impl Tower {
+    pub(super) const ZERO: Self = Self {
+        real: Cubic::ZERO,
+        imag: Cubic::ZERO,
+    };
+
+    pub(super) fn base(value: Field) -> Self {
+        Self {
+            real: Cubic::base(value),
+            imag: Cubic::ZERO,
+        }
+    }
+
+    pub(super) fn rho() -> Self {
+        Self {
+            real: Cubic::rho(),
+            imag: Cubic::ZERO,
+        }
+    }
+
+    pub(super) fn sigma() -> Self {
+        Self {
+            real: Cubic::ZERO,
+            imag: Cubic::base(Field::small(1)),
+        }
+    }
+
+    pub(super) fn add(self, rhs: Self, p: &Parameters) -> Self {
+        Self {
+            real: self.real.add(rhs.real, p),
+            imag: self.imag.add(rhs.imag, p),
+        }
+    }
+
+    pub(super) fn neg(self, p: &Parameters) -> Self {
+        Self {
+            real: self.real.neg(p),
+            imag: self.imag.neg(p),
+        }
+    }
+
+    pub(super) fn sub(self, rhs: Self, p: &Parameters) -> Self {
+        self.add(rhs.neg(p), p)
+    }
+
+    pub(super) fn mul(self, rhs: Self, p: &Parameters) -> Self {
+        // Quadratic Karatsuba: three cubic products rather than four.
+        let ac = self.real.mul(rhs.real, p);
+        let bd = self.imag.mul(rhs.imag, p);
+        let cross = self
+            .real
+            .add(self.imag, p)
+            .mul(rhs.real.add(rhs.imag, p), p)
+            .sub(ac, p)
+            .sub(bd, p);
+        Self {
+            real: ac.sub(bd, p),
+            imag: cross,
+        }
+    }
+
+    pub(super) fn square(self, p: &Parameters) -> Self {
+        self.mul(self, p)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct TowerPoint {
+    pub(super) x: Tower,
+    pub(super) y: Tower,
+}
+
+impl TowerPoint {
+    pub(super) fn on_curve(self, p: &Parameters) -> bool {
+        let x2 = self.x.square(p);
+        self.y.square(p)
+            == x2
+                .mul(self.x, p)
+                .sub(self.x, p)
+                .add(Tower::base(Field::small(p.b)), p)
+    }
+}
+
+/// The supersingular distortion map takes an F_(3^m) point outside the base
+/// subgroup, allowing a nondegenerate pairing with a second base-field point.
+pub(super) fn distort(point: Point, p: &Parameters) -> TowerPoint {
+    TowerPoint {
+        x: Tower::rho().sub(Tower::base(point.x), p),
+        y: Tower::sigma().mul(Tower::base(point.y), p),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use num_bigint::BigUint;
+
+    fn next_field(seed: &mut u64, p: &Parameters) -> Field {
+        let mut trits = [0; super::super::MAX_DEGREE];
+        for trit in trits.iter_mut().take(p.m) {
+            *seed ^= *seed << 13;
+            *seed ^= *seed >> 7;
+            *seed ^= *seed << 17;
+            *trit = (*seed % 3) as u8;
+        }
+        Field(trits)
+    }
+
+    fn next_tower(seed: &mut u64, p: &Parameters) -> Tower {
+        Tower {
+            real: Cubic(std::array::from_fn(|_| next_field(seed, p))),
+            imag: Cubic(std::array::from_fn(|_| next_field(seed, p))),
+        }
+    }
+
+    fn reference_product(left: Tower, right: Tower, p: &Parameters) -> Tower {
+        // Independent six-basis convolution. Reduce rho powers from a fixed
+        // table, then reduce sigma^2=-1; the implementation uses nested
+        // cubic multiplication and quadratic Karatsuba instead.
+        let mut result = [[Field::ZERO; 3]; 2];
+        let l = [left.real.0, left.imag.0];
+        let r = [right.real.0, right.imag.0];
+        let rho_reduction = [[1u8, 0, 0], [0, 1, 0], [0, 0, 1], [p.b, 1, 0], [0, p.b, 1]];
+        for (ls, l_poly) in l.iter().enumerate() {
+            for (rs, r_poly) in r.iter().enumerate() {
+                for (lr, l_coeff) in l_poly.iter().enumerate() {
+                    for (rr, r_coeff) in r_poly.iter().enumerate() {
+                        let product = l_coeff.mul(*r_coeff, p);
+                        let sigma_sign = if ls + rs == 2 { 2 } else { 1 };
+                        let target_sigma = (ls + rs) % 2;
+                        for (degree, &coefficient) in rho_reduction[lr + rr].iter().enumerate() {
+                            let factor = (coefficient * sigma_sign) % 3;
+                            let term = match factor {
+                                0 => continue,
+                                1 => product,
+                                2 => product.neg(p),
+                                _ => unreachable!(),
+                            };
+                            result[target_sigma][degree] =
+                                result[target_sigma][degree].add(term, p);
+                        }
+                    }
+                }
+            }
+        }
+        Tower {
+            real: Cubic(result[0]),
+            imag: Cubic(result[1]),
+        }
+    }
+
+    fn samples(p: &Parameters) -> [Tower; 3] {
+        let point = p.generator();
+        [
+            Tower::base(point.x).add(Tower::rho(), p),
+            Tower::base(point.y).add(Tower::sigma(), p),
+            Tower::rho()
+                .mul(Tower::sigma(), p)
+                .add(Tower::base(Field::small(2)), p),
+        ]
+    }
+
+    #[test]
+    fn tower_defining_relations_and_ring_laws_hold_on_both_challenges() {
+        for id in ["char3-97", "char3-163"] {
+            let p = super::super::parameters(id).unwrap();
+            let one = Tower::base(Field::small(1));
+            let rho = Tower::rho();
+            let sigma = Tower::sigma();
+            assert_eq!(
+                rho.square(p).mul(rho, p),
+                rho.add(Tower::base(Field::small(p.b)), p)
+            );
+            assert_eq!(sigma.square(p), one.neg(p));
+            assert_eq!(rho.mul(sigma, p), sigma.mul(rho, p));
+            let [a, b, c] = samples(p);
+            assert_eq!(a.mul(b, p), b.mul(a, p));
+            assert_eq!(a.mul(b, p).mul(c, p), a.mul(b.mul(c, p), p));
+            assert_eq!(a.mul(b.add(c, p), p), a.mul(b, p).add(a.mul(c, p), p));
+            assert_eq!(a.mul(one, p), a);
+            assert_eq!(a.add(Tower::ZERO, p), a);
+        }
+    }
+
+    #[test]
+    fn full_width_products_match_independent_six_basis_convolution() {
+        for id in ["char3-97", "char3-163"] {
+            let p = super::super::parameters(id).unwrap();
+            let mut seed = 0x895d_a5ce_62e7_62fdu64;
+            for _ in 0..16 {
+                let left = next_tower(&mut seed, p);
+                let right = next_tower(&mut seed, p);
+                assert_eq!(left.mul(right, p), reference_product(left, right, p));
+            }
+        }
+    }
+
+    #[test]
+    fn distortion_maps_real_curve_points_to_extension_curve() {
+        for id in ["char3-97", "char3-163"] {
+            let p = super::super::parameters(id).unwrap();
+            let generator = p.generator();
+            for scalar in [1u32, 2, 3, 7, 19] {
+                let point = super::super::scalar_mul(generator, &BigUint::from(scalar), p).unwrap();
+                assert!(point.on_curve(p));
+                let distorted = distort(point, p);
+                assert!(distorted.on_curve(p), "{id}: {scalar}");
+                assert_ne!(distorted.x.real.0[1], Field::ZERO);
+                assert_eq!(distorted.y.real, Cubic::ZERO);
+            }
+        }
+    }
+}

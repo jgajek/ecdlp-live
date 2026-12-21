@@ -12,6 +12,12 @@ use sha2::{Digest, Sha256};
 
 use crate::Result;
 
+#[allow(
+    dead_code,
+    reason = "pairing-field primitives are being validated before the pairing is exposed"
+)]
+mod pairing_field;
+
 const MAX_DEGREE: usize = 163;
 const MAX_PRODUCT: usize = 2 * MAX_DEGREE - 1;
 
