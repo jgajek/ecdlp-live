@@ -18,6 +18,12 @@ use crate::Result;
 )]
 mod pairing_field;
 
+#[allow(
+    dead_code,
+    reason = "reference pairing precedes the native field-log solver"
+)]
+mod pairing;
+
 const MAX_DEGREE: usize = 163;
 const MAX_PRODUCT: usize = 2 * MAX_DEGREE - 1;
 

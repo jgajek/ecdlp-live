@@ -7,6 +7,8 @@
 //! a finite-field discrete logarithm.
 
 use super::{Field, Parameters, Point};
+use num_bigint::BigUint;
+use num_traits::{One, Zero};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Cubic([Field; 3]);
@@ -53,6 +55,29 @@ impl Cubic {
             polynomial[degree - 3] = polynomial[degree - 3].add(b_coefficient, p);
         }
         Self([polynomial[0], polynomial[1], polynomial[2]])
+    }
+
+    fn inverse(self, p: &Parameters) -> Option<Self> {
+        if self == Self::ZERO {
+            return None;
+        }
+        // First column of the adjugate of multiplication by self in
+        // (1,rho,rho^2). Its determinant is a nonzero base-field norm.
+        let [a0, a1, a2] = self.0;
+        let ba1 = if p.b == 1 { a1 } else { a1.neg(p) };
+        let ba2 = if p.b == 1 { a2 } else { a2.neg(p) };
+        let m11 = a0.add(a2, p);
+        let m12 = a1.add(ba2, p);
+        let c0 = m11.square(p).sub(m12.mul(a1, p), p);
+        let c1 = m12.mul(a2, p).sub(a1.mul(m11, p), p);
+        let c2 = a1.square(p).sub(m11.mul(a2, p), p);
+        let det = a0.mul(c0, p).add(ba2.mul(c1, p), p).add(ba1.mul(c2, p), p);
+        let inverse_det = det.inverse(p)?;
+        Some(Self([
+            c0.mul(inverse_det, p),
+            c1.mul(inverse_det, p),
+            c2.mul(inverse_det, p),
+        ]))
     }
 }
 
@@ -125,6 +150,53 @@ impl Tower {
 
     pub(super) fn square(self, p: &Parameters) -> Self {
         self.mul(self, p)
+    }
+
+    pub(super) fn conjugate_sigma(self, p: &Parameters) -> Self {
+        Self {
+            real: self.real,
+            imag: self.imag.neg(p),
+        }
+    }
+
+    pub(super) fn inverse(self, p: &Parameters) -> Option<Self> {
+        if self == Self::ZERO {
+            return None;
+        }
+        let norm = self
+            .real
+            .mul(self.real, p)
+            .add(self.imag.mul(self.imag, p), p);
+        let inverse_norm = norm.inverse(p)?;
+        Some(Self {
+            real: self.real.mul(inverse_norm, p),
+            imag: self.imag.neg(p).mul(inverse_norm, p),
+        })
+    }
+
+    pub(super) fn pow(self, exponent: &BigUint, p: &Parameters) -> Self {
+        let mut exponent = exponent.clone();
+        let mut base = self;
+        let mut result = Self::base(Field::small(1));
+        while !exponent.is_zero() {
+            if (&exponent & BigUint::one()) == BigUint::one() {
+                result = result.mul(base, p);
+            }
+            exponent >>= 1;
+            if !exponent.is_zero() {
+                base = base.square(p);
+            }
+        }
+        result
+    }
+
+    /// Evaluate A*y - B*x + C at psi(Q)=(rho-x_Q, sigma*y_Q).
+    /// Only three of the six tower coefficients are nonzero.
+    pub(super) fn line(a: Field, b: Field, c: Field, target: Point, p: &Parameters) -> Self {
+        Self {
+            real: Cubic([b.mul(target.x, p).add(c, p), b.neg(p), Field::ZERO]),
+            imag: Cubic([a.mul(target.y, p), Field::ZERO, Field::ZERO]),
+        }
     }
 }
 
@@ -255,6 +327,40 @@ mod tests {
                 let left = next_tower(&mut seed, p);
                 let right = next_tower(&mut seed, p);
                 assert_eq!(left.mul(right, p), reference_product(left, right, p));
+            }
+        }
+    }
+
+    #[test]
+    fn sparse_line_matches_direct_distorted_point_evaluation() {
+        for id in ["char3-97", "char3-163"] {
+            let p = super::super::parameters(id).unwrap();
+            let point = p.generator();
+            let target = distort(point, p);
+            let a = point.x;
+            let b = point.y;
+            let c = a.add(b, p);
+            let direct = target
+                .y
+                .mul(Tower::base(a), p)
+                .sub(target.x.mul(Tower::base(b), p), p)
+                .add(Tower::base(c), p);
+            assert_eq!(Tower::line(a, b, c, point, p), direct);
+        }
+    }
+
+    #[test]
+    fn tower_inverses_reconstruct_one_at_both_full_widths() {
+        for id in ["char3-97", "char3-163"] {
+            let p = super::super::parameters(id).unwrap();
+            let mut seed = 0x9584_0c56_5730_3133u64;
+            let one = Tower::base(Field::small(1));
+            assert_eq!(Tower::ZERO.inverse(p), None);
+            for _ in 0..12 {
+                let value = next_tower(&mut seed, p);
+                let inverse = value.inverse(p).unwrap();
+                assert_eq!(value.mul(inverse, p), one);
+                assert_eq!(inverse.mul(value, p), one);
             }
         }
     }
