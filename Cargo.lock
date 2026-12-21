@@ -521,6 +521,7 @@ dependencies = [
  "hmac",
  "k256",
  "num-bigint",
+ "num-integer",
  "num-rational",
  "num-traits",
  "p256",

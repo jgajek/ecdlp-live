@@ -1,5 +1,6 @@
 //! Rank-one modular kernel, reduced by exact dimension-four LLL (delta=3/4).
 use super::*;
+use num_integer::Integer;
 #[cfg(test)]
 use num_rational::BigRational;
 
@@ -143,8 +144,8 @@ fn fraction_free_gram_suffix(
                 value = if h == 0 {
                     numerator
                 } else {
-                    let quotient = &numerator / &determinants[h - 1];
-                    if &quotient * &determinants[h - 1] != numerator {
+                    let (quotient, remainder) = numerator.div_rem(&determinants[h - 1]);
+                    if !remainder.is_zero() {
                         return Err("nonintegral fraction-free quartic Gram update".into());
                     }
                     quotient
