@@ -1,0 +1,48 @@
+diff --git a/src/sieve/logarithms/values/descent/quartic/lattice.rs b/src/sieve/logarithms/values/descent/quartic/lattice.rs
+index bf49d44..b695603 100644
+--- a/src/sieve/logarithms/values/descent/quartic/lattice.rs
++++ b/src/sieve/logarithms/values/descent/quartic/lattice.rs
+@@ -41,7 +41,7 @@ fn nearest_fraction(numerator: &BigInt, denominator: &BigInt) -> BigInt {
+     }
+     q
+ }
+-fn integer_gram(basis: &Matrix) -> IntegerGram {
++fn integer_gram_full(basis: &Matrix) -> IntegerGram {
+     std::array::from_fn(|i| {
+         std::array::from_fn(|j| {
+             basis[i]
+@@ -51,6 +51,34 @@ fn integer_gram(basis: &Matrix) -> IntegerGram {
+         })
+     })
+ }
++fn integer_gram_symmetric(basis: &Matrix) -> IntegerGram {
++    let mut dots: IntegerGram = std::array::from_fn(|_| std::array::from_fn(|_| BigInt::zero()));
++    for i in 0..4 {
++        for j in 0..=i {
++            let dot = basis[i]
++                .iter()
++                .zip(&basis[j])
++                .fold(BigInt::zero(), |sum, (a, b)| sum + a * b);
++            if i == j {
++                dots[i][i] = dot;
++            } else {
++                dots[i][j] = dot.clone();
++                dots[j][i] = dot;
++            }
++        }
++    }
++    dots
++}
++fn integer_gram(basis: &Matrix) -> IntegerGram {
++    static SYMMETRIC_GRAM: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    if *SYMMETRIC_GRAM
++        .get_or_init(|| std::env::var("ECDLP_QUARTIC_SYMMETRIC_GRAM").as_deref() == Ok("1"))
++    {
++        integer_gram_symmetric(basis)
++    } else {
++        integer_gram_full(basis)
++    }
++}
+ #[cfg(test)]
+ fn gram_from_dots(dots: &IntegerGram) -> Result<Gram> {
+     let mut mu: [[Rat; 4]; 4] = std::array::from_fn(|_| std::array::from_fn(|_| Rat::zero()));
