@@ -179,4 +179,20 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn signed_december_19_targets_map_into_the_expected_field_subgroups() {
+        let randomness =
+            hex::decode("cd2699b6572d689ed3abc7a93e95479da23c9d4de51a3ad272fb80af4b237d56")
+                .unwrap();
+        let randomness: [u8; 32] = randomness.try_into().unwrap();
+        for id in ["char3-97", "char3-163"] {
+            let p = super::super::parameters(id).unwrap();
+            let target = p.target(34945012, &randomness).unwrap().0;
+            let value = reduced_tate(p.generator(), target, p).unwrap();
+            let one = Tower::base(Field::small(1));
+            assert_ne!(value, one, "{id}");
+            assert_eq!(value.pow(&p.order(), p), one, "{id}");
+        }
+    }
 }

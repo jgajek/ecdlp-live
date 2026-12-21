@@ -37,24 +37,23 @@ impl Cubic {
     }
 
     fn mul(self, rhs: Self, p: &Parameters) -> Self {
-        let mut polynomial = [Field::ZERO; 5];
-        for i in 0..3 {
-            for j in 0..3 {
-                polynomial[i + j] = polynomial[i + j].add(self.0[i].mul(rhs.0[j], p), p);
-            }
-        }
-        // rho^d = rho^(d-2) + b*rho^(d-3), for d=4,3.
-        for degree in (3..=4).rev() {
-            let coefficient = polynomial[degree];
-            polynomial[degree - 2] = polynomial[degree - 2].add(coefficient, p);
-            let b_coefficient = if p.b == 1 {
-                coefficient
-            } else {
-                coefficient.neg(p)
-            };
-            polynomial[degree - 3] = polynomial[degree - 3].add(b_coefficient, p);
-        }
-        Self([polynomial[0], polynomial[1], polynomial[2]])
+        // Degree-two Karatsuba convolution: six base-field products instead
+        // of nine. Interpolation uses only additions, so it is valid in
+        // characteristic three. Reduce rho^3=rho+b and rho^4=rho^2+b*rho.
+        let [a0, a1, a2] = self.0;
+        let [b0, b1, b2] = rhs.0;
+        let p0 = a0.mul(b0, p);
+        let p1 = a1.mul(b1, p);
+        let p2 = a2.mul(b2, p);
+        let p01 = a0.add(a1, p).mul(b0.add(b1, p), p);
+        let p12 = a1.add(a2, p).mul(b1.add(b2, p), p);
+        let p02 = a0.add(a2, p).mul(b0.add(b2, p), p);
+        let c1 = p01.sub(p0, p).sub(p1, p);
+        let c2 = p02.sub(p0, p).sub(p2, p).add(p1, p);
+        let c3 = p12.sub(p1, p).sub(p2, p);
+        let bc3 = if p.b == 1 { c3 } else { c3.neg(p) };
+        let bp2 = if p.b == 1 { p2 } else { p2.neg(p) };
+        Self([p0.add(bc3, p), c1.add(c3, p).add(bp2, p), c2.add(p2, p)])
     }
 
     fn inverse(self, p: &Parameters) -> Option<Self> {
