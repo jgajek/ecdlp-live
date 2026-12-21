@@ -49,6 +49,30 @@ fn gcd_binary(mut a: BigUint, mut b: BigUint) -> BigUint {
 }
 
 fn norm(v: &Vector) -> BigUint {
+    if let Some(value) = norm_i128(v) {
+        return value;
+    }
+    norm_bigint(v)
+}
+
+fn norm_i128(v: &Vector) -> Option<BigUint> {
+    let [a, b, c, d] = v;
+    let (a, b, c, d) = (a.to_i128()?, b.to_i128()?, c.to_i128()?, d.to_i128()?);
+    let re = a
+        .checked_mul(a)?
+        .checked_sub(c.checked_mul(c)?)?
+        .checked_add(b.checked_mul(d)?.checked_mul(2)?)?;
+    let im = a
+        .checked_mul(c)?
+        .checked_mul(2)?
+        .checked_sub(b.checked_mul(b)?)?
+        .checked_add(d.checked_mul(d)?)?;
+    let re = BigUint::from(re.unsigned_abs());
+    let im = BigUint::from(im.unsigned_abs());
+    Some(&re * &re + &im * &im)
+}
+
+fn norm_bigint(v: &Vector) -> BigUint {
     // Norm_{Q(i)/Q}((a+c*i)^2-i*(b+d*i)^2).
     let [a, b, c, d] = v;
     let re = a * a - c * c + BigInt::from(2u32) * b * d;
