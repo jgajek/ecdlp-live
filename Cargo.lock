@@ -505,7 +505,7 @@ dependencies = [
 
 [[package]]
 name = "ecdlp-participant"
-version = "0.7.69"
+version = "0.7.70"
 dependencies = [
  "bls12_381",
  "cc",
