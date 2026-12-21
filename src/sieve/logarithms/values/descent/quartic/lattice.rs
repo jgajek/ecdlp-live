@@ -125,7 +125,17 @@ fn fraction_free_gram(dots: &IntegerGram) -> Result<FractionFreeGram> {
     let mut lambda: [[BigInt; 4]; 4] =
         std::array::from_fn(|_| std::array::from_fn(|_| BigInt::zero()));
     let mut determinants: [BigInt; 4] = std::array::from_fn(|_| BigInt::zero());
-    for j in 0..4 {
+    fraction_free_gram_suffix(dots, &mut lambda, &mut determinants, 0)?;
+    Ok((lambda, determinants))
+}
+
+fn fraction_free_gram_suffix(
+    dots: &IntegerGram,
+    lambda: &mut [[BigInt; 4]; 4],
+    determinants: &mut [BigInt; 4],
+    start: usize,
+) -> Result<()> {
+    for j in start..4 {
         for i in j..4 {
             let mut value = dots[i][j].clone();
             for h in 0..j {
@@ -149,7 +159,7 @@ fn fraction_free_gram(dots: &IntegerGram) -> Result<FractionFreeGram> {
             lambda[i][j] = value;
         }
     }
-    Ok((lambda, determinants))
+    Ok(())
 }
 #[cfg(test)]
 fn gram(basis: &Matrix) -> Result<Gram> {
@@ -228,9 +238,15 @@ fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
             }
             #[cfg(test)]
             assert_eq!(dots, integer_gram(&basis));
-            // A swap changes the orthogonal basis. Size reductions and a
-            // successful Lovasz step do not, so only swaps need a rebuild.
-            (lambda, determinants) = fraction_free_gram(&dots)?;
+            // The rows before k-1 span the same subspace after an adjacent
+            // swap. Their determinants and all earlier projections remain
+            // exact; only the two swapped rows' prefix projections change
+            // places. Rebuild the orthogonal suffix from the first new row.
+            for j in 0..k - 1 {
+                let (earlier, later) = lambda.split_at_mut(k);
+                std::mem::swap(&mut earlier[k - 1][j], &mut later[0][j]);
+            }
+            fraction_free_gram_suffix(&dots, &mut lambda, &mut determinants, k - 1)?;
             k = k.saturating_sub(1).max(1);
         }
     }
