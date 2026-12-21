@@ -50,6 +50,20 @@ fn quartic_norms_match_independent_fraction_free_resultants() {
         assert_eq!(&norm(&v), exact.magnitude());
     }
     assert!(norm(&std::array::from_fn(|_| BigInt::zero())).is_zero());
+    for bits in [32, 48, 64, 80, 96, 128, 160] {
+        for _ in 0..64 {
+            let v: Vector = std::array::from_fn(|_| {
+                let word = BigInt::from(rng.next_u64());
+                let magnitude: BigInt = (word << (bits - 32)) + BigInt::from(rng.next_u64());
+                if rng.next_u64() & 1 == 0 {
+                    magnitude
+                } else {
+                    -magnitude
+                }
+            });
+            assert_eq!(norm(&v), norm_bigint(&v));
+        }
+    }
 }
 #[test]
 fn squarefree_product_screen_removes_powers_and_matches_trial_division() {

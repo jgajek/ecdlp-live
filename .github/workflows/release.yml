@@ -95,6 +95,7 @@ jobs:
         run: |
           python scripts/audit_ss128_symmetric_gram_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
           python scripts/audit_ss128_gram_suffix_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+          python scripts/audit_ss128_fixed_norm_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
           python scripts/audit_ss128_u128_inverse_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
           python scripts/audit_ss128_prime_power_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check ECDLP-80 prearmed sprint signed proof
