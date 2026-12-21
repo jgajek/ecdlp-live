@@ -91,6 +91,10 @@ jobs:
         run: python scripts/audit_cuda_sprint_memory_2026_12_20.py
       - name: Check SS-128 signed pre-beacon runtime comparison
         run: python scripts/audit_ss128_runtime_preload_2026_12_20.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Check SS-128 signed Gram and fixed-width inverse comparisons
+        run: |
+          python scripts/audit_ss128_symmetric_gram_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+          python scripts/audit_ss128_u128_inverse_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check ECDLP-80 prearmed sprint signed proof
         run: python scripts/audit_sprint80_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check SS-128 borrowed-norm signed solve comparison

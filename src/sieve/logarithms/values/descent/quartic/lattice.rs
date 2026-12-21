@@ -245,8 +245,10 @@ pub(super) fn basis(
     control: &linear::Control,
 ) -> Result<Matrix> {
     static FAST_INVERSE: OnceLock<bool> = OnceLock::new();
+    // The signed SS-128 comparisons favor the fixed-width inverse. Keep an
+    // explicit opt-out for diagnostics and the arbitrary-precision fallback.
     let fast = *FAST_INVERSE
-        .get_or_init(|| std::env::var("ECDLP_QUARTIC_U128_INVERSE").as_deref() == Ok("1"));
+        .get_or_init(|| std::env::var("ECDLP_QUARTIC_U128_INVERSE").as_deref() != Ok("0"));
     basis_with_inverse(alpha, target, p, control, fast)
 }
 

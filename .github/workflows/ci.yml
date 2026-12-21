@@ -160,6 +160,10 @@ jobs:
         run: python scripts/audit_ss128_gram_scalar_2026_12_16.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 incremental-Gram signed solve comparison
         run: python scripts/audit_ss128_gram_incremental_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: SS-128 symmetric-Gram signed solve comparison
+        run: python scripts/audit_ss128_symmetric_gram_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: SS-128 fixed-width inverse signed solve comparison
+        run: python scripts/audit_ss128_u128_inverse_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 early leaf-screen signed solve comparison
         run: python scripts/audit_ss128_leaf_screen_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 ternary-lift signed solve comparison

@@ -1,0 +1,26 @@
+﻿{
+    "variant":  "inverse",
+    "date":  "2026-12-20",
+    "fast_inverse":  "1",
+    "binary_sha256":  "6864728ba74d5d772840112fc3d5d603d3ddaa465474d559f57a2abee63d99cc",
+    "proof_sha256":  "e1e7addc75a9437c570a418395290afc70986f89dccac28ded97d68316a8d186",
+    "forest_sha256":  "4044073861bdadb0cc0e27d68515987592f7c63742f9ab6db396a4eed6beb96f",
+    "threads":  16,
+    "affinity_mask":  "0x0000ffff",
+    "bn96_active_at_start":  true,
+    "started_utc":  "2026-12-21T02:48:36.7969375Z",
+    "completed_utc":  "2026-12-21T02:50:47.2542784Z",
+    "compute_ms":  14914,
+    "trials":  [
+                   0,
+                   3129767
+               ],
+    "field_logs_sha256":  "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
+    "phase":  {
+                  "basis_ns":  163867833800,
+                  "candidates_ns":  4358173100,
+                  "cofactors_ns":  66001914700,
+                  "completed_families":  195610,
+                  "families_ns":  236721723000
+              }
+}
