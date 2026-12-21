@@ -1,0 +1,54 @@
+{
+  "schema": "ecdlp-participant/field-shift-progress/v2",
+  "key": "5603e5346abbfc5a2210b8d3e80c4ed8a80ae2feab8d969dcfc1289636900f89",
+  "workers": 16,
+  "completed": [
+    11466,
+    12235,
+    12102,
+    12221,
+    12180,
+    12077,
+    12054,
+    12208,
+    12079,
+    12155,
+    12117,
+    12027,
+    12127,
+    12103,
+    12135,
+    12071
+  ],
+  "partials": [
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 334721,
+        "root": 52246
+      },
+      "equations": [
+        {
+          "base": "18e38a9dd53e49ab4c2a7148b49d0b46",
+          "coefficient": "1b5b955e46b6506959dbf652884ce9fd"
+        }
+      ]
+    },
+    {
+      "column": {
+        "kind": "ideal",
+        "side": 0,
+        "prime": 923369,
+        "root": 45302
+      },
+      "equations": [
+        {
+          "base": "1b45225de9006c6f9033fefa775c92e5",
+          "coefficient": "1b5b955e46b6506959dbf652884ce9fd"
+        }
+      ]
+    }
+  ],
+  "checksum": "0900114fb96500df900aed5ae55fcc4d730c9a8bb9651fe1b5e72db7e764c615"
+}
