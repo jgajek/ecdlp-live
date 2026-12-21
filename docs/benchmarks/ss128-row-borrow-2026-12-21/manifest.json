@@ -1,0 +1,17 @@
+{
+  "task_result": 0,
+  "source_commit": "49840e6fb4bfa87b7253301091adebd76800b02e",
+  "baseline_source_commit": "4068816333ee12312503d98786f6b05b4a8d5a29",
+  "baseline_release": "v0.7.76",
+  "candidate_patch_sha256": "4a6d9b980ef1cd22ce77d6fa413b67ed59e65f0af9eba260e4445790153dd67f",
+  "baseline_sha256": "7d5d78b52b80332f6b14923f882d368ee9f1fa8d4b2e29d34675de99797758b0",
+  "candidate_sha256": "95adb52edd0c16ab0d82f41e45d4bfa72c37db67f5c44dbc4758ad4e53f4af11",
+  "run_sha256": "b5aa4ecc9f106fc72d24fcb0558242a6437c28b41e219d665474a1467ce64311",
+  "runner_original_sha256": "4451c0ec034a60a2a18cbc5aa10d189727b2ecd67c12456645f0115b2c71a26d",
+  "forest_sha256": "4044073861bdadb0cc0e27d68515987592f7c63742f9ab6db396a4eed6beb96f",
+  "field_logs_sha256": "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
+  "evidence_archive_sha256": "bcab6d067fdc3f8359d0bd654e96b5c9133fa5cf34dca447775a6d97d7116ec4",
+  "dates": ["2026-12-20", "2026-12-21"],
+  "run_order": ["2026-12-20/baseline", "2026-12-20/candidate", "2026-12-21/candidate", "2026-12-21/baseline"],
+  "historical_proofs_resubmitted": false
+}

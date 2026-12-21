@@ -255,8 +255,8 @@ fn reduce(mut basis: Matrix, mut dots: IntegerGram, control: &linear::Control) -
                     }
                 }
                 dots[k][k] = next_kk;
-                let row = basis[j].clone();
-                for (value, other) in basis[k].iter_mut().zip(row) {
+                let (earlier, current) = basis.split_at_mut(k);
+                for (value, other) in current[0].iter_mut().zip(&earlier[j]) {
                     *value -= &q * other;
                 }
                 if basis[k].iter().any(|x| x.bits() > 1024) {
