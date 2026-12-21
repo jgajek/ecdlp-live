@@ -35,9 +35,9 @@ fn nearest_fraction(numerator: &BigInt, denominator: &BigInt) -> BigInt {
             BigInt::one()
         };
     }
-    let mut q = numerator / denominator;
-    // Reuse the quotient to obtain the remainder instead of dividing twice.
-    if BigInt::from(2u32) * (numerator - &q * denominator).abs() > *denominator {
+    // Exact quotient and remainder avoid a second large multiplication here.
+    let (mut q, remainder) = numerator.div_rem(denominator);
+    if BigInt::from(2u32) * remainder.abs() > *denominator {
         q += if numerator.is_negative() { -1 } else { 1 };
     }
     q

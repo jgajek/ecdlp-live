@@ -102,3 +102,7 @@ docs/benchmarks/ss128-divrem-2026-12-21/*.json -text -eol -whitespace
 docs/benchmarks/ss128-divrem-2026-12-21/*/*.json -text -eol -whitespace
 docs/benchmarks/ss128-divrem-2026-12-21/*/*.log -text -eol -whitespace
 docs/benchmarks/ss128-divrem-2026-12-21/*.ps1 -text -eol -whitespace
+docs/benchmarks/ss128-round-divrem-2026-12-21/*.json -text -eol -whitespace
+docs/benchmarks/ss128-round-divrem-2026-12-21/*/*.json -text -eol -whitespace
+docs/benchmarks/ss128-round-divrem-2026-12-21/*/*.log -text -eol -whitespace
+docs/benchmarks/ss128-round-divrem-2026-12-21/*.ps1 -text -eol -whitespace
