@@ -40,6 +40,7 @@ extern "C" {
         threads: u32,
     );
     fn host_arithmetic(a: *const U, b: *const U, out: *mut U, params: *const Params, n: u32);
+    fn host_legacy_mul(a: *const U, b: *const U, out: *mut U, params: *const Params, n: u32);
     fn host_batch(w: *mut Walk, table: *const Walk, params: *const Params);
     fn host_walk(
         states: *mut u32,
@@ -150,6 +151,21 @@ fn shared_device_arithmetic_matches_big_integers_all_supported_curves() {
             )
         }
         assert_eq!(out, expected, "{}", id.as_str());
+        let mut legacy = vec![U::default(); a.len()];
+        // SAFETY: the same initialized vectors and repr(C) parameters are
+        // passed to the previous production multiplication for differential checks.
+        unsafe {
+            host_legacy_mul(
+                a.as_ptr(),
+                b.as_ptr(),
+                legacy.as_mut_ptr(),
+                &r.params,
+                a.len() as u32,
+            )
+        }
+        for (i, previous) in legacy.into_iter().enumerate() {
+            assert_eq!(out[4 * i], previous, "{}", id.as_str());
+        }
     }
 }
 #[test]
