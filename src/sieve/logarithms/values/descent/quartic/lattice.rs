@@ -35,6 +35,41 @@ fn nearest_fraction(numerator: &BigInt, denominator: &BigInt) -> BigInt {
             BigInt::one()
         };
     }
+    // A size-reduction quotient usually fits in a few bits. Divide the top
+    // 64 denominator bits into the matching numerator prefix, then certify
+    // the estimate against the *full* integers. The certificate makes this
+    // only a speed path: an out-of-range estimate falls back to div_rem.
+    let absolute = numerator.magnitude();
+    let divisor = denominator.magnitude();
+    if divisor.bits() >= 64 && absolute.bits() - divisor.bits() <= 20 {
+        let shift = divisor.bits() - 64;
+        if let (Some(top_divisor), Some(top_numerator)) =
+            ((divisor >> shift).to_u64(), (absolute >> shift).to_u128())
+        {
+            let estimate = top_numerator / u128::from(top_divisor);
+            if let Ok(mut q) = u64::try_from(estimate) {
+                let mut product = divisor * q;
+                if product > *absolute && q > 0 {
+                    q -= 1;
+                    product -= divisor;
+                }
+                if product <= *absolute {
+                    let remainder = absolute - product;
+                    if remainder < *divisor {
+                        if (remainder << 1) > *divisor {
+                            q += 1;
+                        }
+                        let answer = BigInt::from(q);
+                        return if numerator.is_negative() {
+                            -answer
+                        } else {
+                            answer
+                        };
+                    }
+                }
+            }
+        }
+    }
     // Exact quotient and remainder avoid a second large multiplication here.
     let (mut q, remainder) = numerator.div_rem(denominator);
     if BigInt::from(2u32) * remainder.abs() > *denominator {
