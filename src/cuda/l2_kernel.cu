@@ -57,7 +57,7 @@ __device__ __forceinline__ u32 negation_canonical(W &w,u32 phase,const Params &c
     if(inf(w))return phase;
     // p is odd, so exactly one of nonzero y and p-y has an even residue.
     // Test its low bit before paying for a full field negation.
-    if(w.y.v[0]&1u){w.y=sub(zero(),w.y,c.p);phase^=1u;}
+    if(w.y.v[0]&1u){w.y=subp(zero(),w.y,c);phase^=1u;}
     return phase;
 }
 #ifdef __CUDACC__
@@ -88,7 +88,7 @@ extern "C" __global__ void l2_walk_negation_orbit(W *states,u32 *prefix,u32 *pha
             W w=walks.get(i);
             u32 phase=phases[i*threads+tid]&1u;
             W t=table[phase*64+branch(w)];
-            U diff=sub(t.x,w.x,c.p);
+            U diff=subp(t.x,w.x,c);
             if(!inf(w)&&!inf(t)&&!eq(diff,zero()))product=mul(product,diff,c);
             l2_prefix_set(prefix,tid,threads,i,product);
         }
@@ -102,15 +102,15 @@ extern "C" __global__ void l2_walk_negation_orbit(W *states,u32 *prefix,u32 *pha
             u32 phase=tag&1u;
             W old=w;u32 old_phase=phase;
             W t=table[phase*64+branch(w)];
-            U diff=sub(t.x,w.x,c.p);
+            U diff=subp(t.x,w.x,c);
             if(inf(w)||inf(t)||eq(diff,zero())){
                 w=pointadd(w,t,c);
             }else{
                 U den_inverse=mul(inverse,i?l2_prefix_get(prefix,tid,threads,i-1):c.one,c);
                 inverse=mul(inverse,diff,c);
-                U slope=mul(sub(t.y,w.y,c.p),den_inverse,c);
-                U x=sub(sub(mul(slope,slope,c),w.x,c.p),t.x,c.p);
-                w=W{x,sub(mul(slope,sub(w.x,x,c.p),c),w.y,c.p),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
+                U slope=mul(subp(t.y,w.y,c),den_inverse,c);
+                U x=subp(subp(mul(slope,slope,c),w.x,c),t.x,c);
+                w=W{x,subp(mul(slope,subp(w.x,x,c),c),w.y,c),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
             }
             phase=negation_canonical(w,phase,c);
             u32 hash=cubic_fingerprint(w.x);
@@ -155,11 +155,11 @@ __device__ __forceinline__ u32 cubic_canonical(W &w,u32 phase,const Params &c,U 
     if(inf(w))return phase;
     // beta^2 + beta + 1 = 0. Montgomery coordinates preserve addition, so
     // the third orbit x-coordinate needs no second field multiplication.
-    U x1=mul(w.x,beta,c),x2=sub(sub(zero(),w.x,c.p),x1,c.p);
+    U x1=mul(w.x,beta,c),x2=subp(subp(zero(),w.x,c),x1,c);
     u32 turn=0;
     if(!ge(x1,w.x)){w.x=x1;turn=1;}
     if(!ge(x2,w.x)){w.x=x2;turn=2;}
-    U ny=sub(zero(),w.y,c.p);
+    U ny=subp(zero(),w.y,c);
     u32 sign=phase/3;
     if(!ge(ny,w.y)){w.y=ny;sign^=1;}
     return ((phase%3+turn)%3)+3*sign;
@@ -190,7 +190,7 @@ extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,u32 *phases
             W w=walks.get(i);
             u32 phase=phases[i*threads+tid]&7u;
             W t=table[phase*64+branch(w)];
-            U diff=sub(t.x,w.x,c.p);
+            U diff=subp(t.x,w.x,c);
             if(!inf(w)&&!inf(t)&&!eq(diff,zero()))product=mul(product,diff,c);
             l2_prefix_set(prefix,tid,threads,i,product);
         }
@@ -204,15 +204,15 @@ extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,u32 *phases
             u32 phase=tag&7u;
             W old=w;u32 old_phase=phase;
             W t=table[phase*64+branch(w)];
-            U diff=sub(t.x,w.x,c.p);
+            U diff=subp(t.x,w.x,c);
             if(inf(w)||inf(t)||eq(diff,zero())){
                 w=pointadd(w,t,c);
             }else{
                 U den_inverse=mul(inverse,i?l2_prefix_get(prefix,tid,threads,i-1):c.one,c);
                 inverse=mul(inverse,diff,c);
-                U slope=mul(sub(t.y,w.y,c.p),den_inverse,c);
-                U x=sub(sub(mul(slope,slope,c),w.x,c.p),t.x,c.p);
-                w=W{x,sub(mul(slope,sub(w.x,x,c.p),c),w.y,c.p),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
+                U slope=mul(subp(t.y,w.y,c),den_inverse,c);
+                U x=subp(subp(mul(slope,slope,c),w.x,c),t.x,c);
+                w=W{x,subp(mul(slope,subp(w.x,x,c),c),w.y,c),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
             }
             phase=cubic_canonical(w,phase,c,beta);
             // Bos-Kleinjung-Lenstra correction catches repeated branches.
