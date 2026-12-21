@@ -26,6 +26,7 @@ mod pairing;
 
 const MAX_DEGREE: usize = 163;
 const MAX_PRODUCT: usize = 2 * MAX_DEGREE - 1;
+const MAX_CUBE_PRODUCT: usize = 3 * MAX_DEGREE - 2;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Parameters {
@@ -171,6 +172,25 @@ impl Field {
         self.mul(self, p)
     }
 
+    pub fn cube(self, p: &Parameters) -> Self {
+        // Frobenius is linear over F_3: (sum a_i t^i)^3 = sum a_i t^(3i).
+        // Only sparse trinomial reductions remain; no field products occur.
+        let mut product = [0u8; MAX_CUBE_PRODUCT];
+        for i in 0..p.m {
+            product[3 * i] = self.0[i];
+        }
+        for d in (p.m..(3 * p.m - 2)).rev() {
+            let coefficient = product[d] % 3;
+            let high = d - p.m + p.k;
+            let low = d - p.m;
+            product[high] = (product[high] + 3 - coefficient * p.c1 % 3) % 3;
+            product[low] = (product[low] + 3 - coefficient * p.c0 % 3) % 3;
+        }
+        let mut out = [0; MAX_DEGREE];
+        out[..p.m].copy_from_slice(&product[..p.m]);
+        Self(out)
+    }
+
     pub fn pow(self, exponent: &BigUint, p: &Parameters) -> Self {
         let mut base = self;
         let mut exponent = exponent.clone();
@@ -191,7 +211,32 @@ impl Field {
         if self.is_zero() {
             return None;
         }
-        let candidate = self.pow(&(p.field_size() - 2u8), p);
+        if p.m == 1 {
+            return Some(self);
+        }
+        // B_k = self^(3^k-1). Doubling uses B_2k = B_k * B_k^(3^k),
+        // and extending uses B_(k+1) = B_k^3 * self^2. This needs
+        // O(log m) general products plus m cheap Frobenius cubes, then
+        // B_(m-1)^3 * self = self^(3^m-2).
+        let n = p.m - 1;
+        let self_squared = self.square(p);
+        let mut b = self_squared;
+        let mut k = 1;
+        let highest = usize::BITS - 1 - n.leading_zeros();
+        for bit in (0..highest).rev() {
+            let mut conjugate = b;
+            for _ in 0..k {
+                conjugate = conjugate.cube(p);
+            }
+            b = b.mul(conjugate, p);
+            k *= 2;
+            if (n >> bit) & 1 != 0 {
+                b = b.cube(p).mul(self_squared, p);
+                k += 1;
+            }
+        }
+        debug_assert_eq!(k, n);
+        let candidate = b.cube(p).mul(self, p);
         (self.mul(candidate, p) == Self::small(1)).then_some(candidate)
     }
 
@@ -646,6 +691,38 @@ mod tests {
             let square = a.square(p);
             assert_eq!(square.sqrt(p).unwrap().square(p), square);
             assert_eq!(a.integer(p), BigUint::from(0x123456789abcdefu64));
+        }
+    }
+
+    #[test]
+    fn frobenius_and_addition_chain_inverse_match_independent_powers() {
+        for p in [&TEST_F3, &CHAR3_97, &CHAR3_163] {
+            assert_eq!(Field::ZERO.cube(p), Field::ZERO);
+            assert!(Field::ZERO.inverse(p).is_none());
+            let mut dense = [0u8; MAX_DEGREE];
+            for (i, trit) in dense.iter_mut().enumerate().take(p.m) {
+                *trit = ((i * i + 7 * i + 1) % 3) as u8;
+            }
+            for a in [
+                Field::small(1),
+                Field::small(2),
+                Field(dense),
+                p.generator().x,
+            ] {
+                assert_eq!(a.cube(p), a.square(p).mul(a, p), "{} cube", p.id);
+                if p.m > 1 {
+                    let mut frobenius = a;
+                    for _ in 0..p.m {
+                        frobenius = frobenius.cube(p);
+                    }
+                    assert_eq!(frobenius, a, "{} Frobenius period", p.id);
+                }
+                if !a.is_zero() {
+                    let expected = a.pow(&(p.field_size() - 2u8), p);
+                    assert_eq!(a.inverse(p), Some(expected), "{} inverse", p.id);
+                    assert_eq!(a.mul(expected, p), Field::small(1), "{} product", p.id);
+                }
+            }
         }
     }
 
