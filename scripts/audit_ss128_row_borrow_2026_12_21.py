@@ -29,25 +29,26 @@ def digest(path: Path) -> str:
 
 def check(dates: tuple[str, ...], binary: Path, require_matching_binary: bool) -> None:
     manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8-sig"))
-    if (manifest["task_result"], manifest["source_commit"],
-            manifest["baseline_source_commit"], manifest["baseline_release"],
-            manifest["candidate_patch_sha256"], manifest["baseline_sha256"],
-            manifest["candidate_sha256"], manifest["run_sha256"],
-            manifest["runner_original_sha256"],
-            manifest["forest_sha256"], manifest["field_logs_sha256"],
-            manifest["evidence_archive_sha256"], manifest["run_order"],
-            manifest["historical_proofs_resubmitted"]) != (
-                0, "49840e6fb4bfa87b7253301091adebd76800b02e",
-                "4068816333ee12312503d98786f6b05b4a8d5a29", "v0.7.76",
-                digest(HERE / "candidate.patch"),
-                BINARIES["baseline"], BINARIES["candidate"],
-                digest(HERE / "run.ps1"),
-                "4451c0ec034a60a2a18cbc5aa10d189727b2ecd67c12456645f0115b2c71a26d",
-                FOREST_HASH, LOGS_HASH,
-                "bcab6d067fdc3f8359d0bd654e96b5c9133fa5cf34dca447775a6d97d7116ec4",
-                ["2026-12-20/baseline", "2026-12-20/candidate",
-                 "2026-12-21/candidate", "2026-12-21/baseline"], False):
-        raise ValueError("completed task or pinned executable/script hashes mismatch")
+    expected = {
+        "task_result": 0,
+        "source_commit": "49840e6fb4bfa87b7253301091adebd76800b02e",
+        "baseline_source_commit": "4068816333ee12312503d98786f6b05b4a8d5a29",
+        "baseline_release": "v0.7.76",
+        "candidate_patch_sha256": digest(HERE / "candidate.patch"),
+        "baseline_sha256": BINARIES["baseline"],
+        "candidate_sha256": BINARIES["candidate"],
+        "run_sha256": digest(HERE / "run.ps1"),
+        "runner_original_sha256": "4451c0ec034a60a2a18cbc5aa10d189727b2ecd67c12456645f0115b2c71a26d",
+        "forest_sha256": FOREST_HASH,
+        "field_logs_sha256": LOGS_HASH,
+        "evidence_archive_sha256": "bcab6d067fdc3f8359d0bd654e96b5c9133fa5cf34dca447775a6d97d7116ec4",
+        "run_order": ["2026-12-20/baseline", "2026-12-20/candidate",
+                      "2026-12-21/candidate", "2026-12-21/baseline"],
+        "historical_proofs_resubmitted": False,
+    }
+    for key, value in expected.items():
+        if manifest.get(key) != value:
+            raise ValueError(f"{key} mismatch: {manifest.get(key)!r} != {value!r}")
     if require_matching_binary and digest(binary) != BINARIES["candidate"]:
         raise ValueError("native verification executable does not match candidate hash")
     for date in dates:
