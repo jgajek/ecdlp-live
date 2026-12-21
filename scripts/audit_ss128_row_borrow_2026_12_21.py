@@ -33,6 +33,7 @@ def check(dates: tuple[str, ...], binary: Path, require_matching_binary: bool) -
             manifest["baseline_source_commit"], manifest["baseline_release"],
             manifest["candidate_patch_sha256"], manifest["baseline_sha256"],
             manifest["candidate_sha256"], manifest["run_sha256"],
+            manifest["runner_original_sha256"],
             manifest["forest_sha256"], manifest["field_logs_sha256"],
             manifest["evidence_archive_sha256"], manifest["run_order"],
             manifest["historical_proofs_resubmitted"]) != (
@@ -40,7 +41,9 @@ def check(dates: tuple[str, ...], binary: Path, require_matching_binary: bool) -
                 "4068816333ee12312503d98786f6b05b4a8d5a29", "v0.7.76",
                 digest(HERE / "candidate.patch"),
                 BINARIES["baseline"], BINARIES["candidate"],
-                digest(HERE / "run.ps1"), FOREST_HASH, LOGS_HASH,
+                digest(HERE / "run.ps1"),
+                "4451c0ec034a60a2a18cbc5aa10d189727b2ecd67c12456645f0115b2c71a26d",
+                FOREST_HASH, LOGS_HASH,
                 "bcab6d067fdc3f8359d0bd654e96b5c9133fa5cf34dca447775a6d97d7116ec4",
                 ["2026-12-20/baseline", "2026-12-20/candidate",
                  "2026-12-21/candidate", "2026-12-21/baseline"], False):
