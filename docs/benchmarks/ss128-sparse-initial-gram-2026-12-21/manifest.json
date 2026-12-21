@@ -1,0 +1,10 @@
+{
+  "task_result": 0,
+  "source_commit": "3370b507d574aca0fed095e0403cfd4acefdd2bd",
+  "candidate_patch_sha256": "8e9b1f5090e2a6fca0bf07619ef5aa354876200c68d42cbd46856e03991e49c4",
+  "baseline_sha256": "0aa75b76f7115bfc1b870f04d34dc2411780571c4646fe96ea93f1c8afe7ec40",
+  "candidate_sha256": "f7d10ff105f028674b72ed5264edbb6b2204c0f501d59ecaef03199d88354972",
+  "run_sha256": "0b1117ba676e984c8ef2c57d9dba7e145ca1d4b19260f1dc354298defccb5ba9",
+  "forest_sha256": "4044073861bdadb0cc0e27d68515987592f7c63742f9ab6db396a4eed6beb96f",
+  "field_logs_sha256": "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283"
+}

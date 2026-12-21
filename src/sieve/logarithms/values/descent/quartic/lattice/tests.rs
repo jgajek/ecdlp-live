@@ -159,6 +159,16 @@ fn cached_exact_gram_updates_match_full_replay_at_all_ss_widths() {
             let c = control();
             let reference = reference_gram(&input).unwrap();
             assert_eq!(gram(&input).unwrap(), reference);
+            for pivot in 0..4 {
+                let mut permuted = input.clone();
+                for row in &mut permuted {
+                    row.swap(0, pivot);
+                }
+                assert_eq!(
+                    sparse_initial_gram(&permuted, pivot),
+                    integer_gram(&permuted)
+                );
+            }
             let (lambda, determinants) = fraction_free_gram(&integer_gram(&input)).unwrap();
             for j in 0..4 {
                 let previous = if j == 0 {
@@ -175,7 +185,7 @@ fn cached_exact_gram_updates_match_full_replay_at_all_ss_widths() {
                 }
             }
             assert_eq!(
-                reduce(input.clone(), &c).unwrap(),
+                reduce(input.clone(), integer_gram(&input), &c).unwrap(),
                 reduce_with_full_gram_replay(input, &c).unwrap()
             );
         }
