@@ -87,6 +87,7 @@ fn inverse_u128(a: u128, p: u128) -> Option<u128> {
     }
     Some(if u == 1 { x } else { y })
 }
+#[cfg(test)]
 fn integer_gram(basis: &Matrix) -> IntegerGram {
     std::array::from_fn(|i| {
         std::array::from_fn(|j| {
@@ -96,6 +97,27 @@ fn integer_gram(basis: &Matrix) -> IntegerGram {
                 .fold(BigInt::zero(), |sum, (a, b)| sum + a * b)
         })
     })
+}
+// The initial modular-kernel basis has p on the pivot axis in row zero.
+// Each other row has one on its own non-pivot axis and a signed pivot value.
+// Build its Gram matrix from ten products rather than sixteen full dot sums.
+fn sparse_initial_gram(basis: &Matrix, pivot: usize) -> IntegerGram {
+    let mut dots: IntegerGram = std::array::from_fn(|_| std::array::from_fn(|_| BigInt::zero()));
+    for i in 0..4 {
+        for j in i..4 {
+            let mut value = &basis[i][pivot] * &basis[j][pivot];
+            if i == j && i > 0 {
+                value += 1u32;
+            }
+            if i == j {
+                dots[i][i] = value;
+            } else {
+                dots[i][j] = value.clone();
+                dots[j][i] = value;
+            }
+        }
+    }
+    dots
 }
 #[cfg(test)]
 fn gram_from_dots(dots: &IntegerGram) -> Result<Gram> {
@@ -166,10 +188,11 @@ fn fraction_free_gram_suffix(
 fn gram(basis: &Matrix) -> Result<Gram> {
     gram_from_dots(&integer_gram(basis))
 }
-fn reduce(mut basis: Matrix, control: &linear::Control) -> Result<Matrix> {
+fn reduce(mut basis: Matrix, mut dots: IntegerGram, control: &linear::Control) -> Result<Matrix> {
     // Row operations on the basis induce exact updates to its integer Gram
     // matrix. Rebuilding all 16 dot products on every LLL pass is avoidable.
-    let mut dots = integer_gram(&basis);
+    #[cfg(test)]
+    assert_eq!(dots, integer_gram(&basis));
     let (mut lambda, mut determinants) = fraction_free_gram(&dots)?;
     let mut k = 1;
     let mut iterations = 0;
@@ -331,7 +354,8 @@ fn basis_with_inverse(
         };
         row += 1;
     }
-    reduce(basis, control)
+    let dots = sparse_initial_gram(&basis, pivot);
+    reduce(basis, dots, control)
 }
 
 #[cfg(test)]
