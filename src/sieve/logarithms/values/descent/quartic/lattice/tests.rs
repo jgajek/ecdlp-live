@@ -253,6 +253,31 @@ fn exact_rank_four_lattices_preserve_index_kernel_and_lll_shortness_at_all_ss_wi
     }
 }
 #[test]
+fn bounded_quotient_rounding_matches_independent_rational_oracle() {
+    let mut rng = SplitMix64::new(0x9734_0f51_2567);
+    for bits in [64usize, 96, 128, 256, 512] {
+        let denominator = (BigInt::one() << (bits - 1)) + BigInt::from(rng.next_u64() & !1u64);
+        let half: BigInt = &denominator >> 1usize;
+        for multiple in [1u32, 2, 3, (1 << 20) - 1, 1 << 21] {
+            for remainder in [
+                BigInt::zero(),
+                half.clone(),
+                &half + 1u32,
+                &denominator - 1u32,
+            ] {
+                let numerator = &denominator * multiple + remainder;
+                for signed in [numerator.clone(), -numerator] {
+                    assert_eq!(
+                        nearest_fraction(&signed, &denominator),
+                        nearest(&Rat::new(signed.clone(), denominator.clone())),
+                        "bits={bits} multiple={multiple} numerator={signed}"
+                    );
+                }
+            }
+        }
+    }
+}
+#[test]
 fn exact_lattice_rounding_and_invalid_or_stopped_inputs_are_bounded() {
     for (n, d, q) in [
         (1, 2, 0),
