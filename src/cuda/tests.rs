@@ -153,6 +153,24 @@ fn shared_device_arithmetic_matches_big_integers_all_supported_curves() {
     }
 }
 #[test]
+fn p96_arithmetic_and_l2_match_independent_reference() {
+    let r = Reference::new(CurveId::Ecdlp96).unwrap();
+    let (a, b, expected) = arithmetic_vectors(&r, 8_192);
+    let mut out = vec![U::default(); expected.len()];
+    // SAFETY: matching initialized arrays and exact repr(C) parameters.
+    unsafe {
+        host_arithmetic(
+            a.as_ptr(),
+            b.as_ptr(),
+            out.as_mut_ptr(),
+            &r.params,
+            a.len() as u32,
+        )
+    }
+    assert_eq!(out, expected);
+    check_production_variant(CurveId::Ecdlp96, true, false);
+}
+#[test]
 fn shared_device_batch_matches_reference_including_exceptional_points() {
     for id in CURVES {
         let r = Reference::new(id).unwrap();
@@ -851,6 +869,9 @@ fn nvrtc_compiles_device_kernels() {
         .unwrap()
         .unwrap();
     assert!(Arc::ptr_eq(&bsgs, &second));
+    let p96 = bsgs::p96_kernels().unwrap();
+    assert!(p96.to_src().contains(".entry l2_walk"));
+    assert_ne!(p96.to_src(), bsgs.to_src());
     let precomp = precomp::kernels().unwrap();
     for name in [
         "precomp_clear",

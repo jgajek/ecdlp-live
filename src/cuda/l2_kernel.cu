@@ -14,13 +14,13 @@ extern "C" __global__ void l2_walk(W *states,u32 *prefix,const W *table,const Pa
         #endif
         for(int i=0;i<BATCH-1;++i){
             W w=walks.get(i),t=table[branch(w)];
-            U diff=sub(t.x,w.x,c.p);
+            U diff=subp(t.x,w.x,c);
             if(!inf(w)&&!inf(t)&&!eq(diff,zero()))product=mul(product,diff,c);
             l2_prefix_set(prefix,tid,threads,i,product);
         }
         // The final product is inverted, but its prefix is never read back.
         W last=walks.get(BATCH-1),last_jump=table[branch(last)];
-        U last_diff=sub(last_jump.x,last.x,c.p);
+        U last_diff=subp(last_jump.x,last.x,c);
         if(!inf(last)&&!inf(last_jump)&&!eq(last_diff,zero()))product=mul(product,last_diff,c);
         U inverse=inv(product,c);
         #ifdef __CUDA_ARCH__
@@ -28,15 +28,15 @@ extern "C" __global__ void l2_walk(W *states,u32 *prefix,const W *table,const Pa
         #endif
         for(int i=BATCH-1;i>=0;--i){
             W w=walks.get(i),t=table[branch(w)];
-            U diff=sub(t.x,w.x,c.p);
+            U diff=subp(t.x,w.x,c);
             if(inf(w)||inf(t)||eq(diff,zero())){
                 w=pointadd(w,t,c);
             }else{
                 U den_inverse=mul(inverse,i?l2_prefix_get(prefix,tid,threads,i-1):c.one,c);
                 inverse=mul(inverse,diff,c);
-                U slope=mul(sub(t.y,w.y,c.p),den_inverse,c);
-                U x=sub(sub(mul(slope,slope,c),w.x,c.p),t.x,c.p);
-                w=W{x,sub(mul(slope,sub(w.x,x,c.p),c),w.y,c.p),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
+                U slope=mul(subp(t.y,w.y,c),den_inverse,c);
+                U x=subp(subp(mul(slope,slope,c),w.x,c),t.x,c);
+                w=W{x,subp(mul(slope,subp(w.x,x,c),c),w.y,c),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
             }
             walks.set(i,w);
             if(!inf(w)&&(w.x.v[0]&mask)==0){

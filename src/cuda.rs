@@ -340,14 +340,21 @@ pub(crate) fn prewarm(devices: &[usize]) -> Result<()> {
 }
 impl Device {
     fn new(index: usize) -> Result<Arc<Self>> {
-        static DEVICES: OnceLock<resident::Resident<Device>> = OnceLock::new();
-        // Workers support at most 16 devices. Additional callers remain valid
-        // but receive an uncached session instead of growing residency forever.
-        DEVICES
-            .get_or_init(|| resident::Resident::new(16))
-            .get(index, || Self::open(index))
+        Self::new_variant(index, false)
     }
-    fn open(index: usize) -> Result<Self> {
+    fn new_variant(index: usize, p96_special: bool) -> Result<Arc<Self>> {
+        static DEVICES: OnceLock<resident::Resident<Device>> = OnceLock::new();
+        // Cache standard and P96 sessions separately for at most 16 devices.
+        // Additional callers remain valid but receive an uncached session.
+        let key = index
+            .checked_mul(2)
+            .and_then(|n| n.checked_add(usize::from(p96_special)))
+            .ok_or("CUDA device index overflow")?;
+        DEVICES
+            .get_or_init(|| resident::Resident::new(32))
+            .get(key, || Self::open(index, p96_special))
+    }
+    fn open(index: usize, p96_special: bool) -> Result<Self> {
         // SAFETY: these only probe library availability; CUDA retains its own handles.
         if !unsafe { cudarc::driver::sys::is_culib_present() } {
             return Err(
@@ -370,7 +377,22 @@ impl Device {
         }
         let stream = context.default_stream();
         let module = context.load_module((*compiled_kernels()?).clone())?;
-        let sequence_module = context.load_module((*bsgs::kernels()?).clone())?;
+        let sequence_ptx = if p96_special {
+            bsgs::p96_kernels()?
+        } else {
+            bsgs::kernels()?
+        };
+        let sequence_module = context.load_module((*sequence_ptx).clone())?;
+        let arithmetic = if p96_special {
+            sequence_module.load_function("arithmetic")?
+        } else {
+            module.load_function("arithmetic")?
+        };
+        let batch_test = if p96_special {
+            sequence_module.load_function("batch_test")?
+        } else {
+            module.load_function("batch_test")?
+        };
         Ok(Self {
             context,
             stream,
@@ -380,8 +402,8 @@ impl Device {
             negation_walk: sequence_module.load_function("l2_walk_negation_orbit")?,
             negation_initial: sequence_module.load_function("l2_canonicalize_initial_negation")?,
             legacy_walk: module.load_function("walk")?,
-            arithmetic: module.load_function("arithmetic")?,
-            batch_test: module.load_function("batch_test")?,
+            arithmetic,
+            batch_test,
             initialize: sequence_module.load_function("rho_sequence")?,
         })
     }
@@ -568,7 +590,11 @@ impl Device {
                 .arg(&128u32)
                 .arg(&2u32)
                 .arg(&0u32)
-                .launch(LaunchConfig::for_num_elems(128))?;
+                .launch(LaunchConfig {
+                    grid_dim: (1, 1, 1),
+                    block_dim: (128, 1, 1),
+                    shared_mem_bytes: 0,
+                })?;
         }
         let n = self.stream.clone_dtoh(&count)?[0] as usize;
         if n != expected_records.len()
@@ -1015,18 +1041,34 @@ pub fn diagnose(device: usize) -> Result<()> {
         serde_json::json!({"device":device,"name":d.context.name()?,"kernel":"cuda-mont96-v2-l2","registers_per_thread":d.walk.num_regs()?,"local_bytes_per_thread":d.walk.local_size_bytes()?,"cubic_orbit_registers_per_thread":d.cubic_walk.num_regs()?,"cubic_orbit_local_bytes_per_thread":d.cubic_walk.local_size_bytes()?,"negation_orbit_registers_per_thread":d.negation_walk.num_regs()?,"negation_orbit_local_bytes_per_thread":d.negation_walk.local_size_bytes()?,"prefix_bytes_per_state":12,"ptx_version":d.walk.ptx_version()?,"binary_architecture":d.walk.binary_version()?,"curves":CURVES.map(|c|c.as_str())})
     );
     for id in CURVES {
+        let selected = if id == CurveId::Ecdlp96
+            && std::env::var("ECDLP_CUDA_P96_SPECIAL").as_deref() == Ok("1")
+        {
+            let selected = Device::new_variant(device, true)?;
+            eprintln!(
+                "ECDLP-96 specialized kernels: L2 {} registers/{} local bytes, arithmetic {} registers, batch {} registers, initialization {} registers",
+                selected.walk.num_regs()?,
+                selected.walk.local_size_bytes()?,
+                selected.arithmetic.num_regs()?,
+                selected.batch_test.num_regs()?,
+                selected.initialize.num_regs()?,
+            );
+            selected
+        } else {
+            d.clone()
+        };
         let r = Reference::new(id)?;
         let target = r
             .group
             .scale(&r.group.generator(), &BigUint::from(1234567u32));
-        d.check(&r, &target)?;
-        d.check_initial_dimensions(&r, &target)?;
-        d.check_l2_equivalence(&r, &target)?;
+        selected.check(&r, &target)?;
+        selected.check_initial_dimensions(&r, &target)?;
+        selected.check_l2_equivalence(&r, &target)?;
         if id == CurveId::Bn96 {
-            d.check_orbit(&r, &target, &CubicOrbit::new(&r)?)?;
+            selected.check_orbit(&r, &target, &CubicOrbit::new(&r)?)?;
         }
         if matches!(id, CurveId::Ecdlp64 | CurveId::Ecdlp80 | CurveId::Ecdlp96) {
-            d.check_orbit(&r, &target, &CubicOrbit::new_negation(&r))?;
+            selected.check_orbit(&r, &target, &CubicOrbit::new_negation(&r))?;
         }
         eprintln!(
             "{}: hardware arithmetic, initial-state dimensions and batch self-test passed",
@@ -1445,6 +1487,14 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     }
     let start = Instant::now();
     let r = Reference::new(id)?;
+    // Experimental arithmetic variant only: points, walk rule and checkpoints
+    // keep the standard Montgomery representation and identity.
+    let p96_special = id == CurveId::Ecdlp96
+        && !o.legacy_kernel
+        && std::env::var("ECDLP_CUDA_P96_SPECIAL").as_deref() == Ok("1");
+    if p96_special && r.params.p != U([0xffff_ffef, u32::MAX, u32::MAX]) {
+        return Err("P96 specialized CUDA arithmetic requires p=2^96-17".into());
+    }
     let orbit = if o.cubic_orbit {
         Some(CubicOrbit::new(&r)?)
     } else if o.negation_orbit {
@@ -1479,8 +1529,11 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             reason: "opposite-point checkpoint collision",
         });
     }
-    let d = Device::new(o.device)?;
+    let d = Device::new_variant(o.device, p96_special)?;
     d.check(&r, target)?;
+    if p96_special {
+        d.check_l2_equivalence(&r, target)?;
+    }
     if let Some(orbit) = &orbit {
         d.check_orbit(&r, target, orbit)?;
     }
@@ -1491,7 +1544,13 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
         "CUDA device {}: {}; {} kernel; CPU/device self-test passed",
         o.device,
         d.context.name()?,
-        if o.legacy_kernel { "legacy" } else { "L2" }
+        if o.legacy_kernel {
+            "legacy"
+        } else if p96_special {
+            "L2 P96-special"
+        } else {
+            "L2"
+        }
     );
     let base_table = r.table(target, o.seed);
     let table_data = match &orbit {

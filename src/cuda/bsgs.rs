@@ -102,6 +102,21 @@ pub(super) fn kernels() -> Result<Arc<Ptx>> {
     })
 }
 
+/// Opt-in p=2^96-17 Montgomery reducer for the existing L2 walk.
+pub(super) fn p96_kernels() -> Result<Arc<Ptx>> {
+    static PTX: OnceLock<resident::Resident<Ptx>> = OnceLock::new();
+    PTX.get_or_init(|| resident::Resident::new(1)).get(0, || {
+        Ok(compile_ptx_with_opts(
+            SOURCE_BSGS,
+            CompileOptions {
+                arch: Some("compute_75"),
+                options: vec!["--std=c++14".into(), "-DECDLP96_SPECIAL=1".into()],
+                ..Default::default()
+            },
+        )?)
+    })
+}
+
 fn launch_config(elements: u32) -> LaunchConfig {
     LaunchConfig {
         grid_dim: (elements.div_ceil(128), 1, 1),
