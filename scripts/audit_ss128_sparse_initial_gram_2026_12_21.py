@@ -29,10 +29,12 @@ def digest(path: Path) -> str:
 
 def check(dates: tuple[str, ...], binary: Path, require_matching_binary: bool) -> None:
     manifest = json.loads((HERE / "manifest.json").read_text(encoding="utf-8-sig"))
-    if (manifest["task_result"], manifest["source_commit"], manifest["baseline_sha256"],
+    if (manifest["task_result"], manifest["source_commit"],
+            manifest["candidate_patch_sha256"], manifest["baseline_sha256"],
             manifest["candidate_sha256"], manifest["run_sha256"],
             manifest["forest_sha256"], manifest["field_logs_sha256"]) != (
                 0, "3370b507d574aca0fed095e0403cfd4acefdd2bd",
+                digest(HERE / "candidate.patch"),
                 BINARIES["baseline"], BINARIES["candidate"],
                 digest(HERE / "run.ps1"), FOREST_HASH, LOGS_HASH):
         raise ValueError("completed task or pinned executable/script hashes mismatch")
