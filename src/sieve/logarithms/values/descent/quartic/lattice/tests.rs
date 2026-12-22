@@ -191,6 +191,42 @@ fn cached_exact_gram_updates_match_full_replay_at_all_ss_widths() {
         }
     }
 }
+
+#[test]
+fn adjacent_swap_recurrence_matches_full_gram_at_all_ss_widths() {
+    for curve in [
+        "ss-36", "ss-52", "ss-68", "ss-128", "ss-192", "ss-224", "ss-256", "ss-320", "ss-384",
+        "ss-512",
+    ] {
+        let p = Supersingular::new(CurveId::from_str(curve).unwrap())
+            .unwrap()
+            .p;
+        let mut rng = SplitMix64::new(0x49c7_2026);
+        for _ in 0..4 {
+            let mut basis: Matrix = std::array::from_fn(|_| std::array::from_fn(|_| 0.into()));
+            basis[0][0] = BigInt::from(p.clone());
+            for (i, row) in basis.iter_mut().enumerate().skip(1) {
+                let bytes: Vec<_> = (0..p.bits().div_ceil(64))
+                    .flat_map(|_| rng.next_u64().to_le_bytes())
+                    .collect();
+                row[0] = BigInt::from(BigUint::from_bytes_le(&bytes) % &p);
+                row[i] = BigInt::one();
+            }
+            let dots = integer_gram(&basis);
+            for k in 1..4 {
+                let (mut lambda, mut determinants) = fraction_free_gram(&dots).unwrap();
+                swap_fraction_free_gram(&mut lambda, &mut determinants, k).unwrap();
+                let mut swapped = basis.clone();
+                swapped.swap(k - 1, k);
+                assert_eq!(
+                    (lambda, determinants),
+                    fraction_free_gram(&integer_gram(&swapped)).unwrap(),
+                    "curve={curve} k={k}"
+                );
+            }
+        }
+    }
+}
 #[test]
 fn exact_rank_four_lattices_preserve_index_kernel_and_lll_shortness_at_all_ss_widths() {
     for curve in [

@@ -1,0 +1,15 @@
+# SS-128 exact adjacent-swap recurrence
+
+An adjacent swap in the rank-four LLL basis changes only one leading Gram determinant. The other determinants remain fixed, and the affected Gram-Schmidt numerators have exact integer interchange formulas. The [candidate patch](candidate.patch) replaces replay of three fraction-free pivots after each swap with those formulas and checks every division for an exact remainder. It applies to the merged v0.7.79 main commit `fc2457460da0be81b643c4d1de3c1cd2321c9349`.
+
+The i9-14900K/RTX 4090 workstation completed each of three original signed SS-128 targets with both the published v0.7.79 Windows CPU executable and this candidate. Every run used 16 P-core logical workers (`0x0000ffff`), the same certified field logs (context SHA-256 `59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283`), and a fresh copy of the same generator-only [forest](forest.zip) (contained forest SHA-256 `4044073861bdadb0cc0e27d68515987592f7c63742f9ab6db396a4eed6beb96f`). The ECDLP-96 CUDA search was active when each case started. The order alternated across the three targets.
+
+| Signed UTC target and order | Published control trials/s | Candidate trials/s | Trial-rate gain | Control basis ns/trial | Candidate basis ns/trial |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [December 20](2026-12-20/candidate/proof.json), control then candidate | 268,328 | 279,915 | **4.318%** | 35,196 | 33,845 |
+| [December 21](2026-12-21/candidate/proof.json), candidate then control | 271,763 | 276,388 | **1.702%** | 34,522 | 34,674 |
+| [December 22](2026-12-22/candidate/proof.json), control then candidate | 267,554 | 280,852 | **4.970%** | 35,690 | 33,886 |
+
+The control executable SHA-256 was `028f435fdfb25592ee29ced933408e3bc376bed21041c61631b7b340232e9e80`, extracted from the [published v0.7.79 Windows CPU archive](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.79), whose SHA-256 was `94d8a653ab09cd71d8585d109ec1382d370d639b2cd07a4acdd0767bfca1e0e3`. The candidate executable SHA-256 was `07d56b82a43dbbce5b6f5136ed970600f1c14fff671f98233e1674cbf8877b9a`. The [runner](run.ps1) pins both executable hashes and the source forest. Each case retains its signed proof, result, stdout and stderr logs. The [audit](audit.py) checks all six proofs with independent Python integer-arithmetic ECDSA, optionally runs native verification, checks hashes and same-target identities, and reproduces the rates above. Run it from the repository root with `python docs/benchmarks/ss128-swap-recurrence-2026-12-22/audit.py --binary target/release/ecdlp.exe`.
+
+All 373 release-mode tests and strict Clippy passed. The direct recurrence test compares every adjacent swap position with full exact Gram reconstruction at ten supersingular widths, including 512-bit. Field-log construction and preload replay are excluded from the post-preload trial rates. Basis cost fell on two targets and rose 0.441% on one, while trial rate rose on all three. Random collision lengths differed, so complete solve wall time is not a method ranking; the archived proofs were not resubmitted.
