@@ -105,6 +105,11 @@ struct Config {
     field_logs: BTreeMap<String, FieldLogJob>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     cuda_orbits: BTreeMap<String, CudaOrbit>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    cuda_p96_special: bool,
+}
+fn is_false(value: &bool) -> bool {
+    !value
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
@@ -299,6 +304,12 @@ impl Config {
             {
                 return Err(format!("unsupported CUDA daily orbit for {curve}").into());
             }
+        }
+        if self.cuda_p96_special
+            && (!self.curves.iter().any(|curve| curve == "ecdlp-96")
+                || !matches!(self.backend_for("ecdlp-96"), Backend::Cuda))
+        {
+            return Err("specialized CUDA P96 requires ECDLP-96 on the CUDA backend".into());
         }
         Ok(())
     }
@@ -726,6 +737,9 @@ fn solver_command(
             )));
         }
     }
+    if config.cuda_p96_special && curve == "ecdlp-96" && matches!(backend, Backend::Cuda) {
+        command.env("ECDLP_CUDA_P96_SPECIAL", "1");
+    }
     Ok(command)
 }
 
@@ -1084,6 +1098,7 @@ pub fn run(command: Command) -> Result<()> {
                 prepared: BTreeMap::new(),
                 field_logs: BTreeMap::new(),
                 cuda_orbits: BTreeMap::new(),
+                cuda_p96_special: false,
             };
             config.validate()?;
             crate::save_new(&args.out, &config)?;
@@ -1304,6 +1319,7 @@ mod tests {
             prepared: BTreeMap::new(),
             field_logs: BTreeMap::new(),
             cuda_orbits: BTreeMap::new(),
+            cuda_p96_special: false,
         }
     }
     #[test]
@@ -1695,6 +1711,60 @@ mod tests {
         assert!(config.validate().is_err());
         config.cuda_orbits.remove("ecdlp-96");
         config.curves = vec!["ecdlp-96".into()];
+        assert!(config.validate().is_err());
+    }
+    #[test]
+    fn daily_p96_special_is_opt_in_and_preserves_checkpoint_identity() {
+        let mut config = test_config();
+        config.backend = Backend::Cuda;
+        config.curves = vec!["ecdlp-96".into(), "bn-96".into()];
+        config.validate().unwrap();
+        let saved = serde_json::to_value(&config).unwrap();
+        assert!(saved.get("cuda_p96_special").is_none());
+        let legacy: Config = serde_json::from_value(saved).unwrap();
+        assert!(!legacy.cuda_p96_special);
+
+        let date = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
+        let command_for = |config: &Config, curve| {
+            solver_command(
+                config,
+                curve,
+                date,
+                Path::new("beacon.json"),
+                Path::new("proof.json"),
+                Path::new("state"),
+                60,
+            )
+            .unwrap()
+        };
+        let standard = command_for(&config, "ecdlp-96");
+        assert!(standard
+            .get_envs()
+            .all(|(key, _)| key != "ECDLP_CUDA_P96_SPECIAL"));
+        config.cuda_p96_special = true;
+        config.validate().unwrap();
+        let specialized = command_for(&config, "ecdlp-96");
+        assert_eq!(
+            specialized
+                .get_envs()
+                .find(|(key, _)| *key == "ECDLP_CUDA_P96_SPECIAL")
+                .unwrap()
+                .1,
+            Some(std::ffi::OsStr::new("1"))
+        );
+        assert_eq!(
+            standard.get_args().collect::<Vec<_>>(),
+            specialized.get_args().collect::<Vec<_>>()
+        );
+        let bn = command_for(&config, "bn-96");
+        assert!(bn
+            .get_envs()
+            .all(|(key, _)| key != "ECDLP_CUDA_P96_SPECIAL"));
+
+        config.curves = vec!["bn-96".into()];
+        assert!(config.validate().is_err());
+        config.curves = vec!["ecdlp-96".into()];
+        config.backend = Backend::Auto;
         assert!(config.validate().is_err());
     }
     #[test]
