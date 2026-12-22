@@ -166,6 +166,8 @@ The optional [daily runner](docs/daily.md) remembers your handle and resource pr
 
 For an all-time record attempt, the [midnight record sprint](docs/record-sprint.md) waits for the next UTC day and submits every verified live proof, whether or not it beats the record. Run it on the solving workstation: it posts directly to the site from that machine. It defaults to the two 36-bit CPU curves. Optional CUDA tables prepared before midnight cover all four 36/52-bit curves; separate fixed-generator modes target `ecdlp-64` and `ss-68`. An opt-in `ecdlp-80` mode preloads a verified public cache before midnight; its 16 GiB GPU table limits which other GPU modes can run concurrently. The site's arrival timestamp determines whether an attempt sets a record.
 
+On a Windows RTX workstation, the [recurring sprint launcher](docs/record-sprint.md#prearm-six-curves-every-day-on-the-windows-workstation) prearms the six small CUDA curves each day, obtains the signed round from the native daily runner, and saves verified proofs for its recovery path.
+
 ## 1. Get the program
 
 The easiest route is a ready-made download from [GitHub Releases](https://github.com/jgajek/ecdlp-live/releases). Choose the archive for your operating system and processor, extract it, and open a terminal in the extracted folder. Release downloads cover Windows x64 (`.zip`) and Linux x64 (`.tar.gz`), with CPU and CUDA variants for each. macOS is no longer included in CI or release builds.

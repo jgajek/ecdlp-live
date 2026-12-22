@@ -4,6 +4,57 @@ The site's clock starts at **00:00:00 UTC**, when the new drand round is release
 
 Run the live command **on the workstation that solves the challenge**. The same process fetches the beacon, saves the verified proof, and sends the HTTPS submission directly from that machine. Copying a proof to another computer before submitting adds transfer and process-start time to the site's clock. The proof and receipt stay in the workstation's output directory for later inspection.
 
+## Prearm six curves every day on the Windows workstation
+
+The [recurring workstation launcher](../scripts/workstation-record-sprint.ps1) can
+start the four 36/52-bit prepared CUDA searches, ECDLP-64, and SS-68 before
+each UTC midnight. It asks the native `daily status` command for the next date's
+signed round; no round number or date needs updating. The native daily runner
+continues its other curves and can recover a verified sprint proof if submission
+needs retrying. The launcher preserves existing proofs and stops its own child
+processes if they exceed the twelve-minute sprint window.
+
+Create a configuration on the workstation with absolute paths and the exact
+SHA-256 of the CUDA executable. This example uses the released v0.7.77 binary;
+the two public caches must be prepared and verified with that same binary using
+`cuda-prepare-table` before registration. A change to shared CUDA arithmetic can
+change the public-table identity even when the prepared curve did not change.
+
+```json
+{
+  "schema": "ecdlp-live/workstation-record-sprint/v1",
+  "binary": "C:\\path\\to\\ecdlp.exe",
+  "binary_sha256": "SHA256_OF_BINARY",
+  "version": "ecdlp 0.7.77",
+  "nvrtc_bin": "C:\\path\\to\\nvidia\\cuda_nvrtc\\bin",
+  "daily_config": "C:\\path\\to\\daily.json",
+  "cache64": "D:\\tables\\ecdlp-64-b29-dp9-fill50-v0.7.77.bin",
+  "cache68": "D:\\tables\\ss-68-b27-dp8-fill50-v0.7.77.bin",
+  "output_root": "C:\\path\\to\\record-sprint\\recurring",
+  "task_name": "ecdlp-live-record-sprint-recurring"
+}
+```
+
+Run `-ValidateOnly` first. Then register the daily task from an elevated
+PowerShell prompt, choosing the **first local date** on which it should start:
+
+```powershell
+./scripts/workstation-record-sprint.ps1 -Config C:\path\to\sprint.json -ValidateOnly
+./scripts/workstation-record-sprint.ps1 -Config C:\path\to\sprint.json -Register -FirstLocalDate (Get-Date).Date.AddDays(1)
+```
+
+The two triggers at 18:55 and 19:55 local time cover Eastern Standard and
+Daylight Time; the launcher checks the actual UTC time and skips the off-season
+trigger. Registration requires the workstation's `Eastern Standard Time` zone.
+The task runs as `SYSTEM` in a hidden window and refuses to replace an existing
+task. It checks that at least 22,000 MiB of GPU memory is free before loading
+the three co-resident prepared modes; if not, the separate daily runner remains
+the fallback. Update the pinned executable hash and rebuild any invalidated
+public caches when upgrading releases. Each date gets a fresh output directory
+with proofs, outcomes and logs; prior dates are never overwritten.
+
+## Manual one-round sprint
+
 The default mode uses the CPU for `ecdlp-36` and `ss-36`. The CUDA build has five explicit options:
 
 | Option | Curves and method |
