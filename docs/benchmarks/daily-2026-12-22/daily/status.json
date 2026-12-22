@@ -3,7 +3,7 @@
   "date": "2026-12-22",
   "round": 35031412,
   "handle": "jgajek",
-  "updated_utc": "2026-12-22T00:02:10.076841800+00:00",
+  "updated_utc": "2026-12-22T20:34:29.665033600+00:00",
   "jobs": [
     {
       "curve": "ecdlp-36",
@@ -238,23 +238,47 @@
     },
     {
       "curve": "bn-96",
-      "status": "ready",
-      "budget_used_ms": 0,
-      "attempts": 0,
-      "process_id": null,
+      "status": "running",
+      "budget_used_ms": 12328000,
+      "attempts": 1,
+      "process_id": 27164,
+      "attempt_started_unix_ms": 1797971669104,
+      "attempt_reserved_ms": 12328000,
       "error": null,
       "receipt": null
     },
     {
       "curve": "ecdlp-96",
-      "status": "running",
-      "budget_used_ms": 82800000,
+      "status": "submitted",
+      "budget_used_ms": 73935131,
       "attempts": 1,
-      "process_id": 27288,
-      "attempt_started_unix_ms": 1797897730068,
-      "attempt_reserved_ms": 82800000,
+      "process_id": null,
       "error": null,
-      "receipt": null
+      "receipt": {
+        "dailyRank": 1,
+        "isAllTimeRecord": false,
+        "isFirstBlood": true,
+        "ok": true,
+        "submission": {
+          "computeMs": 73934816,
+          "curveId": "ecdlp-96",
+          "handle": "jgajek",
+          "id": 3834,
+          "publicKeyHex": "022704c020c0f51b7d51cec6c4",
+          "receivedAtMs": 1797971668493,
+          "round": 35031412,
+          "signatureHex": "0ebfa49958352bf1ec2b337d00f039950677da7564f431e0",
+          "solveMs": 74068493,
+          "utcDate": "2026-12-22",
+          "verifiedAtMs": 1797971668602,
+          "verifiedBy": "bigint-weierstrass"
+        },
+        "transparencyLog": {
+          "bucketKey": "curve:2026-12-22:ecdlp-96",
+          "contentHashHex": "7f41577f4a096bc223b953bdc81002828a624801b73aa7db0687a9dab42725f6",
+          "leafIndex": 0
+        }
+      }
     }
   ]
 }

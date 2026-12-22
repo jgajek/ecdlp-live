@@ -1,6 +1,8 @@
-"""Independently audit the eight submitted December 22 workstation proofs."""
+"""Independently audit the submitted December 22 workstation proofs."""
 
 import argparse
+import gzip
+import hashlib
 import json
 import subprocess
 from datetime import datetime, timezone
@@ -23,6 +25,7 @@ IDS = {
     "ecdlp-64": 3798,
     "ss-68": 3801,
     "ecdlp-80": 3808,
+    "ecdlp-96": 3834,
     "ss-128": 3806,
 }
 
@@ -38,6 +41,10 @@ def main():
     args = parser.parse_args()
 
     states = {}
+    log = gzip.decompress((DATA / "daily/ecdlp-96.stderr.log.gz").read_bytes())
+    check(hashlib.sha256(log).hexdigest() ==
+          "00a2eaafecce789a4265ef7e75e7a321e12c185ba53cc0092ea94490e450374b",
+          "ECDLP-96 solver log hash")
     for folder in ("daily", "ss-128"):
         state = json.loads((DATA / folder / "status.json").read_text(encoding="utf-8"))
         beacon = json.loads((DATA / folder / "beacon.json").read_text(encoding="utf-8"))
@@ -69,6 +76,12 @@ def main():
         check(submitted["signatureHex"] == proof["signature_hex"], f"{curve}: receipt signature")
         if submitted.get("computeMs") is not None:
             check(submitted["computeMs"] == proof["compute_ms"], f"{curve}: receipt compute time")
+        if curve == "ecdlp-96":
+            check(receipt["isFirstBlood"] and receipt["dailyRank"] == 1 and
+                  not receipt["isAllTimeRecord"], "ECDLP-96 daily first blood")
+            check(proof["compute_ms"] == 73934816 and
+                  proof["total_ops"] == 458194013913088,
+                  "ECDLP-96 proof compute and operation count")
         audit(proof)
         subprocess.run([str(args.binary), "verify", str(proof_path)], check=True, capture_output=True)
 
