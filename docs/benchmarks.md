@@ -68,6 +68,10 @@ A [CIOS CUDA Montgomery multiplication trial](benchmarks/cuda96-cios-2026-12-19/
 
 On the same original signed December 20 SS-128 target, the published v0.7.60 binary spent 1,628 ms after reading the beacon, while a candidate that constructs the certified descent runtime during `--preload-field-logs` spent 52 ms. Both produced independently audited complete proofs with identical solutions. This was a **cached target**: neither run performed new descent trials. Complete process intervals were 168.908 and 166.943 seconds, so the result primarily moves setup outside the online timer; it does not establish a faster fresh-target solve or a live site-clock improvement. The [matched proofs, hashes, logs and audit](benchmarks/ss128-runtime-preload-2026-12-20/README.md) are archived.
 
+## December 22 live solves: first eight site-accepted proofs
+
+The RTX 4090 workstation submitted ECDLP-36/52/64/80 and SS-36/52/68/128 on the new signed round by 00:02 UTC. [The eight original proofs, site receipts, public bundles and independent audit](benchmarks/daily-2026-12-22/README.md) are archived. The seven GPU site clocks span 1.233–129.559 s; the preloaded v0.7.77 CPU SS-128 proof took 22.172 s of native target compute and arrived at 30.321 s. ECDLP-96 was running and BN-96 was queued at capture. The full December 21 ECDLP-96 search reached its cutoff without a proof. These are distinct targets, with public precomputation excluded from native compute times, not matched algorithm comparisons.
+
 ## December 21 live solves: nine site-accepted proofs
 
 The RTX 4090 workstation directly submitted nine original signed December 21 UTC targets: ECDLP-36/52/64/80, SS-36/52/68/128 and BN-96. [All nine proofs, site receipts, official bundles and the independent audit](benchmarks/daily-2026-12-21/README.md) are archived. The six shortest site clocks were 294–691 ms; ECDLP-80 arrived at 111.431 s, SS-128 at 30.354 s, and BN-96 at 16,608.478 s with first blood. ECDLP-96 was still running when the archive was captured. Compute intervals exclude prior public-table and field-log preparation; these are distinct targets, not matched comparisons.
@@ -412,7 +416,7 @@ The [unbalanced-limb signed pair](benchmarks/cpu80-unbalanced-2026-12-20/README.
 
 This table includes the 35 main-ladder curves and 11 auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 21, 2026 at 00:27:08 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-21.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 22, 2026 at 00:09:54 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-22.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
@@ -447,7 +451,7 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 | --- | ---: | --- | --- |
 | `ss-36` | 18 | CPU + CUDA | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
 | `ss-52` | 26 | CPU + CUDA | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
-| `ss-68` (aux) | 30 | CPU + CUDA | [0.221 s](https://ecdlp.live/proof/3735) · grittygrease |
+| `ss-68` (aux) | 30 | CPU + CUDA | [0.201 s](https://ecdlp.live/proof/3787) · gunnar |
 | `ss-128` | 34 | CPU (prepared NFS) | [0.228 s](https://ecdlp.live/proof/3531) · grittygrease |
 | `char3-97` (aux) | 40 | — | [3.033 s](https://ecdlp.live/proof/3747) · gunnar |
 | `ss-192` | 42 | — | [0.255 s](https://ecdlp.live/proof/3669) · grittygrease |
@@ -458,7 +462,7 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 | `mnt4-126` | 52 | — | [2.105 s](https://ecdlp.live/proof/3472) · lockbox |
 | `mnt6-124` | 54 | — | [214.889 s](https://ecdlp.live/proof/3423) · mjos |
 | `ss-320` (aux) | 55 | — | [2.984 s](https://ecdlp.live/proof/3232) · lockbox |
-| `cp3-240` | 57 | — | — |
+| `cp3-240` | 57 | — | [292.088 s](https://ecdlp.live/proof/3809) · hellkama_eu |
 | `mnt6-159` | 58 | — | — |
 | `ss-384` (aux) | 60 | — | — |
 | `bls12-184` | 61 | — | [23,439.011 s](https://ecdlp.live/proof/3637) · hellkama_eu |
