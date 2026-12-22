@@ -1,0 +1,325 @@
+{
+  "schema": "ecdlp-participant/sieve-q-ideals/v1",
+  "ideals": [
+    {
+      "side": 1,
+      "prime": 102931,
+      "root": 12286
+    },
+    {
+      "side": 1,
+      "prime": 103079,
+      "root": 7583
+    },
+    {
+      "side": 1,
+      "prime": 103291,
+      "root": 10646
+    },
+    {
+      "side": 1,
+      "prime": 103409,
+      "root": 27758
+    },
+    {
+      "side": 1,
+      "prime": 103471,
+      "root": 15791
+    },
+    {
+      "side": 1,
+      "prime": 103919,
+      "root": 53512
+    },
+    {
+      "side": 1,
+      "prime": 103981,
+      "root": 31197
+    },
+    {
+      "side": 1,
+      "prime": 104021,
+      "root": 21409
+    },
+    {
+      "side": 1,
+      "prime": 104723,
+      "root": 59205
+    },
+    {
+      "side": 1,
+      "prime": 104831,
+      "root": 62824
+    },
+    {
+      "side": 1,
+      "prime": 106451,
+      "root": 40695
+    },
+    {
+      "side": 1,
+      "prime": 106591,
+      "root": 2749
+    },
+    {
+      "side": 1,
+      "prime": 107603,
+      "root": 55784
+    },
+    {
+      "side": 1,
+      "prime": 109201,
+      "root": 49605
+    },
+    {
+      "side": 1,
+      "prime": 109481,
+      "root": 17352
+    },
+    {
+      "side": 1,
+      "prime": 109619,
+      "root": 65218
+    },
+    {
+      "side": 1,
+      "prime": 110567,
+      "root": 12001
+    },
+    {
+      "side": 1,
+      "prime": 110629,
+      "root": 36152
+    },
+    {
+      "side": 1,
+      "prime": 111893,
+      "root": 81753
+    },
+    {
+      "side": 1,
+      "prime": 112979,
+      "root": 8145
+    },
+    {
+      "side": 1,
+      "prime": 113017,
+      "root": 7564
+    },
+    {
+      "side": 1,
+      "prime": 113557,
+      "root": 30182
+    },
+    {
+      "side": 1,
+      "prime": 114089,
+      "root": 66017
+    },
+    {
+      "side": 1,
+      "prime": 114167,
+      "root": 54611
+    },
+    {
+      "side": 1,
+      "prime": 115589,
+      "root": 2695
+    },
+    {
+      "side": 1,
+      "prime": 116833,
+      "root": 86298
+    },
+    {
+      "side": 1,
+      "prime": 117751,
+      "root": 6884
+    },
+    {
+      "side": 1,
+      "prime": 118913,
+      "root": 58939
+    },
+    {
+      "side": 1,
+      "prime": 119569,
+      "root": 17009
+    },
+    {
+      "side": 1,
+      "prime": 119737,
+      "root": 57469
+    },
+    {
+      "side": 1,
+      "prime": 119827,
+      "root": 39871
+    },
+    {
+      "side": 1,
+      "prime": 120079,
+      "root": 5408
+    },
+    {
+      "side": 1,
+      "prime": 120607,
+      "root": 48073
+    },
+    {
+      "side": 1,
+      "prime": 125219,
+      "root": 65338
+    },
+    {
+      "side": 1,
+      "prime": 126257,
+      "root": 116657
+    },
+    {
+      "side": 1,
+      "prime": 126341,
+      "root": 63914
+    },
+    {
+      "side": 1,
+      "prime": 126491,
+      "root": 6338
+    },
+    {
+      "side": 1,
+      "prime": 126949,
+      "root": 94451
+    },
+    {
+      "side": 1,
+      "prime": 128461,
+      "root": 71960
+    },
+    {
+      "side": 1,
+      "prime": 128473,
+      "root": 14448
+    },
+    {
+      "side": 1,
+      "prime": 129533,
+      "root": 33632
+    },
+    {
+      "side": 1,
+      "prime": 130379,
+      "root": 85191
+    },
+    {
+      "side": 1,
+      "prime": 130987,
+      "root": 54919
+    },
+    {
+      "side": 1,
+      "prime": 131221,
+      "root": 18071
+    },
+    {
+      "side": 1,
+      "prime": 132421,
+      "root": 106112
+    },
+    {
+      "side": 1,
+      "prime": 133697,
+      "root": 8462
+    },
+    {
+      "side": 1,
+      "prime": 135181,
+      "root": 67023
+    },
+    {
+      "side": 1,
+      "prime": 136603,
+      "root": 24324
+    },
+    {
+      "side": 1,
+      "prime": 137341,
+      "root": 25162
+    },
+    {
+      "side": 1,
+      "prime": 138923,
+      "root": 60542
+    },
+    {
+      "side": 1,
+      "prime": 139187,
+      "root": 76823
+    },
+    {
+      "side": 1,
+      "prime": 140321,
+      "root": 33536
+    },
+    {
+      "side": 1,
+      "prime": 141257,
+      "root": 7368
+    },
+    {
+      "side": 1,
+      "prime": 144541,
+      "root": 70516
+    },
+    {
+      "side": 1,
+      "prime": 145589,
+      "root": 46317
+    },
+    {
+      "side": 1,
+      "prime": 146317,
+      "root": 121923
+    },
+    {
+      "side": 1,
+      "prime": 146449,
+      "root": 69710
+    },
+    {
+      "side": 1,
+      "prime": 147331,
+      "root": 43560
+    },
+    {
+      "side": 1,
+      "prime": 148711,
+      "root": 13460
+    },
+    {
+      "side": 1,
+      "prime": 150169,
+      "root": 105195
+    },
+    {
+      "side": 1,
+      "prime": 150649,
+      "root": 51277
+    },
+    {
+      "side": 1,
+      "prime": 150743,
+      "root": 48423
+    },
+    {
+      "side": 1,
+      "prime": 152501,
+      "root": 36328
+    },
+    {
+      "side": 1,
+      "prime": 156257,
+      "root": 46314
+    }
+  ]
+}

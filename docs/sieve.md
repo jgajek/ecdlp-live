@@ -56,6 +56,8 @@ An [independently audited SS-192 pilot](validation/ss192-polynomial-2026-12-22/R
 
 A later [factor-base special-q pilot](validation/ss192-factor-base-q-2026-12-22/README.md) tried 4,096 quadratic q jobs inside that base. Native replay and independent checks accepted 23,596 rows, but after combining both pilots with earlier archives, all 50,648 distinct physical rows still peel from the full quadratic divisor matrix. The 78,036 singleton above-base ideals identify relation connectivity, rather than raw row yield, as the immediate collection bottleneck for this data set.
 
+A [singleton-targeted SS-192 q pilot](validation/ss192-targeted-q-2026-12-22/README.md) selected 64 already observed one-large-prime ideals from that data and completed three independently audited geometries. Radius-512, radius-1,024 and quadratic-root radius-1,024 strips retained 49, 62 and 60 rows respectively, but only three distinct physical rows were new across them. Those rows raise the large-prime-only core from 240 to 246 after pairing their q anchors; the full divisor core remains zero. This is a relation-connectivity diagnostic, not a signed solve or a measured attack speedup.
+
 Three alternating-order SS-128 comparisons use the same frozen executable, physical grid through 8,192, base bound 100,000, two large factors per side through 1,000,000 and eight workers. Every supplied row passes independent auditing, and decoded payloads repeat exactly within each field:
 
 | Polynomial | Accepted rows per run | Median complete collection | Accepted rows/second |
