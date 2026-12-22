@@ -873,6 +873,22 @@ Quadratic-only journals have distinct method identifiers, empty quartic factor/m
 
 A real SS-128 two-sided sample of 58 rows now builds and independently verifies 29 equations with 266 columns using this unit witness. This matrix is too small to certify the complete ideal-log set. SS-128 unit normalization is established; scalable two-sided collection, full-rank reconstruction, recursive descent and complete NFS performance remain unfinished.
 
+### Quadratic-only special-q collection
+
+Quadratic-only collection can also target an ordinary ideal on the quadratic side. The saved lattice and every accepted row are verified as in two-sided special-q collection, while the quartic norm is not factored. A special-q ideal above the factor base requires a large-prime allowance containing that prime. Quartic-side special-q is rejected for this mode.
+
+```powershell
+./ecdlp.exe sieve collect-relations --factor-base selected-base.json --quadratic-only --directory unit-q --special-q-side quadratic --special-q 111347 --special-q-root 22955 --radius 256 --b-max 256 --large-primes 2 --large-prime-bound 10000000000
+./ecdlp.exe sieve collect-relations --directory unit-q --seconds 600
+python scripts/audit_relations.py unit-q
+
+./ecdlp.exe sieve collect-batch --directory unit-q-batch --factor-base selected-base.json --quadratic-only --generate-q --q-min 100001 --q-max 200000 --side quadratic --jobs 256 --share-base --radius 512 --b-max 512 --physical-bound 1000000 --large-primes 2 --large-prime-bound 10000000000 --workers 16 --seconds 600
+./ecdlp.exe sieve batch-status unit-q-batch
+python scripts/audit_q_selection.py unit-q-batch --q-min 100001 --q-max 200000 --jobs 256
+```
+
+For parallel processing of one ordinary quadratic-only grid, `collect-batch --grid --quadratic-only` partitions complete row bands; `scripts/audit_grid_batch.py` checks the partition and each supplied row. Resume either batch using only its directory and execution-budget options. Batch children retain their own complete mathematical manifests, including the special-q ideal and exact physical coordinates. Frobenius job suppression is not enabled for quadratic-only batches. `unit-class` currently accepts one journal, **not a combined batch**; these batches supply verified relation data but cannot yet certify a multi-source unit class. The [SS-192 quadratic special-q validation](validation/ss192-quadratic-special-q-2026-12-22/README.md) records completed campaigns and their raw connectivity limits. No curve solve or complete NFS system is claimed.
+
 ### Unit witness for the selected SS-128 field
 
 The [selected alternative polynomial](#search-and-rank-alternative-conjugation-pairs) now has its own ordinary full-divisor witness. A native quadratic-only collection covers 536,887,296 positions and retains 10,910 rows. Its affine system has 9,026 equations and 10,910 variables; verified conjugate gradients produce a 9,296-term word. Native and independent Python replay check the complete denominator/ideal divisor, normalized nonzero map, class-number bound and actual finite-field image. The 6,204,477-byte self-contained certificate is packaged separately from the original field's witness:

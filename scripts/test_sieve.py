@@ -1760,6 +1760,102 @@ class SieveTests(unittest.TestCase):
         self.collect(large,'--factor-base',base,'--quadratic-only','--radius','16','--b-max','16','--large-primes','2','--large-prime-bound','1000000')
         self.assertGreater(audit_relations(large)['rows'],0)
 
+    def test_quadratic_only_special_q_batch_matches_standalone_and_rejects_wrong_side(self):
+        polynomial, base, roots = (self.root/name for name in ('poly.json','base.json','roots.json'))
+        self.call('sieve','select-fp2','--curve','ss-36','--out',polynomial)
+        self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound','1000','--out',base)
+        self.call('sieve','build-factor-base','--polynomial',polynomial,'--bound','2000','--out',roots)
+        larger=json.loads(roots.read_text(encoding='utf-8'))
+        entry=next(e for e in larger['sides'][1]['ordinary'] if e['prime']>1000)
+        q,r=entry['prime'],entry['roots'][0]
+        common=['--factor-base',base,'--quadratic-only','--radius','12','--b-max','12',
+                '--large-primes','2','--large-prime-bound','1000000','--cofactor-work','10000']
+        single=self.root/'single-q'
+        first=self.collect(single,*common,'--special-q-side','quadratic','--special-q',str(q),
+                           '--special-q-root',str(r),'--rows','1')
+        self.assertTrue(first['quadratic_only'])
+        self.collect(single,'--quadratic-only',ok=False)
+        done=self.collect(single)
+        self.assertTrue(done['grid_finished'])
+        self.assertGreater(done['rows'],0)
+        self.assertEqual(audit_relations(single)['rows'],done['rows'])
+        self.call('sieve','verify-relations',single)
+        rows=lambda directory:[row for frame in relation_frames(directory) for row in frame['rows']]
+        self.assertTrue(all(row['powers'][0]==row['full_maps'][0]==[] and
+                            any(p['prime']==q and p['root']==r for p in row['powers'][1])
+                            for row in rows(single)))
+        manifest=single/'manifest.json';original=manifest.read_bytes()
+        changed=json.loads(original);changed['special_q']['side']=0
+        manifest.write_text(json.dumps(changed),encoding='utf-8')
+        self.call('sieve','verify-relations',single,ok=False)
+        with self.assertRaises(ValueError):audit_relations(single)
+        manifest.write_bytes(original)
+        self.collect(self.root/'wrong-side',*common,'--special-q-side','quartic',
+                     '--special-q',str(q),'--special-q-root',str(r),ok=False)
+        invalid=self.root/'invalid-log-system'
+        self.call('sieve','build-log-system','--relations',single,'--unit-maps',
+                  ROOT/'fixtures/sieve-unit-maps-ss-36.json','--directory',invalid,ok=False)
+
+        small=json.loads(base.read_text(encoding='utf-8'))
+        small_ideal=small['sides'][1]['ordinary'][0]
+        smooth=self.root/'smooth-q'
+        self.collect(smooth,'--factor-base',base,'--quadratic-only','--radius','24','--b-max','24',
+                     '--large-primes','0','--special-q-side','quadratic',
+                     '--special-q',str(small_ideal['prime']),'--special-q-root',str(small_ideal['roots'][0]))
+        basis=json.loads((smooth/'manifest.json').read_text())['special_q']['basis']
+        g=list(map(int,small['polynomial']['g']));v,u=g[2],g[1]
+        discriminant=u*u-4*g[0]*v
+        ordinary=[entry['prime'] for entry in small['sides'][1]['ordinary']]
+        expected=set()
+        for j in range(1,25):
+            for i in range(-24,25):
+                a,b=basis[0][0]*i+basis[1][0]*j,basis[0][1]*i+basis[1][1]*j
+                if b<0:a,b=-a,-b
+                if b==0 or math.gcd(a,b)!=1 or math.gcd(b,v)!=1:continue
+                norm=abs(v*a*a-u*a*b+g[0]*b*b)
+                if norm==0 or math.gcd(norm,v*discriminant)!=1:continue
+                for prime in ordinary:
+                    while norm%prime==0:norm//=prime
+                if norm==1:expected.add((a,b))
+        self.assertEqual({(row['a'],row['b']) for row in rows(smooth)},expected)
+        self.assertEqual(audit_relations(smooth)['rows'],len(expected))
+
+        batch=self.root/'unit-q-batch'
+        status=json.loads(self.call('sieve','collect-batch','--directory',batch,*common,
+            '--q-factor-base',roots,'--side','quadratic','--q-min','1001','--q-max','2000',
+            '--jobs','2','--workers','2','--share-base').stdout)
+        self.assertEqual(status['planned_jobs'],2)
+        checked=json.loads(self.call('sieve','batch-status',batch).stdout)
+        self.assertTrue(checked['journals_verified'])
+        self.assertEqual(audit_q_selection(batch,1001,2000,2)['selected_ideals'],2)
+        self.call('sieve','collect-batch','--directory',batch,'--quadratic-only',ok=False)
+        self.call('sieve','collect-batch','--directory',self.root/'wrong-side-batch',*common,
+                  '--q-factor-base',roots,'--side','quartic','--q-min','1001',
+                  '--q-max','2000','--jobs','1',ok=False)
+        self.call('sieve','collect-batch','--directory',self.root/'unsupported-orbits',*common,
+                  '--q-factor-base',roots,'--side','quadratic','--frobenius-q',ok=False)
+        for index,job in enumerate(checked['jobs']):
+            child=batch/'jobs'/f'{index:06}'
+            self.assertTrue(job['quadratic_only'])
+            self.assertEqual(audit_relations(child)['rows'],job['rows'])
+            ideal=job['special_q']; standalone=self.root/f'standalone-{index}'
+            self.collect(standalone,*common,'--special-q-side','quadratic',
+                '--special-q',str(ideal['prime']),'--special-q-root',str(ideal['root']))
+            self.assertEqual(rows(child),rows(standalone))
+        self.call('sieve','collect-batch','--directory',batch,'--workers','2')
+        self.assertTrue(json.loads(self.call('sieve','batch-status',batch).stdout)['journals_verified'])
+        grid=self.root/'unit-grid-batch'
+        self.call('sieve','collect-batch','--directory',grid,*common,'--grid','--jobs','2',
+                  '--workers','2','--share-base')
+        self.assertTrue(audit_grid_batch(grid)['valid'])
+        direct=self.root/'unit-grid-direct'
+        self.collect(direct,*common)
+        without_index=lambda item:{k:v for k,v in item.items() if k!='index'}
+        partitioned=[without_index(row) for index in range(2)
+                     for row in rows(grid/'jobs'/f'{index:06}')]
+        self.assertEqual(sorted(partitioned,key=lambda r:(r['b'],r['a'])),
+                         sorted(map(without_index,rows(direct)),key=lambda r:(r['b'],r['a'])))
+
     def test_relation_unit_witness_integrates_without_changing_legacy_equation_semantics(self):
         from audit_log_system import prepare_witness
         base=self.relation_base()

@@ -1,0 +1,33 @@
+# SS-192 quadratic-only special-q pilot
+
+This pilot exercised the new native quadratic-only special-q collector on the selected SS-192 polynomial and ordinary factor base through 100,000. The Windows release-mode prototype executable had SHA-256 `1B63B6F16D93421A2D5524BD017EF624A98BAA4E932C27BBCA001BC8045A5571`. Every saved relation embeds or references the exact polynomial and factor base. Each child journal completed its planned lattice and passed native `batch-status` replay plus the independent `scripts/audit_relations.py`; each batch's ideal selection passed `scripts/audit_q_selection.py`.
+
+All campaigns used quadratic-side ordinary special-q ideals, shared factor-base storage, 16 CPU workers, a 600-second invocation budget, physical coordinate bound 1,000,000 and large-prime bound `10^10`. The first and third selected the first 256 generated roots in `[100001, 200000]`, with radius and `b-max` 512. The physical-bound fitter shortened two child strips; the plan contains **134,303,700** positions. The middle frontier campaign targeted 110 previously seen above-base ideals of prime at most one million, with the same maximum geometry; four strips were shortened and the plan contains **56,696,850** positions. The frontier list is [archived](selected-unit-frontier-q1.json).
+
+| Campaign | Maximum large-prime factors on quadratic side, including forced q | Verified rows | Unique physical rows within campaign | Raw auxiliary 2-core rows |
+| --- | ---: | ---: | ---: | ---: |
+| [First 256 q jobs](selected-unit-qbatch256-r512-fit-lp10b.zip) | 2 | 1,526 | 1,526 | 0 |
+| [110-ideal frontier](selected-unit-frontier-q1-batch.zip) | 2 | 704 | 704 | 0 |
+| [Same 256 q jobs](selected-unit-qbatch256-r512-fit-lp3.zip) | 3 | 24,586 | 24,558 | 0 |
+
+After deduplicating by exact physical `(a,b)` and complete row value, the earlier [534-row quadratic-only grid](../ss192-units-2026-12-22/README.md) plus the first batch has 2,058 unique rows and a raw auxiliary 2-core of **4**. Adding the frontier gives 2,664 unique rows and the same core; 100 input rows duplicate already collected physical rows. Combining the grid with the three-factor batch gives 25,090 unique rows and still the same core of four no-large-prime rows. Three-factor tolerance creates many valid rows but no connected gain in this pilot.
+
+The [raw-incidence diagnostic](raw_connectivity.py) counts above-base `(side, prime, root)` ideals and iteratively removes rows containing a singleton. Run it **after** the mathematical audits. It omits Frobenius folding, unit corrections and equation normalization, so its core is not a unit-class or logarithm-rank certificate. `unit-class` currently accepts a single journal, not a combined batch. No unit witness, field-log bundle or original curve solve was produced. These are precomputation diagnostics and are excluded from solve-time benchmarks.
+
+The four archived file SHA-256 hashes are:
+
+| File | SHA-256 |
+| --- | --- |
+| `selected-unit-qbatch256-r512-fit-lp10b.zip` | `BC5EB97E04942108FFC259B8F34FFB6BFBC4563EB07FA2D06698B98CF7DD1E80` |
+| `selected-unit-frontier-q1.json` | `ACCA54BF3D2AC28EB55026C7D6769CF29F2EF94D1277E096BE4CBE30C5AC868A` |
+| `selected-unit-frontier-q1-batch.zip` | `51171ED9E9AEC7B9A74E8DB85FF1410DCC97DC68CB0413F2532CD8E5689B2DD0` |
+| `selected-unit-qbatch256-r512-fit-lp3.zip` | `787A6D9D93A48406B267CEABCC6439BE7E00351FB93478D5F3673CDF777140F5` |
+
+To reproduce the audits, expand these three archives and the earlier `selected-units-grid4096-lp100m.zip` into separate child folders under one scratch directory. Run native `sieve batch-status` on each batch, `python scripts/audit_relations.py` on **every** batch child and the grid, then:
+
+```powershell
+python scripts/audit_q_selection.py path/to/selected-unit-qbatch256-r512-fit-lp10b --q-min 100001 --q-max 200000 --jobs 256
+python scripts/audit_q_selection.py path/to/selected-unit-qbatch256-r512-fit-lp3 --q-min 100001 --q-max 200000 --jobs 256
+python scripts/audit_q_selection.py path/to/selected-unit-frontier-q1-batch --q-ideals docs/validation/ss192-quadratic-special-q-2026-12-22/selected-unit-frontier-q1.json --jobs 110
+python docs/validation/ss192-quadratic-special-q-2026-12-22/raw_connectivity.py path/to/scratch path/to/selected-units-grid4096-lp100m
+```

@@ -234,7 +234,7 @@ pub enum Command {
         #[arg(long, conflicts_with = "quadratic_only")]
         sieve_first: Option<relations::FirstSide>,
         /// New collection: ordinary special-q prime, within the factor base or large-prime plan
-        #[arg(long, requires_all=["special_q_side", "special_q_root"], conflicts_with="quadratic_only", value_parser=clap::value_parser!(u64).range(2..=1000000000000))]
+        #[arg(long, requires_all=["special_q_side", "special_q_root"], value_parser=clap::value_parser!(u64).range(2..=1000000000000))]
         special_q: Option<u64>,
         /// New collection: polynomial side of the special-q ideal
         #[arg(long, requires = "special_q")]

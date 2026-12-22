@@ -45,6 +45,8 @@ const QUADRATIC_METHOD: &str = "primitive-ordinary-smooth-quadratic-unit/v1";
 const QUADRATIC_LARGE_METHOD: &str = "primitive-large-prime-quadratic-unit/v1";
 const LATTICE_METHOD: &str = "primitive-special-q-smooth-phi8-quadratic/v1";
 const LATTICE_LARGE_METHOD: &str = "primitive-special-q-large-prime-phi8-quadratic/v1";
+const QUADRATIC_LATTICE_METHOD: &str = "primitive-special-q-smooth-quadratic-unit/v1";
+const QUADRATIC_LATTICE_LARGE_METHOD: &str = "primitive-special-q-large-prime-quadratic-unit/v1";
 const BLOCK: usize = 4096;
 const FRAME_ROWS: usize = 128;
 
@@ -174,7 +176,10 @@ impl Manifest {
     fn quadratic_only(&self) -> bool {
         matches!(
             self.method.as_str(),
-            QUADRATIC_METHOD | QUADRATIC_LARGE_METHOD
+            QUADRATIC_METHOD
+                | QUADRATIC_LARGE_METHOD
+                | QUADRATIC_LATTICE_METHOD
+                | QUADRATIC_LATTICE_LARGE_METHOD
         )
     }
     pub(super) fn require_two_sided(&self) -> Result<()> {
@@ -522,7 +527,8 @@ impl Context {
                     .collect()
             });
             let lattice = self.lattice.as_ref().map(|p| {
-                let mut plan = lattice::SievePlan::new(p, &self.entries);
+                let mut plan =
+                    lattice::SievePlan::new_selected(p, &self.entries, self.quadratic_only);
                 plan.enable_buckets(self.grid.0, self.grid.1);
                 plan
             });
@@ -546,9 +552,8 @@ impl Context {
                     (true, true, false) => QUADRATIC_LARGE_METHOD,
                     (false, false, true) => LATTICE_METHOD,
                     (false, true, true) => LATTICE_LARGE_METHOD,
-                    (true, _, true) => {
-                        return Err("special-q requires a two-sided collection".into())
-                    }
+                    (true, false, true) => QUADRATIC_LATTICE_METHOD,
+                    (true, true, true) => QUADRATIC_LATTICE_LARGE_METHOD,
                 }
             || !(1..=1_000_000).contains(&job.radius)
             || !(1..=1_000_000).contains(&job.b_max)
@@ -1231,7 +1236,8 @@ fn new_manifest(args: &Args) -> Result<Manifest> {
             (true, true, false) => QUADRATIC_LARGE_METHOD,
             (false, false, true) => LATTICE_METHOD,
             (false, true, true) => LATTICE_LARGE_METHOD,
-            (true, _, true) => return Err("special-q requires a two-sided collection".into()),
+            (true, false, true) => QUADRATIC_LATTICE_METHOD,
+            (true, true, true) => QUADRATIC_LATTICE_LARGE_METHOD,
         }
         .into(),
         radius: args.radius.unwrap_or(1024),

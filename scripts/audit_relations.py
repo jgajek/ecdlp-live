@@ -15,7 +15,9 @@ from audit_cofactor import prime64
 from audit_quadratic_exceptions import contribution as exceptional_contribution
 
 QUADRATIC_METHODS = ('primitive-ordinary-smooth-quadratic-unit/v1',
-                     'primitive-large-prime-quadratic-unit/v1')
+                     'primitive-large-prime-quadratic-unit/v1',
+                     'primitive-special-q-smooth-quadratic-unit/v1',
+                     'primitive-special-q-large-prime-quadratic-unit/v1')
 
 
 def ordered(record, fields):
@@ -155,8 +157,8 @@ def prepare(job, verified_base=None):
     method = (QUADRATIC_METHODS[int(plan is not None)] if quadratic_only else
               "primitive-large-prime-phi8-quadratic/v1" if plan is not None else "primitive-ordinary-smooth-phi8-quadratic/v1")
     if special is not None:
-        require(not quadratic_only, 'special-q requires two-sided relations')
-        method = ('primitive-special-q-large-prime-phi8-quadratic/v1' if plan is not None else
+        method = (QUADRATIC_METHODS[2+int(plan is not None)] if quadratic_only else
+                  'primitive-special-q-large-prime-phi8-quadratic/v1' if plan is not None else
                   'primitive-special-q-smooth-phi8-quadratic/v1')
     require(job["schema"] == "ecdlp-participant/sieve-relations/v1" and job["method"] == method, "unsupported collection")
     radius = uint(job["radius"], 1, 1000000)
@@ -189,6 +191,7 @@ def prepare(job, verified_base=None):
     ideals = [{(e["prime"], r) for e in side["ordinary"] for r in e["roots"]} for side in base["sides"]]
     if special is not None:
         side = uint(special['side'], 0, 1)
+        require(not quadratic_only or side == 1, 'quadratic-only special-q must use the quadratic side')
         q = uint(special['prime'], 2, 10**12)
         r = uint(special['root'], 0, q-1)
         if q <= base['bound']:
