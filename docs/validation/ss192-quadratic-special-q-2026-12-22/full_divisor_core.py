@@ -19,8 +19,14 @@ HERE = Path(__file__).resolve().parent
 ARCHIVES = (
     (HERE.parent / "ss192-units-2026-12-22" / "selected-units-grid4096-lp100m.zip",
      "7090e5371d89efa5227af4a2d52a79cc28a1b24f4884f3a56a8e8a718afac5db"),
+    (HERE / "selected-unit-qbatch256-r512-fit-lp10b.zip",
+     "bc5eb97e04942108ffc259b8f34ffb6bfbc4563eb07fa2d06698b98cf7dd1e80"),
+    (HERE / "selected-unit-frontier-q1-batch.zip",
+     "51171ed9e9aec7b9a74e8db85ff1410dcc97dc68cb0413f2532cd8e5689b2dd0"),
     (HERE / "selected-unit-qbatch256-r512-fit-lp3.zip",
      "787a6d9d93a48406b267ceabcc6439be7e00351fb93478d5f3673cdf777140f5"),
+    (HERE / "selected-unit-repeated-frontier-q2-fg.zip",
+     "c3736073bbc5b3f82e49bd5733919d82dbab23916318c67aa2187a9d236ec456"),
 )
 # ecdlp-core's SS-192 generator order, pinned by the audited curve specification.
 ORDER = int("2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b", 16)
@@ -110,9 +116,9 @@ def full_divisor_core():
                                              for exponent in divisor.values()),
     }
     if result != {
-        "unique_physical_rows": 25090,
-        "duplicate_physical_rows": 30,
-        "rows_eliminated_by_invertible_singletons": 25090,
+        "unique_physical_rows": 26506,
+        "duplicate_physical_rows": 1654,
+        "rows_eliminated_by_invertible_singletons": 26506,
         "residual_full_divisor_rows": 0,
         "noninvertible_singletons": 0,
         "max_absolute_divisor_exponent": 5,
