@@ -183,7 +183,7 @@ fn fraction_free_gram(dots: &IntegerGram) -> Result<FractionFreeGram> {
     let mut lambda: [[BigInt; 4]; 4] =
         std::array::from_fn(|_| std::array::from_fn(|_| BigInt::zero()));
     let mut determinants: [BigInt; 4] = std::array::from_fn(|_| BigInt::zero());
-    fraction_free_gram_suffix(dots, &mut lambda, &mut determinants, 0)?;
+    fraction_free_gram_suffix(dots, &mut lambda, &mut determinants, 0, 4)?;
     Ok((lambda, determinants))
 }
 
@@ -192,8 +192,9 @@ fn fraction_free_gram_suffix(
     lambda: &mut [[BigInt; 4]; 4],
     determinants: &mut [BigInt; 4],
     start: usize,
+    end: usize,
 ) -> Result<()> {
-    for j in start..4 {
+    for j in start..end {
         for i in j..4 {
             let mut value = dots[i][j].clone();
             for h in 0..j {
@@ -306,7 +307,11 @@ fn reduce(mut basis: Matrix, mut dots: IntegerGram, control: &linear::Control) -
                 let (earlier, later) = lambda.split_at_mut(k);
                 std::mem::swap(&mut earlier[k - 1][j], &mut later[0][j]);
             }
-            fraction_free_gram_suffix(&dots, &mut lambda, &mut determinants, k - 1)?;
+            // Every size reduction is a determinant-one row operation, and
+            // this adjacent swap only changes its sign. The determinant of
+            // the full Gram matrix is therefore fixed. Its final pivot
+            // needs no fraction-free reconstruction after a swap.
+            fraction_free_gram_suffix(&dots, &mut lambda, &mut determinants, k - 1, 3)?;
             k = k.saturating_sub(1).max(1);
         }
     }

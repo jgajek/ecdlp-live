@@ -1,0 +1,4 @@
+*.lock
+/*/*/forest/
+/forest.json
+/generator.json

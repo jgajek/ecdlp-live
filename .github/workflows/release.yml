@@ -107,6 +107,7 @@ jobs:
           python scripts/audit_ss128_row_borrow_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
           python scripts/audit_ss128_u128_inverse_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
           python scripts/audit_ss128_prime_power_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+          python docs/benchmarks/ss128-preserve-gram-det-2026-12-22/audit.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check ECDLP-80 prearmed sprint signed proof
         run: python scripts/audit_sprint80_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check SS-128 borrowed-norm signed solve comparison
