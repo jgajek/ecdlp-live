@@ -12,6 +12,24 @@ type Gram = ([[Rat; 4]; 4], [Rat; 4]);
 type IntegerGram = [[BigInt; 4]; 4];
 type FractionFreeGram = ([[BigInt; 4]; 4], [BigInt; 4]);
 
+// These powers depend on the field generator, not on a target shift. A
+// parallel target search evaluates hundreds of thousands of shifts against
+// the same alpha, so construct both sides of the Frobenius constraint once.
+pub(super) struct Powers {
+    direct: [Fp2; 4],
+    conjugate: [Fp2; 4],
+}
+
+impl Powers {
+    pub(super) fn new(alpha: &Fp2, p: &BigUint) -> Self {
+        let square = alpha.multiply(alpha, p);
+        let cube = square.multiply(alpha, p);
+        let direct = [Fp2::one(), alpha.clone(), square, cube];
+        let conjugate = std::array::from_fn(|i| conjugate(&direct[i], p));
+        Self { direct, conjugate }
+    }
+}
+
 #[cfg(test)]
 fn nearest(value: &Rat) -> BigInt {
     let numerator = value.numer();
@@ -363,16 +381,30 @@ pub(super) fn basis(
     p: &BigUint,
     control: &linear::Control,
 ) -> Result<Matrix> {
+    // Preserve the old error path before constructing powers modulo p.
+    if p.bits() > 512 || p <= &BigUint::from(2u32) {
+        return Err("Frobenius lift requires a bounded norm-one field target".into());
+    }
+    let powers = Powers::new(alpha, p);
+    basis_precomputed(&powers, target, p, control)
+}
+
+pub(super) fn basis_precomputed(
+    powers: &Powers,
+    target: &Fp2,
+    p: &BigUint,
+    control: &linear::Control,
+) -> Result<Matrix> {
     static FAST_INVERSE: OnceLock<bool> = OnceLock::new();
     // The signed SS-128 comparisons favor the fixed-width inverse. Keep an
     // explicit opt-out for diagnostics and the arbitrary-precision fallback.
     let fast = *FAST_INVERSE
         .get_or_init(|| std::env::var("ECDLP_QUARTIC_U128_INVERSE").as_deref() != Ok("0"));
-    basis_with_inverse(alpha, target, p, control, fast)
+    basis_with_inverse(powers, target, p, control, fast)
 }
 
 fn basis_with_inverse(
-    alpha: &Fp2,
+    powers: &Powers,
     target: &Fp2,
     p: &BigUint,
     control: &linear::Control,
@@ -386,14 +418,13 @@ fn basis_with_inverse(
         return Err("Frobenius lift requires a bounded norm-one field target".into());
     }
     let mut columns = Vec::with_capacity(4);
-    let mut power = Fp2::one();
-    for _ in 0..4 {
-        let right = target.multiply(&conjugate(&power, p), p);
+    for i in 0..4 {
+        let power = &powers.direct[i];
+        let right = target.multiply(&powers.conjugate[i], p);
         columns.push(Fp2 {
             re: (&power.re + p - right.re) % p,
             im: (&power.im + p - right.im) % p,
         });
-        power = power.multiply(alpha, p);
     }
     let real = columns.iter().any(|v| !v.re.is_zero());
     let coefficients: Vec<BigUint> = columns
