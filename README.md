@@ -79,7 +79,7 @@ CUDA operation rate accounts for random differences in Pollard-rho collision len
 | `ecdlp-96` | — | 15.038 h (rho, resumed) | — | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
 | `ss-36` | 0.033 s (`auto`, 4 threads) | 0.254 s (rho L2, dev) | 2.853 ms (BSGS) | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
 | `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.100 ms (fixed generator) | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
-| `ss-68` | 8.204 s (`mov`, 20 threads; 7 same-target solves) | 2.128 s (rho L2, single solve) | 31.812 ms (fixed generator; 7 solves) | [0.221 s](https://ecdlp.live/proof/3735) · grittygrease |
+| `ss-68` | 8.204 s (`mov`, 20 threads; 7 same-target solves) | 2.128 s (rho L2, single solve) | 31.812 ms (fixed generator; 7 solves) | [0.201 s](https://ecdlp.live/proof/3787) · gunnar |
 | `ss-128` | [15.762 s](docs/benchmarks/daily-2026-12-18/README.md) (certified-log CPU target run, 16 threads; one live signed solve) | — | — | [0.228 s](https://ecdlp.live/proof/3531) · grittygrease |
 | `bn-96` | — | [12.658 h](docs/benchmarks/bn96-2026-12-17/README.md) (cubic orbit, one live signed solve) | — | [71.891 s](https://ecdlp.live/proof/3615) · zkgbo |
 

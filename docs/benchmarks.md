@@ -416,7 +416,7 @@ The [unbalanced-limb signed pair](benchmarks/cpu80-unbalanced-2026-12-20/README.
 
 This table includes the 35 main-ladder curves and 11 auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 21, 2026 at 00:27:08 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-21.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 22, 2026 at 00:09:54 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-22.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
@@ -451,7 +451,7 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 | --- | ---: | --- | --- |
 | `ss-36` | 18 | CPU + CUDA | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
 | `ss-52` | 26 | CPU + CUDA | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
-| `ss-68` (aux) | 30 | CPU + CUDA | [0.221 s](https://ecdlp.live/proof/3735) · grittygrease |
+| `ss-68` (aux) | 30 | CPU + CUDA | [0.201 s](https://ecdlp.live/proof/3787) · gunnar |
 | `ss-128` | 34 | CPU (prepared NFS) | [0.228 s](https://ecdlp.live/proof/3531) · grittygrease |
 | `char3-97` (aux) | 40 | — | [3.033 s](https://ecdlp.live/proof/3747) · gunnar |
 | `ss-192` | 42 | — | [0.255 s](https://ecdlp.live/proof/3669) · grittygrease |
@@ -462,7 +462,7 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 | `mnt4-126` | 52 | — | [2.105 s](https://ecdlp.live/proof/3472) · lockbox |
 | `mnt6-124` | 54 | — | [214.889 s](https://ecdlp.live/proof/3423) · mjos |
 | `ss-320` (aux) | 55 | — | [2.984 s](https://ecdlp.live/proof/3232) · lockbox |
-| `cp3-240` | 57 | — | — |
+| `cp3-240` | 57 | — | [292.088 s](https://ecdlp.live/proof/3809) · hellkama_eu |
 | `mnt6-159` | 58 | — | — |
 | `ss-384` (aux) | 60 | — | — |
 | `bls12-184` | 61 | — | [23,439.011 s](https://ecdlp.live/proof/3637) · hellkama_eu |
