@@ -68,6 +68,10 @@ A [CIOS CUDA Montgomery multiplication trial](benchmarks/cuda96-cios-2026-12-19/
 
 On the same original signed December 20 SS-128 target, the published v0.7.60 binary spent 1,628 ms after reading the beacon, while a candidate that constructs the certified descent runtime during `--preload-field-logs` spent 52 ms. Both produced independently audited complete proofs with identical solutions. This was a **cached target**: neither run performed new descent trials. Complete process intervals were 168.908 and 166.943 seconds, so the result primarily moves setup outside the online timer; it does not establish a faster fresh-target solve or a live site-clock improvement. The [matched proofs, hashes, logs and audit](benchmarks/ss128-runtime-preload-2026-12-20/README.md) are archived.
 
+## December 22 live solves: first eight site-accepted proofs
+
+The RTX 4090 workstation submitted ECDLP-36/52/64/80 and SS-36/52/68/128 on the new signed round by 00:02 UTC. [The eight original proofs, site receipts, public bundles and independent audit](benchmarks/daily-2026-12-22/README.md) are archived. The seven GPU site clocks span 1.233–129.559 s; the preloaded v0.7.77 CPU SS-128 proof took 22.172 s of native target compute and arrived at 30.321 s. ECDLP-96 was running and BN-96 was queued at capture. The full December 21 ECDLP-96 search reached its cutoff without a proof. These are distinct targets, with public precomputation excluded from native compute times, not matched algorithm comparisons.
+
 ## December 21 live solves: nine site-accepted proofs
 
 The RTX 4090 workstation directly submitted nine original signed December 21 UTC targets: ECDLP-36/52/64/80, SS-36/52/68/128 and BN-96. [All nine proofs, site receipts, official bundles and the independent audit](benchmarks/daily-2026-12-21/README.md) are archived. The six shortest site clocks were 294–691 ms; ECDLP-80 arrived at 111.431 s, SS-128 at 30.354 s, and BN-96 at 16,608.478 s with first blood. ECDLP-96 was still running when the archive was captured. Compute intervals exclude prior public-table and field-log preparation; these are distinct targets, not matched comparisons.

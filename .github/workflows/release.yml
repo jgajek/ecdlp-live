@@ -81,6 +81,8 @@ jobs:
         run: python scripts/audit_daily_2026_12_20.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check December 21 signed workstation proofs and site receipts
         run: python scripts/audit_daily_2026_12_21.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Check December 22 signed workstation proofs and site receipts
+        run: python scripts/audit_daily_2026_12_22.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check ECDLP-64 compact CUDA table signed comparison
         run: python scripts/audit_cuda64_compact_2026_12_20.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check ECDLP-64 compact table-size signed comparison
