@@ -38,14 +38,16 @@ jobs:
       - name: Windows daily supervisor native-stderr recovery
         if: runner.os == 'Windows'
         run: python scripts/test_workstation_daily.py --binary target/release/ecdlp.exe -v
-      - name: Parse Windows SS-128 preload scheduler
+      - name: Parse Windows preload and recurring sprint schedulers
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $tokens = $null
-          $errors = $null
-          [System.Management.Automation.Language.Parser]::ParseFile('scripts/workstation-ss128-auto-preload.ps1', [ref]$tokens, [ref]$errors) | Out-Null
-          if ($errors) { throw ($errors | Out-String) }
+          foreach ($script in @('scripts/workstation-ss128-auto-preload.ps1', 'scripts/workstation-record-sprint.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors) { throw ($errors | Out-String) }
+          }
       - name: Native TLS cluster, worker/coordinator crashes and independent proof checks
         run: python scripts/test_cluster.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: Native sieve linear algebra and independent certificate checks
