@@ -1,0 +1,70 @@
+diff --git a/src/sieve/logarithms/values/descent/quartic/lattice.rs b/src/sieve/logarithms/values/descent/quartic/lattice.rs
+index fa01a63..384efe7 100644
+--- a/src/sieve/logarithms/values/descent/quartic/lattice.rs
++++ b/src/sieve/logarithms/values/descent/quartic/lattice.rs
+@@ -241,15 +241,30 @@ fn reduce(mut basis: Matrix, mut dots: IntegerGram, control: &linear::Control) -
+             control.check()?;
+             let q = nearest_fraction(&lambda[k][j], &determinants[j]);
+             if !q.is_zero() {
++                let unit = if q == BigInt::one() {
++                    1
++                } else if q == -BigInt::one() {
++                    -1
++                } else {
++                    0
++                };
+                 let old_kj = dots[k][j].clone();
+-                let next_kk = &dots[k][k] - (&q * &old_kj * 2u32) + (&q * &q * &dots[j][j]);
++                let next_kk = match unit {
++                    1 => &dots[k][k] - (&old_kj << 1) + &dots[j][j],
++                    -1 => &dots[k][k] + (&old_kj << 1) + &dots[j][j],
++                    _ => &dots[k][k] - (&q * &old_kj * 2u32) + (&q * &q * &dots[j][j]),
++                };
+                 #[allow(
+                     clippy::needless_range_loop,
+                     reason = "symmetric Gram updates index two rows"
+                 )]
+                 for i in 0..4 {
+                     if i != k {
+-                        let next = &dots[k][i] - &q * &dots[j][i];
++                        let next = match unit {
++                            1 => &dots[k][i] - &dots[j][i],
++                            -1 => &dots[k][i] + &dots[j][i],
++                            _ => &dots[k][i] - &q * &dots[j][i],
++                        };
+                         dots[k][i] = next.clone();
+                         dots[i][k] = next;
+                     }
+@@ -257,7 +272,11 @@ fn reduce(mut basis: Matrix, mut dots: IntegerGram, control: &linear::Control) -
+                 dots[k][k] = next_kk;
+                 let (earlier, current) = basis.split_at_mut(k);
+                 for (value, other) in current[0].iter_mut().zip(&earlier[j]) {
+-                    *value -= &q * other;
++                    match unit {
++                        1 => *value -= other,
++                        -1 => *value += other,
++                        _ => *value -= &q * other,
++                    }
+                 }
+                 if basis[k].iter().any(|x| x.bits() > 1024) {
+                     return Err("quartic lattice coefficient exceeds its resource bound".into());
+@@ -266,9 +285,17 @@ fn reduce(mut basis: Matrix, mut dots: IntegerGram, control: &linear::Control) -
+                 // fixed. Update only the integer Gram-Schmidt numerators.
+                 let (earlier, current) = lambda.split_at_mut(k);
+                 for (component, source) in current[0].iter_mut().zip(&earlier[j]).take(j) {
+-                    *component -= &q * source;
++                    match unit {
++                        1 => *component -= source,
++                        -1 => *component += source,
++                        _ => *component -= &q * source,
++                    }
++                }
++                match unit {
++                    1 => current[0][j] -= &determinants[j],
++                    -1 => current[0][j] += &determinants[j],
++                    _ => current[0][j] -= &q * &determinants[j],
+                 }
+-                current[0][j] -= &q * &determinants[j];
+             }
+         }
+         #[cfg(test)]
