@@ -55,7 +55,9 @@ jobs:
           python scripts/test_sieve.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
           python scripts/test_log_extension_partial.py -v
       - name: Exact NFS log-rank diagnostic against independent dense elimination
-        run: python -m unittest discover -s scripts -p 'test_diagnose_log_rank.py' -v
+        run: |
+          python -m unittest discover -s scripts -p 'test_diagnose_log_rank.py' -v
+          python docs/validation/ss192-quadratic-special-q-2026-12-22/full_divisor_core.py
       - run: python -m unittest discover -s scripts -p 'test_release.py'
       - run: python scripts/test_merge_cuda96_checkpoints.py
       - run: python scripts/test_rebase_cuda96_checkpoint.py
