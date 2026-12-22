@@ -1,0 +1,1185 @@
+{
+  "schema": "ecdlp-participant/sieve-polynomial-search/v1",
+  "model": "mean-log-quadratic-norm-plus-projective-alpha/v1",
+  "parameters": {
+    "search_radius": 4,
+    "prime_bound": 2000,
+    "singular_power_bound": 65536,
+    "sample_radius": 32768,
+    "samples": 1024,
+    "seed": 17
+  },
+  "baseline": {
+    "schema": "ecdlp-participant/sieve-fp2-polynomial/v1",
+    "method": "cyclotomic8-conjugation-gauss-v1",
+    "curve": "ss-192",
+    "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+    "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+    "quadratic_constant": -1,
+    "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+    "f": [
+      "1",
+      "0",
+      "0",
+      "0",
+      "1"
+    ],
+    "g": [
+      "-31019774913694817282217267003",
+      "46074950382083761018920884437",
+      "31019774913694817282217267003"
+    ],
+    "common_factor": [
+      "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+      "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+      "1"
+    ],
+    "lattice_basis": [
+      [
+        "46074950382083761018920884437",
+        "31019774913694817282217267003"
+      ],
+      [
+        "-62039549827389634564434534006",
+        "46074950382083761018920884437"
+      ]
+    ],
+    "root_in_pairing_field": [
+      "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+      "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+    ],
+    "resultant": "16381073786960542249576540145240002575271849415655135109627622911069228364005554290956818868816303811878617276714169"
+  },
+  "candidates": [
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-262303950801030552185631721323",
+          "-1818847953833859617620064270",
+          "262303950801030552185631721323"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "18936521297726386840510480407897442977014257924497336186729532085196027988790420760346082612351647206531681571881579364"
+      },
+      "polynomial_sha256": "b03039549c923f3d211ee45982ac89c47173ee0d62fa74f851b8684d19a8e804",
+      "alpha": -0.5060689653463997,
+      "mean_log_norm": 86.93438237044828,
+      "score": 86.42831340510187
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-170154050036863030147789952449",
+          "122260251700945409511249003742",
+          "170154050036863030147789952449"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "5307467906975215688862799007057760834388079210672263775519349823186429989937799590270009313496482435048671997655390756"
+      },
+      "polynomial_sha256": "5c57cebe97edbde2ff2a775b3bf5ae0fda88738b342c17c0b24208782065dbec",
+      "alpha": 1.4714848963379392,
+      "mean_log_norm": 86.62705954124438,
+      "score": 88.09854443758232
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-78004149272695508109948183575",
+          "246339351355724678640118071754",
+          "78004149272695508109948183575"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "5307467906975215688862799007057760834388079210672263775519349823186429989937799590270009313496482435048671997655390756"
+      },
+      "polynomial_sha256": "bca62e89b48daf4c92dad8f6ef1b4e6c8b03cacaa3d7c2577cf2c8ed33a8f8ea",
+      "alpha": 0.7580363866239861,
+      "mean_log_norm": 86.60343479115473,
+      "score": 87.36147117777871
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-14145751491472013927893585299",
+          "-370418451010503947768987139766",
+          "14145751491472013927893585299"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "18936521297726386840510480407897442977014257924497336186729532085196027988790420760346082612351647206531681571881579364"
+      },
+      "polynomial_sha256": "44de6b8753b3ef52834f6d3ef13b6966fbf96e518c06d30a2ab33b8cd102f700",
+      "alpha": -0.32084997590704706,
+      "mean_log_norm": 86.90121104889698,
+      "score": 86.58036107298993
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-277359126269419495922335338757",
+          "-109933348163307255200975482713",
+          "277359126269419495922335338757"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "27536585035880671521538163984148444329031978867716282119284034113507372879893336763098412518480206707767955642156518089"
+      },
+      "polynomial_sha256": "0c294413dd8ec9382af52a03673fc65816df720530c3363841c5fcc81a4a78e1",
+      "alpha": 1.1351559809010678,
+      "mean_log_norm": 87.03653167317452,
+      "score": 88.17168765407558
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-185209225505251973884493569883",
+          "14145751491472013927893585299",
+          "185209225505251973884493569883"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "4734130324431596710127620101974360744253564481124334046682383021299006997197605190086520653087911801632920392970394841"
+      },
+      "polynomial_sha256": "13c9ccac468b5b003ec10bf22735057dc3615437cec59d0e87d321b2b6a25b9e",
+      "alpha": 0.7098207838882737,
+      "mean_log_norm": 86.5871995164175,
+      "score": 87.29702030030577
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-139134275123168212865572685446",
+          "76185301318861648492328119305",
+          "139134275123168212865572685446"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "1982109928222225612198761357574040311607893779294271348264942372239376632044672069205775083126772761237312690482414449"
+      },
+      "polynomial_sha256": "a94831833d595ede14e820f92b576e0a14f2faffd78b27fc57a8e8067ceb1fbe",
+      "alpha": -0.8883565158055066,
+      "mean_log_norm": 86.3849074345911,
+      "score": 85.49655091878559
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-46984374359000690827730916572",
+          "200264400973640917621197187317",
+          "46984374359000690827730916572"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "1982109928222225612198761357574040311607893779294271348264942372239376632044672069205775083126772761237312690482414449"
+      },
+      "polynomial_sha256": "1de9f3add2d4b0d6d69ea627dd5b4f7df28f7454290a9c488238c4a9a1ccbb20",
+      "alpha": 0.34875514520993284,
+      "mean_log_norm": 86.33220672727487,
+      "score": 86.6809618724848
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-909423976916929808810032135",
+          "262303950801030552185631721323",
+          "909423976916929808810032135"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "4734130324431596710127620101974360744253564481124334046682383021299006997197605190086520653087911801632920392970394841"
+      },
+      "polynomial_sha256": "559aa50078cad1e4f8c43db15e1aac0fc99717211ed161c89cfa2cb101fe5305",
+      "alpha": -0.43731253512425566,
+      "mean_log_norm": 86.5482319807219,
+      "score": 86.11091944559764
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-91240476787250592229031736739",
+          "-386383050455809821314500789335",
+          "91240476787250592229031736739"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "27536585035880671521538163984148444329031978867716282119284034113507372879893336763098412518480206707767955642156518089"
+      },
+      "polynomial_sha256": "b8b30e356c2065f920b7cc51c32077273411ef378e81fe9ba1e724da8db44082",
+      "alpha": 0.5322654777239815,
+      "mean_log_norm": 86.99650475407213,
+      "score": 87.52877023179612
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-200264400973640917621197187317",
+          "-93968748718001381655461833144",
+          "200264400973640917621197187317"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "7928439712888902448795045430296161246431575117177085393059769488957506528178688276823100332507091044949250761929657796"
+      },
+      "polynomial_sha256": "5301b683067bf791e73116b67b23e4e18f1b030391e4e5eaed8c100e632041e5",
+      "alpha": -0.21018872901312993,
+      "mean_log_norm": 86.72385286140573,
+      "score": 86.5136641323926
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-108114500209473395583355418443",
+          "30110350936777887473407234868",
+          "108114500209473395583355418443"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "589718656330579520984755445228640092709786578963584863946594424798492221104199954474445479277386937227630221961710084"
+      },
+      "polynomial_sha256": "336482093d0dad4951b44ad16a4debfe3484c5a03ff8780edb3b19e5f6447c09",
+      "alpha": 0.8000116448235869,
+      "mean_log_norm": 86.07388575417778,
+      "score": 86.87389739900136
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-15964599445305873545513649569",
+          "154189450591557156602276302880",
+          "15964599445305873545513649569"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "589718656330579520984755445228640092709786578963584863946594424798492221104199954474445479277386937227630221961710084"
+      },
+      "polynomial_sha256": "33ad6706e0a08d7b7f25af61034089b913a447521391de1273ae3ca57667b928",
+      "alpha": 1.4912208603667663,
+      "mean_log_norm": 86.02014970802782,
+      "score": 87.51137056839458
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-76185301318861648492328119305",
+          "-278268550246336425731145370892",
+          "76185301318861648492328119305"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "7928439712888902448795045430296161246431575117177085393059769488957506528178688276823100332507091044949250761929657796"
+      },
+      "polynomial_sha256": "f5410657e24933d6ea798a06290567993f19a1a6bb75067ac83c633678a4b152",
+      "alpha": 0.34022779754558347,
+      "mean_log_norm": 86.68553993576455,
+      "score": 87.02576773331013
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-215319576442029861357900804751",
+          "-202083248927474777238817251587",
+          "215319576442029861357900804751"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "17838989354000030509788852218166362804471044013648442134384481350154389688402048622851975748140954851135814214341730041"
+      },
+      "polynomial_sha256": "697bce306da3dd26b1e8db1e0fdfd5537d021007e9a4e478a8d89745adad19d9",
+      "alpha": 1.3790444777144661,
+      "mean_log_norm": 86.92223902465166,
+      "score": 88.30128350236613
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-169244626059946100338979920314",
+          "-140043699100085142674382717581",
+          "169244626059946100338979920314"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "5913567637092755752097130992431640929673137639051503774575571870895991439406005099035411611642685676088180836893815009"
+      },
+      "polynomial_sha256": "c71f04e7ca005994a44a2b8fc182fa785bace12b6c171acba731150cdb1520aa",
+      "alpha": -0.28363541225392636,
+      "mean_log_norm": 86.66484766095827,
+      "score": 86.38121224870434
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-123169675677862339320059035877",
+          "-78004149272695508109948183575",
+          "123169675677862339320059035877"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "1326866976743803922215699751764440208597019802668065943879837455796607497484449897567502328374120608762167999413847689"
+      },
+      "polynomial_sha256": "db62515b4a7af37d820d45b3d74c59da6dc27dc6a1bd4ac7c20e138ceaade52e",
+      "alpha": 0.6965253172362718,
+      "mean_log_norm": 86.26754582312094,
+      "score": 86.9640711403572
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-77094725295778578301138151440",
+          "-15964599445305873545513649569",
+          "77094725295778578301138151440"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "147429664082644880246188861307160023177446644740896215986648606199623055276049988618611369819346734306907555490427521"
+      },
+      "polynomial_sha256": "bbfce1e355433ce21a063b7cd31fe5081382537e233d823b6a45749c064c9f3b",
+      "alpha": -0.5222840864944237,
+      "mean_log_norm": 85.74459432974709,
+      "score": 85.22231024325266
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v1",
+        "method": "cyclotomic8-conjugation-gauss-v1",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-31019774913694817282217267003",
+          "46074950382083761018920884437",
+          "31019774913694817282217267003"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "16381073786960542249576540145240002575271849415655135109627622911069228364005554290956818868816303811878617276714169"
+      },
+      "polynomial_sha256": "2d1f9a76e5ec7a6d9e871db324cee69ad46aab9830dece322894401d5542a37c",
+      "alpha": 0.3712099619404397,
+      "mean_log_norm": 85.18379438866987,
+      "score": 85.5550043506103
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-15055175468388943736703617434",
+          "-108114500209473395583355418443",
+          "15055175468388943736703617434"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "147429664082644880246188861307160023177446644740896215986648606199623055276049988618611369819346734306907555490427521"
+      },
+      "polynomial_sha256": "2ee52c56fb508b63a616113cf507e7c6337303ea0a0975c5309d6ef553c811da",
+      "alpha": 0.49979534929161284,
+      "mean_log_norm": 85.69015657133573,
+      "score": 86.18995192062735
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-61130125850472704755624501871",
+          "-170154050036863030147789952449",
+          "61130125850472704755624501871"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "1326866976743803922215699751764440208597019802668065943879837455796607497484449897567502328374120608762167999413847689"
+      },
+      "polynomial_sha256": "7452255867c37b8abdc42a396a1d756d7aaa2ec28397014128cc33dfd5d5c93b",
+      "alpha": 0.9303224987510613,
+      "mean_log_norm": 86.24207727138247,
+      "score": 87.17239977013354
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-107205076232556465774545386308",
+          "-232193599864252664712224486455",
+          "107205076232556465774545386308"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "5913567637092755752097130992431640929673137639051503774575571870895991439406005099035411611642685676088180836893815009"
+      },
+      "polynomial_sha256": "07d8e864271e3e8620777cec0ccb6c0f2bb2c3422546a802c4f9292ce441da11",
+      "alpha": -0.5814234058221048,
+      "mean_log_norm": 86.61663720319504,
+      "score": 86.03521379737293
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-153280026614640226793466270745",
+          "-294233149691642299276659020461",
+          "153280026614640226793466270745"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "17838989354000030509788852218166362804471044013648442134384481350154389688402048622851975748140954851135814214341730041"
+      },
+      "polynomial_sha256": "5f04a65e45af366d7b267b1621292c23cfceb53791a411d679f8cfb2c9fae21a",
+      "alpha": 1.57910436996442,
+      "mean_log_norm": 86.90161414256993,
+      "score": 88.48071851253435
+    },
+    {
+      "polynomial": {
+        "schema": "ecdlp-participant/sieve-fp2-polynomial/v2",
+        "method": "cyclotomic8-conjugation-lattice-v2",
+        "curve": "ss-192",
+        "characteristic": "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106b",
+        "subgroup_order": "2944162f34d0583f16095f2ec2875b2a9445d4493a7ec41b",
+        "quadratic_constant": -1,
+        "sqrt_2c": "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+        "f": [
+          "1",
+          "0",
+          "0",
+          "0",
+          "1"
+        ],
+        "g": [
+          "-46074950382083761018920884437",
+          "-62039549827389634564434534006",
+          "46074950382083761018920884437"
+        ],
+        "common_factor": [
+          "a51058bcd34160fc58257cbb0a1d6caa51175124e9fb106a",
+          "18ea530c59b584685868bc8617e9b6deaf36073622bfdf08",
+          "1"
+        ],
+        "lattice_basis": [
+          [
+            "46074950382083761018920884437",
+            "31019774913694817282217267003"
+          ],
+          [
+            "-62039549827389634564434534006",
+            "46074950382083761018920884437"
+          ]
+        ],
+        "root_in_pairing_field": [
+          "989b2f36a6669ec82bf11e77fe28913af97c4d89d89b20e7",
+          "c7529862cdac2342c345e430bf4db6f579b039b115fef84"
+        ],
+        "resultant": "65524295147842168998306160580960010301087397662620540438510491644276913456022217163827275475265215247514469106856676"
+      },
+      "polynomial_sha256": "06db74a01f8483510412e64c66427a66ce7e493ace2685e502d18e2c45ad8d35",
+      "alpha": 0.9398069994272554,
+      "mean_log_norm": 85.4980468995867,
+      "score": 86.43785389901396
+    }
+  ],
+  "selected_sha256": "bbfce1e355433ce21a063b7cd31fe5081382537e233d823b6a45749c064c9f3b",
+  "complete_nfs": false
+}
