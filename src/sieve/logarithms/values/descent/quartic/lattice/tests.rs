@@ -12,6 +12,28 @@ fn control() -> linear::Control {
 }
 
 #[test]
+fn precomputed_frobenius_powers_match_sequential_field_products() {
+    for (name, id) in [
+        ("ss-128", CurveId::Ss128),
+        ("ss-192", CurveId::Ss192),
+        ("ss-512", CurveId::Ss512),
+    ] {
+        let p = Supersingular::new(id).unwrap().p;
+        let alpha = polynomial::Certificate::for_curve(name)
+            .unwrap()
+            .pairing_root()
+            .unwrap();
+        let powers = Powers::new(&alpha, &p);
+        let mut sequential = Fp2::one();
+        for i in 0..4 {
+            assert_eq!(powers.direct[i], sequential, "{name}: power {i}");
+            assert_eq!(powers.conjugate[i], conjugate(&sequential, &p));
+            sequential = sequential.multiply(&alpha, &p);
+        }
+    }
+}
+
+#[test]
 fn fixed_width_inverse_matches_big_integer_oracle() {
     let mut rng = SplitMix64::new(0x526e_7d42_1049);
     let ss128 = Supersingular::new(CurveId::Ss128).unwrap().p;
@@ -54,9 +76,11 @@ fn ss128_fixed_width_inverse_preserves_exact_reduced_basis() {
             re: square.re * &inverse % &p,
             im: square.im * inverse % &p,
         };
-        let reference = basis_with_inverse(&alpha, &target, &p, &control(), false).unwrap();
-        let candidate = basis_with_inverse(&alpha, &target, &p, &control(), true).unwrap();
+        let powers = Powers::new(&alpha, &p);
+        let reference = basis_with_inverse(&powers, &target, &p, &control(), false).unwrap();
+        let candidate = basis_with_inverse(&powers, &target, &p, &control(), true).unwrap();
         assert_eq!(candidate, reference);
+        assert_eq!(basis(&alpha, &target, &p, &control()).unwrap(), candidate);
     }
 }
 fn determinant(b: &Matrix) -> BigInt {

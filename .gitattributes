@@ -120,3 +120,4 @@ docs/validation/ss192-targeted-q-2026-12-22/*.json text eol=lf
 # Signed SS-128 proof and forest hashes refer to the original workstation bytes.
 docs/benchmarks/ss128-preserve-gram-det-2026-12-22/** -text -eol -whitespace
 docs/benchmarks/ss128-swap-recurrence-2026-12-22/** -text -eol -whitespace
+docs/benchmarks/ss128-precomputed-powers-2026-12-22/** -text -eol -whitespace

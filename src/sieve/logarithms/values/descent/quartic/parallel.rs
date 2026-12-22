@@ -375,6 +375,7 @@ pub(super) fn search_workers(
     }
     let p = &view.group.p;
     let n = &view.group.n;
+    let powers = lattice::Powers::new(view.alpha, p);
     let step = view.generator.pow(h, p);
     let projected = projected_input.multiply(&step.pow(shift, p), p);
     let available = control.thread_limit();
@@ -428,7 +429,7 @@ pub(super) fn search_workers(
                 }
                 let family_started = profile.then(Instant::now);
                 let phase_started = profile.then(Instant::now);
-                let basis = lattice::basis(view.alpha, &family_target, p, control)?;
+                let basis = lattice::basis_precomputed(&powers, &family_target, p, control)?;
                 if let Some(started) = phase_started {
                     phases[0] += started.elapsed().as_nanos();
                 }

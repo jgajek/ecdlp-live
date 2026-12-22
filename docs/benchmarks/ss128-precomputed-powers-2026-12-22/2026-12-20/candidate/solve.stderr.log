@@ -1,0 +1,4 @@
+Verified beacon. Solving ss-128, round 34973812, handle jgajek, native certified smooth-lift search.
+Quartic phase profile: {"basis_ns":105788068800,"candidates_ns":3072658300,"cofactors_ns":63393059700,"completed_families":192306,"families_ns":174556485400}
+Quartic cofactor profile: {"calls":192321,"candidate_norms":3077136,"combined_bits":367406360,"gcd_ns":9385906400,"multiply_ns":727444100,"product_mod_ns":40887724800,"strip_ns":12300442100}
+Curve-log search: {"field_logs_sha256":"59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283","method":"tate-dual-side-smooth-lift/v1","trials":[0,3076903]}
