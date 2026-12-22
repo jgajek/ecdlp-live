@@ -90,6 +90,15 @@ def full_divisor_core():
         for key in divisor:
             incident[key].add(index)
 
+    # The above-base frontier is the practical obstacle to obtaining a
+    # dependency: an ideal appearing in only one row forces that row to zero.
+    above_base = {key: rows for key, rows in incident.items() if key[0] > 100000}
+    singleton_above_base = {key for key, rows in above_base.items() if len(rows) == 1}
+    rows_with_two_singletons = sum(
+        sum(key in singleton_above_base for key in divisor) >= 2
+        for divisor in divisors
+    )
+
     active = set(range(len(divisors)))
     pending = deque(key for key, rows in incident.items() if len(rows) == 1)
     nonunit_singletons = 0
@@ -115,6 +124,9 @@ def full_divisor_core():
         "rows_eliminated_by_invertible_singletons": len(divisors) - len(active),
         "residual_full_divisor_rows": len(active),
         "noninvertible_singletons": nonunit_singletons,
+        "above_base_quadratic_ideals": len(above_base),
+        "singleton_above_base_quadratic_ideals": len(singleton_above_base),
+        "rows_with_two_or_more_singleton_above_base_ideals": rows_with_two_singletons,
         "max_absolute_divisor_exponent": max(abs(exponent)
                                              for divisor in divisors
                                              for exponent in divisor.values()),
@@ -125,6 +137,9 @@ def full_divisor_core():
         "rows_eliminated_by_invertible_singletons": 26506,
         "residual_full_divisor_rows": 0,
         "noninvertible_singletons": 0,
+        "above_base_quadratic_ideals": 49840,
+        "singleton_above_base_quadratic_ideals": 49122,
+        "rows_with_two_or_more_singleton_above_base_ideals": 22784,
         "max_absolute_divisor_exponent": 5,
     }:
         raise ValueError(f"archived divisor result changed: {result}")
