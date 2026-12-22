@@ -37,7 +37,11 @@ def archive_rows(path, expected_digest):
     if hashlib.sha256(raw).hexdigest() != expected_digest:
         raise ValueError(f"archive digest mismatch: {path}")
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-        names = [name for name in archive.namelist() if name.endswith("/relations.bin")]
+        # The older Windows-created archive stores backslashes in ZIP member
+        # names. zipfile normalizes them on Windows, but leaves them intact on
+        # Linux, so match the member basename with either separator.
+        names = [name for name in archive.namelist()
+                 if name.replace("\\", "/").rsplit("/", 1)[-1] == "relations.bin"]
         if not names:
             raise ValueError(f"archive contains no journals: {path}")
         for name in names:
