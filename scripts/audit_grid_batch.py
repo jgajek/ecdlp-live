@@ -28,7 +28,7 @@ def audit(directory, row_visitor=None, verified_base=None):
     proof = verified_base if verified_base is not None else VerifiedFactorBase(template['factor_base'])
     context = prepare(template, proof)
     audit_storage(directory,template['factor_base'],shared)
-    require(not context[9] and context[10] is None, 'expected a two-sided physical grid')
+    require(context[10] is None, 'physical grid template already contains special-q')
     require(context[7] is None or template.get('cofactor_seed') == 'norm-v1',
             'grid cofactors require norm-based seeds')
     bands = plan['row_bands']

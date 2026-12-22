@@ -215,10 +215,11 @@ def audit(directory, minimum, maximum, limit, frobenius=False, missing_logs=None
     _, radius, b_max, fields, _, small_ideals, _, large, bound, quadratic_only, special, _ = context[:12]
     shaped=plan['template'].get('quadratic_root',False)
     if frobenius:
+        require(not quadratic_only, 'quadratic-only Frobenius job suppression is unsupported')
         require(not shaped,'Frobenius grid suppression is not proved for root strips')
         require(fields[0]==[1,0,0,0,1] and fields[1][0]==-fields[1][2], 'unsupported Frobenius family')
         require(large is None or plan['template'].get('cofactor_seed')=='norm-v1', 'Frobenius grid suppression requires norm-based cofactor seeds')
-    require(not quadratic_only and special is None, 'expected two-sided batch template')
+    require(special is None, 'batch template already contains special-q')
     require(isinstance(plan['ideals'],list) and 0 < len(plan['ideals']) <= limit, 'wrong selected ideal count')
     ends = plan.get('q_b_max')
     if fitted:
@@ -230,6 +231,7 @@ def audit(directory, minimum, maximum, limit, frobenius=False, missing_logs=None
     for index,ideal in enumerate(plan['ideals']):
         canonical_ideals.append(ordered(ideal, ('side','prime','root','basis')))
         ideal_side = uint(ideal['side'],0,1)
+        require(not quadratic_only or ideal_side==1, 'quadratic-only batch contains quartic special-q')
         if q_ideals is None: require(ideal_side==side, 'selection changes polynomial side')
         q = uint(ideal['prime'],minimum,maximum)
         r = uint(ideal['root'],1,q-1)

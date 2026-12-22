@@ -27,6 +27,9 @@ pub struct Args {
     /// Creation only; saved in the batch for portable resume
     #[arg(long)]
     factor_base: Option<PathBuf>,
+    /// Creation only; factor only quadratic norms for unit-class relations
+    #[arg(long)]
+    quadratic_only: bool,
     /// Creation only; optional larger verified factor base supplying special-q roots
     #[arg(long)]
     q_factor_base: Option<PathBuf>,
@@ -43,7 +46,7 @@ pub struct Args {
     #[arg(long, conflicts_with="q_factor_base", requires_all=["q_min","q_max"])]
     generate_q: bool,
     /// Creation only; omit conjugate q jobs only when their whole grids are proved equivalent
-    #[arg(long)]
+    #[arg(long, conflicts_with = "quadratic_only")]
     frobenius_q: bool,
     /// Creation only; seed bounded cofactor attempts from residual norms, independently of grid orientation
     #[arg(long)]
@@ -329,10 +332,11 @@ fn fit_end(
 }
 fn ideal_job(template: &Manifest, ideal: &lattice::Plan) -> Manifest {
     let mut job = template.clone();
-    job.method = if job.large_primes.is_some() {
-        LATTICE_LARGE_METHOD
-    } else {
-        LATTICE_METHOD
+    job.method = match (job.quadratic_only(), job.large_primes.is_some()) {
+        (false, false) => LATTICE_METHOD,
+        (false, true) => LATTICE_LARGE_METHOD,
+        (true, false) => QUADRATIC_LATTICE_METHOD,
+        (true, true) => QUADRATIC_LATTICE_LARGE_METHOD,
     }
     .into();
     job.special_q = Some(ideal.clone());
@@ -385,7 +389,6 @@ impl Plan {
                 || self.q_b_max.is_some()
                 || self.physical_bound.is_some()
                 || !self.ideals.is_empty()
-                || self.template.quadratic_only()
                 || self.template.special_q.is_some()
                 || (self.template.large_primes.is_some() && self.template.cofactor_seed.is_none())
                 || *bands != partition(self.template.first_b(), self.template.b_max, bands.len())?
@@ -409,7 +412,6 @@ impl Plan {
             }
             || self.ideals.is_empty()
             || self.ideals.len() > MAX_JOBS
-            || self.template.quadratic_only()
             || self.template.special_q.is_some()
             || (adaptive
                 && ((!self.template.quadratic_root && self.physical_bound.is_none())
@@ -480,7 +482,7 @@ fn new_plan(args: &Args, deadline: Instant, stop: Arc<AtomicBool>) -> Result<(Pl
     let mut template = new_manifest(&super::Args {
         directory: args.directory.clone(),
         factor_base: args.factor_base.clone(),
-        quadratic_only: false,
+        quadratic_only: args.quadratic_only,
         quadratic_root: args.quadratic_root,
         quadratic_exceptions: args.quadratic_exceptions,
         sieve_first: None,
@@ -680,6 +682,7 @@ fn summary(
 }
 fn creation_options(args: &Args) -> bool {
     args.share_base
+        || args.quadratic_only
         || args.grid
         || args.adaptive_q
         || args.physical_bound.is_some()
@@ -767,13 +770,17 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
                             quadratic_only: false,
                             quadratic_root: false,
                             quadratic_exceptions: false,
-                            sieve_first: plan.ideals.get(index).map(|ideal| {
-                                if ideal.side == 0 {
-                                    FirstSide::Quartic
-                                } else {
-                                    FirstSide::Quadratic
-                                }
-                            }),
+                            sieve_first: (!expected.quadratic_only())
+                                .then(|| {
+                                    plan.ideals.get(index).map(|ideal| {
+                                        if ideal.side == 0 {
+                                            FirstSide::Quartic
+                                        } else {
+                                            FirstSide::Quadratic
+                                        }
+                                    })
+                                })
+                                .flatten(),
                             special_q: None,
                             special_q_root: None,
                             special_q_side: None,

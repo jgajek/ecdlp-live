@@ -73,10 +73,11 @@ impl Plan {
     }
     pub fn verify(&self, job: &Manifest, entries: &[Vec<(u32, u32)>; 2]) -> Result<()> {
         let expected = Self::new(self.side, self.prime, self.root)?;
-        if self.basis != expected.basis || job.quadratic_only() {
-            return Err(
-                "special-q requires its canonical reduced basis and a two-sided collection".into(),
-            );
+        if self.basis != expected.basis {
+            return Err("special-q requires its canonical reduced basis".into());
+        }
+        if job.quadratic_only() && self.side != 1 {
+            return Err("quadratic-only special-q must use the quadratic side".into());
         }
         if self.prime <= u64::from(job.factor_base.bound()) {
             if !entries[self.side].contains(&(self.prime as u32, self.root as u32)) {
@@ -149,11 +150,22 @@ struct BucketPlan {
 const BUCKET_CELLS: u64 = 65536;
 const BUCKET_HITS: usize = 262144;
 impl SievePlan {
+    #[cfg(test)]
     pub fn new(plan: &Plan, entries: &[Vec<(u32, u32)>; 2]) -> Self {
-        let mut compiled: [Vec<Entry>; 2] = entries.each_ref().map(|s| Vec::with_capacity(s.len()));
+        Self::new_selected(plan, entries, false)
+    }
+    pub fn new_selected(plan: &Plan, entries: &[Vec<(u32, u32)>; 2], quadratic_only: bool) -> Self {
+        let mut compiled: [Vec<Entry>; 2] = std::array::from_fn(|side| {
+            Vec::with_capacity(if quadratic_only && side == 0 {
+                0
+            } else {
+                entries[side].len()
+            })
+        });
         let mut offsets = [0, 0];
-        while offsets[0] < entries[0].len() || offsets[1] < entries[1].len() {
+        while (0..2).any(|s| (!quadratic_only || s == 1) && offsets[s] < entries[s].len()) {
             let prime = (0..2)
+                .filter(|&s| !quadratic_only || s == 1)
                 .filter_map(|s| entries[s].get(offsets[s]).map(|e| e.0))
                 .min()
                 .unwrap();
@@ -165,6 +177,9 @@ impl SievePlan {
             let mut product = 1;
             let mut nonzero = false;
             for side in 0..2 {
+                if quadratic_only && side == 0 {
+                    continue;
+                }
                 while let Some(&(q, root)) = entries[side].get(offsets[side]) {
                     if q != prime {
                         break;
@@ -414,7 +429,11 @@ pub(super) fn block_with<N: Norm>(
         let forms = N::forms(form, a, b);
         let active = b != 0 && ctx.admissible(a, b);
         values[0].push(if active {
-            forms[0].remove_two(a & 1 != 0 && b & 1 != 0)
+            if ctx.quadratic_only {
+                N::from_u128(1)
+            } else {
+                forms[0].remove_two(a & 1 != 0 && b & 1 != 0)
+            }
         } else {
             N::from_u128(0)
         });
