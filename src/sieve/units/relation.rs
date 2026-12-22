@@ -254,6 +254,13 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         None => match order.bits().div_ceil(64) {
             1 => solve::<1>(&system, &order, &args, &mut control)?,
             2 => solve::<2>(&system, &order, &args, &mut control)?,
+            3 => solve::<3>(&system, &order, &args, &mut control)?,
+            4 => solve::<4>(&system, &order, &args, &mut control)?,
+            5 => solve::<5>(&system, &order, &args, &mut control)?,
+            6 => solve::<6>(&system, &order, &args, &mut control)?,
+            7 => solve::<7>(&system, &order, &args, &mut control)?,
+            8 => solve::<8>(&system, &order, &args, &mut control)?,
+            9 => solve::<9>(&system, &order, &args, &mut control)?,
             _ => return Err("unsupported quadratic unit-class width".into()),
         },
     };

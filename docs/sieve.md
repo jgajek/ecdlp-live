@@ -851,6 +851,8 @@ The client can certify a quadratic unit-map basis without expanding a fundamenta
 python scripts/audit_unit_class.py unit-class.json
 ```
 
+The native affine fallback now accepts subgroup moduli through nine 64-bit limbs, matching the sparse linear solver's supported widths. This removes a setup restriction for larger SS curves; it does not guarantee enough relations for a unit certificate. A [complete SS-192 selected-field pure-smooth grid and a two-large-prime pilot](validation/ss192-units-2026-12-22/README.md) retained 10 and 534 verified rows respectively. Neither yielded a unit certificate.
+
 ### Quadratic-only collection and the SS-128 witness
 
 Starting with v0.6.0, unit setup can collect quadratic relations without also factoring the quartic norm. The unit proof uses only the quadratic ideal divisor and map, so imposing quartic smoothness wastes candidates. Create a separate journal with `--quadratic-only`; omit creation options to resume it:
