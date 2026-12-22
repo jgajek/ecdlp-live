@@ -237,8 +237,9 @@ fn reduce(mut basis: Matrix, mut dots: IntegerGram, control: &linear::Control) -
         if iterations > 4096 {
             return Err("quartic lattice reduction exceeded its work bound".into());
         }
+        // At most three bounded row updates follow this iteration's stop check.
+        // Checking again for every row adds clock reads to the descent hot path.
         for j in (0..k).rev() {
-            control.check()?;
             let q = nearest_fraction(&lambda[k][j], &determinants[j]);
             if !q.is_zero() {
                 let old_kj = dots[k][j].clone();
