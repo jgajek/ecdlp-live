@@ -1,0 +1,166 @@
+diff --git a/src/sieve/logarithms/values/descent/quartic/lattice.rs b/src/sieve/logarithms/values/descent/quartic/lattice.rs
+index fff32bc..5b1215f 100644
+--- a/src/sieve/logarithms/values/descent/quartic/lattice.rs
++++ b/src/sieve/logarithms/values/descent/quartic/lattice.rs
+@@ -14,10 +14,9 @@ type FractionFreeGram = ([[BigInt; 4]; 4], [BigInt; 4]);
+ 
+ // These powers depend on the field generator, not on a target shift. A
+ // parallel target search evaluates hundreds of thousands of shifts against
+-// the same alpha, so construct both sides of the Frobenius constraint once.
++// the same alpha, so construct the generator powers once.
+ pub(super) struct Powers {
+     direct: [Fp2; 4],
+-    conjugate: [Fp2; 4],
+ }
+ 
+ impl Powers {
+@@ -25,11 +24,34 @@ impl Powers {
+         let square = alpha.multiply(alpha, p);
+         let cube = square.multiply(alpha, p);
+         let direct = [Fp2::one(), alpha.clone(), square, cube];
+-        let conjugate = std::array::from_fn(|i| conjugate(&direct[i], p));
+-        Self { direct, conjugate }
++        Self { direct }
+     }
+ }
+ 
++// For a+bi, the real part of (a+bi)-target*(a-bi) is
++// (1-target.re)*a-target.im*b. Only when every real coefficient vanishes
++// does the lattice need the imaginary coordinate. This avoids constructing
++// four complete Fp2 products for the ordinary target family.
++fn frobenius_coefficients(powers: &Powers, target: &Fp2, p: &BigUint) -> [BigUint; 4] {
++    let real = &target.re % p;
++    let imaginary = &target.im % p;
++    let one_minus_real = (p + 1u32 - real) % p;
++    let coefficients = std::array::from_fn(|i| {
++        let power = &powers.direct[i];
++        let left = &one_minus_real * &power.re % p;
++        let right = &imaginary * &power.im % p;
++        (left + p - right) % p
++    });
++    if coefficients.iter().any(|value| !value.is_zero()) {
++        return coefficients;
++    }
++    std::array::from_fn(|i| {
++        let power = &powers.direct[i];
++        let right = target.multiply(&conjugate(power, p), p);
++        (&power.im + p - right.im) % p
++    })
++}
++
+ #[cfg(test)]
+ fn nearest(value: &Rat) -> BigInt {
+     let numerator = value.numer();
+@@ -417,20 +439,7 @@ fn basis_with_inverse(
+     {
+         return Err("Frobenius lift requires a bounded norm-one field target".into());
+     }
+-    let mut columns = Vec::with_capacity(4);
+-    for i in 0..4 {
+-        let power = &powers.direct[i];
+-        let right = target.multiply(&powers.conjugate[i], p);
+-        columns.push(Fp2 {
+-            re: (&power.re + p - right.re) % p,
+-            im: (&power.im + p - right.im) % p,
+-        });
+-    }
+-    let real = columns.iter().any(|v| !v.re.is_zero());
+-    let coefficients: Vec<BigUint> = columns
+-        .iter()
+-        .map(|v| if real { v.re.clone() } else { v.im.clone() })
+-        .collect();
++    let coefficients = frobenius_coefficients(powers, target, p);
+     let pivot = coefficients
+         .iter()
+         .position(|v| !v.is_zero())
+diff --git a/src/sieve/logarithms/values/descent/quartic/lattice/tests.rs b/src/sieve/logarithms/values/descent/quartic/lattice/tests.rs
+index e76eb61..5466a59 100644
+--- a/src/sieve/logarithms/values/descent/quartic/lattice/tests.rs
++++ b/src/sieve/logarithms/values/descent/quartic/lattice/tests.rs
+@@ -27,12 +27,85 @@ fn precomputed_frobenius_powers_match_sequential_field_products() {
+         let mut sequential = Fp2::one();
+         for i in 0..4 {
+             assert_eq!(powers.direct[i], sequential, "{name}: power {i}");
+-            assert_eq!(powers.conjugate[i], conjugate(&sequential, &p));
+             sequential = sequential.multiply(&alpha, &p);
+         }
+     }
+ }
+ 
++#[test]
++fn real_frobenius_projection_matches_complete_field_products() {
++    for (name, id) in [
++        ("ss-128", CurveId::Ss128),
++        ("ss-192", CurveId::Ss192),
++        ("ss-512", CurveId::Ss512),
++    ] {
++        let p = Supersingular::new(id).unwrap().p;
++        let alpha = polynomial::Certificate::for_curve(name)
++            .unwrap()
++            .pairing_root()
++            .unwrap();
++        let powers = Powers::new(&alpha, &p);
++        let mut rng = SplitMix64::new(0x9f6e_2612_2240);
++        let mut targets = vec![
++            Fp2::one(),
++            Fp2 {
++                re: &p - 1u32,
++                im: BigUint::zero(),
++            },
++            // The old field-product route also accepted noncanonical
++            // coordinates as long as the modular norm was one.
++            Fp2 {
++                re: &p + 1u32,
++                im: p.clone(),
++            },
++        ];
++        for _ in 0..8 {
++            let bytes: Vec<_> = (0..p.bits().div_ceil(64))
++                .flat_map(|_| rng.next_u64().to_le_bytes())
++                .collect();
++            let x = Fp2 {
++                re: BigUint::from_bytes_le(&bytes) % &p,
++                im: (BigUint::from_bytes_le(&bytes) + 7u32) % &p,
++            };
++            let inverse = ((&x.re * &x.re + &x.im * &x.im) % &p).modinv(&p).unwrap();
++            let square = x.multiply(&x, &p);
++            targets.push(Fp2 {
++                re: square.re * &inverse % &p,
++                im: square.im * inverse % &p,
++            });
++        }
++        for target in targets {
++            let columns: Vec<_> = powers
++                .direct
++                .iter()
++                .map(|power| {
++                    let right = target.multiply(&conjugate(power, &p), &p);
++                    Fp2 {
++                        re: (&power.re + &p - right.re) % &p,
++                        im: (&power.im + &p - right.im) % &p,
++                    }
++                })
++                .collect();
++            let use_real = columns.iter().any(|column| !column.re.is_zero());
++            let reference: Vec<_> = columns
++                .iter()
++                .map(|column| {
++                    if use_real {
++                        column.re.clone()
++                    } else {
++                        column.im.clone()
++                    }
++                })
++                .collect();
++            assert_eq!(
++                frobenius_coefficients(&powers, &target, &p).to_vec(),
++                reference,
++                "{name}"
++            );
++        }
++    }
++}
++
+ #[test]
+ fn fixed_width_inverse_matches_big_integer_oracle() {
+     let mut rng = SplitMix64::new(0x526e_7d42_1049);

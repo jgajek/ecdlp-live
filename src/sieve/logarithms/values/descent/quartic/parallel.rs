@@ -938,13 +938,16 @@ mod tests {
             logs: &certified_logs,
             ..ReadOnly::from(&runtime)
         };
+        // The number of shifts before a smooth lift is not bounded by 100.
+        // Give the resumed search the same full trial budget as the first
+        // search while checking that its counter starts at the saved offset.
         let (resumed, count) = search_workers(
             &view,
             &closed,
             &input,
             &BigUint::zero(),
+            2_000_000,
             1_000_000,
-            999_900,
             &control,
             &h,
             &inverse,
@@ -952,6 +955,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(resumed, BigUint::zero());
-        assert!((999_901..=1_000_000).contains(&count));
+        assert!((1_000_001..=2_000_000).contains(&count));
     }
 }
