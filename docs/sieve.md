@@ -54,6 +54,8 @@ A new quadratic polynomial needs its own factor base, unit witness, relations an
 
 An [independently audited SS-192 pilot](validation/ss192-polynomial-2026-12-22/README.md) compared the default pair with a selected alternative over the same complete 33,558,528-position grid. The selected polynomial retained 13,628 versus 12,468 rows with two large primes per side, but a raw auxiliary-ideal singleton diagnostic left only two versus zero rows in the respective 2-cores. Tightening the selected field's large-prime bound sharply reduced row yield without growing that core. These are polynomial and collection diagnostics, not logarithm rank or signed curve solves; connected special-q relations and certified unit/log precomputation are still needed.
 
+A later [factor-base special-q pilot](validation/ss192-factor-base-q-2026-12-22/README.md) tried 4,096 quadratic q jobs inside that base. Native replay and independent checks accepted 23,596 rows, but after combining both pilots with earlier archives, all 50,648 distinct physical rows still peel from the full quadratic divisor matrix. The 78,036 singleton above-base ideals identify relation connectivity, rather than raw row yield, as the immediate collection bottleneck for this data set.
+
 Three alternating-order SS-128 comparisons use the same frozen executable, physical grid through 8,192, base bound 100,000, two large factors per side through 1,000,000 and eight workers. Every supplied row passes independent auditing, and decoded payloads repeat exactly within each field:
 
 | Polynomial | Accepted rows per run | Median complete collection | Accepted rows/second |
