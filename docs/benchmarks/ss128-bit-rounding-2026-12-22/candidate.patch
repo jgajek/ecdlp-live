@@ -1,0 +1,45 @@
+diff --git a/src/sieve/logarithms/values/descent/quartic/lattice.rs b/src/sieve/logarithms/values/descent/quartic/lattice.rs
+index fa01a63..8ac59ae 100644
+--- a/src/sieve/logarithms/values/descent/quartic/lattice.rs
++++ b/src/sieve/logarithms/values/descent/quartic/lattice.rs
+@@ -24,9 +24,17 @@ fn nearest(value: &Rat) -> BigInt {
+ }
+ fn nearest_fraction(numerator: &BigInt, denominator: &BigInt) -> BigInt {
+     // Gram determinants are positive. Most size-reduction coefficients are
+-    // already within (-1/2, 1/2), so avoid a large-integer division there.
+-    if numerator.magnitude() < denominator.magnitude() {
+-        if (numerator.magnitude() << 1) <= *denominator.magnitude() {
++    // already within (-1/2, 1/2). Their bit lengths settle the usual cases
++    // without shifting or comparing full-size integers.
++    let absolute = numerator.magnitude();
++    let divisor = denominator.magnitude();
++    let numerator_bits = absolute.bits();
++    let denominator_bits = divisor.bits();
++    if numerator_bits + 1 < denominator_bits {
++        return BigInt::zero();
++    }
++    if numerator_bits + 1 == denominator_bits {
++        if (absolute << 1) <= *divisor {
+             return BigInt::zero();
+         }
+         return if numerator.is_negative() {
+@@ -35,12 +43,17 @@ fn nearest_fraction(numerator: &BigInt, denominator: &BigInt) -> BigInt {
+             BigInt::one()
+         };
+     }
++    if numerator_bits == denominator_bits && absolute < divisor {
++        return if numerator.is_negative() {
++            -BigInt::one()
++        } else {
++            BigInt::one()
++        };
++    }
+     // A size-reduction quotient usually fits in a few bits. Divide the top
+     // 64 denominator bits into the matching numerator prefix, then certify
+     // the estimate against the *full* integers. The certificate makes this
+     // only a speed path: an out-of-range estimate falls back to div_rem.
+-    let absolute = numerator.magnitude();
+-    let divisor = denominator.magnitude();
+     if divisor.bits() >= 64 && absolute.bits() - divisor.bits() <= 20 {
+         let shift = divisor.bits() - 64;
+         if let (Some(top_divisor), Some(top_numerator)) =

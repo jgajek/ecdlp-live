@@ -1,0 +1,25 @@
+﻿{
+    "date":  "2026-12-20",
+    "variant":  "baseline",
+    "binary_sha256":  "d48f80797269cdea66fd65f7dd0d5c3d29c62f3c29198120e9237c4fdfcded95",
+    "proof_sha256":  "f2e37273c2c1cbb67909f7c5d311a7570b78476d278c2ae9caa6a206ddf0f116",
+    "forest_sha256":  "4044073861bdadb0cc0e27d68515987592f7c63742f9ab6db396a4eed6beb96f",
+    "started_utc":  "2026-12-22T02:13:15.0455749Z",
+    "completed_utc":  "2026-12-22T02:15:24.2759536Z",
+    "threads":  16,
+    "affinity_mask":  "0x0000ffff",
+    "ecdlp96_active_at_start":  true,
+    "compute_ms":  12978,
+    "trials":  [
+                   0,
+                   3063431
+               ],
+    "field_logs_sha256":  "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
+    "phase":  {
+                  "basis_ns":  135859275400,
+                  "candidates_ns":  3092356500,
+                  "cofactors_ns":  64967909700,
+                  "completed_families":  191464,
+                  "families_ns":  206288927200
+              }
+}
