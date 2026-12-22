@@ -43,6 +43,15 @@ PowerShell prompt, choosing the **first local date** on which it should start:
 ./scripts/workstation-record-sprint.ps1 -Config C:\path\to\sprint.json -Register -FirstLocalDate (Get-Date).Date.AddDays(1)
 ```
 
+For an end-to-end rehearsal, supply an existing original signed beacon and
+its UTC date. This uses all three prepared modes, verifies six new proofs and
+writes a separate `DATE-rehearsal` directory; it makes no submissions and
+does not copy anything into the live daily state.
+
+```powershell
+./scripts/workstation-record-sprint.ps1 -Config C:\path\to\sprint.json -DryRunDate 2026-12-21 -DryRunBeacon C:\path\to\signed-beacon.json
+```
+
 The two triggers at 18:55 and 19:55 local time cover Eastern Standard and
 Daylight Time; the launcher checks the actual UTC time and skips the off-season
 trigger. Registration requires the workstation's `Eastern Standard Time` zone.

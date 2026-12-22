@@ -5,11 +5,15 @@ param(
     [Parameter(Mandatory = $true)][string]$Config,
     [switch]$ValidateOnly,
     [switch]$Register,
-    [datetime]$FirstLocalDate
+    [datetime]$FirstLocalDate,
+    [string]$DryRunBeacon,
+    [string]$DryRunDate
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if ($ValidateOnly -and $Register) { throw 'Choose ValidateOnly or Register' }
+if ($DryRunBeacon -and ($ValidateOnly -or $Register)) { throw 'DryRunBeacon cannot register or only validate' }
+if ([bool]$DryRunBeacon -ne [bool]$DryRunDate) { throw 'DryRunBeacon requires DryRunDate' }
 $Config = (Resolve-Path -LiteralPath $Config).Path
 $Settings = Get-Content -LiteralPath $Config -Raw | ConvertFrom-Json
 if ($Settings.schema -ne 'ecdlp-live/workstation-record-sprint/v1') { throw 'Unexpected sprint configuration schema' }
@@ -126,19 +130,29 @@ if ($Register) {
     return
 }
 
-$Now = [datetime]::UtcNow
-$Anchor = $Now.Date.AddDays(1)
-if ($Now -lt $Anchor.AddMinutes(-6) -or $Now -ge $Anchor.AddMinutes(-1)) {
-    Write-Sprint "Skipped off-season trigger at $($Now.ToString('o'))"
-    return
+$DryRun = [bool]$DryRunBeacon
+if ($DryRun) {
+    $DryRunBeacon = (Resolve-Path -LiteralPath $DryRunBeacon).Path
+    $Day = [datetime]::ParseExact($DryRunDate, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture).ToString('yyyy-MM-dd')
+    $Round = Round-For $Day
+    $Beacon = Get-Content -LiteralPath $DryRunBeacon -Raw | ConvertFrom-Json
+    if ([int64]$Beacon.round -ne $Round) { throw 'Rehearsal beacon has the wrong signed round' }
+    $OutputDay = Join-Path $OutputRoot "${Day}-rehearsal"
+} else {
+    $Now = [datetime]::UtcNow
+    $Anchor = $Now.Date.AddDays(1)
+    if ($Now -lt $Anchor.AddMinutes(-6) -or $Now -ge $Anchor.AddMinutes(-1)) {
+        Write-Sprint "Skipped off-season trigger at $($Now.ToString('o'))"
+        return
+    }
+    $Day = $Anchor.ToString('yyyy-MM-dd')
+    $Round = Round-For $Day
+    $OutputDay = Join-Path $OutputRoot $Day
 }
-$Day = $Anchor.ToString('yyyy-MM-dd')
-$Round = Round-For $Day
 $FreeOutput = & nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits
 if ($LASTEXITCODE -ne 0 -or $FreeOutput -notmatch '^\s*(\d+)') { throw 'Cannot measure available GPU memory' }
 $FreeMiB = [int]$Matches[1]
 if ($FreeMiB -lt 22000) { throw "Insufficient co-resident GPU memory: $FreeMiB MiB free" }
-$OutputDay = Join-Path $OutputRoot $Day
 if (Test-Path -LiteralPath $OutputDay) { throw "Refusing to replace existing sprint output: $OutputDay" }
 New-Item -ItemType Directory -Path $OutputDay -Force | Out-Null
 $env:PATH = "$NvrtcBin;$env:PATH"
@@ -147,12 +161,13 @@ $Specs = @(
     @{ Name = 'ecdlp-64'; Curves = @('ecdlp-64'); Options = @('--cuda-precomputed-64','--precomp-table-bits','29','--precomp-table-cache',$Cache64) },
     @{ Name = 'ss-68'; Curves = @('ss-68'); Options = @('--cuda-precomputed-68','--precomp-table-bits','27','--precomp-table-cache',$Cache68,'--gpu-threads','65536') }
 )
-Write-Sprint "Starting $Day round $Round with $FreeMiB MiB free; daily runner remains active"
+Write-Sprint "Starting $Day round $Round with $FreeMiB MiB free; dry_run=$DryRun; daily runner remains active"
 $Children = @()
 try {
     foreach ($Spec in $Specs) {
         $Destination = Join-Path $OutputDay $Spec.Name
         $Arguments = @('record-sprint','--handle',$Handle,'--out-dir',$Destination) + $Spec.Options
+        if ($DryRun) { $Arguments += @('--dry-run-beacon',$DryRunBeacon) }
         $Quoted = ($Arguments | ForEach-Object { '"' + ([string]$_).Replace('"','\"') + '"' }) -join ' '
         $Child = Start-Process -FilePath $Binary -ArgumentList $Quoted -WorkingDirectory $Daily `
             -RedirectStandardOutput (Join-Path $OutputDay "$($Spec.Name).stdout.log") `
@@ -190,23 +205,28 @@ try {
             }
             & $Binary verify $ProofPath *> $null
             if ($LASTEXITCODE -ne 0) { Write-Sprint "Native verification failed for $Curve"; $Failed = $true; continue }
-            try { Save-For-Daily $Curve $Round $Day $ProofPath }
-            catch { Write-Sprint "Recovery handoff failed for $Curve : $($_.Exception.Message)"; $Failed = $true }
             $Outcome = Get-Content -LiteralPath $OutcomePath -Raw | ConvertFrom-Json
             Write-Sprint "$Curve $($Outcome.status) proof=$ProofPath"
-            if ($Outcome.status -notin @('under-prior-record','accepted-outside-record','accepted-without-record-snapshot')) {
-                $Failed = $true
-            } elseif ($Outcome.receipt.ok -ne $true -or
-                      $Outcome.receipt.submission.curveId -ne $Curve -or
-                      $Outcome.receipt.submission.handle -ne $Handle -or
-                      [int64]$Outcome.receipt.submission.round -ne $Round) {
-                Write-Sprint "Accepted receipt identity mismatch for $Curve"
-                $Failed = $true
+            if ($DryRun) {
+                if ($Outcome.status -ne 'dry-run-verified' -or $null -ne $Outcome.receipt) { $Failed = $true }
+            } else {
+                try { Save-For-Daily $Curve $Round $Day $ProofPath }
+                catch { Write-Sprint "Recovery handoff failed for $Curve : $($_.Exception.Message)"; $Failed = $true }
+                if ($Outcome.status -notin @('under-prior-record','accepted-outside-record','accepted-without-record-snapshot')) {
+                    $Failed = $true
+                } elseif ($Outcome.receipt.ok -ne $true -or
+                          $Outcome.receipt.submission.curveId -ne $Curve -or
+                          $Outcome.receipt.submission.handle -ne $Handle -or
+                          [int64]$Outcome.receipt.submission.round -ne $Round) {
+                    Write-Sprint "Accepted receipt identity mismatch for $Curve"
+                    $Failed = $true
+                }
             }
         }
     }
     if ($Failed) { throw 'Some sprint results need recovery; inspect outcomes and logs' }
-    Write-Sprint "All six $Day signed proofs accepted and reverified"
+    if ($DryRun) { Write-Sprint "All six $Day signed rehearsal proofs reverified; none submitted" }
+    else { Write-Sprint "All six $Day signed proofs accepted and reverified" }
 } catch {
     Write-Sprint "Sprint failed: $($_.Exception.Message)"
     throw
