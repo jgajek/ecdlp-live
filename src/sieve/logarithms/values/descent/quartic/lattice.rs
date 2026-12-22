@@ -220,6 +220,51 @@ fn fraction_free_gram_suffix(
     }
     Ok(())
 }
+
+// Swap adjacent basis rows i and k=i+1 without replaying Gram-Schmidt.
+// The prefix before i and the full span through k are unchanged, so only
+// D[i] and the two affected columns of lambda can change. These are the
+// exact integer LLL interchange identities; every division is certified.
+fn swap_fraction_free_gram(
+    lambda: &mut [[BigInt; 4]; 4],
+    determinants: &mut [BigInt; 4],
+    k: usize,
+) -> Result<()> {
+    let i = k - 1;
+    let prior = if i == 0 {
+        BigInt::one()
+    } else {
+        determinants[i - 1].clone()
+    };
+    let old_di = determinants[i].clone();
+    let old_dk = determinants[k].clone();
+    let cross = lambda[k][i].clone();
+    let numerator = &prior * &old_dk + &cross * &cross;
+    let (new_di, remainder) = numerator.div_rem(&old_di);
+    if !remainder.is_zero() || new_di <= BigInt::zero() {
+        return Err("nonintegral quartic Gram interchange".into());
+    }
+    for row in lambda.iter_mut().skip(k + 1) {
+        let old_li = row[i].clone();
+        let old_lk = row[k].clone();
+        let ni = &cross * &old_li + &prior * &old_lk;
+        let nk = &old_dk * &old_li - &cross * &old_lk;
+        let (new_li, ri) = ni.div_rem(&old_di);
+        let (new_lk, rk) = nk.div_rem(&old_di);
+        if !ri.is_zero() || !rk.is_zero() {
+            return Err("nonintegral quartic Gram interchange".into());
+        }
+        row[i] = new_li;
+        row[k] = new_lk;
+    }
+    for j in 0..i {
+        let (earlier, later) = lambda.split_at_mut(k);
+        std::mem::swap(&mut earlier[i][j], &mut later[0][j]);
+    }
+    determinants[i] = new_di.clone();
+    lambda[i][i] = new_di;
+    Ok(())
+}
 #[cfg(test)]
 fn gram(basis: &Matrix) -> Result<Gram> {
     gram_from_dots(&integer_gram(basis))
@@ -299,19 +344,12 @@ fn reduce(mut basis: Matrix, mut dots: IntegerGram, control: &linear::Control) -
             }
             #[cfg(test)]
             assert_eq!(dots, integer_gram(&basis));
-            // The rows before k-1 span the same subspace after an adjacent
-            // swap. Their determinants and all earlier projections remain
-            // exact; only the two swapped rows' prefix projections change
-            // places. Rebuild the orthogonal suffix from the first new row.
-            for j in 0..k - 1 {
-                let (earlier, later) = lambda.split_at_mut(k);
-                std::mem::swap(&mut earlier[k - 1][j], &mut later[0][j]);
-            }
-            // Every size reduction is a determinant-one row operation, and
-            // this adjacent swap only changes its sign. The determinant of
-            // the full Gram matrix is therefore fixed. Its final pivot
-            // needs no fraction-free reconstruction after a swap.
-            fraction_free_gram_suffix(&dots, &mut lambda, &mut determinants, k - 1, 3)?;
+            swap_fraction_free_gram(&mut lambda, &mut determinants, k)?;
+            #[cfg(test)]
+            assert_eq!(
+                (lambda.clone(), determinants.clone()),
+                fraction_free_gram(&dots)?
+            );
             k = k.saturating_sub(1).max(1);
         }
     }
