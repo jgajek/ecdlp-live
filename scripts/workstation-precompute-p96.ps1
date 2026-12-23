@@ -127,22 +127,27 @@ try {
             throw 'Public-table build exceeded the sprint safety cutoff'
         }
     }
-    if ($process.ExitCode -eq 0 -and (Test-Path -LiteralPath $TableCache)) {
+    $process.Refresh()
+    $exitCode = $process.ExitCode
+    if ($exitCode -eq 0 -and (Test-Path -LiteralPath $TableCache)) {
         Write-Scheduler 'Verified complete public table'
         Write-Output "Verified complete ECDLP-96 public table: $TableCache"
         return
     }
     $tail = (Get-Content -LiteralPath $stderr -Tail 30) -join "`n"
     $saved = [regex]::Match($tail, 'Saved partial public generator table: (\d+)/(\d+) endpoints')
-    if ($process.ExitCode -eq 1 -and $saved.Success -and
-        $tail.Contains('public preprocessing reached its build budget') -and
+    # PowerShell 5.1 can leave ExitCode unset on an asynchronously waited
+    # Start-Process handle. The native terminal message and saved snapshot are
+    # stronger evidence of the expected budget exit than that nullable value.
+    if ($saved.Success -and
+        $tail.TrimEnd().EndsWith('Error: public preprocessing reached its build budget; no complete table was promoted') -and
         ((Test-Path -LiteralPath "$TableCache.building-0.state") -or
          (Test-Path -LiteralPath "$TableCache.building-1.state"))) {
         Write-Scheduler "Saved partial public table: $($saved.Groups[1].Value)/$($saved.Groups[2].Value) endpoints"
         Write-Output "Saved ECDLP-96 public-table progress: $($saved.Groups[1].Value) endpoints"
         return
     }
-    throw "ECDLP-96 public-table build exited $($process.ExitCode); see $stderr"
+    throw "ECDLP-96 public-table build exited $exitCode; see $stderr"
 } catch {
     Write-Scheduler "Error: $_"
     throw

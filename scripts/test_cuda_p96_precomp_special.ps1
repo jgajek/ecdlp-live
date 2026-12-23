@@ -12,10 +12,12 @@ function Prepare-Table([string]$Cache, [bool]$Special) {
     else { Remove-Item Env:ECDLP_CUDA_P96_SPECIAL -ErrorAction SilentlyContinue }
     $stdout = Join-Path $root 'stdout.json'
     $stderr = Join-Path $root 'stderr.txt'
-    $arguments = @('cuda-prepare-table', '--curve', 'ecdlp-96', '--table-cache', $Cache,
+    $arguments = @('cuda-prepare-table', '--curve', 'ecdlp-96', '--table-cache', ('"' + $Cache + '"'),
         '--table-bits', '8', '--dp-bits', '8', '--gpu-threads', '4096', '--build-seconds', '60')
-    & $Binary @arguments 1> $stdout 2> $stderr
-    if ($LASTEXITCODE -ne 0) {
+    $process = Start-Process -FilePath $Binary -ArgumentList $arguments `
+        -RedirectStandardOutput $stdout -RedirectStandardError $stderr `
+        -WindowStyle Hidden -PassThru -Wait
+    if ($process.ExitCode -ne 0) {
         throw "P96 preparation failed ($Special): $((Get-Content -LiteralPath $stderr -Raw))"
     }
     $result = Get-Content -LiteralPath $stdout -Raw | ConvertFrom-Json
