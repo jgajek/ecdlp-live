@@ -24,6 +24,22 @@ pub(super) fn kernels() -> Result<Arc<Ptx>> {
     })
 }
 
+/// The P96 reducer changes arithmetic only; public walks and cache identity
+/// remain byte-for-byte compatible with the generic kernel.
+pub(super) fn p96_kernels() -> Result<Arc<Ptx>> {
+    static PTX: OnceLock<resident::Resident<Ptx>> = OnceLock::new();
+    PTX.get_or_init(|| resident::Resident::new(1)).get(0, || {
+        Ok(compile_ptx_with_opts(
+            SOURCE_PRECOMP,
+            CompileOptions {
+                arch: Some("compute_75"),
+                options: vec!["--std=c++14".into(), "-DECDLP96_SPECIAL=1".into()],
+                ..Default::default()
+            },
+        )?)
+    })
+}
+
 const SEED: u64 = 0xecd1_6400;
 
 #[derive(clap::Args)]
@@ -280,6 +296,7 @@ fn recover_chain(
 pub(crate) struct Prepared {
     device: Arc<Device>,
     reference: Reference,
+    p96_special: bool,
     cache_loaded: bool,
     partial_slot: Option<u8>,
     threads: u32,
@@ -327,9 +344,17 @@ impl Prepared {
         if value_words == 2 && reference.c.n.bits() > 64 {
             return Err("compact precomputed table exceeds its 64-bit scalar bound".into());
         }
-        let device = Device::new(index)?;
+        let p96_special =
+            id == CurveId::Ecdlp96 && std::env::var("ECDLP_CUDA_P96_SPECIAL").as_deref() == Ok("1");
+        if p96_special && reference.params.p != U([0xffff_ffef, u32::MAX, u32::MAX]) {
+            return Err("P96 specialized CUDA arithmetic requires p=2^96-17".into());
+        }
+        let device = Device::new_variant(index, p96_special)?;
         device.check(&reference, &reference.group.generator())?;
         device.stream.synchronize()?;
+        if p96_special {
+            eprintln!("Using opt-in P96 arithmetic for the public generator table");
+        }
         let required = (slots as usize)
             .checked_mul(4 + value_words as usize * 4)
             .and_then(|n| n.checked_add(threads as usize * BATCH * 108 + 4096))
@@ -341,7 +366,12 @@ impl Prepared {
             )
             .into());
         }
-        let module = device.context.load_module((*kernels()?).clone())?;
+        let precomp_ptx = if p96_special {
+            p96_kernels()?
+        } else {
+            kernels()?
+        };
+        let module = device.context.load_module((*precomp_ptx).clone())?;
         let clear = module.load_function("precomp_clear")?;
         let build = module.load_function("precomp_build")?;
         let search = module.load_function("precomp_search")?;
@@ -388,6 +418,7 @@ impl Prepared {
         let mut engine = Self {
             device,
             reference,
+            p96_special,
             cache_loaded: false,
             partial_slot: None,
             threads,
@@ -786,6 +817,7 @@ pub(crate) fn run(args: Args) -> Result<()> {
             "search_seconds":search_seconds,"online_complete_seconds":online.elapsed().as_secs_f64(),"session_elapsed_seconds":started.elapsed().as_secs_f64(),
             "submitted":false,"experimental":true,"prepared_before_beacon":true,
             "cache_loaded":engine.cache_loaded,"table_reused":i>0 || engine.cache_loaded,
+            "p96_special":engine.p96_special,
             "stored_endpoints":engine.goal,"table_slots":engine.slots,
             "table_fill_percent":args.table_fill_percent})
         );
@@ -822,6 +854,7 @@ pub(crate) fn prepare(args: PrepareArgs) -> Result<()> {
         "{}",
         serde_json::json!({"curve":id.as_str(),"table_cache":args.table_cache,
             "cache_loaded":cache_loaded,"cache_verified":true,"cache_bytes":bytes,
+            "p96_special":engine.p96_special,
             "stored_endpoints":engine.goal,"table_slots":engine.slots,
             "table_fill_percent":args.table_fill_percent,"dp_bits":engine.dp,
             "preparation_seconds":started.elapsed().as_secs_f64()})
