@@ -6,10 +6,11 @@ param(
     [Parameter(Mandatory = $true)][string]$DailyConfig,
     [Parameter(Mandatory = $true)][string]$TableCache,
     [Parameter(Mandatory = $true)][string]$NvrtcBin,
-    [ValidateRange(1, 86400)][int]$MaxBuildSeconds = 21600,
+    [ValidateRange(1, 86400)][int]$MaxBuildSeconds = 86400,
     [ValidateRange(1, 86400)][int]$MinBuildSeconds = 1800,
     [ValidateRange(1024, 24564)][int]$MinFreeGpuMiB = 20000,
     [ValidateRange(1, 1440)][int]$CutoffMinutesBeforeMidnight = 35,
+    [switch]$GenericArithmetic,
     [switch]$PlanOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -62,6 +63,7 @@ if ($PlanOnly) {
         cache_exists = $cacheExists
         max_build_seconds = $MaxBuildSeconds
         min_build_seconds = $MinBuildSeconds
+        p96_special = -not [bool]$GenericArithmetic
     } | ConvertTo-Json -Compress
     return
 }
@@ -108,6 +110,11 @@ try {
     if ($budget -lt $MinBuildSeconds) { return }
     Write-Scheduler "Starting public-table build: budget_seconds=$budget gpu_free_mib=$free"
     $env:Path = "$NvrtcBin;$env:Path"
+    if ($GenericArithmetic) {
+        Remove-Item Env:ECDLP_CUDA_P96_SPECIAL -ErrorAction SilentlyContinue
+    } else {
+        $env:ECDLP_CUDA_P96_SPECIAL = '1'
+    }
     $logBase = Join-Path $cacheDir ('ecdlp-96-build-' + $utcDate.ToString('yyyy-MM-dd'))
     $stdout = "$logBase.stdout.log"
     $stderr = "$logBase.stderr.log"
@@ -127,22 +134,27 @@ try {
             throw 'Public-table build exceeded the sprint safety cutoff'
         }
     }
-    if ($process.ExitCode -eq 0 -and (Test-Path -LiteralPath $TableCache)) {
+    $process.Refresh()
+    $exitCode = $process.ExitCode
+    if ($exitCode -eq 0 -and (Test-Path -LiteralPath $TableCache)) {
         Write-Scheduler 'Verified complete public table'
         Write-Output "Verified complete ECDLP-96 public table: $TableCache"
         return
     }
     $tail = (Get-Content -LiteralPath $stderr -Tail 30) -join "`n"
     $saved = [regex]::Match($tail, 'Saved partial public generator table: (\d+)/(\d+) endpoints')
-    if ($process.ExitCode -eq 1 -and $saved.Success -and
-        $tail.Contains('public preprocessing reached its build budget') -and
+    # PowerShell 5.1 can leave ExitCode unset on an asynchronously waited
+    # Start-Process handle. The native terminal message and saved snapshot are
+    # stronger evidence of the expected budget exit than that nullable value.
+    if ($saved.Success -and
+        $tail.TrimEnd().EndsWith('Error: public preprocessing reached its build budget; no complete table was promoted') -and
         ((Test-Path -LiteralPath "$TableCache.building-0.state") -or
          (Test-Path -LiteralPath "$TableCache.building-1.state"))) {
         Write-Scheduler "Saved partial public table: $($saved.Groups[1].Value)/$($saved.Groups[2].Value) endpoints"
         Write-Output "Saved ECDLP-96 public-table progress: $($saved.Groups[1].Value) endpoints"
         return
     }
-    throw "ECDLP-96 public-table build exited $($process.ExitCode); see $stderr"
+    throw "ECDLP-96 public-table build exited $exitCode; see $stderr"
 } catch {
     Write-Scheduler "Error: $_"
     throw

@@ -1,0 +1,9 @@
+# ECDLP-96 specialized CUDA public-table control
+
+On December 23, 2026, the Windows 11 RTX 4090 workstation validated the opt-in `p=2^96-17` arithmetic variant for public-generator table preparation. The candidate CUDA executable had SHA-256 `3881EA0C974A08CBEAA0124CAE3EB48A4D67071E42C087837202946ECB9142C0` and was built from the P96 arithmetic change in commit `0293c40`.
+
+`scripts/test_cuda_p96_precomp_special.ps1` built two disposable ECDLP-96 tables with 256 stored endpoints, 512 slots and `dp_bits=8`. The generic build had SHA-256 `A4086DC8DDAA64600763B37F243AE487FFE0772F7C712C2396F1E3901FC28F0D`; the specialized build had SHA-256 `C0C84B0B50CAA11A4B75DE5D80BF10C784314F312EBB1B5D87E1CAC2739A96C7`. Each fresh build reported `cache_verified=true`; each table then loaded under the opposite arithmetic variant with `cache_loaded=true`, passed sampled original-curve row checks, and retained its file hash. The two table hashes need not match because GPU insertion order can differ.
+
+The workstation then recovered the existing full-size public-table checkpoint, originally written by the generic v0.7.86 CUDA binary, at **76,882,029 / 536,870,912** endpoints. The candidate continued from that checkpoint with `ECDLP_CUDA_P96_SPECIAL=1`, `--table-bits 29`, `--dp-bits 20` and `--gpu-threads 32768`. After a 900-second build budget it saved a new checksummed partial snapshot at **80,530,046 / 536,870,912** endpoints. The corrected scheduler reported the budget checkpoint as a successful partial build. The complete public table has not yet been published.
+
+These are arithmetic, cache and recovery controls. They are not signed target solves or online solve-time benchmarks. The project will compare complete original signed ECDLP-96 solves only after the public table is finished and verified.

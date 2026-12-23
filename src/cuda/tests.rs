@@ -886,6 +886,11 @@ fn nvrtc_compiles_device_kernels() {
         .unwrap()
         .unwrap();
     assert!(Arc::ptr_eq(&precomp, &second));
+    let p96_precomp = precomp::p96_kernels().unwrap();
+    for name in ["precomp_build", "precomp_search", "precomp_target"] {
+        assert!(p96_precomp.to_src().contains(&format!(".entry {name}")));
+    }
+    assert_ne!(p96_precomp.to_src(), precomp.to_src());
 }
 #[test]
 #[ignore = "requires an NVIDIA GPU and CUDA Toolkit; run cuda-check on the target workstation"]
