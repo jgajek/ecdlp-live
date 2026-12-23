@@ -151,6 +151,8 @@ jobs:
         run: python scripts/audit_cuda_sprint_memory_2026_12_20.py
       - name: SS-128 signed pre-beacon runtime comparison
         run: python scripts/audit_ss128_runtime_preload_2026_12_20.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: SS-128 full-source joined certificate signed comparison
+        run: python scripts/audit_ss128_qfifth_full_2026_12_23.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 signed CPU-affinity comparison
         run: python scripts/audit_ss128_affinity_2026_12_19.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 signed fraction-free lattice comparison

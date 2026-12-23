@@ -141,7 +141,7 @@ fn source_replay_binds_dependencies_values_and_base_and_deduplicates_exact_equat
         context,
         record,
     };
-    let result = derive(
+    let mut result = derive(
         &base,
         &[source.clone(), source.clone()],
         false,
@@ -157,11 +157,20 @@ fn source_replay_binds_dependencies_values_and_base_and_deduplicates_exact_equat
         base_record_sha256: digest(&base.record).unwrap(),
         polynomial_sha256: base.context.unit_maps.polynomial().digest().unwrap(),
         sources: vec![source.clone(), source],
-        steps: result.steps,
+        steps: result.steps.clone(),
         blocks: Vec::new(),
     };
     assert!(replay(&base, &proof, &control()).is_ok());
     let (compact, original_rows, retained_rows) = compact_proof(&base, &proof, &control()).unwrap();
+    let (direct, direct_rows, direct_retained) =
+        compact_proof_from_outcome(&base, &proof, &result, &control()).unwrap();
+    assert_eq!(
+        (direct_rows, direct_retained),
+        (original_rows, retained_rows)
+    );
+    assert_eq!(digest(&direct).unwrap(), digest(&compact).unwrap());
+    result.logs.insert(unknown.clone(), BigUint::from(99u32));
+    assert!(compact_proof_from_outcome(&base, &proof, &result, &control()).is_err());
     assert_eq!((original_rows, retained_rows), (2, 1));
     assert_eq!(compact.sources.len(), 1);
     assert_eq!(compact.steps.len(), 1);

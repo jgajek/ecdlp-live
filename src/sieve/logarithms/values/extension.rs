@@ -11,6 +11,10 @@ const PARTIAL_SCHEMA: &str = "ecdlp-participant/sieve-log-extension/v3";
 const MAX_SOURCES: usize = 64;
 const MAX_ROWS: usize = 100000;
 const MAX_TERMS: usize = 1000000;
+// Only --compact-output may derive from a larger in-memory source. Published
+// certificates remain subject to the normal 64 MiB read/write limit.
+const MAX_COMPACT_SOURCE_BYTES: u64 = 128 * 1024 * 1024;
+const MAX_COMPACT_SOURCE_TERMS: usize = 2_000_000;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Step {
@@ -150,6 +154,25 @@ fn derive(
     partial: bool,
     control: &linear::Control,
 ) -> Result<Outcome> {
+    derive_bounded(
+        base,
+        sources,
+        cycles,
+        partial,
+        crate::sieve::MAX_BYTES,
+        MAX_TERMS,
+        control,
+    )
+}
+fn derive_bounded(
+    base: &Verified,
+    sources: &[Snapshot],
+    cycles: bool,
+    partial: bool,
+    source_byte_limit: u64,
+    source_term_limit: usize,
+    control: &linear::Control,
+) -> Result<Outcome> {
     if sources.is_empty() || sources.len() > MAX_SOURCES {
         return Err("descent requires 1–64 relation sources".into());
     }
@@ -184,8 +207,11 @@ fn derive(
             .iter()
             .map(|r| r.powers.iter().map(Vec::len).sum::<usize>() + 2)
             .sum::<usize>();
-        if bytes as u64 > crate::sieve::MAX_BYTES || rows > MAX_ROWS || terms > MAX_TERMS {
-            return Err("descent source byte, row or term budget exceeded".into());
+        if bytes as u64 > source_byte_limit || rows > MAX_ROWS || terms > source_term_limit {
+            return Err(format!(
+                "descent source budget exceeded: {bytes}/{source_byte_limit} bytes, {rows}/{MAX_ROWS} rows, {terms}/{source_term_limit} terms"
+            )
+            .into());
         }
         source.verify_controlled(control)?;
         if source.manifest.polynomial().digest()? != polynomial {
@@ -278,6 +304,14 @@ fn compact_proof(
     control: &linear::Control,
 ) -> Result<(Proof, usize, usize)> {
     let original = replay(base, proof, control)?;
+    compact_proof_from_outcome(base, proof, &original, control)
+}
+fn compact_proof_from_outcome(
+    base: &Verified,
+    proof: &Proof,
+    original: &Outcome,
+    control: &linear::Control,
+) -> Result<(Proof, usize, usize)> {
     let original_rows = proof.sources.iter().map(|source| source.rows.len()).sum();
     let mut needed = vec![BTreeSet::new(); proof.sources.len()];
     for step in &proof.steps {
@@ -397,6 +431,9 @@ pub struct Args {
     /// Verify and coalesce physical rows before deriving a bounded certificate
     #[arg(long)]
     coalesce_sources: bool,
+    /// Derive from up to 128 MiB / 2 million verified-source terms, then publish only certified-log witnesses
+    #[arg(long)]
+    compact_output: bool,
     #[arg(long)]
     out: std::path::PathBuf,
     #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=86400))]
@@ -531,7 +568,19 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         }
         (sources, None)
     };
-    let result = derive(&base, &sources, true, true, &control)?;
+    let result = if args.compact_output {
+        derive_bounded(
+            &base,
+            &sources,
+            true,
+            true,
+            MAX_COMPACT_SOURCE_BYTES,
+            MAX_COMPACT_SOURCE_TERMS,
+            &control,
+        )?
+    } else {
+        derive(&base, &sources, true, true, &control)?
+    };
     if previous.as_ref().is_some_and(|known| {
         known
             .iter()
@@ -553,12 +602,24 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         blocks: result.blocks.clone(),
     };
     control.check()?;
+    let (proof, compact_rows) = if args.compact_output {
+        let (compact, original_rows, retained_rows) =
+            compact_proof_from_outcome(&base, &proof, &result, &control)?;
+        (compact, Some((original_rows, retained_rows)))
+    } else {
+        (proof, None)
+    };
     let bytes = serde_json::to_vec(&proof)?;
     if bytes.len() as u64 + 1 > crate::sieve::MAX_BYTES {
         return Err("descent extension exceeds 64 MiB".into());
     }
     crate::save_new_bytes(&args.out, bytes)?;
-    println!("{}", status(&result));
+    let mut report = status(&result);
+    if let Some((original_rows, retained_rows)) = compact_rows {
+        report["original_rows"] = original_rows.into();
+        report["retained_rows"] = retained_rows.into();
+    }
+    println!("{report}");
     Ok(())
 }
 pub(in crate::sieve) fn verify_file(
