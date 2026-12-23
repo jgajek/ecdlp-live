@@ -15,7 +15,8 @@ const CUDA_PRECOMP_64_CURVES: [CurveId; 1] = [CurveId::Ecdlp64];
 const CUDA_PRECOMP_68_CURVES: [CurveId; 1] = [CurveId::Ss68];
 const CUDA_PRECOMP_80_CURVES: [CurveId; 1] = [CurveId::Ecdlp80];
 const ORIGIN: &str = "https://ecdlp.live";
-const BEACON_PREFETCH_MS: i64 = 100;
+const BEACON_PREFETCH_MS: i64 = 500;
+const BEACON_MIRROR_LEAD_MS: i64 = 150;
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -878,12 +879,11 @@ pub fn run(args: Args) -> Result<()> {
     let session_count = requests.len();
     let warmed = warm_sessions(requests, Duration::from_millis(500));
     eprintln!("Session warmup complete: {warmed}/{session_count} ready; proceeding to the anchor");
-    let final_warmup_lead_ms = if prepared_mode { 1000 } else { 250 };
+    let final_warmup_lead_ms = if prepared_mode { 1000 } else { 750 };
     wait_until(deadline - ChronoDuration::milliseconds(final_warmup_lead_ms) - adjustment);
     warm_solvers(&mut solvers)?;
-    // A future-round GET may remain open at the relay until its signed beacon
-    // is published. Start the bounded fetch just before the anchor to avoid
-    // paying one more network round trip after midnight.
+    // Give the official next-round long poll time to establish before the
+    // anchor. Delay the rapidly polled mirrors until closer to midnight.
     wait_until(deadline - ChronoDuration::milliseconds(BEACON_PREFETCH_MS) - adjustment);
     let capture = Instant::now();
     let until_anchor = (deadline - (Utc::now() + adjustment))
@@ -897,7 +897,17 @@ pub fn run(args: Args) -> Result<()> {
     let remaining = (deadline + ChronoDuration::seconds(4) - (Utc::now() + adjustment))
         .to_std()
         .unwrap_or_default();
-    let beacon = fetch_beacon_racing_with_agent_for(round, &beacon_agent, remaining)?;
+    let mirror_delay = Duration::from_micros(
+        until_anchor
+            .saturating_sub(BEACON_MIRROR_LEAD_MS * 1000)
+            .max(0) as u64,
+    );
+    let beacon = fetch_beacon_racing_with_agent_for_staggered(
+        round,
+        &beacon_agent,
+        remaining,
+        mirror_delay,
+    )?;
     let post_beacon_started = Instant::now();
     let outcomes = run_batch(
         BatchPlan {
