@@ -23,6 +23,12 @@ if ($AffinityMask -ne 0) {
 }
 $Binary = (Resolve-Path -LiteralPath $Binary).Path
 $Config = (Resolve-Path -LiteralPath $Config).Path
+function Resolve-ConfiguredPath([string]$Value) {
+    if (-not [IO.Path]::IsPathRooted($Value)) {
+        $Value = Join-Path (Split-Path -Parent $Config) $Value
+    }
+    return (Resolve-Path -LiteralPath $Value).Path
+}
 $Date = [datetime]::ParseExact($Date, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture).ToString('yyyy-MM-dd')
 $settings = Get-Content -LiteralPath $Config -Raw | ConvertFrom-Json
 if ($settings.curves -notcontains 'ss-128' -or -not $settings.handle) {
@@ -32,8 +38,9 @@ $field = $settings.field_logs.'ss-128'
 if (-not $field -or -not $field.logs -or -not $field.descent_directory -or -not $field.trials) {
     throw 'Daily configuration needs certified SS-128 logs, cache and trial count'
 }
-$logs = (Resolve-Path -LiteralPath $field.logs).Path
-$descent = (Resolve-Path -LiteralPath $field.descent_directory).Path
+$logs = Resolve-ConfiguredPath ([string]$field.logs)
+$extension = if ($field.log_extension) { Resolve-ConfiguredPath ([string]$field.log_extension) } else { $null }
+$descent = Resolve-ConfiguredPath ([string]$field.descent_directory)
 $stateRoot = [string]$settings.state_dir
 if (-not $stateRoot) { throw 'Daily configuration needs state_dir' }
 if (-not [IO.Path]::IsPathRooted($stateRoot)) {
@@ -53,6 +60,7 @@ $plan = [pscustomobject]@{
     binary = $Binary
     proof = $proof
     logs = $logs
+    log_extension = $extension
     descent_directory = $descent
     trials = [uint64]$field.trials
     threads = [int]$settings.threads
@@ -89,6 +97,7 @@ $arguments = @(
     '--beacon-wait-seconds', [string]$BeaconWaitSeconds,
     '--max-seconds', [string]$MaxSeconds, '--out', (Quote $proof)
 )
+if ($extension) { $arguments += @('--log-extension', (Quote $extension)) }
 $process = Start-Process -FilePath $Binary -ArgumentList $arguments `
     -WorkingDirectory (Split-Path -Parent $Config) -RedirectStandardOutput $stdout `
     -RedirectStandardError $stderr -WindowStyle Hidden -Wait -PassThru

@@ -125,3 +125,5 @@ docs/benchmarks/ss128-swap-recurrence-2026-12-22/** -text -eol -whitespace
 docs/benchmarks/ss128-precomputed-powers-2026-12-22/** -text -eol -whitespace
 docs/benchmarks/ss128-real-projection-2026-12-22/** -text -eol -whitespace
 docs/benchmarks/ss128-reduced-projection-2026-12-22/** -text -eol -whitespace
+docs/benchmarks/ss128-qthird-extension-2026-12-23/*-proof.json -text -eol -whitespace
+docs/benchmarks/ss128-qthird-extension-2026-12-23/*-stderr.log -text -eol -whitespace

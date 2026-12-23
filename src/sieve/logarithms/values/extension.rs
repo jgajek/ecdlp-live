@@ -424,10 +424,11 @@ pub(in crate::sieve) fn compact(args: CompactArgs) -> Result<()> {
     let proof: Proof = crate::sieve::read(&args.certificate)?;
     let (compact, original_rows, retained_rows) = compact_proof(&base, &proof, &control)?;
     control.check()?;
-    if serde_json::to_vec_pretty(&compact)?.len() as u64 + 1 > crate::sieve::MAX_BYTES {
+    let bytes = serde_json::to_vec(&compact)?;
+    if bytes.len() as u64 + 1 > crate::sieve::MAX_BYTES {
         return Err("compact descent extension exceeds 64 MiB".into());
     }
-    crate::save_new(&args.out, &compact)?;
+    crate::save_new_bytes(&args.out, bytes)?;
     println!(
         "{}",
         serde_json::json!({
@@ -552,10 +553,11 @@ pub(in crate::sieve) fn run(args: Args) -> Result<()> {
         blocks: result.blocks.clone(),
     };
     control.check()?;
-    if serde_json::to_vec_pretty(&proof)?.len() as u64 + 1 > crate::sieve::MAX_BYTES {
+    let bytes = serde_json::to_vec(&proof)?;
+    if bytes.len() as u64 + 1 > crate::sieve::MAX_BYTES {
         return Err("descent extension exceeds 64 MiB".into());
     }
-    crate::save_new(&args.out, &proof)?;
+    crate::save_new_bytes(&args.out, bytes)?;
     println!("{}", status(&result));
     Ok(())
 }

@@ -383,7 +383,10 @@ impl VerifiedProof {
 // create_new prevents accidental overwrite, including when two solvers finish together.
 // A failed/interrupted write can leave an incomplete file, which verify/submit rejects.
 fn save_new(path: &Path, value: &impl Serialize) -> Result<()> {
-    let bytes = serde_json::to_vec_pretty(value)?;
+    save_new_bytes(path, serde_json::to_vec_pretty(value)?)
+}
+
+fn save_new_bytes(path: &Path, bytes: Vec<u8>) -> Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent)?;
     }

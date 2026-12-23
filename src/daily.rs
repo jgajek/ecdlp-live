@@ -148,6 +148,8 @@ struct PreparedJob {
 struct FieldLogJob {
     logs: PathBuf,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    log_extension: Option<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     descent_directory: Option<PathBuf>,
     trials: u64,
     attempt_seconds: u64,
@@ -284,6 +286,10 @@ impl Config {
                 )
                 || job.logs.as_os_str().is_empty()
                 || job
+                    .log_extension
+                    .as_ref()
+                    .is_some_and(|path| path.as_os_str().is_empty())
+                || job
                     .descent_directory
                     .as_ref()
                     .is_some_and(|path| path.as_os_str().is_empty())
@@ -392,6 +398,14 @@ fn load(path: &Path) -> Result<(Config, PathBuf)> {
                     .parent()
                     .ok_or("daily config has no parent")?
                     .join(&directory);
+            }
+        }
+        if let Some(extension) = &mut job.log_extension {
+            if !extension.is_absolute() {
+                *extension = path
+                    .parent()
+                    .ok_or("daily config has no parent")?
+                    .join(&extension);
             }
         }
     }
@@ -663,6 +677,9 @@ fn solver_command(
             .arg(proof);
         if let Some(directory) = &job.descent_directory {
             command.arg("--sieve-descent").arg(directory);
+        }
+        if let Some(extension) = &job.log_extension {
+            command.arg("--log-extension").arg(extension);
         }
         if let Some(threads) = config.threads {
             command.args(["--threads", &threads.to_string()]);
@@ -1341,6 +1358,7 @@ mod tests {
             "ss-36".into(),
             FieldLogJob {
                 logs: PathBuf::from("unused"),
+                log_extension: None,
                 descent_directory: None,
                 trials: 1,
                 attempt_seconds: 60,
@@ -1482,6 +1500,7 @@ mod tests {
             "ss-128".into(),
             FieldLogJob {
                 logs: PathBuf::from("certified-logs"),
+                log_extension: Some(PathBuf::from("certified-extension.json")),
                 descent_directory: Some(PathBuf::from("certified-cache")),
                 trials: 10_000_000,
                 attempt_seconds: 3600,
@@ -1509,6 +1528,7 @@ mod tests {
         for pair in [
             ["--backend", "auto"],
             ["--field-logs", "certified-logs"],
+            ["--log-extension", "certified-extension.json"],
             ["--sieve-descent", "certified-cache"],
             ["--sieve-trials", "10000000"],
             ["--max-seconds", "3600"],
@@ -1531,6 +1551,9 @@ mod tests {
         config.field_logs.get_mut("ss-128").unwrap().trials = 0;
         assert!(config.validate().is_err());
         config.field_logs.get_mut("ss-128").unwrap().trials = 10_000_000;
+        config.field_logs.get_mut("ss-128").unwrap().log_extension = Some(PathBuf::new());
+        assert!(config.validate().is_err());
+        config.field_logs.get_mut("ss-128").unwrap().log_extension = None;
         config.curves = vec!["ecdlp-36".into()];
         assert!(config.validate().is_err());
     }
@@ -1548,6 +1571,7 @@ mod tests {
             "ss-128".into(),
             FieldLogJob {
                 logs: PathBuf::from("../precomputation/field-logs"),
+                log_extension: Some(PathBuf::from("../precomputation/extension.json")),
                 descent_directory: Some(PathBuf::from("../precomputation/cache")),
                 trials: 10_000_000,
                 attempt_seconds: 3600,
@@ -1574,6 +1598,17 @@ mod tests {
                     .as_path()
             )
         );
+        assert_eq!(
+            loaded.field_logs["ss-128"].log_extension.as_deref(),
+            Some(
+                path.canonicalize()
+                    .unwrap()
+                    .parent()
+                    .unwrap()
+                    .join("../precomputation/extension.json")
+                    .as_path()
+            )
+        );
         fs::remove_file(path).unwrap();
         fs::remove_dir(root).unwrap();
     }
@@ -1593,6 +1628,7 @@ mod tests {
             "ss-128".into(),
             FieldLogJob {
                 logs: PathBuf::from("deliberately-absent-logs"),
+                log_extension: None,
                 descent_directory: None,
                 trials: 10_000_000,
                 attempt_seconds: 3600,
