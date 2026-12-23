@@ -42,7 +42,7 @@ pub(crate) struct Args {
     out: Option<std::path::PathBuf>,
     #[arg(long, requires = "beacon_series", conflicts_with = "out")]
     out_dir: Option<std::path::PathBuf>,
-    /// At 50% fill, store 2^table-bits public endpoints; default 29 for ECDLP-80
+    /// At 50% fill, store 2^table-bits public endpoints; default 29 for ECDLP-80/96
     #[arg(long,value_parser=clap::value_parser!(u32).range(8..=29))]
     table_bits: Option<u32>,
     /// Occupancy of the public hash table (50% preserves existing caches)
@@ -54,7 +54,7 @@ pub(crate) struct Args {
     device: usize,
     #[arg(long,default_value_t=32768,value_parser=clap::value_parser!(u32).range(128..=131072))]
     gpu_threads: u32,
-    /// Public-table preparation budget (ECDLP-80 default 1800 s; other curves 300 s)
+    /// Public-table preparation budget (ECDLP-96 default 86400 s; ECDLP-80 1800 s; others 300 s)
     #[arg(long,value_parser=clap::value_parser!(u64).range(1..=86400))]
     build_seconds: Option<u64>,
     /// Per-target online search budget (ECDLP-80 default 1800 s; other curves 5 s)
@@ -88,7 +88,11 @@ pub(crate) struct PrepareArgs {
 }
 
 fn build_budget(id: CurveId, requested: Option<u64>) -> Duration {
-    Duration::from_secs(requested.unwrap_or(if id == CurveId::Ecdlp80 { 1800 } else { 300 }))
+    Duration::from_secs(requested.unwrap_or(match id {
+        CurveId::Ecdlp96 => 86400,
+        CurveId::Ecdlp80 => 1800,
+        _ => 300,
+    }))
 }
 
 pub(crate) fn supported(id: CurveId) -> bool {
@@ -108,22 +112,23 @@ fn limits(
 ) -> Result<(u32, u32, u32)> {
     if !supported(id) {
         return Err(
-            "fixed-generator GPU preprocessing supports ecdlp-36/52/64/80 and ss-36/52/68".into(),
+            "fixed-generator GPU preprocessing supports ecdlp-36/52/64/80/96 and ss-36/52/68"
+                .into(),
         );
     }
-    let (default_bits, default_dp) = match id {
-        CurveId::Ecdlp36 | CurveId::Ss36 => (12, 4),
-        CurveId::Ecdlp52 | CurveId::Ss52 => (24, 5),
-        CurveId::Ecdlp64 => (27, 9),
-        CurveId::Ecdlp80 => (29, 12),
-        CurveId::Ss68 => (26, 8),
-        _ => {
-            return Err(
-                "fixed-generator GPU preprocessing supports ecdlp-36/52/64/80 and ss-36/52/68"
+    let (default_bits, default_dp) =
+        match id {
+            CurveId::Ecdlp36 | CurveId::Ss36 => (12, 4),
+            CurveId::Ecdlp52 | CurveId::Ss52 => (24, 5),
+            CurveId::Ecdlp64 => (27, 9),
+            CurveId::Ecdlp80 => (29, 12),
+            CurveId::Ecdlp96 => (29, 20),
+            CurveId::Ss68 => (26, 8),
+            _ => return Err(
+                "fixed-generator GPU preprocessing supports ecdlp-36/52/64/80/96 and ss-36/52/68"
                     .into(),
-            )
-        }
-    };
+            ),
+        };
     let bits = bits.unwrap_or(default_bits);
     let dp = dp.unwrap_or(default_dp);
     let r = Reference::new(id)?;
@@ -276,6 +281,7 @@ pub(crate) struct Prepared {
     device: Arc<Device>,
     reference: Reference,
     cache_loaded: bool,
+    partial_slot: Option<u8>,
     threads: u32,
     goal: u32,
     slots: u32,
@@ -307,6 +313,11 @@ impl Prepared {
         let (goal, slots, dp) = limits(id, geometry.bits, geometry.dp, geometry.fill_percent)?;
         if !(128..=131072).contains(&threads) || budget.is_zero() {
             return Err("invalid preprocessing execution limits".into());
+        }
+        if id == CurveId::Ecdlp96 && cache_path.is_none() {
+            return Err(
+                "ECDLP-96 preprocessing requires --table-cache for durable recovery".into(),
+            );
         }
         let _cache_lock = cache_path
             .map(|path| crate::runtime::JobLock::acquire(&crate::runtime::sidecar(path, ".lock")))
@@ -378,6 +389,7 @@ impl Prepared {
             device,
             reference,
             cache_loaded: false,
+            partial_slot: None,
             threads,
             goal,
             slots,
@@ -407,20 +419,42 @@ impl Prepared {
                 engine.check_samples()?;
                 engine.prewarm()?;
                 engine.cache_loaded = true;
+                if let Err(error) = cache::discard_partial(path) {
+                    eprintln!("Verified complete public table, but stale partial checkpoints remain: {error}");
+                }
                 return Ok(engine);
+            }
+            if let Some(count) = cache::load_partial(&mut engine, path, id, &entries)? {
+                eprintln!(
+                    "Recovered partial public generator table: {count}/{goal} endpoints from {}",
+                    path.display()
+                );
             }
         }
         let started = Instant::now();
         let mut reported = Instant::now();
+        let mut checkpointed = Instant::now();
         loop {
             if started.elapsed() >= budget {
+                if let Some(path) = cache_path {
+                    let count = cache::save_partial(&mut engine, path, id, &entries)?;
+                    eprintln!("Saved partial public generator table: {count}/{goal} endpoints");
+                }
                 return Err(
-                    "public preprocessing reached its build budget; no table was promoted".into(),
+                    "public preprocessing reached its build budget; no complete table was promoted"
+                        .into(),
                 );
             }
             let found = engine.advance(true, 16)?;
             if found >= goal {
                 break;
+            }
+            if id == CurveId::Ecdlp96 && checkpointed.elapsed() >= Duration::from_secs(3600) {
+                if let Some(path) = cache_path {
+                    let count = cache::save_partial(&mut engine, path, id, &entries)?;
+                    eprintln!("Saved partial public generator table: {count}/{goal} endpoints");
+                    checkpointed = Instant::now();
+                }
             }
             if reported.elapsed() >= Duration::from_secs(5) {
                 eprintln!("Public generator preprocessing: {found}/{goal} endpoints");
@@ -435,6 +469,14 @@ impl Prepared {
                     "Public table cache was not saved to {}: {error}; continuing with verified GPU table",
                     path.display()
                 );
+            } else if engine.partial_slot.is_some() {
+                // Retain the last recovery snapshot until the complete cache
+                // survives a fresh digest and original-curve row check.
+                cache::load(&mut engine, path, id, &entries)?;
+                engine.check_samples()?;
+                if let Err(error) = cache::discard_partial(path) {
+                    eprintln!("Verified complete public table, but old partial checkpoints remain: {error}");
+                }
             }
         }
         Ok(engine)
@@ -631,6 +673,12 @@ pub(crate) fn run(args: Args) -> Result<()> {
     };
     let id = CurveId::from_str(&args.curve).ok_or("invalid curve")?;
     let _limits = limits(id, args.table_bits, args.dp_bits, args.table_fill_percent)?;
+    if id == CurveId::Ecdlp96 && !args.table_cache.as_ref().is_some_and(|path| path.is_file()) {
+        return Err(
+            "ECDLP-96 target search needs a completed --table-cache; run cuda-prepare-table first"
+                .into(),
+        );
+    }
     let series = !args.beacon_series.is_empty();
     let expected = if series {
         None
@@ -696,10 +744,10 @@ pub(crate) fn run(args: Args) -> Result<()> {
         let search = Instant::now();
         let scalar = engine.solve(
             &target,
-            Duration::from_secs(args.max_seconds.unwrap_or(if id == CurveId::Ecdlp80 {
-                1800
-            } else {
-                5
+            Duration::from_secs(args.max_seconds.unwrap_or(match id {
+                CurveId::Ecdlp96 => 86400,
+                CurveId::Ecdlp80 => 1800,
+                _ => 5,
             })),
         )?;
         let search_seconds = search.elapsed().as_secs_f64();

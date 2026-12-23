@@ -1,0 +1,3 @@
+Recovered partial public generator table: 901/536870912 endpoints from D:\ecdlp-live-precomp96-validation\p96-full-snapshot.bin
+Saved partial public generator table: 2249/536870912 endpoints
+Error: public preprocessing reached its build budget; no complete table was promoted
