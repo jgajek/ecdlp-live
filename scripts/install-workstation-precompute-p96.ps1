@@ -29,9 +29,13 @@ $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hi
 $execute = Join-Path $PSHOME 'powershell.exe'
 $existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 if ($existing -and (@($existing.Actions).Count -ne 1 -or
+    @($existing.Triggers).Count -ne 1 -or
     $existing.Actions[0].Execute -ne $execute -or
     $existing.Actions[0].Arguments -ne $arguments -or
-    $existing.Principal.UserId -ne 'SYSTEM')) {
+    $existing.Principal.UserId -ne 'SYSTEM' -or
+    $existing.Triggers[0].DaysInterval -ne 1 -or
+    [datetime]::Parse($existing.Triggers[0].StartBoundary).ToString('HH:mm') -ne '11:30' -or
+    $existing.Settings.ExecutionTimeLimit -ne 'PT18H')) {
     throw 'Existing ECDLP-96 precomputation task differs from this plan'
 }
 $workerPlan = & $Script -Binary $Binary -DailyConfig $DailyConfig `
