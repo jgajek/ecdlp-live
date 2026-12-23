@@ -129,6 +129,8 @@ jobs:
         run: python scripts/audit_daily_2026_12_22.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: December 23 signed workstation solve evidence
         run: python scripts/audit_daily_artifact.py --artifact docs/benchmarks/daily-2026-12-23 --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Released ECDLP-80 public-table signed control
+        run: python scripts/audit_v85_precomp80_2026_12_23.py
       - name: Daily artifact omission and forgery rejection
         run: python scripts/test_audit_daily_artifact.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: ECDLP-64 compact CUDA table signed comparison
