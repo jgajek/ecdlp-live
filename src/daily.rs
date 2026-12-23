@@ -570,6 +570,28 @@ fn error_tail(path: &Path) -> String {
     };
     read().unwrap_or_else(|e| e.to_string())
 }
+/// A separately preloaded field-log solver owns the proof lock until its
+/// durable proof is complete. Poll for a bounded period at the daily anchor so the parent
+/// can submit that proof without waiting for its next 30-second idle sweep.
+fn wait_for_field_log_handoff(proof: &Path, budget: Duration) -> Result<Option<runtime::JobLock>> {
+    let lock_path = runtime::proof_lock_path(proof);
+    let started = Instant::now();
+    loop {
+        if let Some(lock) = runtime::JobLock::try_acquire(&lock_path)? {
+            return Ok(Some(lock));
+        }
+        let remaining = budget.saturating_sub(started.elapsed());
+        if remaining.is_zero() {
+            return Ok(None);
+        }
+        let poll = if started.elapsed() < Duration::from_secs(10) {
+            Duration::from_millis(25)
+        } else {
+            Duration::from_millis(250)
+        };
+        thread::sleep(remaining.min(poll));
+    }
+}
 pub(crate) fn obtain_beacon(round: u64, seconds: u64) -> Result<Beacon> {
     obtain_beacon_checked(round, seconds, || false)
 }
@@ -785,8 +807,12 @@ fn round(
             continue;
         }
         if !proof.exists() {
-            let Some(probe) = runtime::JobLock::try_acquire(&runtime::proof_lock_path(&proof))?
-            else {
+            let probe = if !historical && config.field_logs.contains_key(curve) {
+                wait_for_field_log_handoff(&proof, Duration::from_secs(60))?
+            } else {
+                runtime::JobLock::try_acquire(&runtime::proof_lock_path(&proof))?
+            };
+            let Some(probe) = probe else {
                 state.jobs[index].status = Status::Running;
                 all_successful = false;
                 state.save(&state_path)?;
@@ -800,6 +826,15 @@ fn round(
                 }
                 continue;
             };
+            if proof.exists() {
+                // The external solver finished while we waited for its lock.
+                // Reconcile the immutable proof below; never start a duplicate
+                // deterministic target search.
+                all_successful &=
+                    reconcile_job(config, &mut state, index, &proof, &state_path, historical)?;
+                drop(probe);
+                continue;
+            }
             drop(probe);
             if settle_abandoned_attempt(&mut state.jobs[index], Utc::now().timestamp_millis())? {
                 state.save(&state_path)?;
@@ -1237,6 +1272,55 @@ pub fn run(command: Command) -> Result<()> {
 mod tests {
     use super::*;
     use chrono::TimeZone;
+    #[test]
+    fn field_log_handoff_waits_for_the_durable_external_proof() {
+        let dir = std::env::temp_dir().join(format!(
+            "ecdlp-daily-field-log-handoff-{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let proof = dir.join("external-proof.json");
+        let lock_path = runtime::proof_lock_path(&proof);
+        let (ready, owner_ready) = std::sync::mpsc::channel();
+        let owner_proof = proof.clone();
+        let owner_lock = lock_path.clone();
+        let owner = thread::spawn(move || {
+            let lock = runtime::JobLock::acquire(&owner_lock).unwrap();
+            ready.send(()).unwrap();
+            thread::sleep(Duration::from_millis(150));
+            fs::write(owner_proof, b"durable proof").unwrap();
+            drop(lock);
+        });
+        owner_ready.recv().unwrap();
+        let started = Instant::now();
+        let acquired = wait_for_field_log_handoff(&proof, Duration::from_secs(2))
+            .unwrap()
+            .expect("the external solver released its lock");
+        assert!(started.elapsed() >= Duration::from_millis(100));
+        assert_eq!(fs::read(&proof).unwrap(), b"durable proof");
+        drop(acquired);
+        owner.join().unwrap();
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn field_log_handoff_times_out_without_stealing_the_lock() {
+        let dir = std::env::temp_dir().join(format!(
+            "ecdlp-daily-field-log-timeout-{}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&dir).unwrap();
+        let proof = dir.join("external-proof.json");
+        let lock_path = runtime::proof_lock_path(&proof);
+        let owner = runtime::JobLock::acquire(&lock_path).unwrap();
+        assert!(
+            wait_for_field_log_handoff(&proof, Duration::from_millis(60))
+                .unwrap()
+                .is_none()
+        );
+        assert!(runtime::JobLock::try_acquire(&lock_path).unwrap().is_none());
+        drop(owner);
+        fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn stopped_prebeacon_wait_exits_before_network_fetch() {
         let error = obtain_beacon_checked(34801012, 1, || true).unwrap_err();

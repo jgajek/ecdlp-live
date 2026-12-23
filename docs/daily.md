@@ -213,6 +213,8 @@ $args = @{
 
 The task keeps the daily runner's proof lock through preload and beacon wait, writes separate preloader logs in that round's state directory, and verifies the finished proof. The daily runner remains responsible for durable site submission. The one-time trigger avoids a daylight-saving shift. An already existing task of the same name is rejected rather than overwritten.
 
+When the parent reaches a field-log job whose preloader still owns the proof lock, it now watches that lock for up to 60 seconds (25 ms polling for the first ten seconds, then 250 ms). If the preloader finishes, the parent verifies and submits its saved proof immediately under the lock. A missing proof still follows the existing fallback and 30-second recovery sweep. On December 21–23, the SS-128 proof files were ready at 00:00:12.800, 00:00:23.113 and 00:00:01.906 UTC, but the site's receipts were all near 00:00:30; this handoff change targets that observed delay. The next live signed solve must establish its actual site-clock effect.
+
 To keep this ready every day, install `scripts/workstation-ss128-auto-preload.ps1` once. Its recurring local-noon SYSTEM task checks the next UTC round and creates that round's one-time preloader if absent. Running it with `-Install` also ensures the immediate next round is scheduled, even when installation happens after noon. It checks an existing task's date, start time, executable, configuration, script, CPU affinity and account rather than replacing it. Re-run `-Install` after changing the released executable or profile; an already scheduled round must finish or be explicitly removed before switching its executable. For example:
 
 ```powershell
