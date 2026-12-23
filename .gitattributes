@@ -129,3 +129,5 @@ docs/benchmarks/ss128-qthird-extension-2026-12-23/*-proof.json -text -eol -white
 docs/benchmarks/ss128-qthird-extension-2026-12-23/*-stderr.log -text -eol -whitespace
 docs/benchmarks/ss128-qfourth-extension-2026-12-23/*-proof.json -text -eol -whitespace
 docs/benchmarks/ss128-qfourth-extension-2026-12-23/*-stderr.log -text -eol -whitespace
+docs/benchmarks/ss128-qfifth-screen-2026-12-23/*-proof.json -text -eol -whitespace
+docs/benchmarks/ss128-qfifth-screen-2026-12-23/*-stderr.log -text -eol -whitespace
