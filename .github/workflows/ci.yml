@@ -31,6 +31,10 @@ jobs:
           rustup default stable
       - run: cargo fmt --check
       - run: cargo test --release --locked
+      - name: Test workstation task stopping
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\scripts\test-stop-workstation-daily.ps1
       - run: cargo clippy --release --locked --all-targets -- -D warnings
       - run: cargo build --release --locked
       - name: Offline daily runs, crash recovery and scheduler generation
