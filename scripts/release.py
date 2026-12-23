@@ -197,6 +197,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/field-logs-ss36.json": (root / "fixtures/field-logs-ss36.json").read_bytes(),
         "fixtures/field-logs-ss36.zip": (root / "fixtures/field-logs-ss36.zip").read_bytes(),
         "scripts/audit_ecdsa.py": (root / "scripts/audit_ecdsa.py").read_bytes(),
+        "scripts/audit_daily_artifact.py": (root / "scripts/audit_daily_artifact.py").read_bytes(),
         "scripts/audit_cuda64_table29_2026_12_20.py": (root / "scripts/audit_cuda64_table29_2026_12_20.py").read_bytes(),
         "scripts/audit_ss68_table27_2026_12_20.py": (root / "scripts/audit_ss68_table27_2026_12_20.py").read_bytes(),
         "scripts/audit_small_sprint_modes_2026_12_20.py": (root / "scripts/audit_small_sprint_modes_2026_12_20.py").read_bytes(),
