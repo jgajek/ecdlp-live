@@ -653,6 +653,17 @@ class BenchmarkTests(unittest.TestCase):
                         result=subprocess.run([str(BINARY),'verify',str(path)],capture_output=True,text=True,timeout=30)
                         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
                 continue
+            if report.get('schema') == 'ecdlp-participant/ss128-qthird-extension-benchmark/v1':
+                from audit_ss128_qthird_extension_2026_12_23 import check
+                self.assertEqual(check(), report)
+                for item in report['rows']:
+                    with self.subTest(report=report_path.parent.name,date=item['date'],variant=item['variant']):
+                        path=report_path.parent/f"{item['date']}-{item['variant']}-proof.json"
+                        self.assertEqual(bench.sha(path),item['proof_sha256'])
+                        if BINARY is not None:
+                            result=subprocess.run([str(BINARY),'verify',str(path)],capture_output=True,text=True,timeout=30)
+                            self.assertEqual(result.returncode,0,result.stdout+result.stderr)
+                continue
             for item in report['runs']:
                 if item.get('status','verified') not in ('verified', 'verified-native'):continue
                 with self.subTest(report=report_path.parent.name,proof=item['proof']):

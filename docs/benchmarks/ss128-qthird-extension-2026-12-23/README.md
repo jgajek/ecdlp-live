@@ -1,0 +1,14 @@
+# SS-128 certified-log extension and signed-solve comparison
+
+On the RTX 4090 workstation, a completed December 14 special-q batch supplied 35,176 saved relations across 4,096 jobs. Native row replay and coalescing retained 34,587 physical rows. Extending the previously certified SS-128 field-log bundle produced **10,611 additional ideal logarithms** (5,041 on side 0 and 5,570 on side 1), with 1,579 ideals unresolved. The extension is a 35,772,222-byte compact JSON certificate, SHA-256 `c240a0dc5c7e5fe385c845f87f2b46b99d63556ec24495e0b275b441ce7f6ef1`, bound to base record `59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283`. Its native replay succeeded. `scripts/audit_log_extension.py` independently checked every added equation and implication, pinning the previously independently audited base rank; it reported `valid:true`, 10,611 new logs, no cyclic blocks, and no contradictions. The complete base bundle and extension are retained on the workstation, not in this repository. The certificate's internal canonical identity is `95b552a8dcadc3801804ee7fe351765f4098f4a35666e824b671c6e1ebeaf7ee`.
+
+The same development CPU executable (SHA-256 `9ddf7000ac6c83a3e4d0f354a0afa10d5565190cbf58fd8d7000e58118295006`) then solved four archived **original signed** SS-128 targets with the base logs and with the extension. Each run used 16 workers pinned to the workstation's logical CPUs 0–15, the same copied generator-only descent cache, ten million allowed trials and the same dated beacon. The extension was fully replayed before beacon reading. The table reports proof `compute_ms`, which begins after preload; prior field-log construction and certificate replay are excluded. The ECDLP-96 CUDA search was active on the same workstation during these runs.
+
+| Signed round | Base logs | Extended logs | Change | Target trials, base → extended |
+| --- | ---: | ---: | ---: | ---: |
+| 2026-12-20 | 10.963 s | 9.216 s | 15.94% faster | 3,101,895 → 2,539,280 |
+| 2026-12-21 | 8.820 s | 1.575 s | 82.14% faster | 2,492,290 → 411,772 |
+| 2026-12-22 | 18.753 s | 18.713 s | 0.21% faster | 5,312,094 → 5,159,035 |
+| 2026-12-23 | 1.603 s | 1.669 s | 4.12% slower | 432,000 → 439,552 |
+
+Run order was base/extended on December 20 and 23, and extended/base on December 21 and 22. All eight proofs passed the native verifier and independent original-curve/ECDSA audit. [The results manifest](results.json) pins each proof and raw stderr hash; `python scripts/audit_ss128_qthird_extension_2026_12_23.py` reproduces the manifest from those files and checks equal signed targets within each pair. This is a four-target retrospective comparison, not a future solve-time distribution or a live site-clock result. Historical targets were not resubmitted. The optional extension is suitable for a monitored live daily trial while retaining the base-only fallback.

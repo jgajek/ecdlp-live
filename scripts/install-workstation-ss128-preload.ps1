@@ -34,6 +34,7 @@ $plan = [pscustomobject]@{
     proof = $preloadPlan.proof
     binary = $Binary
     script = $Script
+    log_extension = $preloadPlan.log_extension
     affinity_mask = $AffinityMask
 }
 if ($PlanOnly) { $plan | ConvertTo-Json -Compress; return }
