@@ -26,6 +26,7 @@ def audit_artifact(directory: Path, binary: Path) -> list[dict]:
     anchor_ms = int(datetime.fromisoformat(date).replace(tzinfo=timezone.utc).timestamp() * 1000)
     seen_curves = set()
     seen_ids = set()
+    proof_ids = {}
     results = []
     for folder, expected in manifest["folders"].items():
         state = read_json(directory / folder / "status.json")
@@ -43,6 +44,7 @@ def audit_artifact(directory: Path, binary: Path) -> list[dict]:
                   f"{curve}: duplicate curve or proof ID")
             seen_curves.add(curve)
             seen_ids.add(proof_id)
+            proof_ids[curve] = proof_id
             job = jobs[curve]
             check(job["status"] == "submitted" and job["receipt"]["ok"],
                   f"{curve}: unsubmitted or rejected")
@@ -100,6 +102,21 @@ def audit_artifact(directory: Path, binary: Path) -> list[dict]:
                             "compute_ms": proof["compute_ms"],
                             "site_ms": submitted["solveMs"]})
     check(results, "no submitted proofs listed")
+    if "sprint_backends" in manifest:
+        expected_backends = manifest["sprint_backends"]
+        logged = {}
+        for path in sorted((directory / "sprint").glob("*.stdout.log")):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                curve = row["curve"]
+                check(curve in expected_backends and curve not in logged,
+                      f"{curve}: unexpected or duplicate sprint result")
+                check(row["backend"] == expected_backends[curve] and
+                      row["round"] == round_number and
+                      row["receipt"]["submission"]["id"] == proof_ids[curve],
+                      f"{curve}: sprint method or receipt mismatch")
+                logged[curve] = row
+        check(set(logged) == set(expected_backends), "sprint log coverage")
     if "first_blood" in manifest:
         overview = read_json(directory / "overview.json")
         check(overview["beacon"]["utcDate"] == date, "leaderboard snapshot date")

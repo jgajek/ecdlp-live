@@ -47,6 +47,14 @@ class DailyArtifactAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "first-blood set differs"):
             audit_artifact(self.artifact, self.binary)
 
+    def test_false_sprint_backend_is_rejected(self):
+        path = self.artifact / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["sprint_backends"]["ecdlp-36"] = "cpu"
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "sprint method or receipt mismatch"):
+            audit_artifact(self.artifact, self.binary)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
