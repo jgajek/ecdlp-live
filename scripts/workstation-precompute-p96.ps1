@@ -10,6 +10,7 @@ param(
     [ValidateRange(1, 86400)][int]$MinBuildSeconds = 1800,
     [ValidateRange(1024, 24564)][int]$MinFreeGpuMiB = 20000,
     [ValidateRange(1, 1440)][int]$CutoffMinutesBeforeMidnight = 35,
+    [switch]$GenericArithmetic,
     [switch]$PlanOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -62,6 +63,7 @@ if ($PlanOnly) {
         cache_exists = $cacheExists
         max_build_seconds = $MaxBuildSeconds
         min_build_seconds = $MinBuildSeconds
+        p96_special = -not [bool]$GenericArithmetic
     } | ConvertTo-Json -Compress
     return
 }
@@ -108,6 +110,11 @@ try {
     if ($budget -lt $MinBuildSeconds) { return }
     Write-Scheduler "Starting public-table build: budget_seconds=$budget gpu_free_mib=$free"
     $env:Path = "$NvrtcBin;$env:Path"
+    if ($GenericArithmetic) {
+        Remove-Item Env:ECDLP_CUDA_P96_SPECIAL -ErrorAction SilentlyContinue
+    } else {
+        $env:ECDLP_CUDA_P96_SPECIAL = '1'
+    }
     $logBase = Join-Path $cacheDir ('ecdlp-96-build-' + $utcDate.ToString('yyyy-MM-dd'))
     $stdout = "$logBase.stdout.log"
     $stderr = "$logBase.stderr.log"
