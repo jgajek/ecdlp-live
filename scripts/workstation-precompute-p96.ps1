@@ -6,7 +6,7 @@ param(
     [Parameter(Mandatory = $true)][string]$DailyConfig,
     [Parameter(Mandatory = $true)][string]$TableCache,
     [Parameter(Mandatory = $true)][string]$NvrtcBin,
-    [ValidateRange(1, 86400)][int]$MaxBuildSeconds = 21600,
+    [ValidateRange(1, 86400)][int]$MaxBuildSeconds = 86400,
     [ValidateRange(1, 86400)][int]$MinBuildSeconds = 1800,
     [ValidateRange(1024, 24564)][int]$MinFreeGpuMiB = 20000,
     [ValidateRange(1, 1440)][int]$CutoffMinutesBeforeMidnight = 35,
