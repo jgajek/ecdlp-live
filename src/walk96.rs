@@ -34,6 +34,7 @@ pub fn precomputed_supported(id: CurveId) -> bool {
             | CurveId::Ss52
             | CurveId::Ecdlp64
             | CurveId::Ecdlp80
+            | CurveId::Ecdlp96
             | CurveId::Ss68
     )
 }

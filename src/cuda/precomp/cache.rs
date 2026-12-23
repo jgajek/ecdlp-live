@@ -2,7 +2,7 @@
 //! acceleration hint: every loaded table is sampled on the original curve and
 //! every resulting logarithm is checked there before a proof is signed.
 use super::*;
-use std::{fs::OpenOptions, io::Read};
+use std::{fs::OpenOptions, io::Read, path::PathBuf};
 
 const MAGIC: &[u8; 8] = b"ECDLPTB3";
 const HEADER_LEN: usize = 8 + 32 + 4 + 4 + 4;
@@ -284,6 +284,235 @@ pub(super) fn load(engine: &mut Prepared, path: &Path, id: CurveId, jumps: &[Wal
     )
 }
 
+// A completed table keeps the v3 format above. During a long build, two
+// independent table/state pairs alternate. The state file is published last,
+// so a crash while writing the next pair leaves the previous pair usable.
+const PROGRESS_MAGIC: &[u8; 8] = b"ECDLPPB1";
+const PROGRESS_HEADER_LEN: usize = 8 + 32 + 4 + 4 + 8;
+const PROGRESS_WORDS_PER_THREAD: usize = BATCH * 12;
+
+fn progress_paths(path: &Path, slot: u8) -> (PathBuf, PathBuf) {
+    (
+        crate::runtime::sidecar(path, &format!(".building-{slot}.table")),
+        crate::runtime::sidecar(path, &format!(".building-{slot}.state")),
+    )
+}
+
+fn progress_header(
+    identity: [u8; 32],
+    count: u32,
+    threads: u32,
+    words: usize,
+) -> Result<[u8; PROGRESS_HEADER_LEN]> {
+    let mut header = [0u8; PROGRESS_HEADER_LEN];
+    header[..8].copy_from_slice(PROGRESS_MAGIC);
+    header[8..40].copy_from_slice(&identity);
+    header[40..44].copy_from_slice(&count.to_le_bytes());
+    header[44..48].copy_from_slice(&threads.to_le_bytes());
+    header[48..56].copy_from_slice(&u64::try_from(words)?.to_le_bytes());
+    Ok(header)
+}
+
+fn write_progress(
+    writer: &mut impl Write,
+    identity: [u8; 32],
+    count: u32,
+    threads: u32,
+    words: &[u32],
+) -> Result<()> {
+    let expected = (threads as usize)
+        .checked_mul(PROGRESS_WORDS_PER_THREAD)
+        .ok_or("precomputation progress state length overflow")?;
+    if words.len() != expected {
+        return Err("precomputation progress state has the wrong length".into());
+    }
+    let header = progress_header(identity, count, threads, words.len())?;
+    let mut hasher = Sha256::new();
+    writer.write_all(&header)?;
+    hasher.update(header);
+    for chunk in words.chunks(1 << 20) {
+        let mut bytes = Vec::with_capacity(chunk.len() * 4);
+        for word in chunk {
+            bytes.extend_from_slice(&word.to_le_bytes());
+        }
+        writer.write_all(&bytes)?;
+        hasher.update(bytes);
+    }
+    writer.write_all(&hasher.finalize())?;
+    Ok(())
+}
+
+fn read_progress(
+    reader: &mut impl Read,
+    identity: [u8; 32],
+    threads: u32,
+) -> Result<(u32, Vec<u32>)> {
+    let expected_words = (threads as usize)
+        .checked_mul(PROGRESS_WORDS_PER_THREAD)
+        .ok_or("precomputation progress state length overflow")?;
+    let mut header = [0u8; PROGRESS_HEADER_LEN];
+    reader.read_exact(&mut header)?;
+    if &header[..8] != PROGRESS_MAGIC
+        || header[8..40] != identity
+        || u32::from_le_bytes(header[44..48].try_into()?) != threads
+        || u64::from_le_bytes(header[48..56].try_into()?) != expected_words as u64
+    {
+        return Err("precomputation progress identity or geometry does not match".into());
+    }
+    let count = u32::from_le_bytes(header[40..44].try_into()?);
+    let mut hasher = Sha256::new();
+    hasher.update(header);
+    let mut words = Vec::with_capacity(expected_words);
+    for start in (0..expected_words).step_by(1 << 20) {
+        let len = ((1 << 20).min(expected_words - start)) * 4;
+        let mut bytes = vec![0u8; len];
+        reader.read_exact(&mut bytes)?;
+        hasher.update(&bytes);
+        words.extend(
+            bytes
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|part| u32::from_le_bytes(*part)),
+        );
+    }
+    let mut digest = [0u8; 32];
+    reader.read_exact(&mut digest)?;
+    if digest.as_slice() != hasher.finalize().as_slice() {
+        return Err("precomputation progress checksum mismatch".into());
+    }
+    let mut extra = [0u8; 1];
+    if reader.read(&mut extra)? != 0 {
+        return Err("precomputation progress has trailing data".into());
+    }
+    Ok((count, words))
+}
+
+fn read_progress_file(path: &Path, identity: [u8; 32], threads: u32) -> Result<(u32, Vec<u32>)> {
+    let expected_words = (threads as usize)
+        .checked_mul(PROGRESS_WORDS_PER_THREAD)
+        .ok_or("precomputation progress state length overflow")?;
+    let expected_bytes = PROGRESS_HEADER_LEN as u64 + (expected_words as u64) * 4 + 32;
+    let file = File::open(path)?;
+    if file.metadata()?.len() != expected_bytes {
+        return Err("precomputation progress has the wrong byte length".into());
+    }
+    read_progress(&mut BufReader::new(file), identity, threads)
+}
+
+pub(super) fn load_partial(
+    engine: &mut Prepared,
+    path: &Path,
+    id: CurveId,
+    jumps: &[Walk],
+) -> Result<Option<u32>> {
+    let identity = identity(engine, id, jumps);
+    let mut candidates = Vec::new();
+    let mut saw_progress = false;
+    for slot in 0..2u8 {
+        let (table, state) = progress_paths(path, slot);
+        if !table.exists() && !state.exists() {
+            continue;
+        }
+        saw_progress |= state.exists();
+        if !table.exists() || !state.exists() {
+            continue;
+        }
+        if let Ok((count, words)) = read_progress_file(&state, identity, engine.threads) {
+            if count < engine.goal {
+                candidates.push((count, slot, table, words));
+            }
+        }
+    }
+    candidates.sort_by_key(|(count, ..)| std::cmp::Reverse(*count));
+    for (count, slot, table, words) in candidates {
+        if load(engine, &table, id, jumps).is_err() {
+            continue;
+        }
+        engine
+            .device
+            .stream
+            .memcpy_htod(&words, &mut engine.states)?;
+        engine
+            .device
+            .stream
+            .memcpy_htod(&[count], &mut engine.count)?;
+        engine.device.stream.synchronize()?;
+        engine.partial_slot = Some(slot);
+        return Ok(Some(count));
+    }
+    if saw_progress {
+        Err("no valid partial public table remains; leaving checkpoint files intact".into())
+    } else {
+        Ok(None)
+    }
+}
+
+pub(super) fn save_partial(
+    engine: &mut Prepared,
+    path: &Path,
+    id: CurveId,
+    jumps: &[Walk],
+) -> Result<u32> {
+    let count = engine.device.stream.clone_dtoh(&engine.count)?[0];
+    if count >= engine.goal {
+        return Err("completed public table must use the final cache format".into());
+    }
+    let slot = engine.partial_slot.map_or(0, |previous| 1 - previous);
+    let (table, state) = progress_paths(path, slot);
+    // Remove only the older target slot. The other slot remains a complete,
+    // checksummed recovery point throughout this publication.
+    if state.exists() {
+        fs::remove_file(&state)?;
+    }
+    if table.exists() {
+        fs::remove_file(&table)?;
+    }
+    save(engine, &table, id, jumps)?;
+    let result = (|| -> Result<()> {
+        let words = engine.device.stream.clone_dtoh(&engine.states)?;
+        let temporary = crate::runtime::sidecar(&state, ".tmp");
+        if temporary.exists() {
+            fs::remove_file(&temporary)?;
+        }
+        let file = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        let mut writer = BufWriter::new(file);
+        write_progress(
+            &mut writer,
+            identity(engine, id, jumps),
+            count,
+            engine.threads,
+            &words,
+        )?;
+        writer.flush()?;
+        writer.get_ref().sync_all()?;
+        drop(writer);
+        fs::hard_link(&temporary, &state)?;
+        fs::remove_file(&temporary)?;
+        crate::runtime::sync_parent(&state)?;
+        Ok(())
+    })();
+    result?;
+    engine.partial_slot = Some(slot);
+    Ok(count)
+}
+
+pub(super) fn discard_partial(path: &Path) -> Result<()> {
+    for slot in 0..2u8 {
+        let (table, state) = progress_paths(path, slot);
+        if state.exists() {
+            fs::remove_file(state)?;
+        }
+        if table.exists() {
+            fs::remove_file(table)?;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -439,5 +668,26 @@ mod tests {
         )
         .is_err());
         assert!(read_stream(&mut Cursor::new(&bytes), prefix, 3, 3, |_, _, _, _| Ok(())).is_err());
+    }
+
+    #[test]
+    fn progress_state_round_trips_and_rejects_damage_or_wrong_geometry() {
+        let words: Vec<u32> = (0..2 * PROGRESS_WORDS_PER_THREAD as u32).collect();
+        let mut bytes = Vec::new();
+        write_progress(&mut bytes, [7; 32], 123, 2, &words).unwrap();
+        assert_eq!(
+            read_progress(&mut Cursor::new(&bytes), [7; 32], 2).unwrap(),
+            (123, words.clone())
+        );
+        assert!(read_progress(&mut Cursor::new(&bytes), [8; 32], 2).is_err());
+        assert!(read_progress(&mut Cursor::new(&bytes), [7; 32], 3).is_err());
+        let mut damaged = bytes.clone();
+        damaged[PROGRESS_HEADER_LEN + 7] ^= 1;
+        assert!(read_progress(&mut Cursor::new(&damaged), [7; 32], 2).is_err());
+        assert!(read_progress(&mut Cursor::new(&bytes[..bytes.len() - 1]), [7; 32], 2).is_err());
+        let mut extended = bytes;
+        extended.push(0);
+        assert!(read_progress(&mut Cursor::new(&extended), [7; 32], 2).is_err());
+        assert!(write_progress(&mut Vec::new(), [7; 32], 123, 2, &words[..1]).is_err());
     }
 }

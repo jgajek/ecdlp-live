@@ -1,0 +1,11 @@
+# CUDA public-table recovery validation, December 23, 2026
+
+This is an RTX 4090 **correctness control**, not a solve-time benchmark. The isolated development executable had SHA-256 `5f272f2f8fd9934c50a7b6abf0c85c2124d9c43c3b3a351267de6e1a7282520f`. The existing daily ECDLP-96 process remained live throughout. No control proof was submitted.
+
+At 2²¹ ECDLP-36 endpoints and DP10, a one-second budget saved 9,435 endpoints. A second process loaded 9,435 and saved 18,733. We flipped byte 70 of the newer state file. The third process rejected that damaged pair, resumed the older 9,435-endpoint pair and again saved 18,733. The archived [second](second.stderr) and [third](third.stderr) logs show the fallback. The two table files were 67,108,948 bytes each and the state files 49,240 bytes each.
+
+A separate 2¹⁶-endpoint ECDLP-36 table first saved 9,450 endpoints, then resumed and published a 2,097,236-byte complete cache. The [build log](finish-second.stderr) and [result](finish-second.stdout) show the recovery and full verification. A fresh process loaded that cache and generated the [original signed December 23 proof](proof.json). Both the native verifier and independent curve/ECDSA auditor accepted it; its SHA-256 is `808e483b687603744c9b8cfe12616609a5bf0f9997b4b59cd0d61c84be180e67`. The online interval in the log is a correctness observation under GPU co-residency, not a benchmark entry.
+
+The ECDLP-96 path first saved six endpoints at 2⁸ entries and DP20, then resumed, completed 256 endpoints, checked original-curve samples, and reloaded the complete cache in a third process. Its [build](p96-second.stdout) and [reload](p96-reload.stdout) outputs are archived. At the default 2²⁹-entry geometry, a bounded one-second run wrote a 17,179,869,268-byte table snapshot plus 12,583,000 bytes of live walk state. A second process loaded 901 endpoints and saved 2,249 to the alternate slot, as shown by the [full-size recovery log](p96-full-second.stderr). Those large control snapshots were removed after the test. No full-size ECDLP-96 table or signed precomputed ECDLP-96 proof exists yet.
+
+Run `python scripts/audit_precomp_resume.py` to check the archived proof and recovery outputs independently. Cache preparation and target search remain separate; this validation does not establish an ECDLP-96 speedup.
