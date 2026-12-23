@@ -461,6 +461,8 @@ The site column is the **all-time official leaderboard record**, as captured fro
 | `ed448` | 223 | — | — |
 | `p521` | 261 | — | — |
 
+The [ECDLP-80 record bundle](https://ecdlp.live/api/proof/2914/bundle) self-reports a precomputed-rho search on four RTX 5090 GPUs (197 ms of compute); the [ECDLP-96 record bundle](https://ecdlp.live/api/proof/2455/bundle) self-reports the same family of method on eight RTX Pro 6000 Blackwell GPUs (21.483 s of compute, 311.8 billion operations/s). The site verifies each mathematical proof and submission time, but these hardware, compute-time and method descriptions are participant-supplied metadata. Neither bundle accounts for public-table construction. These records therefore set valid site-clock targets, but do not measure single-RTX-4090 search throughput or fresh preparation cost.
+
 ### Pairing-friendly curves
 
 The work-bit column below uses the project's best-known algorithm estimates, which are **not** estimates for every method implemented here. SS-128 and SS-192 are listed at about 34 and 42 bits for finite-field NFS. The client has multiple complete signed SS-128 solves with the same certified precomputation and bounded smooth-lift search, but no general large-field descent and no complete SS-192 solve. Native curve and MOV rho on SS-128 instead have roughly 63-bit work exponents, as reported by `ecdlp curves`. A dash in the proof column means no completed signed workstation solve.
