@@ -1,0 +1,3 @@
+Field-log extension: {"cyclic_blocks":0,"new_ideal_logs":16846,"sha256":"c40ee3139f070b364128fc5ed13de286bf69abd19c3b92878b01cf93277249a1"}
+Verified beacon. Solving ss-128, round 35002612, handle jgajek, native certified smooth-lift search.
+Curve-log search: {"field_logs_sha256":"59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283","method":"tate-dual-side-smooth-lift/v1","trials":[0,431724]}

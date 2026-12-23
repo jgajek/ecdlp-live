@@ -1,0 +1,11 @@
+{
+  "curve": "ss-128",
+  "compact_first_logs": 16846,
+  "full_source_joined_logs": 17094,
+  "compact_first_logs_preserved_with_equal_values": 16846,
+  "additional_logs": 248,
+  "additional_side_0": 136,
+  "additional_side_1": 112,
+  "conflicting_logs": 0,
+  "full_source_certificate_sha256": "7d49579202466c1aff0d920a0e3c599fdb762c8ec3fd1cc5d2fe4a11de005640"
+}

@@ -1,0 +1,85 @@
+{
+  "schema": "ecdlp-participant/ss128-qfifth-full-benchmark/v1",
+  "binary_sha256": "a5b369fc88644ee49c684d66717562bfe3bfd2d342634f5915788ce02e47d84f",
+  "base_record_sha256": "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
+  "extensions": {
+    "q5": {
+      "record": "c40ee3139f070b364128fc5ed13de286bf69abd19c3b92878b01cf93277249a1",
+      "logs": 16846,
+      "certificate_sha256": "6f0ac4100b02f3c9e9e0d4f395fd9fe99d0553fcc86b312a658704ea083bf144"
+    },
+    "joined": {
+      "record": "3889d39e2fbb42e322bcc58f49bb93ec70c3676ce88009a21abadfa9b63624fc",
+      "logs": 17094,
+      "certificate_sha256": "7d49579202466c1aff0d920a0e3c599fdb762c8ec3fd1cc5d2fe4a11de005640"
+    }
+  },
+  "original_signed_curve_solves": 8,
+  "independent_curve_signature_checks": true,
+  "rows": [
+    {
+      "date": "2026-12-20",
+      "variant": "q5",
+      "compute_ms": 9382,
+      "target_trials": 2562160,
+      "proof_sha256": "196a1b1944baca8d1d00a768866072e12592ae1490d3aa4d3f0aa4555d1eb6b8",
+      "stderr_sha256": "4f6bc9f3ebd6fe80c0af3659cf8cd51c80ab540b6cda5662545276508ad7b948"
+    },
+    {
+      "date": "2026-12-20",
+      "variant": "joined",
+      "compute_ms": 9558,
+      "target_trials": 2567104,
+      "proof_sha256": "7ffca3ecb49b4f9df44bf8261985555f449d28484a6fa9bda88be95a21024435",
+      "stderr_sha256": "51447c4de9d57f8511b20cf27c0eb2ee75a13a318edcbb8eec6fb66d3dd6d2b5"
+    },
+    {
+      "date": "2026-12-21",
+      "variant": "q5",
+      "compute_ms": 1671,
+      "target_trials": 431724,
+      "proof_sha256": "03668041e01fb3286b2fce26dd49d0ccc44e5a75fa53a28c33dc1dcd44e261b5",
+      "stderr_sha256": "3fd60744c3b9abe4eecc5a258681f57ada13202adb5910f0d4614c16d8f2255d"
+    },
+    {
+      "date": "2026-12-21",
+      "variant": "joined",
+      "compute_ms": 1631,
+      "target_trials": 419948,
+      "proof_sha256": "ffc3fdb8777d0af8fc6853af15aae531a96204606dca67f9058d656d0a745406",
+      "stderr_sha256": "d3f74603e769504ee6683bc73607ef9d789901e198087336fa481db39cf7d92f"
+    },
+    {
+      "date": "2026-12-22",
+      "variant": "q5",
+      "compute_ms": 18974,
+      "target_trials": 5121291,
+      "proof_sha256": "17dca8e9625c2cfdd1c1f36ae43cc0f613bd4b5448a7b6b6fc26c14d6366e6c7",
+      "stderr_sha256": "c5592387f04ca4411c48cd17aa030138e9076b327dae97dacf6f1784b5e48d07"
+    },
+    {
+      "date": "2026-12-22",
+      "variant": "joined",
+      "compute_ms": 19099,
+      "target_trials": 5112203,
+      "proof_sha256": "4b4578ebd146e4ed49397c5b7cb69b5f5b32be90c127006ae2312a763818440d",
+      "stderr_sha256": "2d85564245043f950406c5b3e6d6e71b571648b5154238eaef54329745fe3abb"
+    },
+    {
+      "date": "2026-12-23",
+      "variant": "q5",
+      "compute_ms": 1675,
+      "target_trials": 431520,
+      "proof_sha256": "b2112bff60b141e920e1af37b76d48e64693fed8d3f29c5c27d8bc45a8e1997a",
+      "stderr_sha256": "0cbd217c41dd3708fe810f7687460e6448298f3064956892bd3a7e47dd5486b6"
+    },
+    {
+      "date": "2026-12-23",
+      "variant": "joined",
+      "compute_ms": 1655,
+      "target_trials": 426656,
+      "proof_sha256": "34e93671812c5f2b4d87d7229e2efce268cd2bbd2015501f3cfe35d6bd1141cb",
+      "stderr_sha256": "8de301ebd52fa147075b4c609af67cfde55fdbfe13bd18d44defcde9ee9ff580"
+    }
+  ]
+}

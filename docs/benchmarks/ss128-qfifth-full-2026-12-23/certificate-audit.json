@@ -1,0 +1,14 @@
+{
+  "valid": true,
+  "curve": "ss-128",
+  "new_ideal_logs": 17094,
+  "cyclic_blocks": 0,
+  "cycle_ideal_logs": 0,
+  "unresolved_ideals": 0,
+  "duplicate_equations": 0,
+  "maximum_dependency_depth": 6,
+  "base_record_sha256": "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283",
+  "base_rank_replayed": false,
+  "trusted_base_record_pinned": true,
+  "complete_nfs": false
+}
