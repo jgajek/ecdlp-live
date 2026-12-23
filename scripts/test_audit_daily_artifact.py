@@ -39,6 +39,14 @@ class DailyArtifactAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "public key/signature"):
             audit_artifact(self.artifact, self.binary)
 
+    def test_incomplete_first_blood_claim_is_rejected(self):
+        path = self.artifact / "manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        manifest["first_blood"].remove("ss-128")
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "first-blood set differs"):
+            audit_artifact(self.artifact, self.binary)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

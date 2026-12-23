@@ -107,12 +107,12 @@ def audit_artifact(directory: Path, binary: Path) -> list[dict]:
         check(len(leaderboard) == len(overview["curves"]), "duplicate leaderboard curve")
         claimed = set(manifest["first_blood"])
         check(claimed <= seen_curves, "first blood claimed for unlisted curve")
+        observed = set()
         for row in results:
             first = leaderboard[row["curve"]].get("dailyFirstBlood")
-            if row["curve"] in claimed:
-                check(first is not None and first["handle"] == handle and
-                      first["solveMs"] == row["site_ms"],
-                      f"{row['curve']}: first-blood snapshot")
+            if first is not None and first["handle"] == handle and first["solveMs"] == row["site_ms"]:
+                observed.add(row["curve"])
+        check(observed == claimed, "first-blood set differs from public snapshot")
     return results
 
 
