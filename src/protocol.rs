@@ -141,8 +141,19 @@ pub fn fetch_beacon_racing_with_agent_for(
     agent: &ureq::Agent,
     budget: Duration,
 ) -> Result<Beacon> {
-    // Start the two lowest-latency workstation paths first; the remaining
-    // official relays still race independently as publication fallbacks.
+    fetch_beacon_racing_with_agent_for_staggered(round, agent, budget, Duration::ZERO)
+}
+
+/// Start the official next-round long poll immediately and the remaining
+/// mirrors after `mirror_delay`. The signed round check applies to every path.
+pub fn fetch_beacon_racing_with_agent_for_staggered(
+    round: u64,
+    agent: &ureq::Agent,
+    budget: Duration,
+    mirror_delay: Duration,
+) -> Result<Beacon> {
+    // The official next-round feed starts first when mirror_delay is set.
+    // Once active, all other sources race independently as fallbacks.
     let mut sources = Vec::with_capacity(DRAND_HOSTS.len() + 3);
     sources.push(BeaconSource {
         url: format!(
@@ -170,7 +181,13 @@ pub fn fetch_beacon_racing_with_agent_for(
         url: format!("https://{host}/{DRAND_CHAIN_HASH}/public/{round}"),
         format: BeaconFormat::Drand,
     }));
-    race_beacon_sources(round, agent, &sources, budget.min(Duration::from_secs(4)))
+    race_beacon_sources_with_delay(
+        round,
+        agent,
+        &sources,
+        budget.min(Duration::from_secs(4)),
+        mirror_delay,
+    )
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -250,16 +267,28 @@ fn race_beacon_urls(
     race_beacon_sources(round, agent, &sources, budget)
 }
 
+#[cfg(test)]
 fn race_beacon_sources(
     round: u64,
     agent: &ureq::Agent,
     sources: &[BeaconSource],
     budget: Duration,
 ) -> Result<Beacon> {
+    race_beacon_sources_with_delay(round, agent, sources, budget, Duration::ZERO)
+}
+
+fn race_beacon_sources_with_delay(
+    round: u64,
+    agent: &ureq::Agent,
+    sources: &[BeaconSource],
+    budget: Duration,
+    mirror_delay: Duration,
+) -> Result<Beacon> {
     if budget.is_zero() {
         return Err("beacon deadline elapsed".into());
     }
     let deadline = Instant::now() + budget;
+    let mirror_start = Instant::now() + mirror_delay;
     let stop = StopBeaconWorkers(Arc::new(AtomicBool::new(false)));
     let (send, receive) = mpsc::channel();
     // Keep each mirror's most recent error visible even if its request is
@@ -275,11 +304,28 @@ fn race_beacon_sources(
         };
         let (agent, worker_send, cancelled, source) =
             (agent.clone(), send.clone(), stop.0.clone(), source.clone());
+        let start_at = if source.format == BeaconFormat::DrandV2Next {
+            None
+        } else {
+            Some(mirror_start)
+        };
         let last_error_slot = Arc::clone(last_error_slot);
         if let Err(error) = thread::Builder::new()
             .name("beacon-mirror".into())
             .spawn(move || {
                 let _permit = permit;
+                if let Some(start_at) = start_at {
+                    while Instant::now() < start_at {
+                        if cancelled.load(Ordering::Acquire) || Instant::now() >= deadline {
+                            return;
+                        }
+                        thread::sleep(
+                            start_at
+                                .saturating_duration_since(Instant::now())
+                                .min(Duration::from_millis(10)),
+                        );
+                    }
+                }
                 let mut last_error = "no verified response".to_string();
                 let mut unpublished: bool;
                 // Retry a newly available round independently on each mirror:
@@ -776,6 +822,47 @@ mod tests {
         assert_eq!(fetched.signature, beacon.signature);
         release.join().unwrap();
         server.join().unwrap();
+    }
+
+    #[test]
+    fn staggered_race_delays_rapid_mirrors_but_not_the_next_round_feed() {
+        let beacon = crate::tests::fixture().beacon;
+        let body = serde_json::to_string(&beacon).unwrap();
+        let (mirror_url, mirror_server) = test_network::serve(vec![(200, body)]);
+        let started = Instant::now();
+        let mirror = race_beacon_sources_with_delay(
+            beacon.round,
+            &http_agent(),
+            &[BeaconSource {
+                url: mirror_url,
+                format: BeaconFormat::Drand,
+            }],
+            Duration::from_secs(2),
+            Duration::from_millis(120),
+        )
+        .unwrap();
+        assert_eq!(mirror.signature, beacon.signature);
+        assert!(started.elapsed() >= Duration::from_millis(100));
+        mirror_server.join().unwrap();
+
+        let next_body =
+            serde_json::json!({"round": beacon.round, "signature": beacon.signature}).to_string();
+        let (next_url, next_server) = test_network::serve(vec![(200, next_body)]);
+        let started = Instant::now();
+        let next = race_beacon_sources_with_delay(
+            beacon.round,
+            &http_agent(),
+            &[BeaconSource {
+                url: next_url,
+                format: BeaconFormat::DrandV2Next,
+            }],
+            Duration::from_secs(2),
+            Duration::from_secs(1),
+        )
+        .unwrap();
+        assert_eq!(next.signature, beacon.signature);
+        assert!(started.elapsed() < Duration::from_millis(900));
+        next_server.join().unwrap();
     }
 
     #[test]

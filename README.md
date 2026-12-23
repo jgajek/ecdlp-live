@@ -14,7 +14,7 @@ currently unspecified licensing; see [upstream and provenance](docs/technical.md
 
 Recent matched comparisons on the RTX 4090 workstation use complete, independently verified signed solves. Each result compares the candidate with its stated baseline on the **same target**; different rows use different builds and targets. The [full benchmark record](docs/benchmarks.md) has raw proofs, setup costs, all 46 curves and separate site records.
 
-**Latest live round:** the RTX 4090 workstation [solved and submitted nine original signed December 22 UTC targets](docs/benchmarks/daily-2026-12-22/README.md). Eight arrived by 00:02 UTC, including the v0.7.77 CPU preloaded SS-128 proof at 30.321 s. The long ECDLP-96 CUDA search later finished in 20.537 h of native compute and was accepted as the day's first ECDLP-96 submission; BN-96 is running. All nine proofs pass independent, native and public-bundle audits. These are daily outcomes, separate from the matched algorithm comparisons below.
+**Latest live round (December 23 UTC, interim):** the RTX 4090 workstation [solved and submitted eight original signed targets](docs/benchmarks/daily-2026-12-23/README.md). The site's public overview credits the handle with six first-blood standings; ECDLP-80 finished in 40.369 s of native CUDA compute and the preloaded SS-128 CPU target in 1.676 s. ECDLP-96 is still searching and has no December 23 benchmark result. All eight submitted proofs pass native, independent and public-bundle audits. These daily outcomes are separate from the matched algorithm comparisons below.
 
 | Processor | Candidate and signed curve | Matched result | Decision |
 | --- | --- | --- | --- |
