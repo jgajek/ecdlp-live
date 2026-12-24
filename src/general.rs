@@ -853,6 +853,10 @@ pub fn solve_char3(
     )
 }
 
+pub fn solve_bn160(target: BigPoint, options: Options<'_>) -> crate::Result<Stats> {
+    solve_inner(GroupSource::Bn160, &Point::Big(target), options, false)
+}
+
 pub fn solve_fourq_negating(
     id: CurveId,
     target: &Point,
@@ -868,6 +872,7 @@ pub fn solve_fourq_negating(
 enum GroupSource {
     Core(CurveId),
     Char3(&'static crate::char3::Parameters),
+    Bn160,
 }
 
 impl GroupSource {
@@ -875,6 +880,7 @@ impl GroupSource {
         match self {
             Self::Core(id) => id.as_str(),
             Self::Char3(p) => p.id,
+            Self::Bn160 => crate::bn160::ID,
         }
     }
 
@@ -882,6 +888,7 @@ impl GroupSource {
         match self {
             Self::Core(id) => Group::for_curve(id),
             Self::Char3(p) => Group::Char3(p),
+            Self::Bn160 => Group::Big(Box::new(crate::bn160::curve())),
         }
     }
 }
