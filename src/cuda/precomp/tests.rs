@@ -358,3 +358,11 @@ fn exact_precomputed_kernel_builds_and_solves_multiple_targets() {
     run_host_case(CurveId::Ss68, 512, 31, false);
     run_host_case(CurveId::Ecdlp80, 512, 31, false);
 }
+
+#[test]
+fn p96_precomputed_kernel_builds_exact_public_rows() {
+    // Run once with the ordinary host kernel and again with
+    // ECDLP_TEST_P96_SPECIAL=1. The production precomputation body is shared
+    // by both variants; row points are checked in the independent curve group.
+    run_host_case(CurveId::Ecdlp96, 512, 31, false);
+}

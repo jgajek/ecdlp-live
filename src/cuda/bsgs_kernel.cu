@@ -7,22 +7,22 @@ __device__ __forceinline__ U b2(U x,const Params &c){return add(x,x,c.p);}
 __device__ BJ bdouble(BJ p,const Params &c) {
     if(eq(p.z,zero()) || eq(p.y,zero())) return BJ{zero(),c.one,zero()};
     U xx=mul(p.x,p.x,c), yy=mul(p.y,p.y,c), yyyy=mul(yy,yy,c), zz=mul(p.z,p.z,c);
-    U s=b2(sub(sub(mul(add(p.x,yy,c.p),add(p.x,yy,c.p),c),xx,c.p),yyyy,c.p),c);
+    U s=b2(subp(subp(mul(add(p.x,yy,c.p),add(p.x,yy,c.p),c),xx,c),yyyy,c),c);
     U m=add(add(b2(xx,c),xx,c.p),mul(c.curve_a,mul(zz,zz,c),c),c.p);
-    U x=sub(mul(m,m,c),b2(s,c),c.p);
-    U y=sub(mul(m,sub(s,x,c.p),c),b2(b2(b2(yyyy,c),c),c),c.p);
-    U z=sub(sub(mul(add(p.y,p.z,c.p),add(p.y,p.z,c.p),c),yy,c.p),zz,c.p);
+    U x=subp(mul(m,m,c),b2(s,c),c);
+    U y=subp(mul(m,subp(s,x,c),c),b2(b2(b2(yyyy,c),c),c),c);
+    U z=subp(subp(mul(add(p.y,p.z,c.p),add(p.y,p.z,c.p),c),yy,c),zz,c);
     return BJ{x,y,z};
 }
 __device__ BJ bmixed(BJ p,W q,const Params &c) {
     if(inf(q)) return p;
     if(eq(p.z,zero())) return BJ{q.x,q.y,c.one};
     U z2=mul(p.z,p.z,c), u=mul(q.x,z2,c), s=mul(q.y,mul(p.z,z2,c),c);
-    U h=sub(u,p.x,c.p), r=sub(s,p.y,c.p);
+    U h=subp(u,p.x,c), r=subp(s,p.y,c);
     if(eq(h,zero())) return eq(r,zero()) ? bdouble(p,c) : BJ{zero(),c.one,zero()};
     U hh=mul(h,h,c), hhh=mul(h,hh,c), v=mul(p.x,hh,c);
-    U x=sub(sub(mul(r,r,c),hhh,c.p),b2(v,c),c.p);
-    U y=sub(mul(r,sub(v,x,c.p),c),mul(p.y,hhh,c),c.p);
+    U x=subp(subp(mul(r,r,c),hhh,c),b2(v,c),c);
+    U y=subp(mul(r,subp(v,x,c),c),mul(p.y,hhh,c),c);
     return BJ{x,y,mul(p.z,h,c)};
 }
 __device__ W bscale(W g,u64 scalar,const Params &c) {

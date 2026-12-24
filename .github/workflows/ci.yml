@@ -270,6 +270,8 @@ jobs:
           python -m pip install nvidia-cuda-nvrtc-cu12==12.9.86
           python scripts/nvrtc_ci.py
       - run: cargo test --release --locked --features cuda
+      - name: Check specialized P96 host kernels against independent curve arithmetic
+        run: ECDLP_TEST_P96_SPECIAL=1 cargo test --release --locked --features cuda p96_
       - run: cargo clippy --release --locked --features cuda --all-targets -- -D warnings
       - name: Compile actual CUDA kernels without GPU hardware
         run: cargo test --release --locked --features cuda cuda::tests::nvrtc_compiles_device_kernels -- --ignored --exact

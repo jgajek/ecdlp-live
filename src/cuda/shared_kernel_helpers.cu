@@ -3,7 +3,7 @@
 __device__ void bconstant(CoalescedWalks states,W t,const Params &c) {
     U prefix[BATCH], diff[BATCH], product=c.one;
     for(int i=0;i<BATCH;++i){
-        W w=states.get(i);diff[i]=sub(t.x,w.x,c.p);
+        W w=states.get(i);diff[i]=subp(t.x,w.x,c);
         if(!eq(diff[i],zero()) && !inf(w) && !inf(t))product=mul(product,diff[i],c);
         prefix[i]=product;
     }
@@ -12,9 +12,9 @@ __device__ void bconstant(CoalescedWalks states,W t,const Params &c) {
         W w=states.get(i);
         if(eq(diff[i],zero()) || inf(w) || inf(t)){states.set(i,pointadd(w,t,c));continue;}
         U d=mul(inverse,i?prefix[i-1]:c.one,c);inverse=mul(inverse,diff[i],c);
-        U slope=mul(sub(t.y,w.y,c.p),d,c);
-        U x=sub(sub(mul(slope,slope,c),w.x,c.p),t.x,c.p);
-        states.set(i,W{x,sub(mul(slope,sub(w.x,x,c.p),c),w.y,c.p),zero(),zero()});
+        U slope=mul(subp(t.y,w.y,c),d,c);
+        U x=subp(subp(mul(slope,slope,c),w.x,c),t.x,c);
+        states.set(i,W{x,subp(mul(slope,subp(w.x,x,c),c),w.y,c),zero(),zero()});
     }
 }
 __device__ __forceinline__ u64 bhash(u64 x){
