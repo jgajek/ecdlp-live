@@ -1,6 +1,7 @@
 mod protocol;
 #[macro_use]
 mod word_backend;
+mod bn160;
 mod char3;
 mod cluster;
 #[cfg(feature = "cuda")]
@@ -263,7 +264,7 @@ struct SolveArgs {
 }
 
 fn parse_curve(s: &str) -> std::result::Result<String, String> {
-    if char3::parameters(s).is_some() || CurveId::from_str(s).is_some() {
+    if s == bn160::ID || char3::parameters(s).is_some() || CurveId::from_str(s).is_some() {
         Ok(s.into())
     } else {
         Err("unknown challenge; use `curves` to list supported IDs".into())
@@ -333,6 +334,28 @@ fn verify(proof: &Proof) -> Result<()> {
         }
         return params.verify_signature(
             target,
+            message.as_bytes(),
+            &hex::decode(&proof.signature_hex)?,
+        );
+    }
+    if proof.curve_id == bn160::ID {
+        parse_handle(&proof.handle)?;
+        validate_daily_round(proof.beacon.round)?;
+        verify_beacon(&proof.beacon)?;
+        let randomness = randomness_bytes(&proof.beacon.randomness)?;
+        let target = bn160::target(proof.beacon.round, &randomness)?;
+        if hex::encode(bn160::compressed(&target)?) != proof.public_key_compressed {
+            return Err("public key mismatch".into());
+        }
+        let message = format!(
+            "ecdlp.live|v1|{}|{}|{}",
+            proof.curve_id, proof.beacon.round, proof.handle
+        );
+        if proof.message != message {
+            return Err("canonical message mismatch".into());
+        }
+        return bn160::verify(
+            &target,
             message.as_bytes(),
             &hex::decode(&proof.signature_hex)?,
         );
@@ -533,9 +556,115 @@ fn solve_char3(args: SolveArgs, params: &'static char3::Parameters) -> Result<()
     Ok(())
 }
 
+fn solve_bn160(args: SolveArgs) -> Result<()> {
+    if !matches!(args.backend, Backend::Auto | Backend::Generic) {
+        return Err("BN-160 currently supports auto or generic CPU rho".into());
+    }
+    if args.field_logs.is_some()
+        || args.preload_field_logs
+        || args.log_extension.is_some()
+        || args.sieve_descent.is_some()
+        || args.sieve_trials.is_some()
+        || args.cuda_cubic_orbit
+        || args.cuda_negation_orbit
+        || args.cuda_walk_nonce.is_some()
+        || args.gpu_kernel != GpuKernel::L2
+        || args.device != 0
+        || args.gpu_threads != 32768
+        || args.orbit != native::Orbit::Endomorphism
+    {
+        return Err("BN-160 does not support sieve, CUDA or orbit options".into());
+    }
+    let round = daily_round(args.date.as_deref())?;
+    let beacon: Beacon = match &args.beacon {
+        Some(path) => serde_json::from_str(&read_bounded(path)?)?,
+        None => fetch_beacon(round)?,
+    };
+    if beacon.round != round {
+        return Err(format!(
+            "beacon round {} differs from requested daily round {round}",
+            beacon.round
+        )
+        .into());
+    }
+    validate_daily_round(round)?;
+    verify_beacon(&beacon)?;
+    let randomness = randomness_bytes(&beacon.randomness)?;
+    let target = bn160::target(round, &randomness)?;
+    let path = args.out.unwrap_or_else(|| {
+        PathBuf::from(format!("proofs/{}-{round}-{}.json", bn160::ID, args.handle))
+    });
+    if path.exists() {
+        return Err(format!("{} already exists; verify or submit it", path.display()).into());
+    }
+    let _proof_lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
+    if path.exists() {
+        return Err(format!("{} already exists; verify or submit it", path.display()).into());
+    }
+    let checkpoint = args.checkpoint.unwrap_or_else(|| {
+        PathBuf::from(format!("checkpoints/{}-{round}-generic.json", bn160::ID))
+    });
+    let threads = thread_count(args.threads);
+    eprintln!(
+        "Verified beacon. Solving {}, round {round}, handle {}, {threads} CPU threads.",
+        bn160::ID,
+        args.handle
+    );
+    let stats = general::solve_bn160(
+        target.clone(),
+        general::Options {
+            threads,
+            dp_bits: args.dp_bits.unwrap_or(28),
+            seed: round,
+            seconds: args.max_seconds,
+            max_points: args.max_points as usize,
+            checkpoint: Some(&checkpoint),
+        },
+    )?;
+    let scalar = stats.scalar.ok_or_else(|| {
+        format!(
+            "generic BN-160 solver stopped: {}; {} ops, {} DPs; checkpoint {}",
+            stats.reason,
+            stats.ops,
+            stats.dps,
+            checkpoint.display()
+        )
+    })?;
+    let curve = bn160::curve();
+    if curve.scalar_mul_raw(&curve.generator(), &scalar) != target {
+        return Err("recovered scalar failed d*G == Q".into());
+    }
+    let message = format!("ecdlp.live|v1|{}|{round}|{}", bn160::ID, args.handle);
+    let proof = Proof {
+        schema: SCHEMA.into(),
+        curve_id: bn160::ID.into(),
+        handle: args.handle,
+        beacon,
+        public_key_compressed: hex::encode(bn160::compressed(&target)?),
+        message: message.clone(),
+        signature_hex: hex::encode(bn160::sign(&scalar, message.as_bytes())?),
+        compute_ms: stats.compute_ms,
+        total_ops: stats.ops,
+        threads,
+        engine_revision: format!("{ENGINE_REVISION}+bn160-generic-rho-v1"),
+    };
+    verify(&proof)?;
+    save_new(&path, &proof)?;
+    println!(
+        "Saved verified proof: {} ({:.3}s, {} ops)",
+        path.display(),
+        stats.compute_ms as f64 / 1000.,
+        stats.ops
+    );
+    Ok(())
+}
+
 fn solve(args: SolveArgs) -> Result<()> {
     if let Some(params) = char3::parameters(&args.curve) {
         return solve_char3(args, params);
+    }
+    if args.curve == bn160::ID {
+        return solve_bn160(args);
     }
     let SolveArgs {
         curve,
@@ -1546,6 +1675,18 @@ fn run() -> Result<()> {
         } => bench_cuda(&curve, seconds, device, gpu_threads),
         Command::Curves => {
             let mut catalog = general::catalog();
+            catalog
+                .as_array_mut()
+                .expect("catalog array")
+                .push(serde_json::json!({
+                    "curve": bn160::ID,
+                    "bits": 160,
+                    "backend": "generic-rho",
+                    "estimated_rho_log2_ops": 80.0,
+                    "project_estimate": "~2^80 ops",
+                    "pairing_nfs": false,
+                    "embedding_degree": 12,
+                }));
             for params in [
                 char3::parameters("char3-97"),
                 char3::parameters("char3-163"),

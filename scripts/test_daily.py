@@ -81,7 +81,7 @@ class DailyProcessTests(unittest.TestCase):
 
     def test_all_current_curves_can_be_configured_and_new_mov_routes_are_validated(self):
         catalog = json.loads(self.call('curves').stdout)
-        self.assertEqual(len(catalog), 46)
+        self.assertEqual(len(catalog), 47)
         char3 = {row['curve']: row for row in catalog if row['curve'].startswith('char3-')}
         self.assertEqual(set(char3), {'char3-97', 'char3-163'})
         for row in char3.values():
@@ -121,26 +121,26 @@ class DailyProcessTests(unittest.TestCase):
                  'secp144k1', 'brainpoolp256r1', 'p521', 'ed448', 'fourq',
                  'ss-320', 'ss-384', 'cp3-240', 'mnt6-159', 'bn-96',
                  'mnt6-124', 'bls12-184', 'ss-512', 'mnt4-298', 'bls12-256', 'bls24-509',
-                 'ss-68', 'ss-224', 'ss-512-trapdoor', 'rfc6509'}
+                 'ss-68', 'ss-224', 'ss-512-trapdoor', 'rfc6509', 'bn-160'}
         self.assertTrue(added <= {row['curve'] for row in catalog})
         self.init(','.join(row['curve'] for row in catalog))
-        self.assertEqual(len(self.status()['jobs']), 46)
+        self.assertEqual(len(self.status()['jobs']), 47)
         for curve in ('ss-68', 'ss-192', 'ss-224', 'ss-256', 'ss-320', 'ss-384', 'ss-512', 'ss-512-trapdoor', 'mnt4-126'):
             output = self.root / (curve+'.json')
             self.call('daily', 'init', '--handle', 'daily_test', '--curves', curve,
                       '--backend', 'mov', '--out', output, ok=curve != 'mnt4-126')
         for row in catalog:
             if row['curve'] in added:
-                self.assertEqual(row['native_supported'], row['curve'] not in {'fourq', 'rfc6509'})
+                self.assertEqual(row['native_supported'], row['curve'] not in {'bn-160', 'fourq', 'rfc6509'})
                 self.assertEqual(row['cuda_supported'], row['curve'] in ('bn-96', 'ss-68'))
                 self.assertEqual(row['mov_supported'], row['curve'] in ('ss-68', 'ss-192', 'ss-224', 'ss-256', 'ss-320', 'ss-384', 'ss-512', 'ss-512-trapdoor'))
                 self.assertEqual(row['endomorphism_orbit_size'], 6 if row['curve'] in ('secp144k1', 'bn-96', 'bls12-184', 'bls12-256', 'bls24-509')
-                                 else 1 if row['curve'] in ('fourq', 'rfc6509') else 2)
+                                 else 1 if row['curve'] in ('bn-160', 'fourq', 'rfc6509') else 2)
                 if row['curve'] == 'ed448':
                     self.assertEqual(row['backend'], 'native-montgomery-rho-v1')
                     self.call('daily', 'init', '--handle', 'daily_test', '--curves', row['curve'],
                               '--backend', 'native', '--out', self.root/(row['curve']+'-native.json'))
-                if row['curve'] in ('fourq', 'rfc6509'):
+                if row['curve'] in ('bn-160', 'fourq', 'rfc6509'):
                     self.assertEqual(row['backend'], 'generic-rho')
                     self.call('daily', 'init', '--handle', 'daily_test', '--curves', row['curve'],
                               '--backend', 'native', '--out', self.root/(row['curve']+'-native.json'), ok=False)

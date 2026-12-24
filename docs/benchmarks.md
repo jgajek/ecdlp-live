@@ -469,18 +469,18 @@ The [December 11 word-negation evidence](benchmarks/cpu80-negation-2026-12-11/au
 
 The [unbalanced-limb signed pair](benchmarks/cpu80-unbalanced-2026-12-20/README.md) used fresh sequential processes on that same December 17 target, with BN-96 CUDA running concurrently in both. Normalizing each proof's operation count by its full process wall time gives 192.978 M/s for the candidate and 173.997 M/s for tagged v0.7.65: a 10.909% observed throughput gain. Their collision lengths differ, so the shorter candidate wall time alone is not evidence of the arithmetic gain. Both proofs, raw process records and pinned launcher passed the independent audit.
 
-## All 46 daily curves and live-site records
+## All 47 daily curves and live-site records
 
-This table includes the 35 main-ladder curves and 11 auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
+This table includes the 36 main-ladder curves and 11 auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 22, 2026 at 00:09:54 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-22.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 24, 2026 at 06:47:34 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-24.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
 | Curve | Effective work bits | Workstation proof | Site all-time record |
 | --- | ---: | --- | --- |
-| `ecdlp-36` | 18 | CPU + CUDA | [0.200 s](https://ecdlp.live/proof/3666) · grittygrease |
-| `ecdlp-52` | 26 | CPU + CUDA | [0.187 s](https://ecdlp.live/proof/3085) · gunnar |
+| `ecdlp-36` | 18 | CPU + CUDA | [0.159 s](https://ecdlp.live/proof/3894) · jok2000 |
+| `ecdlp-52` | 26 | CPU + CUDA | [0.174 s](https://ecdlp.live/proof/3900) · jok2000 |
 | `ecdlp-64` | 32 | CPU + CUDA | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
 | `ecdlp-80` | 40 | CPU + CUDA | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
 | `ecdlp-96` | 48 | CUDA | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
@@ -508,9 +508,9 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 
 | Curve | Effective work bits | Workstation proof | Site all-time record |
 | --- | ---: | --- | --- |
-| `ss-36` | 18 | CPU + CUDA | [0.184 s](https://ecdlp.live/proof/3227) · gunnar |
-| `ss-52` | 26 | CPU + CUDA | [0.193 s](https://ecdlp.live/proof/3228) · gunnar |
-| `ss-68` (aux) | 30 | CPU + CUDA | [0.201 s](https://ecdlp.live/proof/3787) · gunnar |
+| `ss-36` | 18 | CPU + CUDA | [0.160 s](https://ecdlp.live/proof/3902) · jok2000 |
+| `ss-52` | 26 | CPU + CUDA | [0.173 s](https://ecdlp.live/proof/3897) · jok2000 |
+| `ss-68` (aux) | 30 | CPU + CUDA | [0.182 s](https://ecdlp.live/proof/3898) · jok2000 |
 | `ss-128` | 34 | CPU (prepared NFS) | [0.228 s](https://ecdlp.live/proof/3531) · grittygrease |
 | `char3-97` (aux) | 40 | — | [3.033 s](https://ecdlp.live/proof/3747) · gunnar |
 | `ss-192` | 42 | — | [0.255 s](https://ecdlp.live/proof/3669) · grittygrease |
@@ -525,10 +525,11 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 | `mnt6-159` | 58 | — | — |
 | `ss-384` (aux) | 60 | — | — |
 | `bls12-184` | 61 | — | [23,439.011 s](https://ecdlp.live/proof/3637) · hellkama_eu |
-| `bn-128` | 64 | — | — |
+| `bn-128` | 64 | — | [38,642.343 s](https://ecdlp.live/proof/3829) · hellkama_eu |
 | `ss-512` (aux) | 70 | — | — |
 | `ss-512-trapdoor` (aux) | 70 | — | — |
 | `mnt4-298` | 75 | — | — |
+| `bn-160` | 80 | — | — |
 | `bls12-256` | 85 | — | — |
 | `rfc6509` | 97 | — | — |
 | `bn254` | 100 | — | — |
