@@ -97,6 +97,12 @@ impl<const L: usize> Matrix<L> {
             out.par_chunks_mut(ROWS_PER_TASK * width)
                 .enumerate()
                 .try_for_each(|(chunk, target)| -> std::result::Result<(), ()> {
+                    #[cfg(test)]
+                    if let Some(gate) = control.parallel_start_gate.as_ref().filter(|_| chunk == 0)
+                    {
+                        gate.wait();
+                        gate.wait();
+                    }
                     if control.cancelled() {
                         return Err(());
                     }

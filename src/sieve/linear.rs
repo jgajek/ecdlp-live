@@ -27,6 +27,8 @@ pub(super) struct Control {
     pub applications: u64,
     block_size: usize,
     pool: Option<rayon::ThreadPool>,
+    #[cfg(test)]
+    parallel_start_gate: Option<Arc<std::sync::Barrier>>,
 }
 impl Control {
     pub(in crate::sieve) fn thread_limit(&self) -> usize {
@@ -78,6 +80,8 @@ impl Control {
             applications: 0,
             block_size: 1,
             pool: None,
+            #[cfg(test)]
+            parallel_start_gate: None,
         }
     }
     pub(in crate::sieve) fn set_threads(&mut self, threads: usize) -> Result<()> {

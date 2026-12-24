@@ -157,7 +157,11 @@ pub fn prepare(params: &'static char3::Parameters, table: &Path, threads: usize)
         let _ = std::fs::remove_file(&staging);
         return Err(format!("QPA factor-base table has unexpected size {size}").into());
     }
-    std::fs::File::open(&staging)?.sync_all()?;
+    // Windows FlushFileBuffers needs a handle opened for writing.
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&staging)?
+        .sync_all()?;
     std::fs::rename(&staging, table)?;
     crate::runtime::sync_parent(table)?;
     preload(params, table, threads)?;
