@@ -1,5 +1,13 @@
 # Current actual-curve benchmarks
 
+An opt-in [128-thread cooperative CUDA inversion](benchmarks/cuda-block-inv-2026-12-24/README.md)
+completed six signed ECDLP-64 proofs on the RTX 4090 across two fixed walk
+nonces. Three same-walk pairs used exactly the same group operations and
+reduced CUDA compute time by 13.4–14.7% relative to the published v0.7.94
+binary. The released verifier and independent ECDSA audit passed every proof.
+The ordinary kernel remains the default; no complete ECDLP-80/96 solve has
+measured this variant yet.
+
 The [December 24 live-round snapshot](benchmarks/daily-2026-12-24/README.md)
 contains eight initially accepted, independently audited workstation solves.
 Two later [native characteristic-three QPA solves](validation-char3-qpa-2026-12-24/README.md)

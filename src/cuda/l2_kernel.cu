@@ -1,6 +1,36 @@
 // Arithmetic-equivalent mont96 walks with a coalesced 12-byte prefix per
 // state. Scratch is intentionally in device memory (L2-sized on the 4090),
 // rather than dynamically indexed per-thread prefix/difference arrays.
+#ifdef ECDLP_BLOCK_INV
+// Four threads' products share one field inversion. Every lane participates
+// in the barriers, including lanes outside the 32 inversion workers.
+// Opt-in experiment inspired by gevermann's 128-thread pre96 approach:
+// https://github.com/gevermann/ecdlp-live-toolkit/blob/21c8ca5/solvers/pre96/pre96_field32.cuh
+// The ordinary walk and checkpoint format are intact.
+__device__ __forceinline__ U l2_inverse(U product,const Params &c){
+    __shared__ U values[128], inverses[128];
+    const u32 lane=threadIdx.x;
+    values[lane]=product;
+    __syncthreads();
+    if(lane<32){
+        const u32 i=lane*4;
+        U a=values[i],b=values[i+1],d=values[i+2],e=values[i+3];
+        U ab=mul(a,b,c),de=mul(d,e,c);
+        U whole=inv(mul(ab,de,c),c);
+        U ab_inv=mul(whole,de,c),de_inv=mul(whole,ab,c);
+        inverses[i]=mul(ab_inv,b,c);
+        inverses[i+1]=mul(ab_inv,a,c);
+        inverses[i+2]=mul(de_inv,e,c);
+        inverses[i+3]=mul(de_inv,d,c);
+    }
+    __syncthreads();
+    U inverse=inverses[lane];
+    __syncthreads();
+    return inverse;
+}
+#else
+__device__ __forceinline__ U l2_inverse(U product,const Params &c){return inv(product,c);}
+#endif
 #ifdef __CUDACC__
 extern "C" __global__ void l2_walk(W *states,u32 *prefix,const W *table,const Params *params,
     W *output,u32 *count,u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask){
@@ -22,7 +52,7 @@ extern "C" __global__ void l2_walk(W *states,u32 *prefix,const W *table,const Pa
         W last=walks.get(BATCH-1),last_jump=table[branch(last)];
         U last_diff=subp(last_jump.x,last.x,c);
         if(!inf(last)&&!inf(last_jump)&&!eq(last_diff,zero()))product=mul(product,last_diff,c);
-        U inverse=inv(product,c);
+        U inverse=l2_inverse(product,c);
         #ifdef __CUDA_ARCH__
         #pragma unroll 1
         #endif
@@ -92,7 +122,7 @@ extern "C" __global__ void l2_walk_negation_orbit(W *states,u32 *prefix,u32 *pha
             if(!inf(w)&&!inf(t)&&!eq(diff,zero()))product=mul(product,diff,c);
             l2_prefix_set(prefix,tid,threads,i,product);
         }
-        U inverse=inv(product,c);
+        U inverse=l2_inverse(product,c);
         #ifdef __CUDA_ARCH__
         #pragma unroll 1
         #endif
@@ -194,7 +224,7 @@ extern "C" __global__ void l2_walk_cubic_orbit(W *states,u32 *prefix,u32 *phases
             if(!inf(w)&&!inf(t)&&!eq(diff,zero()))product=mul(product,diff,c);
             l2_prefix_set(prefix,tid,threads,i,product);
         }
-        U inverse=inv(product,c);
+        U inverse=l2_inverse(product,c);
         #ifdef __CUDA_ARCH__
         #pragma unroll 1
         #endif

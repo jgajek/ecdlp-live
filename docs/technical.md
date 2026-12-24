@@ -80,6 +80,14 @@ Use a Turing-or-newer NVIDIA GPU (compute capability 7.5+), the NVIDIA driver, a
 
 The CUDA engine uses exact three-limb, 32-bit Montgomery arithmetic, 64 r-adding branches and eight affine walks per CUDA thread, sharing one inversion per batch. `--gpu-threads 32768` (the default) means 262,144 simultaneous walks and is independent of CPU `--threads`; the optional ceiling is 131,072 threads. State arrays are coalesced across neighboring CUDA threads. Launches start at one iteration and adapt to short batches, capped at 32 iterations to reduce Windows display-driver timeout risk. The host collects bounded distinguished-point buffers and retains a map capped by `--max-points` (one million by default, up to four million). Buffer overflow stops with a diagnostic and checkpoint; increase `--dp-bits` before starting a **new** checkpoint. Exceptionally long walks are periodically reseeded to escape cycles. This backend retains full-point walks rather than canonicalizing each step; it may be slower than CPU on small challenges. Measure before choosing a backend.
 
+An opt-in CUDA experiment sets `ECDLP_CUDA_BLOCK_INV=1` for L2 solves. It
+shares one field inversion among four lanes in each 128-thread block, so
+`--gpu-threads` must be a multiple of 128. It preserves the arithmetic, walk
+and checkpoint identity. [Three complete same-walk ECDLP-64 pairs on the RTX
+4090](benchmarks/cuda-block-inv-2026-12-24/README.md) reduced compute time
+13.4–14.7% against v0.7.94; ECDLP-80/96 and BN-96 still need complete
+signed-solve comparisons. The default remains the ordinary inversion path.
+
 At each distinguished point, the host checks for either the same point or its negative at the same x-coordinate. Opposite-point recovery negates one walk's coefficients modulo the subgroup order and checks the resulting scalar against the original target before signing. The GPU walk and stored point format are unchanged, so old CUDA checkpoints and cluster journals remain compatible; a resumed standalone search also checks pairs already stored in its checkpoint. This adds no per-step device arithmetic or negation-map walk cycles. The larger collision search space is a mathematical opportunity, not a measured complete-solve speedup.
 
 Standalone CUDA solves can opt into `--gpu-kernel legacy` (the default is `l2`). Both kernels use the same walk coefficients, distinguished-point format and checkpoint binding; the alternate selection runs an additional device equivalence check before searching. Saved points remain usable if a stopped run resumes with the other kernel. Never open one checkpoint from two processes at once. A bounded original ECDLP-96 target diagnostic measured about 6.34 versus 6.24 billion sustained operations per second for legacy and L2 respectively on the RTX 4090. Neither run produced a proof, so this is a kernel diagnostic, not a solve-time benchmark or reason to change the default. The shared GPU cluster continues to use L2.

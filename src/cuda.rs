@@ -104,6 +104,7 @@ unsafe impl ValidAsZeroBits for Walk {}
 struct Device {
     context: Arc<CudaContext>,
     stream: Arc<CudaStream>,
+    block_inv: bool,
     walk: CudaFunction,
     cubic_walk: CudaFunction,
     cubic_initial: CudaFunction,
@@ -344,17 +345,19 @@ impl Device {
     }
     fn new_variant(index: usize, p96_special: bool) -> Result<Arc<Self>> {
         static DEVICES: OnceLock<resident::Resident<Device>> = OnceLock::new();
-        // Cache standard and P96 sessions separately for at most 16 devices.
+        let block_inv = std::env::var("ECDLP_CUDA_BLOCK_INV").as_deref() == Ok("1");
+        // Cache ordinary/P96 arithmetic and ordinary/cooperative inversions
+        // separately for at most 16 devices.
         // Additional callers remain valid but receive an uncached session.
         let key = index
-            .checked_mul(2)
-            .and_then(|n| n.checked_add(usize::from(p96_special)))
+            .checked_mul(4)
+            .and_then(|n| n.checked_add(usize::from(p96_special) * 2 + usize::from(block_inv)))
             .ok_or("CUDA device index overflow")?;
         DEVICES
-            .get_or_init(|| resident::Resident::new(32))
-            .get(key, || Self::open(index, p96_special))
+            .get_or_init(|| resident::Resident::new(64))
+            .get(key, || Self::open(index, p96_special, block_inv))
     }
-    fn open(index: usize, p96_special: bool) -> Result<Self> {
+    fn open(index: usize, p96_special: bool, block_inv: bool) -> Result<Self> {
         // SAFETY: these only probe library availability; CUDA retains its own handles.
         if !unsafe { cudarc::driver::sys::is_culib_present() } {
             return Err(
@@ -377,7 +380,9 @@ impl Device {
         }
         let stream = context.default_stream();
         let module = context.load_module((*compiled_kernels()?).clone())?;
-        let sequence_ptx = if p96_special {
+        let sequence_ptx = if block_inv {
+            bsgs::block_kernels(p96_special)?
+        } else if p96_special {
             bsgs::p96_kernels()?
         } else {
             bsgs::kernels()?
@@ -396,6 +401,7 @@ impl Device {
         Ok(Self {
             context,
             stream,
+            block_inv,
             walk: sequence_module.load_function("l2_walk")?,
             cubic_walk: sequence_module.load_function("l2_walk_cubic_orbit")?,
             cubic_initial: sequence_module.load_function("l2_canonicalize_initial")?,
@@ -417,6 +423,9 @@ impl Device {
     ) -> Result<CudaSlice<u32>> {
         if !(128..=131072).contains(&threads) {
             return Err("invalid GPU initialization dimensions".into());
+        }
+        if self.block_inv && threads % 128 != 0 {
+            return Err("cooperative CUDA inversion requires a multiple of 128 GPU threads".into());
         }
         let origin = r.states(target, nonce, 1)[0];
         let generator = r.encode(r.group.generator(), BigUint::zero(), BigUint::zero());
@@ -478,9 +487,14 @@ impl Device {
     }
     fn check_initial_dimensions(&self, r: &Reference, target: &Point) -> Result<()> {
         let params = self.stream.clone_htod(&[r.params])?;
-        // Run by cuda-check, not on every solve. Check the partial last block,
-        // usual geometry and maximum allocation against independent CPU points.
-        for threads in [129u32, 32768, 131072] {
+        // Run by cuda-check, not on every solve. The ordinary kernel exercises
+        // a partial final block; the cooperative kernel requires full blocks.
+        let dimensions = if self.block_inv {
+            [128u32, 32768, 131072]
+        } else {
+            [129u32, 32768, 131072]
+        };
+        for threads in dimensions {
             for nonce in [43, u64::MAX] {
                 let origin = r.states(target, nonce, 1)[0];
                 let states = self.initial_states(r, target, nonce, threads, &params)?;
@@ -849,7 +863,9 @@ impl Device {
         Ok(())
     }
     fn check_l2_equivalence(&self, r: &Reference, target: &Point) -> Result<()> {
-        let threads = 129usize;
+        // The cooperative variant needs full blocks at every barrier. The
+        // ordinary variant retains its partial-block guard test.
+        let threads = if self.block_inv { 256usize } else { 129usize };
         let params = self.stream.clone_htod(&[r.params])?;
         for exceptional in [false, true] {
             let mut states = r.states(target, 43, threads * BATCH);
@@ -912,7 +928,7 @@ impl Device {
                         block_dim: (128, 1, 1),
                         shared_mem_bytes: 0,
                     };
-                    // SAFETY: each launch receives the same 129*8-state SoA,
+                    // SAFETY: each launch receives the same threads*8-state SoA,
                     // 64-entry table and initialized counters; one guard record
                     // follows the output capacity. Each prefix scratch element belongs to one thread.
                     unsafe {
@@ -1531,6 +1547,9 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
     }
     let d = Device::new_variant(o.device, p96_special)?;
     d.check(&r, target)?;
+    if d.block_inv {
+        eprintln!("Using opt-in 128-thread cooperative CUDA inversion");
+    }
     if p96_special {
         d.check_l2_equivalence(&r, target)?;
     }
