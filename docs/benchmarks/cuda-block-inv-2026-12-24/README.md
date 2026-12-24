@@ -1,4 +1,4 @@
-# Cooperative CUDA inversion on an original signed ECDLP-64 target
+# Cooperative CUDA inversion on signed ECDLP-64 and ECDLP-80 targets
 
 The RTX 4090 workstation completed six offline solves of the original
 December 24 UTC ECDLP-64 target (signed drand round `35089012`). The candidate
@@ -32,10 +32,24 @@ verifier and `scripts/audit_ecdsa.py`, which independently checks the original
 curve, subgroup, beacon-derived message and ECDSA signature. These are repeat
 solves of a previously submitted target; none was submitted again.
 
+After the long BN-96 and ECDLP-96 jobs ended, a separate matched pair solved
+the original signed December 24 ECDLP-80 target on the same workstation. Both
+arms used the same beacon, handle, 65,536 GPU threads, 22 distinguished-point
+bits, and fixed CUDA walk nonce `2026122401`. The candidate had a 450-second
+limit and the release a 650-second limit; both finished within their limits.
+The candidate took [284.035 s](block-ecdlp80-nonce2026122401-proof.json),
+versus [364.124 s](official-ecdlp80-nonce2026122401-proof.json) for the
+release: **22.0% less reported CUDA compute**. Each performed exactly
+2,350,873,313,280 operations and recovered the same public key and signature.
+Both complete proofs passed the released native verifier and independent
+`scripts/audit_ecdsa.py`. This archived target was not submitted again. The
+single pair demonstrates a throughput gain at 40-bit effective security, but
+does not estimate the distribution of future collision lengths.
+
 The candidate passed RTX 4090 [`cuda-check`](cuda-check-block.log) across all
 nine CUDA curves, including independent CPU/L2 walk comparisons and exceptional
 addition cases. It also passed [`cuda-check` with the P96 arithmetic
-specialization](cuda-check-block-p96-special.log). No complete signed ECDLP-80,
-ECDLP-96 or BN-96 comparison has been made with this variant, so this result
-does not establish a speed gain at 40–48 bits of effective security. The
-ordinary kernel remains the default until those full solves are measured.
+specialization](cuda-check-block-p96-special.log). No complete signed ECDLP-96
+or BN-96 comparison has been made with this variant, so a 48-bit-security
+speed gain remains unmeasured. The ordinary kernel remains the default until
+those full solves are measured.
