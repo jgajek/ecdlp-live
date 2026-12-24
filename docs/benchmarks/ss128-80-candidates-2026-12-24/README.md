@@ -1,6 +1,6 @@
 # SS-128: 40 versus 80 exact lift candidates
 
-The i9-14900K/RTX 4090 workstation completed both arms on each of five
+The i9-14900K/RTX 4090 workstation completed both arms on each of ten
 archived, original signed SS-128 targets. The CPU used 16 threads pinned to
 logical CPUs 0–15 while the daily ECDLP-96 CUDA job continued. Both arms used
 the same optimized Windows executable (SHA-256
@@ -21,25 +21,30 @@ It is preserved for reproduction; the release default remains 40.
 
 | Signed round | 40 lifts, target compute | 80 lifts, target compute | 40 trials/s | 80 trials/s |
 | --- | ---: | ---: | ---: | ---: |
+| December 15 | **6.866 s** | 13.052 s | 341,891 | 360,586 |
+| December 16 | **7.592 s** | 14.325 s | 342,632 | 362,066 |
+| December 17 | **1.594 s** | 2.915 s | 328,392 | 353,574 |
+| December 18 | **0.722 s** | 1.230 s | 301,389 | 339,840 |
+| December 19 | **4.836 s** | 9.175 s | 340,517 | 360,173 |
 | December 20 | 6.811 s | **2.823 s** | 338,713 | 354,707 |
 | December 21 | **3.087 s** | 6.091 s | 336,771 | 357,435 |
 | December 22 | **0.374 s** | 0.614 s | 262,949 | 313,318 |
 | December 23 | **0.491 s** | 0.840 s | 283,275 | 328,774 |
 | December 24 | **4.009 s** | 7.609 s | 341,329 | 357,699 |
 
-The 80-vector arm processed 6,368,755 target trials in 17.977 seconds
-(354,272 trials/s), versus 4,952,402 in 14.772 seconds (335,256 trials/s)
-for 40 vectors. That is **5.7% higher aggregate trial throughput**, but 80
-vectors won only one of five complete solve times. On the other four targets,
-the winning lift appeared in essentially the same basis family, so testing
-twice as many vectors mainly added cofactor work. Across all ten traces,
-80 vectors used 196.0 billion summed worker nanoseconds in cofactor screening
-versus 152.6 billion for 40. These are stochastic historical targets; the
-five-pair sample does not establish an expected-time ratio.
+The 80-vector arm processed 21,014,976 target trials in 58.674 seconds
+(358,165 trials/s), versus 12,288,888 in 36.382 seconds (337,774 trials/s)
+for 40 vectors. That is **6.0% higher aggregate trial throughput**, but 80
+vectors won only one of ten complete solve times. On the other nine targets,
+the searches stopped after similar numbers of basis families, so testing
+twice as many vectors mainly added cofactor work. Across all twenty traces,
+80 vectors used 647.7 billion summed worker nanoseconds in cofactor screening
+versus 377.7 billion for 40. These are stochastic historical targets; ten
+pairs still do not establish an expected-time ratio.
 
-The [evidence](evidence) contains all ten proofs, native solver logs, and
+The [evidence](evidence) contains all twenty proofs, native solver logs, and
 per-solve hashes. The workstation archive transferred here had SHA-256
-`704e2000684ab6f06ea79b277134c8a394d191f2c953aaa927342ad9de2251e0`.
+`9514cc6c7b2e55d6d5eac751986899f53565ae53dac35df74fd8bffa5ec5fa21`.
 The [audit](../../../scripts/audit_ss128_80_candidates_2026_12_24.py)
 checks the pinned proof and trace hashes, native proof verification,
 independent original-curve ECDSA arithmetic, certified-log identity, candidate
@@ -51,6 +56,7 @@ python scripts/audit_ss128_80_candidates_2026_12_24.py --binary target/release/e
 
 The [guarded workstation launcher](run.ps1) records the exact command,
 precomputation hashes, CPU placement, and roster selection. The run order was
-80/40 on December 20 and 22, and 40/80 on December 21, 23, and 24. Preload
+80/40 on December 15, 17, 19, 20 and 22, and 40/80 on December 16, 18, 21,
+23 and 24. Preload
 and certified-log construction occurred before the proof timer; no historical
 proof was resubmitted. We retain 40 as the SS-128 default.

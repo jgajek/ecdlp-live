@@ -31,11 +31,11 @@ All ten proofs pass native and independent audits. SS-128's 128-bit quartic
 field now uses 40 candidates by default; other widths keep 16 until measured.
 The historical solve-time distribution is stochastic, and preload is excluded.
 
-A [five-target follow-up](benchmarks/ss128-80-candidates-2026-12-24/README.md)
-tested 40 against 80 exact lifts with ten further complete signed proofs on
-the same workstation and executable. The 80-vector arm processed 5.7% more
+A [ten-target follow-up](benchmarks/ss128-80-candidates-2026-12-24/README.md)
+tested 40 against 80 exact lifts with twenty further complete signed proofs on
+the same workstation and executable. The 80-vector arm processed 6.0% more
 target trials per second in aggregate, but it won only the December 20 solve;
-40 vectors won the other four. Native and independent audits passed. The
+40 vectors won the other nine. Native and independent audits passed. The
 additional cofactor work and mixed stochastic results do not justify changing
 the 40-vector default; the experimental source patch and full evidence are
 archived for reproduction.

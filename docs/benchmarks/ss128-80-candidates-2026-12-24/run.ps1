@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory = $true)][ValidatePattern('^2026-12-(20|21|22|23|24)$')][string]$Date,
+    [Parameter(Mandatory = $true)][ValidatePattern('^2026-12-(15|16|17|18|19|20|21|22|23|24)$')][string]$Date,
     [Parameter(Mandatory = $true)][ValidateSet('40', '80')][string]$Roster
 )
 $ErrorActionPreference = 'Stop'
@@ -18,6 +18,7 @@ $proof = Join-Path $dir 'proof.json'
 $stdout = Join-Path $dir 'stdout.log'
 $stderr = Join-Path $dir 'stderr.log'
 $resultPath = Join-Path $dir 'result.json'
+$maxSeconds = if ([int]$Date.Substring(8) -lt 20) { 1200 } else { 300 }
 function RequireHash([string]$Path, [string]$Expected) {
     $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
     if ($actual -ne $Expected) { throw "SHA-256 mismatch: $Path" }
@@ -41,14 +42,14 @@ if (!(Test-Path -LiteralPath $proof)) {
         '--beacon', $beacon, '--field-logs', $logs, '--log-extension', $extension,
         '--sieve-descent', $forest, '--preload-field-logs', '--preload-seconds', '900',
         '--beacon-wait-seconds', '60', '--threads', '16', '--sieve-trials', '10000000',
-        '--max-seconds', '300', '--out', $proof)
+        '--max-seconds', [string]$maxSeconds, '--out', $proof)
     $env:ECDLP_PROFILE_QUARTIC = '1'
     $env:ECDLP_QUARTIC_CANDIDATES = $Roster
     try {
         $process = Start-Process -FilePath $binary -ArgumentList $arguments -WindowStyle Hidden `
             -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
         $process.ProcessorAffinity = [IntPtr]65535
-        if (!$process.WaitForExit(1200000)) { throw "Solve timed out: $Date $Roster PID $($process.Id)" }
+        if (!$process.WaitForExit(($maxSeconds + 900) * 1000)) { throw "Solve timed out: $Date $Roster PID $($process.Id)" }
         $process.Refresh()
         # PowerShell 5.1 sometimes reports a null ExitCode for a completed
         # Start-Process handle. The newly written proof is checked below.

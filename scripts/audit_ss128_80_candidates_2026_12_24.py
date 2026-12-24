@@ -1,4 +1,4 @@
-"""Audit the five same-target signed SS-128 solves for 40 versus 80 lifts."""
+"""Audit ten same-target signed SS-128 pairs for 40 versus 80 lifts."""
 
 import argparse
 import hashlib
@@ -38,7 +38,7 @@ def main() -> None:
     args = parser.parse_args()
     totals = {"40": {"ms": 0, "trials": 0}, "80": {"ms": 0, "trials": 0}}
     wins = {"40": 0, "80": 0}
-    for day in range(20, 25):
+    for day in range(15, 25):
         date = f"2026-12-{day:02}"
         proofs = {}
         durations = {}
@@ -94,7 +94,7 @@ def main() -> None:
         wins[min(durations, key=durations.get)] += 1
     for roster in ("40", "80"):
         data = totals[roster]
-        print(f"{roster}: {wins[roster]}/5 wins, {data['ms']} ms, "
+        print(f"{roster}: {wins[roster]}/10 wins, {data['ms']} ms, "
               f"{data['trials'] * 1000 / data['ms']:.0f} aggregate trials/s")
 
 
