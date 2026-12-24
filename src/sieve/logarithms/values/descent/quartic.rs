@@ -825,7 +825,7 @@ fn factored_terms(
     Ok(Some(terms))
 }
 
-fn candidates(basis: [Vector; 4], p: &BigUint) -> Vec<(BigUint, Vector)> {
+fn candidates(basis: [Vector; 4], p: &BigUint, full: bool) -> Vec<(BigUint, Vector)> {
     let mut unique = std::collections::BTreeSet::new();
     for vector in &basis {
         if let Some(v) = primitive(vector.clone(), p) {
@@ -842,9 +842,48 @@ fn candidates(basis: [Vector; 4], p: &BigUint) -> Vec<(BigUint, Vector)> {
             }
         }
     }
+    if full {
+        // One representative of every ternary coefficient vector up to sign.
+        // The existing singles and pairs remain, while triples and quadruples
+        // amortize the expensive exact LLL basis over more smoothness tests.
+        for mask in 0..81u32 {
+            let mut digits = mask;
+            let coefficients: [i32; 4] = std::array::from_fn(|_| {
+                let digit = (digits % 3) as i32 - 1;
+                digits /= 3;
+                digit
+            });
+            if coefficients.iter().filter(|&&x| x != 0).count() < 3
+                || coefficients.iter().find(|&&x| x != 0) != Some(&1)
+            {
+                continue;
+            }
+            let v = std::array::from_fn(|k| {
+                basis
+                    .iter()
+                    .zip(coefficients)
+                    .fold(BigInt::zero(), |sum, (row, c)| sum + &row[k] * c)
+            });
+            if let Some(v) = primitive(v, p) {
+                unique.insert(v);
+            }
+        }
+    }
     let mut values: Vec<_> = unique.into_iter().map(|v| (norm(&v), v)).collect();
     values.sort();
     values
+}
+
+fn expanded_candidates(p: &BigUint) -> Result<bool> {
+    // The five-target signed SS-128 comparison favors all 40 ternary vectors.
+    // Other field sizes retain the measured 16-vector path until their own
+    // complete signed solves justify changing the default.
+    match std::env::var("ECDLP_QUARTIC_CANDIDATES").as_deref() {
+        Ok("16") => Ok(false),
+        Ok("40") => Ok(true),
+        Err(std::env::VarError::NotPresent) => Ok(p.bits() == 128),
+        _ => Err("ECDLP_QUARTIC_CANDIDATES must be 16 or 40".into()),
+    }
 }
 
 pub(super) fn search(
@@ -887,6 +926,7 @@ pub(super) fn search(
     let step = runtime.generator.pow(&h, p);
     let mut projected = projected_input.multiply(&step.pow(&shift, p), p);
     let mut count = 0;
+    let full_candidates = expanded_candidates(p)?;
     while count < trials {
         control.check()?;
         // The two-coefficient norm is about p squared; on large fields keep
@@ -952,7 +992,10 @@ pub(super) fn search(
             }
         }
         let basis = lattice::basis(&runtime.alpha, &projected, p, control)?;
-        for (index, (exact_norm, lift)) in candidates(basis, p).into_iter().enumerate() {
+        for (index, (exact_norm, lift)) in candidates(basis, p, full_candidates)
+            .into_iter()
+            .enumerate()
+        {
             if count == trials {
                 break;
             }

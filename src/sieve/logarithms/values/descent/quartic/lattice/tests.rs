@@ -291,8 +291,15 @@ fn exact_rank_four_lattices_preserve_index_kernel_and_lll_shortness_at_all_ss_wi
                 let value = image(v, &alpha, p);
                 assert_eq!(value, target.multiply(&conjugate(&value, p), p));
             }
-            for (exact_norm, lift) in candidates(b.clone(), p) {
+            for (exact_norm, lift) in candidates(b.clone(), p, false) {
                 assert_eq!(exact_norm, norm(&lift));
+            }
+            let full = candidates(b.clone(), p, true);
+            assert!(full.len() >= 40);
+            for (exact_norm, lift) in full {
+                assert_eq!(exact_norm, norm(&lift));
+                let value = image(&lift, &alpha, p);
+                assert_eq!(value, target.multiply(&conjugate(&value, p), p));
             }
             let (mu, norms) = gram(&b).unwrap();
             for k in 1..4 {
