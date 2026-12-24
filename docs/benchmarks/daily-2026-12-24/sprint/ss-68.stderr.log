@@ -1,0 +1,6 @@
+Verified and loaded public generator table from D:\ecdlp-live-public-tables\ss-68-b27-dp8-fill50-v0.7.77.bin
+Public parameter preparation complete in 9.834s: cuda-precomputed
+Record sprint armed for 2026-12-24 00:00:00 UTC, round 35089012, handle jgajek
+Workstation UTC offset: +4.39 ms (remote minus local)
+All-time record ss-68: 201 ms
+Session warmup complete: 6/7 ready; proceeding to the anchor

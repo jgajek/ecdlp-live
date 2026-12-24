@@ -3,7 +3,7 @@
 import argparse
 from datetime import datetime, timezone
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import subprocess
 
 from audit_ecdsa import audit as audit_signature
@@ -27,6 +27,7 @@ def audit_artifact(directory: Path, binary: Path) -> list[dict]:
     seen_curves = set()
     seen_ids = set()
     proof_ids = {}
+    saved_proofs = {}
     results = []
     for folder, expected in manifest["folders"].items():
         state = read_json(directory / folder / "status.json")
@@ -54,6 +55,7 @@ def audit_artifact(directory: Path, binary: Path) -> list[dict]:
                   submitted["handle"] == handle and submitted["round"] == round_number,
                   f"{curve}: receipt identity")
             proof_path = directory / folder / f"{curve}-{round_number}-{handle}.json"
+            saved_proofs[curve] = proof_path
             proof = read_json(proof_path)
             check(proof["curve_id"] == curve and proof["handle"] == handle,
                   f"{curve}: proof identity")
@@ -87,6 +89,12 @@ def audit_artifact(directory: Path, binary: Path) -> list[dict]:
             check(published["solveMs"] == submitted["solveMs"] and
                   published["verifiedAtMs"] == submitted["verifiedAtMs"],
                   f"{curve}: public receipt clock")
+            public_compute = published.get("computeMsSelfReported")
+            check(type(public_compute) is int and public_compute >= 0,
+                  f"{curve}: public compute time")
+            if curve not in manifest.get("sprint_backends", {}):
+                check(public_compute == proof["compute_ms"],
+                      f"{curve}: public compute time differs from saved proof")
             check(drand["round"] == round_number and drand["utcDate"] == date and
                   drand["randomnessHex"] == proof["beacon"]["randomness"] and
                   drand["signatureHex"] == proof["beacon"]["signature"],
@@ -99,11 +107,12 @@ def audit_artifact(directory: Path, binary: Path) -> list[dict]:
                       submitted["solveMs"] == submitted["receivedAtMs"] - anchor_ms,
                       f"{curve}: site clock")
             results.append({"curve": curve, "proof_id": proof_id,
-                            "compute_ms": proof["compute_ms"],
+                            "compute_ms": public_compute,
                             "site_ms": submitted["solveMs"]})
     check(results, "no submitted proofs listed")
     if "sprint_backends" in manifest:
         expected_backends = manifest["sprint_backends"]
+        results_by_curve = {row["curve"]: row for row in results}
         logged = {}
         for path in sorted((directory / "sprint").glob("*.stdout.log")):
             for line in path.read_text(encoding="utf-8").splitlines():
@@ -115,6 +124,41 @@ def audit_artifact(directory: Path, binary: Path) -> list[dict]:
                       row["round"] == round_number and
                       row["receipt"]["submission"]["id"] == proof_ids[curve],
                       f"{curve}: sprint method or receipt mismatch")
+                source_path = PureWindowsPath(row["proof"])
+                check(source_path.name == f"{curve}-{round_number}-{handle}.json" and
+                      source_path.parent.name in ("small", curve),
+                      f"{curve}: sprint proof path")
+                sprint_path = directory / "sprint" / source_path.parent.name / source_path.name
+                if not sprint_path.exists():
+                    # Earlier snapshots archived the accepted proof only under
+                    # daily/, with the sprint's original path in its log.
+                    sprint_path = saved_proofs[curve]
+                sprint_proof = read_json(sprint_path)
+                public = read_json(directory / "published-bundles" /
+                                   f"{proof_ids[curve]}.json")
+                submitted = row["receipt"]["submission"]
+                check(sprint_proof["curve_id"] == curve and
+                      sprint_proof["handle"] == handle and
+                      sprint_proof["message"] ==
+                      f"ecdlp.live|v1|{curve}|{round_number}|{handle}" and
+                      sprint_proof["beacon"]["randomness"] ==
+                      public["drand"]["randomnessHex"],
+                      f"{curve}: sprint proof identity")
+                check(sprint_proof["public_key_compressed"] ==
+                      submitted["publicKeyHex"] ==
+                      public["curve"]["derivedPublicKey"]["compressedHex"] and
+                      sprint_proof["signature_hex"] ==
+                      submitted["signatureHex"] ==
+                      public["proof"]["signatureHex"],
+                      f"{curve}: sprint proof signature")
+                check(sprint_proof["compute_ms"] ==
+                      results_by_curve[curve]["compute_ms"] and
+                      (submitted.get("computeMs") is None or
+                       sprint_proof["compute_ms"] == submitted["computeMs"]),
+                      f"{curve}: sprint public compute time")
+                audit_signature(sprint_proof)
+                subprocess.run([str(binary), "verify", str(sprint_path)],
+                               check=True, capture_output=True)
                 logged[curve] = row
         check(set(logged) == set(expected_backends), "sprint log coverage")
     if "first_blood" in manifest:

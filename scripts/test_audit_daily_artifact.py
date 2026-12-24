@@ -11,6 +11,7 @@ from audit_daily_artifact import audit_artifact
 
 
 SOURCE = Path(__file__).resolve().parents[1] / "docs/benchmarks/daily-2026-12-23"
+SOURCE_24 = Path(__file__).resolve().parents[1] / "docs/benchmarks/daily-2026-12-24"
 
 
 class DailyArtifactAuditTests(unittest.TestCase):
@@ -54,6 +55,24 @@ class DailyArtifactAuditTests(unittest.TestCase):
         path.write_text(json.dumps(manifest), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "sprint method or receipt mismatch"):
             audit_artifact(self.artifact, self.binary)
+
+    def test_altered_public_compute_time_is_rejected(self):
+        path = self.artifact / "published-bundles/3847.json"
+        bundle = json.loads(path.read_text(encoding="utf-8"))
+        bundle["proof"]["computeMsSelfReported"] += 1
+        path.write_text(json.dumps(bundle), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "sprint public compute time"):
+            audit_artifact(self.artifact, self.binary)
+
+    def test_sprint_proof_compute_time_must_match_public_bundle(self):
+        artifact = Path(self.temp.name) / "artifact24"
+        shutil.copytree(SOURCE_24, artifact)
+        path = artifact / "sprint/small/ecdlp-36-35089012-jgajek.json"
+        proof = json.loads(path.read_text(encoding="utf-8"))
+        proof["compute_ms"] += 1
+        path.write_text(json.dumps(proof), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "sprint public compute time"):
+            audit_artifact(artifact, self.binary)
 
 
 if __name__ == "__main__":
