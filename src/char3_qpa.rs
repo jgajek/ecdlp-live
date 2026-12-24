@@ -123,7 +123,13 @@ pub fn prepare(params: &'static char3::Parameters, table: &Path, threads: usize)
     if let Some(parent) = table.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent)?;
     }
-    let path = table.to_str().ok_or("QPA table path is not UTF-8")?;
+    // The CLI owns the table lock. A killed preparation may leave this exact
+    // staging file behind, but cannot expose an incomplete final table.
+    let staging = crate::runtime::sidecar(table, ".building");
+    if staging.exists() {
+        std::fs::remove_file(&staging)?;
+    }
+    let path = staging.to_str().ok_or("QPA table path is not UTF-8")?;
     let path = CString::new(path).map_err(|_| "QPA table path contains a NUL byte")?;
     let mut error = [0 as std::ffi::c_char; 512];
     // SAFETY: the path and error buffer remain live, and the C++ bridge
@@ -138,6 +144,7 @@ pub fn prepare(params: &'static char3::Parameters, table: &Path, threads: usize)
         )
     };
     if status != 0 {
+        let _ = std::fs::remove_file(&staging);
         // SAFETY: the bridge always NUL-terminates the zero-initialized error buffer.
         let detail = unsafe { CStr::from_ptr(error.as_ptr()) }.to_string_lossy();
         return Err(
@@ -145,10 +152,14 @@ pub fn prepare(params: &'static char3::Parameters, table: &Path, threads: usize)
         );
     }
     let expected = if params.m == 97 { 1_773_492 } else { 3_547_252 };
-    let size = std::fs::metadata(table)?.len();
+    let size = std::fs::metadata(&staging)?.len();
     if size != expected {
+        let _ = std::fs::remove_file(&staging);
         return Err(format!("QPA factor-base table has unexpected size {size}").into());
     }
+    std::fs::File::open(&staging)?.sync_all()?;
+    std::fs::rename(&staging, table)?;
+    crate::runtime::sync_parent(table)?;
     preload(params, table, threads)?;
     Ok(size)
 }

@@ -1,0 +1,39 @@
+# Native characteristic-three QPA candidate
+
+This optional CPU backend is an integration of [gevermann's MIT-licensed
+characteristic-three QPA solver](https://github.com/gevermann/ecdlp-live-toolkit/tree/7f046cb43e0ee8781ef7ef40f884f5c9a0c8c0c2/solvers/char3).
+The imported arithmetic, relation, matrix and descent source is preserved
+unchanged in [`third_party/gevermann/char3`](../third_party/gevermann/char3).
+The local C++ bridge and Rust proof integration are separate code. The
+original author's [license and credit](../third_party/gevermann/README.md)
+remain with the source.
+
+Build with `--features char3-qpa` (and optionally `cuda`). On Windows this
+feature requires a C++20-capable Clang toolchain; set `CXX=clang++`. The
+default binary does not include QPA. A QPA factor base is public and reusable
+for all rounds of one curve:
+
+```text
+ecdlp char3-prepare --curve char3-97 --field-logs C:\ecdlp\char3-97.fb --threads 12
+ecdlp char3-preload --curve char3-97 --field-logs C:\ecdlp\char3-97.fb --threads 12
+ecdlp solve --curve char3-97 --backend auto --field-logs C:\ecdlp\char3-97.fb --handle YOUR_HANDLE --threads 12
+ecdlp verify proofs\char3-97-ROUND-YOUR_HANDLE.json
+ecdlp submit proofs\char3-97-ROUND-YOUR_HANDLE.json
+```
+
+Use `char3-163` and a separate table path for the other curve. `char3-prepare`
+refuses to overwrite an existing final table. It holds an OS lock, writes to
+`<table>.building`, checks the completed table, and publishes the final path
+only after preparation succeeds. A killed preparation leaves a staging file
+that the next locked preparation removes. The `.glog` sidecar caches the
+generator's finite-field log; `char3-preload` can rebuild it before the next
+beacon. This backend does not provide resumable factor-base construction or
+individual-log descent yet.
+
+The signed solve reads and verifies the official beacon, derives the target
+using the existing Rust implementation, calls the credited native descent,
+and independently checks the returned scalar with Rust original-curve point
+arithmetic. It creates a proof only after that check and the normal signature
+verifier pass. This is an experimental path until the Windows/Linux builds,
+table preparation, and complete signed solves are verified. Benchmark claims
+require actual signed workstation solves, including the table/cache state.

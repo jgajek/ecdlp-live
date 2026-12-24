@@ -9,9 +9,11 @@
 #include <cstdio>
 #include <cstring>
 #include <exception>
+#include <filesystem>
 #include <fstream>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <vector>
 
 int ecdlp_char3_qpa_prepare97_main(int argc, char** argv);
@@ -55,7 +57,11 @@ bool save_glog(const std::string& path, const std::string& fingerprint,
             return false;
         }
     }
-    if (std::rename(temporary.c_str(), path.c_str()) != 0) {
+    // std::filesystem::rename replaces an existing destination on Windows as
+    // well as POSIX, so a malformed stale cache can be repaired atomically.
+    std::error_code rename_error;
+    std::filesystem::rename(temporary, path, rename_error);
+    if (rename_error) {
         std::remove(temporary.c_str());
         return false;
     }
