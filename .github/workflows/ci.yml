@@ -31,6 +31,16 @@ jobs:
           rustup default stable
       - run: cargo fmt --check
       - run: cargo test --release --locked
+      - name: Native characteristic-three QPA static-link probe
+        run: |
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            if command -v clang++ >/dev/null 2>&1; then
+              export CXX=clang++
+            else
+              export CXX='C:\Program Files\LLVM\bin\clang++.exe'
+            fi
+          fi
+          cargo test --release --locked --features char3-qpa char3_qpa::tests::cxx20_bridge_initializes_verified_frobenius_representation -- --exact
       - name: Test workstation task stopping
         if: runner.os == 'Windows'
         shell: powershell

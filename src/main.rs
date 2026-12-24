@@ -3,6 +3,8 @@ mod protocol;
 mod word_backend;
 mod bn160;
 mod char3;
+#[cfg(all(test, feature = "char3-qpa"))]
+mod char3_qpa;
 mod cluster;
 #[cfg(feature = "cuda")]
 mod cuda;

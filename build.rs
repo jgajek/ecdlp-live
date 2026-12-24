@@ -21,4 +21,20 @@ fn main() {
         host.define("ECDLP96_SPECIAL", "1");
     }
     host.compile("cuda_host_test");
+
+    if std::env::var_os("CARGO_FEATURE_CHAR3_QPA").is_some() {
+        println!("cargo:rerun-if-changed=src/char3_qpa_bridge.cpp");
+        println!("cargo:rerun-if-changed=third_party/gevermann/char3");
+        let mut qpa = cc::Build::new();
+        qpa.cpp(true)
+            .include("third_party/gevermann/char3")
+            .file("src/char3_qpa_bridge.cpp")
+            .flag_if_supported("-std=c++20")
+            .flag_if_supported("/std:c++20");
+        let compiler = qpa.get_compiler();
+        if compiler.is_like_msvc() && !compiler.is_like_clang_cl() {
+            panic!("char3-qpa requires Clang C++20 on Windows; set CXX to clang++.exe");
+        }
+        qpa.compile("char3_qpa_bridge");
+    }
 }
