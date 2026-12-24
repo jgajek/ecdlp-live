@@ -8,6 +8,14 @@ stochastic targets, not matched algorithm comparisons. ECDLP-96 was still
 running when the snapshot was taken. The accepted sprint proofs and public
 compute fields are checked separately from any duplicate daily proofs.
 
+A [same-target SS-128 CPU diagnostic](benchmarks/ss128-thread-profile-2026-12-24/README.md)
+replayed the December 24 signed target with 16 and 32 workers using isolated
+certified caches. The complete post-preload proofs took 8.475 s after 2.298
+million trials and 4.172 s after 1.159 million trials. Trials per proof second
+were similar, so the single pair does not support a daily thread-count change.
+Opt-in traces identify lattice-basis construction and cofactor products as the
+largest measured CPU costs; both proofs pass native and independent audits.
+
 A [second ECDLP-80 signed-target comparison](benchmarks/ecdlp80-precomp-second-target-2026-12-24/README.md)
 found a 195.739-second prepared-table solve against the 541.883-second daily
 rho solve on December 24. On December 23 the order reversed: rho took 40.369
