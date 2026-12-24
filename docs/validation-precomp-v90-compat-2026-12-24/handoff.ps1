@@ -21,7 +21,7 @@ $expectedOldIdentity = '4CE7D4246DB693DAA512B5DD13839937C6F7AE07501BE57A6BA073C0
 $oldCount = 91658830
 $goal = 536870912
 $startDate = '2026-12-24'
-$latestGpuStartUtc = [datetime]'2026-12-24T16:18:00Z'
+$latestGpuStartUtc = [datetimeoffset]'2026-12-24T16:18:00Z'
 function RequireHash([string]$Path, [string]$Expected) {
     $actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
     if ($actual -ne $Expected) { throw "SHA-256 mismatch: $Path" }
@@ -76,7 +76,7 @@ $safe = [datetime]::UtcNow.ToString('yyyy-MM-dd') -eq $startDate -and
     -not [bool]$job[0].process_lock_held -and
     $liveP96.Count -eq 0 -and $task.State.ToString() -eq 'Ready' -and
     $freeMiB -ge 20000 -and
-    [datetime]::UtcNow -lt $latestGpuStartUtc -and
+    [datetimeoffset]::UtcNow -lt $latestGpuStartUtc -and
     !(Test-Path -LiteralPath $newState) -and !(Test-Path -LiteralPath $newTable)
 $plan = [pscustomobject]@{
     schema = 'ecdlp-participant/p96-full-handoff-check/v1'
@@ -109,7 +109,7 @@ if (Test-Path -LiteralPath $stdout) { throw 'Validation output already exists' }
 if (Test-Path -LiteralPath $stderr) { throw 'Validation error log already exists' }
 $env:Path = "$nvrtc;$env:Path"
 $env:ECDLP_CUDA_P96_SPECIAL = '1'
-if ([datetime]::UtcNow -ge $latestGpuStartUtc -or
+if ([datetimeoffset]::UtcNow -ge $latestGpuStartUtc -or
     (Get-ScheduledTask -TaskName 'ecdlp-live-p96-public-precompute').State.ToString() -ne 'Ready') {
     throw 'The precompute task is starting soon or already running; no GPU work started'
 }
