@@ -1,0 +1,9 @@
+﻿ecdlp.exe : Verified beacon. Solving ecdlp-64, round 35089012, handle jgajek, CUDA device 0, 65536 GPU threads.
+At line:1 char:571
++ ... StartNew(); & $exe solve --curve ecdlp-64 --handle jgajek --date 2026 ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Verified beacon...36 GPU threads.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+CUDA device 0: NVIDIA GeForce RTX 4090; L2 kernel; CPU/device self-test passed
+Saved verified proof: C:\Users\jgaje\ecdlp-live-runtime\v0.7.92-staged\cuda\v92-ecdlp64-20261224.json (2.772s, 2281.56 M ops/s)

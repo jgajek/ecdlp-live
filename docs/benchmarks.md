@@ -8,6 +8,13 @@ stochastic targets, not matched algorithm comparisons. ECDLP-96 was still
 running when the snapshot was taken. The accepted sprint proofs and public
 compute fields are checked separately from any duplicate daily proofs.
 
+The published v0.7.92 Windows CUDA executable passed RTX 4090 hardware checks
+for all nine GPU curves and completed a separate [signed ECDLP-64 release
+check](benchmarks/v92-ecdlp64-2026-12-24/README.md) on the original December 24
+target. Its proof reports 2.772 seconds of CUDA compute and passes native and
+independent signature verification. ECDLP-96 shared the GPU during this one
+randomized walk, so it does not change the matched algorithm rankings below.
+
 A [same-target SS-128 CPU diagnostic](benchmarks/ss128-thread-profile-2026-12-24/README.md)
 replayed the December 24 signed target with 16 and 32 workers using isolated
 certified caches. The complete post-preload proofs took 8.475 s after 2.298
