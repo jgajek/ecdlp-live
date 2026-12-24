@@ -74,6 +74,13 @@ class DailyArtifactAuditTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sprint public compute time"):
             audit_artifact(artifact, self.binary)
 
+    def test_declared_sprint_proof_archive_must_be_complete(self):
+        artifact = Path(self.temp.name) / "artifact24"
+        shutil.copytree(SOURCE_24, artifact)
+        (artifact / "sprint/ss-68/ss-68-35089012-jgajek.json").unlink()
+        with self.assertRaisesRegex(ValueError, "archived sprint proof missing"):
+            audit_artifact(artifact, self.binary)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)

@@ -130,6 +130,8 @@ def audit_artifact(directory: Path, binary: Path) -> list[dict]:
                       f"{curve}: sprint proof path")
                 sprint_path = directory / "sprint" / source_path.parent.name / source_path.name
                 if not sprint_path.exists():
+                    check(not manifest.get("archive_sprint_proofs", False),
+                          f"{curve}: archived sprint proof missing")
                     # Earlier snapshots archived the accepted proof only under
                     # daily/, with the sprint's original path in its log.
                     sprint_path = saved_proofs[curve]

@@ -3,6 +3,7 @@
   "round": 35089012,
   "handle": "jgajek",
   "first_blood": ["ss-128"],
+  "archive_sprint_proofs": true,
   "sprint_backends": {
     "ecdlp-36": "cuda-bsgs",
     "ss-36": "cuda-bsgs",
