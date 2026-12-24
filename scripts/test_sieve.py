@@ -2033,9 +2033,9 @@ class SieveTests(unittest.TestCase):
         self.assertTrue(audit_rank(json.loads(fixture_system.read_text(encoding="utf-8")),
                                    json.loads(fixture_proof.read_text(encoding="utf-8")))["full_column_rank"])
         catalog = json.loads(self.call('curves').stdout)
-        self.assertEqual(len(catalog), 46)
+        self.assertEqual(len(catalog), 47)
         self.assertEqual(len(RANK_ORDERS), 45)
-        self.assertEqual(set(RANK_ORDERS), {row['curve'] for row in catalog} - {'rfc6509'})
+        self.assertEqual(set(RANK_ORDERS), {row['curve'] for row in catalog} - {'rfc6509', 'bn-160'})
         for curve, ell in RANK_ORDERS.items():
             values = [[ell-1, 2, 3], [0, ell-2, 4], [0, 0, ell-3], [2, 1, 3]]
             system = dict(schema="ecdlp-participant/sieve-linear-system/v2", curve=curve, columns=3,
