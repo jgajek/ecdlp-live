@@ -1,0 +1,10 @@
+ecdlp.exe : Using opt-in P96 arithmetic for the public generator table
+At line:1 char:431
++ ... rtial.log'; & $exe cuda-prepare-table --curve ecdlp-96 --table-cache  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Using opt-in P9...generator table:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+Recovered partial public generator table: 184/65536 endpoints from D:\ecdlp-public\compat-v90-p96-partial.bin
+Saved partial public generator table: 405/65536 endpoints
+Error: public preprocessing reached its build budget; no complete table was promoted

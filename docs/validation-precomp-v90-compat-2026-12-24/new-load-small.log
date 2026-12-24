@@ -1,0 +1,9 @@
+ecdlp.exe : Using opt-in P96 arithmetic for the public generator table
+At line:1 char:425
++ ... small.log'; & $exe cuda-prepare-table --curve ecdlp-96 --table-cache  ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Using opt-in P9...generator table:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+Verified and loaded public generator table from D:\ecdlp-public\compat-v90-p96-small.bin
+{"cache_bytes":8276,"cache_loaded":true,"cache_verified":true,"curve":"ecdlp-96","dp_bits":20,"p96_special":true,"preparation_seconds":3.5794522,"stored_endpoints":256,"table_cache":"D:\\ecdlp-public\\compat-v90-p96-small.bin","table_fill_percent":50,"table_slots":512}
