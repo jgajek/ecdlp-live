@@ -2,6 +2,8 @@
 
 Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS installation, or external solver process is used. This guide covers the current source, with older release-specific limits below.
 
+The [December 2026 general ECDLP preprints](research/general-ecdlp-lhalf-2026-12-24.md) are reviewed separately. Their claimed asymptotic bounds have no demonstrated fixed-size advantage for the practical 80/96-bit challenges, so they are not implemented backends.
+
 ## Current curve catalog
 
 Version 0.7.8 pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live/releases/tag/v4.16.0) core revision [`6d691ecc`](https://github.com/grittygrease/ecdlp.live/tree/6d691ecc98348acac60a550ab3cf5074d915ec5c) and covers all 40 daily curves in that catalog. The tagged v0.7.3 release pins the earlier v4.9.0 core and covers 34; v0.7.0 covered 22. Use `ecdlp curves` for the exact supported IDs and backend capabilities.
