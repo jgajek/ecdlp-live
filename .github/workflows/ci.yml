@@ -133,6 +133,8 @@ jobs:
         run: python scripts/audit_daily_artifact.py --artifact docs/benchmarks/daily-2026-12-24 --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 signed CPU thread profile
         run: python scripts/audit_ss128_thread_profile.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: SS-128 exact lift-candidate signed comparison
+        run: python scripts/audit_ss128_full_candidates_2026_12_24.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Released ECDLP-80 public-table signed control
         run: python scripts/audit_v85_precomp80_2026_12_23.py
       - name: ECDLP-80 second signed public-table comparison

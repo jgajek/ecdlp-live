@@ -16,6 +16,14 @@ were similar, so the single pair does not support a daily thread-count change.
 Opt-in traces identify lattice-basis construction and cofactor products as the
 largest measured CPU costs; both proofs pass native and independent audits.
 
+A [five-target signed SS-128 candidate comparison](benchmarks/ss128-full-candidates-2026-12-24/README.md)
+tested 16 versus 40 exact lattice lifts per basis on the same workstation,
+executable, certified precomputation and signed targets. The 40-candidate arm
+won four of five solve times; aggregate candidate throughput rose 25.5%.
+All ten proofs pass native and independent audits. SS-128's 128-bit quartic
+field now uses 40 candidates by default; other widths keep 16 until measured.
+The historical solve-time distribution is stochastic, and preload is excluded.
+
 A [second ECDLP-80 signed-target comparison](benchmarks/ecdlp80-precomp-second-target-2026-12-24/README.md)
 found a 195.739-second prepared-table solve against the 541.883-second daily
 rho solve on December 24. On December 23 the order reversed: rho took 40.369

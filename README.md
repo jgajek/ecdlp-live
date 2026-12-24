@@ -16,6 +16,8 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 
 **Latest live round (December 24 UTC, interim):** the RTX 4090 workstation [solved and submitted eight original signed targets](docs/benchmarks/daily-2026-12-24/README.md). The public overview credits SS-128 first blood. ECDLP-80 finished in 541.883 s of native CUDA compute, and the preloaded SS-128 CPU target in 8.513 s. ECDLP-96 is still running, with BN-96 queued at this snapshot. All eight submitted proofs pass native, independent and public-bundle audits, including a check that the reported compute times belong to the accepted sprint proofs. These daily outcomes are separate from the matched algorithm comparisons below.
 
+**Latest matched CPU improvement:** [five archived signed SS-128 targets](docs/benchmarks/ss128-full-candidates-2026-12-24/README.md) compare 16 versus 40 exact lift candidates per lattice basis. The 40-candidate arm won four of five solve times and processed 25.5% more candidate trials per second in aggregate. All ten proofs pass native and independent audits. The expanded roster is now the default for the 128-bit quartic field; this retrospective result does not change the already submitted December 24 proof.
+
 | Processor | Candidate and signed curve | Matched result | Decision |
 | --- | --- | --- | --- |
 | CUDA | [ECDLP-80 rho versus prepared table](docs/benchmarks/ecdlp80-precomp-second-target-2026-12-24/README.md), two signed targets | Prepared online 108.092 s versus rho 40.369 s on December 23; prepared 195.739 s versus rho 541.883 s on December 24 | Mixed stochastic results; retain rho default and measure a bounded prepared fallback after the small-curve sprint |

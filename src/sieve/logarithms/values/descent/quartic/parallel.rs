@@ -273,6 +273,7 @@ fn progress_key(
     projected: &Fp2,
     shift: &BigUint,
     binding: &str,
+    full_candidates: bool,
 ) -> Result<String> {
     let logs = digest(
         &view
@@ -281,7 +282,7 @@ fn progress_key(
             .map(|(column, value)| (column, value.to_str_radix(16)))
             .collect::<Vec<_>>(),
     )?;
-    digest(&(
+    let legacy_key = digest(&(
         binding,
         view.group.p.to_str_radix(16),
         view.group.n.to_str_radix(16),
@@ -300,7 +301,15 @@ fn progress_key(
             view.kappa[1].to_str_radix(16),
         ],
         logs,
-    ))
+    ))?;
+    // The 16-vector roster retains its existing progress identity. A
+    // 40-vector run must revisit saved families rather than silently skip
+    // candidates that did not exist when an older checkpoint was written.
+    if full_candidates {
+        digest(&(legacy_key, "quartic-40-candidates"))
+    } else {
+        Ok(legacy_key)
+    }
 }
 fn family_offset(worker: usize, completed: u64, workers: usize) -> BigUint {
     BigUint::from(worker) + BigUint::from(completed) * BigUint::from(workers)
@@ -375,6 +384,7 @@ pub(super) fn search_workers(
     }
     let p = &view.group.p;
     let n = &view.group.n;
+    let full_candidates = expanded_candidates(p)?;
     let powers = lattice::Powers::new(view.alpha, p);
     let step = view.generator.pow(h, p);
     let projected = projected_input.multiply(&step.pow(shift, p), p);
@@ -384,7 +394,7 @@ pub(super) fn search_workers(
         Some((path, binding)) => {
             let (store, completed, partials) = ProgressStore::open(
                 path,
-                progress_key(view, projected_input, shift, binding)?,
+                progress_key(view, projected_input, shift, binding, full_candidates)?,
                 requested,
                 available,
             )?;
@@ -434,7 +444,7 @@ pub(super) fn search_workers(
                     phases[0] += started.elapsed().as_nanos();
                 }
                 let phase_started = profile.then(Instant::now);
-                let candidates = candidates(basis, p);
+                let candidates = candidates(basis, p, full_candidates);
                 if let Some(started) = phase_started {
                     phases[1] += started.elapsed().as_nanos();
                 }
@@ -801,6 +811,19 @@ mod tests {
             runtime.generator.pow(&(&h * &recovered), &runtime.group.p),
             projected_target,
         );
+    }
+
+    #[test]
+    fn candidate_roster_uses_distinct_durable_progress_identity() {
+        let runtime = super::super::super::tests::runtime();
+        let view = ReadOnly::from(&runtime);
+        let projected = Fp2::one();
+        let shift = BigUint::zero();
+        let baseline = progress_key(&view, &projected, &shift, "record", false).unwrap();
+        let expanded = progress_key(&view, &projected, &shift, "record", true).unwrap();
+        assert_eq!(baseline.len(), 64);
+        assert_eq!(expanded.len(), 64);
+        assert_ne!(baseline, expanded);
     }
 
     #[test]
