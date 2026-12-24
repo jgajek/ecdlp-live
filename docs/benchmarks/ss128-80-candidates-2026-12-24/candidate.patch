@@ -1,0 +1,261 @@
+diff --git a/src/sieve/logarithms/values/descent/quartic.rs b/src/sieve/logarithms/values/descent/quartic.rs
+index 0a13d6b..9c596f7 100644
+--- a/src/sieve/logarithms/values/descent/quartic.rs
++++ b/src/sieve/logarithms/values/descent/quartic.rs
+@@ -825,7 +825,14 @@ fn factored_terms(
+     Ok(Some(terms))
+ }
+ 
+-fn candidates(basis: [Vector; 4], p: &BigUint, full: bool) -> Vec<(BigUint, Vector)> {
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++enum CandidateRoster {
++    Legacy16,
++    Ternary40,
++    Expanded80,
++}
++
++fn candidates(basis: [Vector; 4], p: &BigUint, roster: CandidateRoster) -> Vec<(BigUint, Vector)> {
+     let mut unique = std::collections::BTreeSet::new();
+     for vector in &basis {
+         if let Some(v) = primitive(vector.clone(), p) {
+@@ -842,7 +849,7 @@ fn candidates(basis: [Vector; 4], p: &BigUint, full: bool) -> Vec<(BigUint, Vect
+             }
+         }
+     }
+-    if full {
++    if roster != CandidateRoster::Legacy16 {
+         // One representative of every ternary coefficient vector up to sign.
+         // The existing singles and pairs remain, while triples and quadruples
+         // amortize the expensive exact LLL basis over more smoothness tests.
+@@ -869,20 +876,61 @@ fn candidates(basis: [Vector; 4], p: &BigUint, full: bool) -> Vec<(BigUint, Vect
+             }
+         }
+     }
++    if roster == CandidateRoster::Expanded80 {
++        // Add the shortest 40 previously untried lifts with coefficients in
++        // [-2, 2]. Keep every ternary candidate, so this arm is a superset of
++        // the released roster even when primitive normalization merges rows.
++        let mut extra = std::collections::BTreeSet::new();
++        for mask in 0..625u32 {
++            let mut digits = mask;
++            let coefficients: [i32; 4] = std::array::from_fn(|_| {
++                let digit = (digits % 5) as i32 - 2;
++                digits /= 5;
++                digit
++            });
++            if coefficients.iter().all(|&c| c.abs() <= 1)
++                || coefficients
++                    .iter()
++                    .find(|&&c| c != 0)
++                    .is_none_or(|&c| c < 0)
++            {
++                continue;
++            }
++            let v = std::array::from_fn(|k| {
++                basis
++                    .iter()
++                    .zip(coefficients)
++                    .fold(BigInt::zero(), |sum, (row, c)| sum + &row[k] * c)
++            });
++            if let Some(v) = primitive(v, p) {
++                if !unique.contains(&v) {
++                    extra.insert(v);
++                }
++            }
++        }
++        let mut extra: Vec<_> = extra.into_iter().map(|v| (norm(&v), v)).collect();
++        extra.sort();
++        unique.extend(extra.into_iter().take(40).map(|(_, v)| v));
++    }
+     let mut values: Vec<_> = unique.into_iter().map(|v| (norm(&v), v)).collect();
+     values.sort();
+     values
+ }
+ 
+-fn expanded_candidates(p: &BigUint) -> Result<bool> {
++fn candidate_roster(p: &BigUint) -> Result<CandidateRoster> {
+     // The five-target signed SS-128 comparison favors all 40 ternary vectors.
+     // Other field sizes retain the measured 16-vector path until their own
+     // complete signed solves justify changing the default.
+     match std::env::var("ECDLP_QUARTIC_CANDIDATES").as_deref() {
+-        Ok("16") => Ok(false),
+-        Ok("40") => Ok(true),
+-        Err(std::env::VarError::NotPresent) => Ok(p.bits() == 128),
+-        _ => Err("ECDLP_QUARTIC_CANDIDATES must be 16 or 40".into()),
++        Ok("16") => Ok(CandidateRoster::Legacy16),
++        Ok("40") => Ok(CandidateRoster::Ternary40),
++        Ok("80") => Ok(CandidateRoster::Expanded80),
++        Err(std::env::VarError::NotPresent) => Ok(if p.bits() == 128 {
++            CandidateRoster::Ternary40
++        } else {
++            CandidateRoster::Legacy16
++        }),
++        _ => Err("ECDLP_QUARTIC_CANDIDATES must be 16, 40 or 80".into()),
+     }
+ }
+ 
+@@ -926,7 +974,7 @@ pub(super) fn search(
+     let step = runtime.generator.pow(&h, p);
+     let mut projected = projected_input.multiply(&step.pow(&shift, p), p);
+     let mut count = 0;
+-    let full_candidates = expanded_candidates(p)?;
++    let roster = candidate_roster(p)?;
+     while count < trials {
+         control.check()?;
+         // The two-coefficient norm is about p squared; on large fields keep
+@@ -992,10 +1040,7 @@ pub(super) fn search(
+             }
+         }
+         let basis = lattice::basis(&runtime.alpha, &projected, p, control)?;
+-        for (index, (exact_norm, lift)) in candidates(basis, p, full_candidates)
+-            .into_iter()
+-            .enumerate()
+-        {
++        for (index, (exact_norm, lift)) in candidates(basis, p, roster).into_iter().enumerate() {
+             if count == trials {
+                 break;
+             }
+diff --git a/src/sieve/logarithms/values/descent/quartic/lattice/tests.rs b/src/sieve/logarithms/values/descent/quartic/lattice/tests.rs
+index 28e1870..0aa9ee4 100644
+--- a/src/sieve/logarithms/values/descent/quartic/lattice/tests.rs
++++ b/src/sieve/logarithms/values/descent/quartic/lattice/tests.rs
+@@ -291,10 +291,10 @@ fn exact_rank_four_lattices_preserve_index_kernel_and_lll_shortness_at_all_ss_wi
+                 let value = image(v, &alpha, p);
+                 assert_eq!(value, target.multiply(&conjugate(&value, p), p));
+             }
+-            for (exact_norm, lift) in candidates(b.clone(), p, false) {
++            for (exact_norm, lift) in candidates(b.clone(), p, CandidateRoster::Legacy16) {
+                 assert_eq!(exact_norm, norm(&lift));
+             }
+-            let full = candidates(b.clone(), p, true);
++            let full = candidates(b.clone(), p, CandidateRoster::Ternary40);
+             assert!(full.len() >= 40);
+             for (exact_norm, lift) in full {
+                 assert_eq!(exact_norm, norm(&lift));
+diff --git a/src/sieve/logarithms/values/descent/quartic/parallel.rs b/src/sieve/logarithms/values/descent/quartic/parallel.rs
+index 4eec132..5d22bd1 100644
+--- a/src/sieve/logarithms/values/descent/quartic/parallel.rs
++++ b/src/sieve/logarithms/values/descent/quartic/parallel.rs
+@@ -273,7 +273,7 @@ fn progress_key(
+     projected: &Fp2,
+     shift: &BigUint,
+     binding: &str,
+-    full_candidates: bool,
++    roster: CandidateRoster,
+ ) -> Result<String> {
+     let logs = digest(
+         &view
+@@ -302,13 +302,12 @@ fn progress_key(
+         ],
+         logs,
+     ))?;
+-    // The 16-vector roster retains its existing progress identity. A
+-    // 40-vector run must revisit saved families rather than silently skip
+-    // candidates that did not exist when an older checkpoint was written.
+-    if full_candidates {
+-        digest(&(legacy_key, "quartic-40-candidates"))
+-    } else {
+-        Ok(legacy_key)
++    // Preserve the released identities. A larger roster must revisit saved
++    // families rather than silently skip candidates absent from older runs.
++    match roster {
++        CandidateRoster::Legacy16 => Ok(legacy_key),
++        CandidateRoster::Ternary40 => digest(&(legacy_key, "quartic-40-candidates")),
++        CandidateRoster::Expanded80 => digest(&(legacy_key, "quartic-80-candidates")),
+     }
+ }
+ fn family_offset(worker: usize, completed: u64, workers: usize) -> BigUint {
+@@ -384,7 +383,7 @@ pub(super) fn search_workers(
+     }
+     let p = &view.group.p;
+     let n = &view.group.n;
+-    let full_candidates = expanded_candidates(p)?;
++    let roster = candidate_roster(p)?;
+     let powers = lattice::Powers::new(view.alpha, p);
+     let step = view.generator.pow(h, p);
+     let projected = projected_input.multiply(&step.pow(shift, p), p);
+@@ -394,7 +393,7 @@ pub(super) fn search_workers(
+         Some((path, binding)) => {
+             let (store, completed, partials) = ProgressStore::open(
+                 path,
+-                progress_key(view, projected_input, shift, binding, full_candidates)?,
++                progress_key(view, projected_input, shift, binding, roster)?,
+                 requested,
+                 available,
+             )?;
+@@ -444,7 +443,7 @@ pub(super) fn search_workers(
+                     phases[0] += started.elapsed().as_nanos();
+                 }
+                 let phase_started = profile.then(Instant::now);
+-                let candidates = candidates(basis, p, full_candidates);
++                let candidates = candidates(basis, p, roster);
+                 if let Some(started) = phase_started {
+                     phases[1] += started.elapsed().as_nanos();
+                 }
+@@ -819,11 +818,36 @@ mod tests {
+         let view = ReadOnly::from(&runtime);
+         let projected = Fp2::one();
+         let shift = BigUint::zero();
+-        let baseline = progress_key(&view, &projected, &shift, "record", false).unwrap();
+-        let expanded = progress_key(&view, &projected, &shift, "record", true).unwrap();
++        let baseline = progress_key(
++            &view,
++            &projected,
++            &shift,
++            "record",
++            CandidateRoster::Legacy16,
++        )
++        .unwrap();
++        let expanded = progress_key(
++            &view,
++            &projected,
++            &shift,
++            "record",
++            CandidateRoster::Ternary40,
++        )
++        .unwrap();
++        let wider = progress_key(
++            &view,
++            &projected,
++            &shift,
++            "record",
++            CandidateRoster::Expanded80,
++        )
++        .unwrap();
+         assert_eq!(baseline.len(), 64);
+         assert_eq!(expanded.len(), 64);
++        assert_eq!(wider.len(), 64);
+         assert_ne!(baseline, expanded);
++        assert_ne!(expanded, wider);
++        assert_ne!(baseline, wider);
+     }
+ 
+     #[test]
+diff --git a/src/sieve/logarithms/values/descent/quartic/tests.rs b/src/sieve/logarithms/values/descent/quartic/tests.rs
+index 926b33c..1f919a1 100644
+--- a/src/sieve/logarithms/values/descent/quartic/tests.rs
++++ b/src/sieve/logarithms/values/descent/quartic/tests.rs
+@@ -11,6 +11,23 @@ fn control() -> linear::Control {
+     )
+ }
+ #[test]
++fn wider_candidate_roster_preserves_released_lifts_and_exact_norms() {
++    let basis: [Vector; 4] =
++        std::array::from_fn(|i| std::array::from_fn(|j| BigInt::from(if i == j { 1 } else { 0 })));
++    let p = BigUint::from(101u32);
++    let old = candidates(basis.clone(), &p, CandidateRoster::Legacy16);
++    let released = candidates(basis.clone(), &p, CandidateRoster::Ternary40);
++    let wider = candidates(basis, &p, CandidateRoster::Expanded80);
++    assert_eq!(old.len(), 16);
++    assert_eq!(released.len(), 40);
++    assert_eq!(wider.len(), 80);
++    let selected: std::collections::BTreeSet<_> = wider.iter().map(|(_, v)| v).collect();
++    assert!(old.iter().all(|(_, v)| selected.contains(v)));
++    assert!(released.iter().all(|(_, v)| selected.contains(v)));
++    assert!(wider.iter().all(|(exact, v)| *exact == norm(v)));
++    assert!(wider.windows(2).all(|pair| pair[0] < pair[1]));
++}
++#[test]
+ fn binary_gcd_matches_euclidean_gcd_for_large_inputs() {
+     let mut rng = SplitMix64::new(0x6c9d_1a73_52e4_b810);
+     for (a, b) in [

@@ -140,3 +140,6 @@ docs/benchmarks/ss128-thread-profile-2026-12-24/*.log -text -eol -whitespace
 # Pinned SHA-256 values in the five-target signed proof archive use workstation bytes.
 docs/benchmarks/ss128-full-candidates-2026-12-24/evidence/** -text -eol -whitespace
 docs/benchmarks/ss128-full-candidates-2026-12-24/default-2026-12-24/** -text -eol -whitespace
+# Preserve the exact workstation proof/log bytes and reproducible source patch.
+docs/benchmarks/ss128-80-candidates-2026-12-24/evidence/** -text -eol -whitespace
+docs/benchmarks/ss128-80-candidates-2026-12-24/candidate.patch -text -eol -whitespace
