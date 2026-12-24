@@ -46,7 +46,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          foreach ($script in @('scripts/workstation-ss128-auto-preload.ps1', 'scripts/workstation-record-sprint.ps1', 'scripts/workstation-precompute-p96.ps1', 'scripts/install-workstation-precompute-p96.ps1')) {
+          foreach ($script in @('scripts/workstation-ss128-auto-preload.ps1', 'scripts/workstation-record-sprint.ps1', 'scripts/workstation-precompute-p96.ps1', 'scripts/install-workstation-precompute-p96.ps1', 'scripts/cutover-workstation-daily.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors) | Out-Null

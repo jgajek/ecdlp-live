@@ -3,6 +3,10 @@
 [CmdletBinding()]
 param(
     [string]$TaskName = 'ecdlp-live-daily-workstation',
+    # When a task action was upgraded while its old supervisor was still
+    # running, select the old binary's process tree for the handoff.
+    [string]$RunningBinary,
+    [string]$RunningConfig,
     [switch]$PlanOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -15,14 +19,16 @@ if ($Task.Actions.Count -ne 1 -or $Action.Execute -notmatch '(?i)(?:^|\\)powersh
     throw "Task $TaskName is not a workstation daily supervisor with one quoted binary"
 }
 $Binary = [IO.Path]::GetFullPath($Matches[1])
+$RunningBinary = if ($RunningBinary) { [IO.Path]::GetFullPath($RunningBinary) } else { $Binary }
 if ($Action.Arguments -notmatch '(?i)(?:^|\s)-Config\s+"([^"]+)"') {
     throw "Task $TaskName has no quoted config path"
 }
 $Config = [IO.Path]::GetFullPath($Matches[1])
-$Pattern = '(?i)\bdaily\s+run\s+--config\s+"?' + [regex]::Escape($Config) + '"?(?:\s|$)'
+$RunningConfig = if ($RunningConfig) { [IO.Path]::GetFullPath($RunningConfig) } else { $Config }
+$Pattern = '(?i)\bdaily\s+run\s+--config\s+"?' + [regex]::Escape($RunningConfig) + '"?(?:\s|$)'
 $Processes = @(Get-CimInstance Win32_Process)
 $Roots = @($Processes | Where-Object {
-    [string]::Equals($_.ExecutablePath, $Binary, [StringComparison]::OrdinalIgnoreCase) -and
+    [string]::Equals($_.ExecutablePath, $RunningBinary, [StringComparison]::OrdinalIgnoreCase) -and
     $_.CommandLine -match $Pattern
 })
 
@@ -54,7 +60,9 @@ if ($PlanOnly) {
         task = $TaskName
         state = [string]$Task.State
         binary = $Binary
+        running_binary = $RunningBinary
         config = $Config
+        running_config = $RunningConfig
         process_ids = @($Tree.Keys | Sort-Object)
     } | ConvertTo-Json -Compress
     return

@@ -5,6 +5,8 @@ $global:Killed = @()
 $global:Queries = 0
 $Start = [datetime]'2026-12-23T00:00:00Z'
 $Binary = 'C:\fake\ecdlp.exe'
+$global:ActionBinary = $Binary
+$global:ActionConfig = 'C:\fake\daily.json'
 function New-FakeProcess($Id, $Parent, $Exe, $Command, $Seconds) {
     [pscustomobject]@{
         ProcessId = $Id; ParentProcessId = $Parent; ExecutablePath = $Exe
@@ -21,7 +23,7 @@ $global:LateChild = New-FakeProcess 103 101 'C:\Windows\System32\conhost.exe' 'c
 function Get-ScheduledTask {
     [pscustomobject]@{ State = 'Running'; Actions = @([pscustomobject]@{
         Execute = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
-        Arguments = '-File "C:\fake\workstation-daily.ps1" -Binary "C:\fake\ecdlp.exe" -Config "C:\fake\daily.json"'
+        Arguments = '-File "C:\fake\workstation-daily.ps1" -Binary "' + $global:ActionBinary + '" -Config "' + $global:ActionConfig + '"'
     }) }
 }
 function Get-CimInstance {
@@ -63,5 +65,24 @@ try { & $Script -TaskName test-task | Out-Null } catch {
 }
 if (-not $Rejected -or -not $global:Stopped -or $global:Killed.Count -ne 0) {
     throw 'PID reuse was not rejected before any process termination'
+}
+$global:ActionBinary = 'C:\fake\ecdlp-v90.exe'
+$global:ActionConfig = 'C:\fake\daily-v90.json'
+$global:ReusePid = $false
+$global:Queries = 0
+$StagedPlan = (& $Script -TaskName test-task -RunningBinary $Binary -RunningConfig 'C:\fake\daily.json' -PlanOnly) | ConvertFrom-Json
+if ($StagedPlan.binary -ne $global:ActionBinary -or $StagedPlan.running_binary -ne $Binary -or
+    $StagedPlan.config -ne $global:ActionConfig -or $StagedPlan.running_config -ne 'C:\fake\daily.json' -or
+    $StagedPlan.process_ids -join ',' -ne '100,101,102') {
+    throw 'Staged task action did not select the old running process tree'
+}
+$global:Stopped = $false
+$global:Killed = @()
+$global:Queries = 0
+$StagedStop = (& $Script -TaskName test-task -RunningBinary $Binary -RunningConfig 'C:\fake\daily.json') | ConvertFrom-Json
+if (-not $global:Stopped -or $global:Killed.Count -ne 4 -or
+    $global:Killed[-1] -ne 100 -or $global:Killed -contains 500 -or
+    $StagedStop.stopped_process_ids.Count -ne 4) {
+    throw 'Staged task action stopped the wrong process tree'
 }
 Write-Output 'stop-workstation-daily mock process-tree test passed'
