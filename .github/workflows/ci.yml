@@ -175,14 +175,15 @@ jobs:
         run: python scripts/audit_cuda_fixed_nonce_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Prepared ECDLP-80 sprint signed rehearsal
         run: python scripts/audit_sprint80_2026_12_17.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
-      - name: Verify official leaderboard snapshots through 46 curves
+      - name: Verify official leaderboard snapshots and current 47-curve table
         run: |
           python scripts/snapshot_leaderboard.py --source docs/benchmarks/leaderboard-2026-12-17-source.json --out docs/benchmarks/leaderboard-2026-12-17.json --check
           python scripts/snapshot_leaderboard.py --source docs/benchmarks/leaderboard-2026-12-18-source.json --out docs/benchmarks/leaderboard-2026-12-18.json --check
           python scripts/snapshot_leaderboard.py --source docs/benchmarks/leaderboard-2026-12-19-source.json --out docs/benchmarks/leaderboard-2026-12-19.json --check
           python scripts/snapshot_leaderboard.py --source docs/benchmarks/leaderboard-2026-12-20-source.json --out docs/benchmarks/leaderboard-2026-12-20.json --check
           python scripts/snapshot_leaderboard.py --source docs/benchmarks/leaderboard-2026-12-21-source.json --out docs/benchmarks/leaderboard-2026-12-21.json --check
-          python scripts/snapshot_leaderboard.py --source docs/benchmarks/leaderboard-2026-12-22-source.json --out docs/benchmarks/leaderboard-2026-12-22.json --table docs/benchmarks.md --check
+          python scripts/snapshot_leaderboard.py --source docs/benchmarks/leaderboard-2026-12-22-source.json --out docs/benchmarks/leaderboard-2026-12-22.json --check
+          python scripts/snapshot_leaderboard.py --source docs/benchmarks/leaderboard-2026-12-24-source.json --out docs/benchmarks/leaderboard-2026-12-24.json --table docs/benchmarks.md --check
       - name: ECDLP-80 released CUDA cache-fill signed comparison
         run: python scripts/audit_ecdlp80_fill_pair_2026_12_16.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: SS-128 borrowed-norm signed solve comparison
