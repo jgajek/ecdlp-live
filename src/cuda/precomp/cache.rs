@@ -21,32 +21,46 @@ fn feed_u(hasher: &mut Sha256, value: U) {
     }
 }
 
-fn identity(engine: &Prepared, id: CurveId, jumps: &[Walk]) -> [u8; 32] {
+#[derive(Clone, Copy)]
+struct IdentityGeometry {
+    goal: u32,
+    slots: u32,
+    dp: u32,
+    value_words: u32,
+}
+
+fn identity_for_source(
+    reference: &Reference,
+    geometry: IdentityGeometry,
+    id: CurveId,
+    jumps: &[Walk],
+    source: &str,
+) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(b"ecdlp-live/public-generator-table/v3\0");
     hasher.update(id.as_str().as_bytes());
     hasher.update([0]);
     hasher.update(SEED.to_le_bytes());
-    hasher.update(engine.goal.to_le_bytes());
-    hasher.update(engine.slots.to_le_bytes());
-    hasher.update(engine.dp.to_le_bytes());
-    hasher.update(engine.value_words.to_le_bytes());
+    hasher.update(geometry.goal.to_le_bytes());
+    hasher.update(geometry.slots.to_le_bytes());
+    hasher.update(geometry.dp.to_le_bytes());
+    hasher.update(geometry.value_words.to_le_bytes());
     // Only code that can determine a precomputed table row belongs here.
     // BSGS and L2 kernels compile in a separate CUDA module, so changing
     // their independent walks cannot invalidate a public-generator table.
-    hasher.update(SOURCE_PRECOMP.as_bytes());
-    let p = engine.reference.params;
+    hasher.update(source.as_bytes());
+    let p = reference.params;
     for value in [p.p, p.n, p.one, p.curve_a, p.r2] {
         feed_u(&mut hasher, value);
     }
     hasher.update(p.n0.to_le_bytes());
     for value in [
-        &engine.reference.c.p,
-        &engine.reference.c.a,
-        &engine.reference.c.b,
-        &engine.reference.c.n,
-        &engine.reference.c.gx,
-        &engine.reference.c.gy,
+        &reference.c.p,
+        &reference.c.a,
+        &reference.c.b,
+        &reference.c.n,
+        &reference.c.gx,
+        &reference.c.gy,
     ] {
         let bytes = value.to_bytes_le();
         hasher.update((bytes.len() as u32).to_le_bytes());
@@ -60,6 +74,36 @@ fn identity(engine: &Prepared, id: CurveId, jumps: &[Walk]) -> [u8; 32] {
     hasher.finalize().into()
 }
 
+fn identity(engine: &Prepared, id: CurveId, jumps: &[Walk]) -> [u8; 32] {
+    identity_for_source(
+        &engine.reference,
+        IdentityGeometry {
+            goal: engine.goal,
+            slots: engine.slots,
+            dp: engine.dp,
+            value_words: engine.value_words,
+        },
+        id,
+        jumps,
+        SOURCE_PRECOMP,
+    )
+}
+
+fn v90_identity(engine: &Prepared, id: CurveId, jumps: &[Walk], windows_lines: bool) -> [u8; 32] {
+    identity_for_source(
+        &engine.reference,
+        IdentityGeometry {
+            goal: engine.goal,
+            slots: engine.slots,
+            dp: engine.dp,
+            value_words: engine.value_words,
+        },
+        id,
+        jumps,
+        &v90_source(windows_lines),
+    )
+}
+
 fn header(identity: [u8; 32], goal: u32, slots: u32, dp: u32) -> [u8; HEADER_LEN] {
     let mut bytes = [0u8; HEADER_LEN];
     bytes[..8].copy_from_slice(MAGIC);
@@ -68,6 +112,20 @@ fn header(identity: [u8; 32], goal: u32, slots: u32, dp: u32) -> [u8; HEADER_LEN
     bytes[44..48].copy_from_slice(&slots.to_le_bytes());
     bytes[48..52].copy_from_slice(&dp.to_le_bytes());
     bytes
+}
+
+fn compatible_identity(
+    actual: [u8; HEADER_LEN],
+    candidates: &[[u8; 32]],
+    goal: u32,
+    slots: u32,
+    dp: u32,
+) -> Result<[u8; 32]> {
+    candidates
+        .iter()
+        .copied()
+        .find(|candidate| actual == header(*candidate, goal, slots, dp))
+        .ok_or_else(|| "precomputed cache identity, curve or geometry does not match".into())
 }
 
 fn encode_rows(keys: &[u32], values: &[U], value_words: u32) -> Result<Vec<u8>> {
@@ -246,18 +304,13 @@ pub(super) fn save(engine: &Prepared, path: &Path, id: CurveId, jumps: &[Walk]) 
     result
 }
 
-pub(super) fn load(engine: &mut Prepared, path: &Path, id: CurveId, jumps: &[Walk]) -> Result<()> {
+fn load_with_identity(engine: &mut Prepared, path: &Path, cache_identity: [u8; 32]) -> Result<()> {
     let file = File::open(path)?;
     if file.metadata()?.len() != expected_len(engine.slots, engine.value_words)? {
         return Err("precomputed cache has the wrong byte length".into());
     }
     let mut reader = BufReader::new(file);
-    let wanted = header(
-        identity(engine, id, jumps),
-        engine.goal,
-        engine.slots,
-        engine.dp,
-    );
+    let wanted = header(cache_identity, engine.goal, engine.slots, engine.dp);
     read_stream(
         &mut reader,
         wanted,
@@ -282,6 +335,22 @@ pub(super) fn load(engine: &mut Prepared, path: &Path, id: CurveId, jumps: &[Wal
             Ok(())
         },
     )
+}
+
+pub(super) fn load(engine: &mut Prepared, path: &Path, id: CurveId, jumps: &[Walk]) -> Result<()> {
+    let mut file = File::open(path)?;
+    if file.metadata()?.len() != expected_len(engine.slots, engine.value_words)? {
+        return Err("precomputed cache has the wrong byte length".into());
+    }
+    let mut actual = [0u8; HEADER_LEN];
+    file.read_exact(&mut actual)?;
+    let candidates = [
+        identity(engine, id, jumps),
+        v90_identity(engine, id, jumps, false),
+        v90_identity(engine, id, jumps, true),
+    ];
+    let selected = compatible_identity(actual, &candidates, engine.goal, engine.slots, engine.dp)?;
+    load_with_identity(engine, path, selected)
 }
 
 // A completed table keeps the v3 format above. During a long build, two
@@ -406,7 +475,11 @@ pub(super) fn load_partial(
     id: CurveId,
     jumps: &[Walk],
 ) -> Result<Option<u32>> {
-    let identity = identity(engine, id, jumps);
+    let identities = [
+        identity(engine, id, jumps),
+        v90_identity(engine, id, jumps, false),
+        v90_identity(engine, id, jumps, true),
+    ];
     let mut candidates = Vec::new();
     let mut saw_progress = false;
     for slot in 0..2u8 {
@@ -418,15 +491,21 @@ pub(super) fn load_partial(
         if !table.exists() || !state.exists() {
             continue;
         }
-        if let Ok((count, words)) = read_progress_file(&state, identity, engine.threads) {
-            if count < engine.goal {
-                candidates.push((count, slot, table, words));
+        for cache_identity in identities {
+            if let Ok((count, words)) = read_progress_file(&state, cache_identity, engine.threads) {
+                if count < engine.goal {
+                    candidates.push((count, slot, table.clone(), words, cache_identity));
+                }
+                break;
             }
         }
     }
     candidates.sort_by_key(|(count, ..)| std::cmp::Reverse(*count));
-    for (count, slot, table, words) in candidates {
-        if load(engine, &table, id, jumps).is_err() {
+    for (count, slot, table, words, cache_identity) in candidates {
+        // The state and table must bind to the same exact source identity.
+        // A mismatched pair cannot be combined, even if each is separately
+        // valid under a different compatible kernel version.
+        if load_with_identity(engine, &table, cache_identity).is_err() {
             continue;
         }
         engine
@@ -560,6 +639,125 @@ mod tests {
             expected_len(2048, 2).unwrap(),
             HEADER_LEN as u64 + 2048 * 12 + 32
         );
+    }
+
+    #[test]
+    fn v90_source_reproduces_saved_workstation_p96_identity() {
+        // Exact header bytes from the checksummed 91,658,830-endpoint
+        // December 23 workstation state. This ties the archived v0.7.90
+        // source to the real partial cache rather than a synthetic fixture.
+        let reference = Reference::new(CurveId::Ecdlp96).unwrap();
+        let entries = jumps(&reference);
+        let geometry = IdentityGeometry {
+            goal: 1 << 29,
+            slots: 1 << 30,
+            dp: 20,
+            value_words: 3,
+        };
+        let old = identity_for_source(
+            &reference,
+            geometry,
+            CurveId::Ecdlp96,
+            &entries,
+            &v90_source(true),
+        );
+        assert_eq!(
+            hex::encode(old),
+            "4ce7d4246db693daa512b5dd13839937c6f7ae07501be57a6ba073c0d74c974b"
+        );
+        let small = IdentityGeometry {
+            goal: 256,
+            slots: 512,
+            dp: 20,
+            value_words: 3,
+        };
+        assert_eq!(
+            hex::encode(identity_for_source(
+                &reference,
+                small,
+                CurveId::Ecdlp96,
+                &entries,
+                &v90_source(true),
+            )),
+            "51565cf24fc5d4482f16e7fcffbf1003fb0178b1a3346d19ecca7b3b68b7e5c4"
+        );
+        let current = identity_for_source(
+            &reference,
+            geometry,
+            CurveId::Ecdlp96,
+            &entries,
+            SOURCE_PRECOMP,
+        );
+        assert_ne!(current, old);
+        let old_lf = identity_for_source(
+            &reference,
+            geometry,
+            CurveId::Ecdlp96,
+            &entries,
+            &v90_source(false),
+        );
+        assert_ne!(old_lf, old);
+        let candidates = [current, old_lf, old];
+        let archived = header(old, 1 << 29, 1 << 30, 20);
+        assert_eq!(
+            compatible_identity(archived, &candidates, 1 << 29, 1 << 30, 20).unwrap(),
+            old
+        );
+        assert!(compatible_identity(archived, &candidates, 1 << 29, 1 << 30, 21).is_err());
+        let mut damaged = archived;
+        damaged[8] ^= 1;
+        assert!(compatible_identity(damaged, &candidates, 1 << 29, 1 << 30, 20).is_err());
+    }
+
+    #[test]
+    fn released_v90_p96_table_replays_every_public_row() {
+        let bytes = include_bytes!("../compat/v0_7_90/p96-small.bin");
+        assert_eq!(
+            hex::encode(Sha256::digest(bytes)),
+            "7fb0bcd3fccbfed2876582c890b8f2df59880ca06c64928bdbba97cbd022629a"
+        );
+        let reference = Reference::new(CurveId::Ecdlp96).unwrap();
+        let generator = reference.group.generator();
+        let entries = jumps(&reference);
+        let old = identity_for_source(
+            &reference,
+            IdentityGeometry {
+                goal: 256,
+                slots: 512,
+                dp: 20,
+                value_words: 3,
+            },
+            CurveId::Ecdlp96,
+            &entries,
+            &v90_source(true),
+        );
+        let mut occupied = 0;
+        read_stream(
+            &mut Cursor::new(bytes),
+            header(old, 256, 512, 20),
+            512,
+            3,
+            |_, _, keys, values| {
+                for (&key, &value) in keys.iter().zip(values) {
+                    if key == u32::MAX {
+                        continue;
+                    }
+                    let scalar = integer(value);
+                    if scalar >= reference.c.n {
+                        return Err("legacy table scalar outside subgroup".into());
+                    }
+                    let point = reference.group.scale(&generator, &scalar);
+                    let walk = reference.encode(point, scalar, BigUint::zero());
+                    if walk.x.0[0] & ((1 << 20) - 1) != 0 || fingerprint(point_hash(walk)) != key {
+                        return Err("legacy table row differs from original curve".into());
+                    }
+                    occupied += 1;
+                }
+                Ok(())
+            },
+        )
+        .unwrap();
+        assert_eq!(occupied, 256);
     }
 
     #[test]

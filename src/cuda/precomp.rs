@@ -10,6 +10,33 @@ const SOURCE_PRECOMP: &str = concat!(
     include_str!("precomp_kernel.cu")
 );
 
+// v0.7.90's public walk differs from SOURCE_PRECOMP only in field-subtraction
+// implementation. Its identity hashed include_str! bytes, which were CRLF on
+// Windows and LF on Linux; the explicit separators were LF on both. Rebuild
+// both exact source variants from pinned Git blobs before accepting old caches.
+fn v90_source(windows_lines: bool) -> String {
+    fn lines(source: &str, windows_lines: bool) -> String {
+        let normalized = source.replace("\r\n", "\n");
+        if windows_lines {
+            normalized.replace('\n', "\r\n")
+        } else {
+            normalized
+        }
+    }
+    format!(
+        "{}\n{}\n{}",
+        lines(include_str!("compat/v0_7_90/cuda_kernel.cu"), windows_lines),
+        lines(
+            include_str!("compat/v0_7_90/shared_kernel_helpers.cu"),
+            windows_lines
+        ),
+        lines(
+            include_str!("compat/v0_7_90/precomp_kernel.cu"),
+            windows_lines
+        )
+    )
+}
+
 pub(super) fn kernels() -> Result<Arc<Ptx>> {
     static PTX: OnceLock<resident::Resident<Ptx>> = OnceLock::new();
     PTX.get_or_init(|| resident::Resident::new(1)).get(0, || {
