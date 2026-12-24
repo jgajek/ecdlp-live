@@ -65,7 +65,7 @@ def check_variant(catalog, variant: str):
 
 def tracked_public_notes(root: Path) -> dict[str, bytes]:
     paths = subprocess.check_output(
-        ["git", "ls-files", "--", "docs/releases/*.md", "docs/benchmarks-*.md", "docs/benchmarks/", "docs/validation/cuda-sprint-memory-2026-12-20/"], cwd=root, text=True
+        ["git", "ls-files", "--", "docs/releases/*.md", "docs/benchmarks-*.md", "docs/benchmarks/", "docs/validation/cuda-sprint-memory-2026-12-20/", "docs/validation-char3-qpa-2026-12-24/", "docs/validation-char3-sprint-2026-12-24/", "docs/validation-precomp-v90-compat-2026-12-24/"], cwd=root, text=True
     ).splitlines()
     return {path: (root / path).read_bytes() for path in paths}
 
