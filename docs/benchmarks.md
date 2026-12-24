@@ -1,5 +1,20 @@
 # Current actual-curve benchmarks
 
+The [December 24 live-round snapshot](benchmarks/daily-2026-12-24/README.md)
+contains eight accepted, independently audited workstation solves. ECDLP-80
+needed 541.883 seconds of native CUDA compute on that target, and preloaded
+SS-128 needed 8.513 seconds of native CPU compute. These are individual
+stochastic targets, not matched algorithm comparisons. ECDLP-96 was still
+running when the snapshot was taken. The accepted sprint proofs and public
+compute fields are checked separately from any duplicate daily proofs.
+
+A [second ECDLP-80 signed-target comparison](benchmarks/ecdlp80-precomp-second-target-2026-12-24/README.md)
+found a 195.739-second prepared-table solve against the 541.883-second daily
+rho solve on December 24. On December 23 the order reversed: rho took 40.369
+seconds and the prepared table took 108.092 seconds. Both pairs use complete
+signed proofs; public table construction and per-run reload are reported
+separately. Two targets do not justify switching the daily method.
+
 **Reference machine:** Windows 11 x64, Intel Core i9-14900K (32 logical CPUs), one NVIDIA RTX 4090 (24 GiB). The original five-curve CPU and baseline CUDA rho comparisons use the exact published [v0.7.9 executable](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.9); SS-68 single-target CPU uses published v0.7.18; the newer matched ECDLP-64 and repeated SS-68 CPU comparisons use [v0.7.20](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.20). L2 CUDA rho, BSGS, earlier fixed-generator preprocessing, SS-68 CUDA rho and CPU word-negation, word-seeded and word-seeded-negation use explicitly identified development binaries. The 48-bit ECDLP-96 result uses tagged v0.7.13; the latest ECDLP-64 table-size comparison uses tagged v0.7.64. Every timed case is a complete signed beacon-derived solve, checked by the native verifier and an independent curve/subgroup/signature audit. SS-68 examples before the site’s December 13 launch are retrospective, as noted below. Fresh-process timers include startup, beacon verification, target derivation, setup, search, signing and proof output. Prepared and checkpointed times are identified separately. The December 12 ECDLP-80 word-seeded proof was submitted as [site proof #3215](https://ecdlp.live/proof/3215), and the December 13 SS-68 proof as [#3251](https://ecdlp.live/proof/3251); other historical benchmark proofs were saved locally.
 
 For matched CUDA rho comparisons, the development `solve --cuda-walk-nonce N` option fixes the initial walk coordinates for a **fresh offline signed target**. Use the same `--curve`, `--date`, `--beacon`, GPU geometry, orbit, distinguished-point spacing and nonce for both binaries, with separate `--out` paths. The option requires `--backend cuda` and forbids checkpoints, because a checkpoint stores distinguished points but not the live GPU walks; normal resumed solves deliberately choose a new nonce. [Two complete signed ECDLP-36 validations](validation/cuda-fixed-nonce-2026-12-17/README.md) used identical walks and passed native and independent audits. Compare only complete proofs, and report device work and wall time separately. The fixed nonce is an experiment control, not a claim that a particular collision length is representative.

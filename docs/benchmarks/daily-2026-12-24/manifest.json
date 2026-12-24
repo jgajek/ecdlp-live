@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-24",
+  "round": 35089012,
+  "handle": "jgajek",
+  "first_blood": ["ss-128"],
+  "archive_sprint_proofs": true,
+  "sprint_backends": {
+    "ecdlp-36": "cuda-bsgs",
+    "ss-36": "cuda-bsgs",
+    "ecdlp-52": "cuda-bsgs",
+    "ss-52": "cuda-bsgs",
+    "ecdlp-64": "cuda-precomputed",
+    "ss-68": "cuda-precomputed"
+  },
+  "folders": {
+    "daily": {
+      "ecdlp-36": 3895,
+      "ss-36": 3909,
+      "ecdlp-52": 3908,
+      "ss-52": 3899,
+      "ecdlp-64": 3907,
+      "ss-68": 3896,
+      "ecdlp-80": 3926
+    },
+    "ss128": {
+      "ss-128": 3915
+    }
+  }
+}

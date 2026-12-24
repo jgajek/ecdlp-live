@@ -1,0 +1,6 @@
+Verified and loaded public generator table from D:\ecdlp-live-public-tables\ecdlp-64-b29-dp9-fill50-v0.7.77.bin
+Public parameter preparation complete in 36.234s: cuda-precomputed
+Record sprint armed for 2026-12-24 00:00:00 UTC, round 35089012, handle jgajek
+Workstation UTC offset: +4.09 ms (remote minus local)
+All-time record ecdlp-64: 208 ms
+Session warmup complete: 6/7 ready; proceeding to the anchor

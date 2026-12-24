@@ -11,6 +11,8 @@ fixtures/sieve-unit-class-ss128-selected.json text eol=lf
 docs/benchmarks/**/*.json text eol=lf
 docs/validation-precomp-resume-2026-12-23/* text eol=lf
 docs/benchmarks/v85-precomp80-2026-12-23/* text eol=lf
+docs/benchmarks/ecdlp80-precomp-second-target-2026-12-24/*.log text eol=lf
+docs/benchmarks/daily-2026-12-24/**/*.log text eol=lf
 docs/benchmarks/daily-2026-12-17/*-receipt.json -text -whitespace
 docs/benchmarks/daily-2026-12-17/cpu80-baseline/results.json -text -whitespace
 docs/benchmarks/**/*.ps1 text eol=lf
