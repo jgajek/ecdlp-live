@@ -1,0 +1,22 @@
+{
+  "schema": "ecdlp-participant/char3-qpa-prearm-sweep/v1",
+  "curve": "char3-163",
+  "date": "2026-12-24",
+  "round": 35089012,
+  "handle": "jgajek",
+  "workstation": "Windows 11 x64, Intel Core i9-14900K, RTX 4090",
+  "binary_commit": "5dbceccf47748de3daf22f21131f42855b67edf5",
+  "binary_sha256": "903805592cb030c966cd1e1b027dd11d800cdc37bf3ade56c28439a906c68079",
+  "factor_base_sha256": "3773fa41033053e55fb49a99b02a72c02aac42cd9db690525254f1a145886506",
+  "generator_log_sha256": "2dc94ce67dab9016aec1ef42a985c2b5a6e163bfbd2d45a2f8cbb51a05af1605",
+  "beacon_json_sha256": "dfb4261280b4e8290aa8890742e1da0f3560a92c5f7ae1d342957845dd35a047",
+  "preparation": "reused public factor base and generator log",
+  "delivery": "archived signed beacon passed with --beacon; no network wait or submission",
+  "runs": [
+    {"threads": 12, "compute_ms": 15065, "command_elapsed_ms": 15308, "proof": "char3-163-prearmed-2026-12-24.json", "proof_sha256": "bf3c47ac82832a9c7c9623759dfdca1824f55761078fcd247ed29758009a4f54"},
+    {"threads": 16, "compute_ms": 13207, "command_elapsed_ms": 13375, "proof": "char3-163-prearmed-t16.json", "proof_sha256": "296299d2e2b9e3773c07069f510d0190f210229a195e6c31694609113499bf1a"},
+    {"threads": 20, "compute_ms": 13772, "command_elapsed_ms": 13938, "proof": "char3-163-prearmed-t20.json", "proof_sha256": "897015284472035a5ea8239b4c22aebe15675813a7c5f1e993d2e6a48bda0d30"},
+    {"threads": 24, "compute_ms": 13210, "command_elapsed_ms": 13377, "proof": "char3-163-prearmed-t24.json", "proof_sha256": "9368198a3d34be683037ab41434c38fba7fad81e6b38227100e83299e1276b15"},
+    {"threads": 32, "compute_ms": 13368, "command_elapsed_ms": 13531, "proof": "char3-163-prearmed-t32.json", "proof_sha256": "1a87778bdc1c306b236b44c1b3fd94b06f53a3c1b73f11e03475f9093ee2d4ec"}
+  ]
+}

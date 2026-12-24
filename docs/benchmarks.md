@@ -1,12 +1,19 @@
 # Current actual-curve benchmarks
 
 The [December 24 live-round snapshot](benchmarks/daily-2026-12-24/README.md)
-contains eight accepted, independently audited workstation solves. ECDLP-80
-needed 541.883 seconds of native CUDA compute on that target, and preloaded
-SS-128 needed 8.513 seconds of native CPU compute. These are individual
-stochastic targets, not matched algorithm comparisons. ECDLP-96 was still
-running when the snapshot was taken. The accepted sprint proofs and public
-compute fields are checked separately from any duplicate daily proofs.
+contains eight initially accepted, independently audited workstation solves.
+Two later [native characteristic-three QPA solves](validation-char3-qpa-2026-12-24/README.md)
+were also accepted as daily first blood: char3-97 took 3.422 s and char3-163
+took 14.499 s of CPU compute after separately measured reusable public setup.
+ECDLP-80 needed 541.883 seconds of native CUDA compute on its target, and
+preloaded SS-128 needed 8.513 seconds of native CPU compute. These are
+individual stochastic targets, not matched algorithm comparisons. ECDLP-96
+stopped at its 16-hour budget without a proof. The accepted sprint and QPA
+proofs and public compute fields are checked separately from duplicate runs.
+The [Char3-163 prearm sweep](benchmarks/char3-qpa-prearm-2026-12-24/README.md)
+completed five additional verified solves of one archived signed target using
+12–32 CPU threads. Sixteen and 24 threads were within 3 ms of each other at
+13.207 and 13.210 s of client compute; live network timing remains unmeasured.
 
 The published v0.7.92 Windows CUDA executable passed RTX 4090 hardware checks
 for all nine GPU curves and completed a separate [signed ECDLP-64 release
@@ -528,9 +535,9 @@ The work-bit column below uses the project's best-known algorithm estimates, whi
 | `ss-52` | 26 | CPU + CUDA | [0.173 s](https://ecdlp.live/proof/3897) · jok2000 |
 | `ss-68` (aux) | 30 | CPU + CUDA | [0.182 s](https://ecdlp.live/proof/3898) · jok2000 |
 | `ss-128` | 34 | CPU (prepared NFS) | [0.228 s](https://ecdlp.live/proof/3531) · grittygrease |
-| `char3-97` (aux) | 40 | — | [3.033 s](https://ecdlp.live/proof/3747) · gunnar |
+| `char3-97` (aux) | 40 | [CPU prepared QPA, #3935](validation-char3-qpa-2026-12-24/README.md) | [3.033 s](https://ecdlp.live/proof/3747) · gunnar |
 | `ss-192` | 42 | — | [0.255 s](https://ecdlp.live/proof/3669) · grittygrease |
-| `char3-163` (aux) | 44 | — | [19.477 s](https://ecdlp.live/proof/3755) · gunnar |
+| `char3-163` (aux) | 44 | [CPU prepared QPA, #3936](validation-char3-qpa-2026-12-24/README.md) | [19.477 s](https://ecdlp.live/proof/3755) · gunnar |
 | `ss-224` (aux) | 46 | — | [4.678 s](https://ecdlp.live/proof/3475) · lockbox |
 | `bn-96` | 47 | [CUDA cubic orbit, #3511](benchmarks/bn96-2026-12-17/README.md) | [71.891 s](https://ecdlp.live/proof/3615) · zkgbo |
 | `ss-256` (aux) | 49 | — | [1.204 s](https://ecdlp.live/proof/3104) · zkgbo |

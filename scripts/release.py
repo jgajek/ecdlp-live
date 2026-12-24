@@ -70,6 +70,15 @@ def tracked_public_notes(root: Path) -> dict[str, bytes]:
     return {path: (root / path).read_bytes() for path in paths}
 
 
+def tracked_vendor_sources(root: Path) -> dict[str, bytes]:
+    paths = subprocess.check_output(
+        ["git", "ls-files", "--", "third_party/gevermann"], cwd=root, text=True
+    ).splitlines()
+    if not {"third_party/gevermann/LICENSE", "third_party/gevermann/README.md"}.issubset(paths):
+        raise ValueError("characteristic-three third-party license or credit is missing")
+    return {path: (root / path).read_bytes() for path in paths}
+
+
 def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
     version = check_version(root, tag)
     rust = subprocess.check_output(["rustc", "-vV"], text=True)
@@ -102,6 +111,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "fixtures/ed448-model.json": (root / "fixtures/ed448-model.json").read_bytes(),
         "fixtures/benchmark-proof-2026-12-08-ecdlp36.json": (root / "fixtures/benchmark-proof-2026-12-08-ecdlp36.json").read_bytes(),
         "docs/solvers.md": (root / "docs/solvers.md").read_bytes(),
+        "docs/char3-qpa.md": (root / "docs/char3-qpa.md").read_bytes(),
         "docs/daily.md": (root / "docs/daily.md").read_bytes(),
         "docs/validation-daily-field-logs-2026-12-15/proof.json": (root / "docs/validation-daily-field-logs-2026-12-15/proof.json").read_bytes(),
         "docs/validation-daily-field-logs-2026-12-15/result.json": (root / "docs/validation-daily-field-logs-2026-12-15/result.json").read_bytes(),
@@ -271,6 +281,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
     # Include versioned public notes so links in the walkthrough also work in
     # development archives. Never sweep untracked drafts into a public package.
     files.update(tracked_public_notes(root))
+    files.update(tracked_vendor_sources(root))
     prefix = f"ecdlp-participant-{tag}-{target}"
     if variant == "cuda":
         prefix += "-cuda"

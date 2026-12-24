@@ -1,0 +1,33 @@
+[INFO] Initialized Char3_97FrobRep (num_orbits=44336, n_bits=151) in 0.03s
+[PASS] Mod151Ctx Montgomery + unreduced-sum arithmetic verified
+[PASS] Collected 44400 non-conjugate relations in 125.6 ms (266886 trials)
+[INFO] Built folded matrix 44400 x 44335 (LHS nnz=3639942, RHS nnz=133171) in 47.4 ms
+  [CG] iter     1 / 44335  (0.0s elapsed, 188 it/s, ETA 235.3s)
+  [CG] iter  2000 / 44335  (7.7s elapsed, 260 it/s, ETA 162.9s)
+  [CG] iter  4000 / 44335  (15.3s elapsed, 261 it/s, ETA 154.8s)
+  [CG] iter  6000 / 44335  (23.0s elapsed, 261 it/s, ETA 146.7s)
+  [CG] iter  8000 / 44335  (30.6s elapsed, 262 it/s, ETA 138.9s)
+  [CG] iter 10000 / 44335  (38.2s elapsed, 262 it/s, ETA 131.1s)
+  [CG] iter 12000 / 44335  (45.9s elapsed, 262 it/s, ETA 123.6s)
+  [CG] iter 14000 / 44335  (53.6s elapsed, 261 it/s, ETA 116.1s)
+  [CG] iter 16000 / 44335  (61.3s elapsed, 261 it/s, ETA 108.5s)
+  [CG] iter 18000 / 44335  (69.0s elapsed, 261 it/s, ETA 100.9s)
+  [CG] iter 20000 / 44335  (76.8s elapsed, 260 it/s, ETA 93.4s)
+  [CG] iter 22000 / 44335  (84.5s elapsed, 260 it/s, ETA 85.8s)
+  [CG] iter 24000 / 44335  (92.4s elapsed, 260 it/s, ETA 78.3s)
+  [CG] iter 26000 / 44335  (100.1s elapsed, 260 it/s, ETA 70.6s)
+  [CG] iter 28000 / 44335  (107.7s elapsed, 260 it/s, ETA 62.9s)
+  [CG] iter 30000 / 44335  (115.4s elapsed, 260 it/s, ETA 55.1s)
+  [CG] iter 32000 / 44335  (123.2s elapsed, 260 it/s, ETA 47.5s)
+  [CG] iter 34000 / 44335  (131.0s elapsed, 260 it/s, ETA 39.8s)
+  [CG] iter 36000 / 44335  (138.6s elapsed, 260 it/s, ETA 32.1s)
+  [CG] iter 38000 / 44335  (146.2s elapsed, 260 it/s, ETA 24.4s)
+  [CG] iter 40000 / 44335  (153.8s elapsed, 260 it/s, ETA 16.7s)
+  [CG] iter 42000 / 44335  (161.4s elapsed, 260 it/s, ETA 9.0s)
+  [CG] iter 44000 / 44335  (169.1s elapsed, 260 it/s, ETA 1.3s)
+{"curve":"char3-97","field_logs":"C:\\Users\\jgaje\\ecdlp-live-runtime\\experiments\\char3-qpa-516408b\\char3-97.fb","generator_log_cached":true,"preparation_seconds":174.3739116,"table_bytes":1773492}
+  [CG] Converged in 44335 iterations (170.35s wall, 12 threads)
+  [PASS] Verified all 44400 matrix equations M_1 * x == b mod n!
+[PASS] Verified 1000 / 1000 UNSEEN random relations mod n!
+[INFO] Non-zero orbit logs: 44336 / 44336
+[PASS] Saved factor-base table to C:\Users\jgaje\ecdlp-live-runtime\experiments\char3-qpa-516408b\char3-97.fb.building

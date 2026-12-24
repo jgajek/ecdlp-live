@@ -42,6 +42,7 @@ cudarc = { version = "=0.19.10", optional = true, default-features = false, feat
 [features]
 default = []
 cuda = ["dep:cudarc"]
+char3-qpa = []
 
 [build-dependencies]
 cc = "1"

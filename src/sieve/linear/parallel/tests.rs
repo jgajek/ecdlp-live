@@ -142,7 +142,7 @@ fn transpose_construction_is_retryable_after_cancellation_and_pools_are_bounded(
 fn cancellation_interrupts_a_running_parallel_pass_without_counting_completion() {
     let p = crate::general::Group::for_curve(ecdlp_core::curves::CurveId::P521).order();
     let f = Field::<9>::new(&p);
-    let n = 1000;
+    let n = 128;
     let matrix = Matrix {
         f,
         columns: n,
@@ -153,9 +153,13 @@ fn cancellation_interrupts_a_running_parallel_pass_without_counting_completion()
     };
     let mut control = work(2);
     let stop = control.stop.clone();
+    // Cancel only after a worker enters the pass, without a timing assumption.
+    let gate = Arc::new(std::sync::Barrier::new(2));
+    control.parallel_start_gate = Some(gate.clone());
     let thread = std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(5));
+        gate.wait();
         stop.store(true, Ordering::Relaxed);
+        gate.wait();
     });
     let result = matrix.apply(
         &vec![f.one; n],
