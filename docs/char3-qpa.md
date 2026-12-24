@@ -1,4 +1,4 @@
-# Native characteristic-three QPA candidate
+# Native characteristic-three QPA
 
 This optional CPU backend is an integration of [gevermann's MIT-licensed
 characteristic-three QPA solver](https://github.com/gevermann/ecdlp-live-toolkit/tree/7f046cb43e0ee8781ef7ef40f884f5c9a0c8c0c2/solvers/char3).
@@ -9,10 +9,10 @@ remain available in the import commit. The local C++ bridge and Rust proof
 integration are separate code. The original author's
 [license and credit](../third_party/gevermann/README.md) remain with the source.
 
-Build with `--features char3-qpa` (and optionally `cuda`). On Windows this
-feature requires a C++20-capable Clang toolchain; set `CXX=clang++`. The
-default binary does not include QPA. A QPA factor base is public and reusable
-for all rounds of one curve:
+Tagged release CPU and CUDA binaries include this feature. For a source build,
+use `--features char3-qpa` (and optionally `cuda`). On Windows this requires a
+C++20-capable Clang toolchain; set `CXX=clang++`. A QPA factor base is public
+and reusable for all rounds of one curve:
 
 ```text
 ecdlp char3-prepare --curve char3-97 --field-logs C:\ecdlp\char3-97.fb --threads 12
@@ -28,13 +28,16 @@ refuses to overwrite an existing final table. It holds an OS lock, writes to
 only after preparation succeeds. A killed preparation leaves a staging file
 that the next locked preparation removes. The `.glog` sidecar caches the
 generator's finite-field log; `char3-preload` can rebuild it before the next
-beacon. This backend does not provide resumable factor-base construction or
-individual-log descent yet.
+beacon. Interrupted factor-base construction restarts from the beginning.
+Target individual-log descent is implemented; it is currently a single-process
+CPU operation without a checkpoint.
 
 The signed solve reads and verifies the official beacon, derives the target
 using the existing Rust implementation, calls the credited native descent,
 and independently checks the returned scalar with Rust original-curve point
 arithmetic. It creates a proof only after that check and the normal signature
-verifier pass. This is an experimental path until the Windows/Linux builds,
-table preparation, and complete signed solves are verified. Benchmark claims
-require actual signed workstation solves, including the table/cache state.
+verifier pass. Windows and Linux CI builds pass; both original December 24
+workstation targets completed with separately prepared tables and were accepted
+as [proofs #3935 and #3936](validation-char3-qpa-2026-12-24/README.md). These
+are two individual signed solves, with the table/cache state documented, not a
+matched performance comparison or a guarantee for later targets.

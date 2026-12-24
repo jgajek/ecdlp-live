@@ -1,0 +1,51 @@
+[INFO] Initialized Char3_163FrobRep (num_orbits=88680, n_bits=259) in 0.02s
+[PASS] 10-prime 60-bit NTT + Garner CRT PolyMat multiply verified against schoolbook!
+[PASS] PM-Basis verified E*P == 0 mod lambda^140 and exact shifted-degree bounds!
+    [PM-Basis depth=2] sigma=49 -> deg(P)=38
+    [PM-Basis depth=2] sigma=50 -> deg(P)=38
+    [PM-Basis depth=1] sigma=99 -> deg(P)=75
+    [PM-Basis depth=2] sigma=49 -> deg(P)=37
+    [PM-Basis depth=2] sigma=50 -> deg(P)=44
+    [PM-Basis depth=1] sigma=99 -> deg(P)=81
+    [PM-Basis depth=0] sigma=198 -> deg(P)=156
+    [PM-Basis depth=2] sigma=20 -> deg(P)=16
+    [PM-Basis depth=2] sigma=21 -> deg(P)=16
+    [PM-Basis depth=1] sigma=41 -> deg(P)=32
+    [PM-Basis depth=2] sigma=21 -> deg(P)=17
+    [PM-Basis depth=2] sigma=21 -> deg(P)=21
+    [PM-Basis depth=1] sigma=42 -> deg(P)=38
+    [PM-Basis depth=0] sigma=83 -> deg(P)=70
+[PASS] BlockWiedemann<4,12>, <12,36> (w/ row>=64 rank defect), and BlockCG 2x2 pivot verified!
+[PASS] Collected 88744 non-conjugate char3-163 relations in 262.6 ms (532362 trials, 10 verified mod I163)
+[INFO] Built bucket-sorted SquareMatrix163 88679 x 88679 (+64 folded extra rows, b_A nnz=84) in 128.9 ms
+  [BlockWiedemann NW=12 M=36] N=88679, Krylov L=9878 (118536 total SpMVs, Eval ~7390 SpMVs, threads=12)
+  [BW Step 1A] seq0=1000/9878 | total=11007/118524 (56.3s, 195.4 SpMVs/s, ETA 550s)
+  [BW Step 1A] seq0=2000/9878 | total=22019/118524 (113.7s, 193.7 SpMVs/s, ETA 498s)
+  [BW Step 1A] seq0=3000/9878 | total=33220/118524 (171.2s, 194.0 SpMVs/s, ETA 440s)
+  [BW Step 1A] seq0=4000/9878 | total=44148/118524 (227.9s, 193.7 SpMVs/s, ETA 384s)
+  [BW Step 1A] seq0=5000/9878 | total=55321/118524 (284.7s, 194.3 SpMVs/s, ETA 325s)
+  [BW Step 1A] seq0=6000/9878 | total=66493/118524 (341.9s, 194.5 SpMVs/s, ETA 268s)
+  [BW Step 1A] seq0=7000/9878 | total=77484/118524 (398.2s, 194.6 SpMVs/s, ETA 211s)
+  [BW Step 1A] seq0=8000/9878 | total=88789/118524 (460.9s, 192.6 SpMVs/s, ETA 154s)
+  [BW Step 1A] seq0=9000/9878 | total=99858/118524 (521.2s, 191.6 SpMVs/s, ETA 97s)
+  [BW Step 1B] Phase 1A finished in 621.7s; finishing 618 remaining SpMVs on 12 threads...
+  [BW Step 1 DONE] 118524 SpMVs in 623.51s (190.1 SpMVs/s)
+    [PM-Basis depth=2] sigma=2469 -> deg(P)=1853
+    [PM-Basis depth=2] sigma=2470 -> deg(P)=1853
+    [PM-Basis depth=1] sigma=4939 -> deg(P)=3705
+    [PM-Basis depth=2] sigma=2469 -> deg(P)=1852
+    [PM-Basis depth=2] sigma=2470 -> deg(P)=1859
+    [PM-Basis depth=1] sigma=4939 -> deg(P)=3711
+    [PM-Basis depth=0] sigma=9878 -> deg(P)=7416
+  [BW Step 2 DONE] PM-Basis in 463.93s | generator degs=[7389..7390], first spurious=7415
+  [PASS] Verified g_0 == e_0 and Hankel check sum S_{r+i}*g_i == 0!
+  [BW Step 3] Horner 1500 / 7389 (4.5s, 332.8 SpMVs/s)
+  [BW Step 3] Horner 3000 / 7389 (9.0s, 333.8 SpMVs/s)
+  [BW Step 3] Horner 4500 / 7389 (13.4s, 334.6 SpMVs/s)
+  [BW Step 3] Horner 6000 / 7389 (17.9s, 334.3 SpMVs/s)
+  [BW Step 3 DONE] Horner eval in 22.12s (334.0 SpMVs/s) | TOTAL WALL: 1111.70s
+  [PASS] Verified ALL 88743 original matrix equations M_all * x == b mod 259-bit n!
+{"curve":"char3-163","field_logs":"C:\\Users\\jgaje\\ecdlp-live-runtime\\experiments\\char3-qpa-516408b\\char3-163.fb","generator_log_cached":true,"preparation_seconds":1139.9882766,"table_bytes":3547252}
+[PASS] Verified 1000 / 1000 UNSEEN random char3-163 relations mod 259-bit n!
+[INFO] Non-zero orbit logs: 88680 / 88680
+[PASS] Saved char3-163 factor-base table to C:\Users\jgaje\ecdlp-live-runtime\experiments\char3-qpa-516408b\char3-163.fb.building

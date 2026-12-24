@@ -143,3 +143,7 @@ docs/benchmarks/ss128-full-candidates-2026-12-24/default-2026-12-24/** -text -eo
 # Preserve the exact workstation proof/log bytes and reproducible source patch.
 docs/benchmarks/ss128-80-candidates-2026-12-24/evidence/** -text -eol -whitespace
 docs/benchmarks/ss128-80-candidates-2026-12-24/candidate.patch -text -eol -whitespace
+# Keep pinned public-proof, site-bundle, log, and preparation-wrapper hashes exact.
+docs/validation-char3-qpa-2026-12-24/*.json -text -eol -whitespace
+docs/validation-char3-qpa-2026-12-24/*.log -text -eol -whitespace
+docs/validation-char3-qpa-2026-12-24/prepare.ps1 -text -eol -whitespace

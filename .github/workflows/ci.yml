@@ -79,6 +79,8 @@ jobs:
       - run: python scripts/test_rebase_cuda96_checkpoint.py
       - name: Actual daily-solve benchmark evidence and independent proof checks
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
+      - name: Check signed characteristic-three QPA proofs and published bundles
+        run: python scripts/audit_char3_qpa_2026_12_24.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Signed CPU and CUDA one-pass proof-verification comparison
         run: python scripts/audit_onepass_verify_2026_12_18.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: ECDLP-80 signed CPU history-copy comparison
