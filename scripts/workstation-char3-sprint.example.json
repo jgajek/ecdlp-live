@@ -1,0 +1,23 @@
+{
+  "schema": "ecdlp-live/workstation-char3-sprint/v1",
+  "binary": "C:\\ecdlp\\ecdlp.exe",
+  "binary_sha256": "REPLACE_WITH_EXECUTABLE_SHA256",
+  "version": "ecdlp 0.7.94",
+  "daily_config": "C:\\ecdlp\\daily.json",
+  "output_root": "C:\\ecdlp\\char3-daily",
+  "task_name": "ecdlp-live-char3-qpa-sprint",
+  "tables": {
+    "char3-163": {
+      "path": "C:\\ecdlp\\char3-163.fb",
+      "sha256": "REPLACE_WITH_FACTOR_BASE_SHA256",
+      "glog_sha256": "REPLACE_WITH_GENERATOR_LOG_SHA256",
+      "threads": 16
+    },
+    "char3-97": {
+      "path": "C:\\ecdlp\\char3-97.fb",
+      "sha256": "REPLACE_WITH_FACTOR_BASE_SHA256",
+      "glog_sha256": "REPLACE_WITH_GENERATOR_LOG_SHA256",
+      "threads": 16
+    }
+  }
+}

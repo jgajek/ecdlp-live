@@ -44,6 +44,37 @@ beacon. Interrupted factor-base construction restarts from the beginning.
 Target individual-log descent is implemented; it is currently a single-process
 CPU operation without a checkpoint.
 
+## Automatic Windows daily submissions
+
+The release archive includes
+[`workstation-char3-sprint.ps1`](../scripts/workstation-char3-sprint.ps1)
+and an [example configuration](../scripts/workstation-char3-sprint.example.json).
+Build and preload separate public factor bases for both curves first. Copy the
+example configuration to a private path on the workstation and set the absolute
+executable, table, output, and existing submitting daily-config paths. Fill its
+SHA-256 fields from `Get-FileHash` for the executable, each `.fb` file, and
+each `.fb.glog` file. Set `version` to the executable's `--version` output.
+The script refuses a changed binary or table, so a release upgrade requires a
+new checked configuration.
+
+```powershell
+.\scripts\workstation-char3-sprint.ps1 -Config C:\ecdlp\char3-sprint.json -ValidateOnly
+$first = (Get-Date).Date
+if ((Get-Date) -ge $first.AddHours(18).AddMinutes(55)) { $first = $first.AddDays(1) }
+.\scripts\workstation-char3-sprint.ps1 -Config C:\ecdlp\char3-sprint.json -Register -FirstLocalDate $first
+```
+
+The recurring task starts at 23:55 UTC in either Eastern daylight or standard
+time. It checks the public tables before the beacon, then solves and directly
+submits Char3-163 first, followed by Char3-97. It saves each verified proof and
+matched site receipt, retries ambiguous submissions using the same proof, and
+can be restarted with `-Date YYYY-MM-DD` to recover that day's saved results.
+The existing daily runner continues with its other curves. For a no-submission
+rehearsal, use `-DryRunBeacon PATH -DryRunDate YYYY-MM-DD` with a complete
+archived signed beacon. The [December 24 workstation rehearsal](validation-char3-sprint-2026-12-24/README.md)
+verified complete signed target solves; live beacon and submission timing are
+still separate measurements.
+
 The signed solve reads and verifies the official beacon, derives the target
 using the existing Rust implementation, calls the credited native descent,
 and independently checks the returned scalar with Rust original-curve point
