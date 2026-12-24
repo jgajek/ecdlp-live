@@ -934,6 +934,26 @@ struct SquareMatrix163 {
     }
 };
 
+// Keep the worker guard at namespace scope. Clang 20 targeting MSVC can emit
+// unresolved destructor symbols for this class when it is local to the
+// templated generic lambda in BlockWiedemannSolver163::solve.
+struct BlockWiedemannPoolGuard {
+    std::atomic<bool>& st;
+    std::atomic<uint64_t>& ep;
+    std::vector<std::thread>& workers;
+    bool joined = false;
+    void shutdown() {
+        if (joined) return;
+        joined = true;
+        st.store(true, std::memory_order_relaxed);
+        ep.fetch_add(1, std::memory_order_release);
+        for (auto& th : workers) {
+            if (th.joinable()) th.join();
+        }
+    }
+    ~BlockWiedemannPoolGuard() { shutdown(); }
+};
+
 // ============================================================================
 // Block Wiedemann Solver for A * x = b_A over 259-bit F_n
 //   Default blocking for Apple M6 (12 cores): NW = 12, M_PROJ = 36 (D = 48)
@@ -1069,22 +1089,7 @@ struct BlockWiedemannSolver163 {
 
                 std::vector<std::thread> ths;
                 ths.reserve(static_cast<size_t>(std::max(0, T_pool - 1)));
-                struct PoolGuard {
-                    std::atomic<bool>& st;
-                    std::atomic<uint64_t>& ep;
-                    std::vector<std::thread>& workers;
-                    bool joined = false;
-                    void shutdown() {
-                        if (joined) return;
-                        joined = true;
-                        st.store(true, std::memory_order_relaxed);
-                        ep.fetch_add(1, std::memory_order_release);
-                        for (auto& th : workers) {
-                            if (th.joinable()) th.join();
-                        }
-                    }
-                    ~PoolGuard() { shutdown(); }
-                } pool_guard{stop, epoch, ths, false};
+                BlockWiedemannPoolGuard pool_guard{stop, epoch, ths, false};
 
                 for (int t = 1; t < T_pool; ++t) {
                     ths.emplace_back([&]() {

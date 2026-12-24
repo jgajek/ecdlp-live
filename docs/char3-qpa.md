@@ -2,11 +2,12 @@
 
 This optional CPU backend is an integration of [gevermann's MIT-licensed
 characteristic-three QPA solver](https://github.com/gevermann/ecdlp-live-toolkit/tree/7f046cb43e0ee8781ef7ef40f884f5c9a0c8c0c2/solvers/char3).
-The imported arithmetic, relation, matrix and descent source is preserved
-unchanged in [`third_party/gevermann/char3`](../third_party/gevermann/char3).
-The local C++ bridge and Rust proof integration are separate code. The
-original author's [license and credit](../third_party/gevermann/README.md)
-remain with the source.
+The imported arithmetic, relation, matrix and descent source is in
+[`third_party/gevermann/char3`](../third_party/gevermann/char3). One worker
+guard was moved to namespace scope for Clang/MSVC linkage; the original bytes
+remain available in the import commit. The local C++ bridge and Rust proof
+integration are separate code. The original author's
+[license and credit](../third_party/gevermann/README.md) remain with the source.
 
 Build with `--features char3-qpa` (and optionally `cuda`). On Windows this
 feature requires a C++20-capable Clang toolchain; set `CXX=clang++`. The
