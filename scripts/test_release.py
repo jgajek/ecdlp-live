@@ -6,7 +6,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-from release import archive, check_version, check_variant, checksums, tracked_public_notes
+from release import archive, check_version, check_variant, checksums, tracked_public_notes, tracked_vendor_sources
 
 
 class ReleaseTests(unittest.TestCase):
@@ -81,6 +81,24 @@ class ReleaseTests(unittest.TestCase):
         (self.root / "docs/benchmarks-draft.md").write_bytes(b"untracked draft")
         subprocess.run(["git", "add", "--", *tracked], cwd=self.root, check=True)
         self.assertEqual(tracked_public_notes(self.root), tracked)
+
+    def test_vendor_source_package_preserves_license_credit_and_tracked_files(self):
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        tracked = {
+            "third_party/gevermann/LICENSE": b"MIT license\n",
+            "third_party/gevermann/README.md": b"Contributor credit\n",
+            "third_party/gevermann/char3/solver.cpp": b"Native solver\n",
+        }
+        for name, data in tracked.items():
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        (self.root / "third_party/gevermann/char3/untracked.tmp").write_bytes(b"draft")
+        subprocess.run(["git", "add", "--", *tracked], cwd=self.root, check=True)
+        self.assertEqual(tracked_vendor_sources(self.root), tracked)
+        (self.root / "third_party/gevermann/LICENSE").unlink()
+        with self.assertRaises(FileNotFoundError):
+            tracked_vendor_sources(self.root)
 
 
 if __name__ == "__main__":
