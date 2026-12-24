@@ -147,3 +147,4 @@ docs/benchmarks/ss128-80-candidates-2026-12-24/candidate.patch -text -eol -white
 docs/validation-char3-qpa-2026-12-24/*.json -text -eol -whitespace
 docs/validation-char3-qpa-2026-12-24/*.log -text -eol -whitespace
 docs/validation-char3-qpa-2026-12-24/prepare.ps1 -text -eol -whitespace
+docs/benchmarks/char3-qpa-prearm-2026-12-24/*.json -text -eol -whitespace

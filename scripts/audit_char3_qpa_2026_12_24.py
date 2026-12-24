@@ -75,6 +75,28 @@ def main():
         subprocess.run([str(binary), "verify", str(proof_path)], check=True, capture_output=True)
         print(f"{curve}: signed proof #{expected['id']} and site bundle verified")
 
+    sweep_dir = ROOT / "docs/benchmarks/char3-qpa-prearm-2026-12-24"
+    sweep = json.loads((sweep_dir / "results.json").read_text(encoding="utf-8"))
+    original = json.loads((DATA / f"char3-163-2026-12-24-{HANDLE}.json").read_text(encoding="utf-8"))
+    assert sweep["schema"] == "ecdlp-participant/char3-qpa-prearm-sweep/v1"
+    assert sweep["curve"] == "char3-163" and sweep["round"] == ROUND
+    assert sweep["handle"] == HANDLE and len(sweep["runs"]) == 5
+    assert [run["threads"] for run in sweep["runs"]] == [12, 16, 20, 24, 32]
+    assert sweep["factor_base_sha256"] == EXPECTED["char3-163"]["table_sha256"]
+    assert sweep["generator_log_sha256"] == EXPECTED["char3-163"]["glog_sha256"]
+    for run in sweep["runs"]:
+        path = sweep_dir / run["proof"]
+        proof = load_checked(path, run["proof_sha256"])
+        assert proof["curve_id"] == "char3-163" and proof["handle"] == HANDLE
+        assert proof["beacon"] == original["beacon"]
+        assert proof["public_key_compressed"] == original["public_key_compressed"]
+        assert proof["signature_hex"] == original["signature_hex"]
+        assert proof["threads"] == run["threads"]
+        assert proof["compute_ms"] == run["compute_ms"]
+        assert run["command_elapsed_ms"] >= run["compute_ms"]
+        subprocess.run([str(binary), "verify", str(path)], check=True, capture_output=True)
+    print("char3-163: five same-target signed prearm solves verified")
+
 
 if __name__ == "__main__":
     main()

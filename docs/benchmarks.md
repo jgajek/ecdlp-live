@@ -10,6 +10,10 @@ preloaded SS-128 needed 8.513 seconds of native CPU compute. These are
 individual stochastic targets, not matched algorithm comparisons. ECDLP-96
 stopped at its 16-hour budget without a proof. The accepted sprint and QPA
 proofs and public compute fields are checked separately from duplicate runs.
+The [Char3-163 prearm sweep](benchmarks/char3-qpa-prearm-2026-12-24/README.md)
+completed five additional verified solves of one archived signed target using
+12–32 CPU threads. Sixteen and 24 threads were within 3 ms of each other at
+13.207 and 13.210 s of client compute; live network timing remains unmeasured.
 
 The published v0.7.92 Windows CUDA executable passed RTX 4090 hardware checks
 for all nine GPU curves and completed a separate [signed ECDLP-64 release
