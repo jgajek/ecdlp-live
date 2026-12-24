@@ -481,8 +481,7 @@ fn solve_char3(args: SolveArgs, params: &'static char3::Parameters) -> Result<()
     if args.field_logs.is_some() && !matches!(args.backend, Backend::Auto) {
         return Err("characteristic-three QPA requires --backend auto".into());
     }
-    if args.preload_field_logs
-        || args.log_extension.is_some()
+    if args.log_extension.is_some()
         || args.sieve_descent.is_some()
         || args.sieve_trials.is_some()
         || args.cuda_cubic_orbit
@@ -497,9 +496,52 @@ fn solve_char3(args: SolveArgs, params: &'static char3::Parameters) -> Result<()
             "characteristic-three curves do not support sieve, CUDA or orbit options".into(),
         );
     }
+    if args.preload_field_logs && (args.field_logs.is_none() || args.date.is_none()) {
+        return Err("characteristic-three preloading requires --field-logs and --date".into());
+    }
+    if args.preload_seconds.is_some() {
+        return Err("characteristic-three preloading has no timed preparation phase".into());
+    }
     let round = daily_round(args.date.as_deref())?;
+    let path = args.out.unwrap_or_else(|| {
+        PathBuf::from(format!("proofs/{}-{round}-{}.json", params.id, args.handle))
+    });
+    let threads = thread_count(args.threads);
+    // Prearm before the signed beacon exists. The proof lock prevents the
+    // ordinary daily runner from starting a duplicate target search.
+    let warm_lock = if args.preload_field_logs {
+        #[cfg(feature = "char3-qpa")]
+        {
+            if path.exists() {
+                return Err(
+                    format!("{} already exists; verify or submit it", path.display()).into(),
+                );
+            }
+            let lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
+            if path.exists() {
+                return Err(
+                    format!("{} already exists; verify or submit it", path.display()).into(),
+                );
+            }
+            char3_qpa::preload(
+                params,
+                args.field_logs.as_deref().ok_or("missing field logs")?,
+                threads,
+            )?;
+            Some(lock)
+        }
+        #[cfg(not(feature = "char3-qpa"))]
+        {
+            return Err("this build lacks native characteristic-three QPA support".into());
+        }
+    } else {
+        None
+    };
     let beacon: Beacon = match &args.beacon {
         Some(path) => serde_json::from_str(&read_bounded(path)?)?,
+        None if args.preload_field_logs => {
+            daily::obtain_beacon(round, args.beacon_wait_seconds.unwrap_or(1200))?
+        }
         None => fetch_beacon(round)?,
     };
     if beacon.round != round {
@@ -513,20 +555,19 @@ fn solve_char3(args: SolveArgs, params: &'static char3::Parameters) -> Result<()
     verify_beacon(&beacon)?;
     let randomness = randomness_bytes(&beacon.randomness)?;
     let (target, _) = params.target(round, &randomness)?;
-    let path = args.out.unwrap_or_else(|| {
-        PathBuf::from(format!("proofs/{}-{round}-{}.json", params.id, args.handle))
-    });
     if path.exists() {
         return Err(format!("{} already exists; verify or submit it", path.display()).into());
     }
-    let _proof_lock = runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?;
+    let _proof_lock = match warm_lock {
+        Some(lock) => lock,
+        None => runtime::JobLock::acquire(&runtime::proof_lock_path(&path))?,
+    };
     if path.exists() {
         return Err(format!("{} already exists; verify or submit it", path.display()).into());
     }
     let checkpoint = args.checkpoint.unwrap_or_else(|| {
         PathBuf::from(format!("checkpoints/{}-{round}-generic.json", params.id))
     });
-    let threads = thread_count(args.threads);
     eprintln!(
         "Verified beacon. Solving {}, round {round}, handle {}, {threads} CPU threads, {}.",
         params.id,

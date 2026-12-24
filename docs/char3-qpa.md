@@ -22,6 +22,18 @@ ecdlp verify proofs\char3-97-ROUND-YOUR_HANDLE.json
 ecdlp submit proofs\char3-97-ROUND-YOUR_HANDLE.json
 ```
 
+For a live daily start, launch the prepared solver a few minutes before UTC
+midnight with tomorrow's explicit UTC date:
+
+```text
+ecdlp solve --curve char3-163 --backend auto --field-logs C:\ecdlp\char3-163.fb --handle YOUR_HANDLE --threads 12 --date YYYY-MM-DD --preload-field-logs --beacon-wait-seconds 1200
+```
+
+It checks the public table and generator-log cache before the signed beacon,
+holds the proof lock while waiting, then solves only after verifying the
+beacon. The target descent still runs after beacon arrival. Verify and submit
+the saved proof promptly; this command does not submit it automatically.
+
 Use `char3-163` and a separate table path for the other curve. `char3-prepare`
 refuses to overwrite an existing final table. It holds an OS lock, writes to
 `<table>.building`, checks the completed table, and publishes the final path
