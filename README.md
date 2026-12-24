@@ -18,6 +18,7 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 
 | Processor | Candidate and signed curve | Matched result | Decision |
 | --- | --- | --- | --- |
+| CUDA | [ECDLP-80 rho versus prepared table](docs/benchmarks/ecdlp80-precomp-second-target-2026-12-24/README.md), two signed targets | Prepared online 108.092 s versus rho 40.369 s on December 23; prepared 195.739 s versus rho 541.883 s on December 24 | Mixed stochastic results; retain rho default and measure a bounded prepared fallback after the small-curve sprint |
 | CPU | [SS-128 P-core placement](docs/benchmarks/ss128-pcore-affinity-2026-12-20/README.md), two signed targets | Four full proofs; 16 workers delivered +14.05% and +14.98% post-beacon trials/s versus eight physical-core workers | Keep the 16-worker `0xffff` workstation profile |
 | CPU | [SS-128 all-core placement](docs/benchmarks/ss128-allcore-affinity-2026-12-20/README.md), two signed targets | Six full proofs; adding E-cores reduced post-beacon trials/s by 4.75–7.29% versus 16 P-core logical workers | Keep the 16-worker `0xffff` workstation profile |
 | CUDA | [Dedicated streams for four small curves](docs/benchmarks/cuda-bsgs-streams-2026-12-20/README.md) | 144 signed proofs; rotating-order seven-run slowest-proof median 51.4 ms released versus 51.2 ms dedicated, 50.9 ms with SS-36 priority | Mixed per-curve timings; keep released shared stream |
