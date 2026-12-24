@@ -135,3 +135,5 @@ docs/benchmarks/ss128-qfifth-screen-2026-12-23/*-proof.json -text -eol -whitespa
 docs/benchmarks/ss128-qfifth-screen-2026-12-23/*-stderr.log -text -eol -whitespace
 docs/benchmarks/ss128-qfifth-full-2026-12-23/*-proof.json -text -eol -whitespace
 docs/benchmarks/ss128-qfifth-full-2026-12-23/*-stderr.log -text -eol -whitespace
+docs/benchmarks/ss128-thread-profile-2026-12-24/*.json -text -eol -whitespace
+docs/benchmarks/ss128-thread-profile-2026-12-24/*.log -text -eol -whitespace
