@@ -106,10 +106,10 @@ __device__ W pointadd(W w,W t,const Params &c) {
         U xx=mul(w.x,w.x,c);
         num=add(add(xx,xx,c.p),xx,c.p); num=add(num,c.curve_a,c.p);
         den=add(w.y,w.y,c.p);
-    } else { num=sub(t.y,w.y,c.p);den=sub(t.x,w.x,c.p); }
+    } else { num=subp(t.y,w.y,c);den=subp(t.x,w.x,c); }
     U s=mul(num,inv(den,c),c);
-    U x=sub(sub(mul(s,s,c),w.x,c.p),t.x,c.p);
-    return W{x,sub(mul(s,sub(w.x,x,c.p),c),w.y,c.p),aa,bb};
+    U x=subp(subp(mul(s,s,c),w.x,c),t.x,c);
+    return W{x,subp(mul(s,subp(w.x,x,c),c),w.y,c),aa,bb};
 }
 __device__ u32 branch(W w) {
     u64 x=(u64)w.x.v[0]|((u64)w.x.v[1]<<32);
@@ -142,7 +142,7 @@ __device__ void batch_walks(Walks states,const W *table,const Params &c) {
     U prefix[BATCH],diff[BATCH]; u32 index[BATCH]; U product=c.one;
     for(int i=0;i<BATCH;++i) {
         W w=states.get(i); index[i]=branch(w); W t=table[index[i]];
-        diff[i]=sub(t.x,w.x,c.p);
+        diff[i]=subp(t.x,w.x,c);
         if(!eq(diff[i],zero()) && !inf(w)) product=mul(product,diff[i],c);
         prefix[i]=product;
     }
@@ -151,9 +151,9 @@ __device__ void batch_walks(Walks states,const W *table,const Params &c) {
         W w=states.get(i); W t=table[index[i]];
         if(eq(diff[i],zero()) || inf(w)) { states.set(i,pointadd(w,t,c)); continue; }
         U d=mul(inverse,i ? prefix[i-1]:c.one,c); inverse=mul(inverse,diff[i],c);
-        U s=mul(sub(t.y,w.y,c.p),d,c);
-        U x=sub(sub(mul(s,s,c),w.x,c.p),t.x,c.p);
-        states.set(i,W{x,sub(mul(s,sub(w.x,x,c.p),c),w.y,c.p),add(w.a,t.a,c.n),add(w.b,t.b,c.n)});
+        U s=mul(subp(t.y,w.y,c),d,c);
+        U x=subp(subp(mul(s,s,c),w.x,c),t.x,c);
+        states.set(i,W{x,subp(mul(s,subp(w.x,x,c),c),w.y,c),add(w.a,t.a,c.n),add(w.b,t.b,c.n)});
     }
 }
 __device__ void batch(W *w,const W *table,const Params &c){batch_walks(LocalWalks{w},table,c);}

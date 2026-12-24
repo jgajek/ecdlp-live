@@ -51,7 +51,7 @@ __device__ __forceinline__ void precomp_walk_body(W *states,u32 *prefix,const W 
         #pragma unroll 1
         #endif
         for(int i=0;i<BATCH;++i){
-            W w=walks.get(i),t=table[branch(w)];U diff=sub(t.x,w.x,c.p);
+            W w=walks.get(i),t=table[branch(w)];U diff=subp(t.x,w.x,c);
             if(!inf(w)&&!inf(t)&&!eq(diff,zero()))product=mul(product,diff,c);
             l2_prefix_set(prefix,tid,threads,i,product);
         }
@@ -60,14 +60,14 @@ __device__ __forceinline__ void precomp_walk_body(W *states,u32 *prefix,const W 
         #pragma unroll 1
         #endif
         for(int i=BATCH-1;i>=0;--i){
-            W w=walks.get(i),t=table[branch(w)];U diff=sub(t.x,w.x,c.p);
+            W w=walks.get(i),t=table[branch(w)];U diff=subp(t.x,w.x,c);
             if(inf(w)||inf(t)||eq(diff,zero()))w=pointadd(w,t,c);
             else{
                 U den=mul(inverse,i?l2_prefix_get(prefix,tid,threads,i-1):c.one,c);
                 inverse=mul(inverse,diff,c);
-                U slope=mul(sub(t.y,w.y,c.p),den,c);
-                U x=sub(sub(mul(slope,slope,c),w.x,c.p),t.x,c.p);
-                w=W{x,sub(mul(slope,sub(w.x,x,c.p),c),w.y,c.p),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
+                U slope=mul(subp(t.y,w.y,c),den,c);
+                U x=subp(subp(mul(slope,slope,c),w.x,c),t.x,c);
+                w=W{x,subp(mul(slope,subp(w.x,x,c),c),w.y,c),add(w.a,t.a,c.n),add(w.b,t.b,c.n)};
             }
             walks.set(i,w);
             if(!inf(w)&&(w.x.v[0]&dp_mask)==0)precomp_accept(w,c,keys,values,mask,value_words,count,goal,error,answer,build);
