@@ -31,7 +31,7 @@ jobs:
           rustup default stable
       - run: cargo fmt --check
       - run: cargo test --release --locked
-      - name: Native characteristic-three QPA static-link probe
+      - name: Native characteristic-three QPA bridge tests
         run: |
           if [[ "$RUNNER_OS" == "Windows" ]]; then
             if command -v clang++ >/dev/null 2>&1; then
@@ -40,7 +40,7 @@ jobs:
               export CXX='C:\Program Files\LLVM\bin\clang++.exe'
             fi
           fi
-          cargo test --release --locked --features char3-qpa char3_qpa::tests::cxx20_bridge_initializes_verified_frobenius_representation -- --exact
+          cargo test --release --locked --features char3-qpa char3_qpa::tests::
       - name: Test workstation task stopping
         if: runner.os == 'Windows'
         shell: powershell
@@ -290,7 +290,7 @@ jobs:
         run: cargo test --release --locked --features cuda cuda::tests::nvrtc_compiles_device_kernels -- --ignored --exact
       - name: Build trusted Windows CUDA pull-request candidate
         if: runner.os == 'Windows' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        run: cargo build --release --locked --features cuda
+        run: CXX=clang++ cargo build --release --locked --features cuda,char3-qpa
       - name: Compare native and independent CUDA checkpoint rebasing
         if: runner.os == 'Windows' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         run: ECDLP_CUDA_BINARY=target/release/ecdlp.exe python scripts/test_rebase_cuda96_checkpoint.py -v

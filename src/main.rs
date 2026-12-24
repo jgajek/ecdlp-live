@@ -3,7 +3,7 @@ mod protocol;
 mod word_backend;
 mod bn160;
 mod char3;
-#[cfg(all(test, feature = "char3-qpa"))]
+#[cfg(feature = "char3-qpa")]
 mod char3_qpa;
 mod cluster;
 #[cfg(feature = "cuda")]
@@ -77,6 +77,26 @@ enum Command {
     RecordSprint(sprint::Args),
     /// List every supported challenge and its automatic backend
     Curves,
+    /// Cache the characteristic-three QPA generator logarithm before a daily beacon
+    #[cfg(feature = "char3-qpa")]
+    Char3Preload {
+        #[arg(long, value_parser = parse_curve)]
+        curve: String,
+        #[arg(long)]
+        field_logs: PathBuf,
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..=256))]
+        threads: Option<u16>,
+    },
+    /// Build a characteristic-three QPA factor base and cache its generator log
+    #[cfg(feature = "char3-qpa")]
+    Char3Prepare {
+        #[arg(long, value_parser = parse_curve)]
+        curve: String,
+        #[arg(long)]
+        field_logs: PathBuf,
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..=256))]
+        threads: Option<u16>,
+    },
     /// Benchmark the native fixed-width engine with verified automorphism orbits
     BenchNative {
         #[arg(long, value_parser = parse_curve)]
@@ -218,7 +238,7 @@ struct SolveArgs {
     /// Select a CPU engine, supersingular MOV, or explicit NVIDIA CUDA (auto uses CPU)
     #[arg(long, value_enum, default_value = "auto")]
     backend: Backend,
-    /// Experimental SS smooth-lift solver using this certified precomputation (auto only)
+    /// Certified SS logs or native characteristic-three QPA factor-base table (auto only)
     #[arg(long, conflicts_with_all = ["checkpoint", "dp_bits"])]
     field_logs: Option<PathBuf>,
     /// Certify field logs before fetching the specified round's signed beacon
@@ -458,8 +478,10 @@ fn solve_char3(args: SolveArgs, params: &'static char3::Parameters) -> Result<()
     if !matches!(args.backend, Backend::Auto | Backend::Generic) {
         return Err("characteristic-three curves currently support auto or generic CPU rho".into());
     }
-    if args.field_logs.is_some()
-        || args.preload_field_logs
+    if args.field_logs.is_some() && !matches!(args.backend, Backend::Auto) {
+        return Err("characteristic-three QPA requires --backend auto".into());
+    }
+    if args.preload_field_logs
         || args.log_extension.is_some()
         || args.sieve_descent.is_some()
         || args.sieve_trials.is_some()
@@ -506,21 +528,47 @@ fn solve_char3(args: SolveArgs, params: &'static char3::Parameters) -> Result<()
     });
     let threads = thread_count(args.threads);
     eprintln!(
-        "Verified beacon. Solving {}, round {round}, handle {}, {threads} CPU threads.",
-        params.id, args.handle
+        "Verified beacon. Solving {}, round {round}, handle {}, {threads} CPU threads, {}.",
+        params.id,
+        args.handle,
+        if args.field_logs.is_some() {
+            "native QPA"
+        } else {
+            "generic rho"
+        }
     );
-    let stats = general::solve_char3(
-        params,
-        target,
-        general::Options {
-            threads,
-            dp_bits: args.dp_bits.unwrap_or(28),
-            seed: round,
-            seconds: args.max_seconds,
-            max_points: args.max_points as usize,
-            checkpoint: Some(&checkpoint),
-        },
-    )?;
+    let stats = if let Some(table) = args.field_logs.as_deref() {
+        #[cfg(feature = "char3-qpa")]
+        {
+            let started = Instant::now();
+            let scalar = char3_qpa::solve(params, target, table, threads)?;
+            general::Stats {
+                scalar: Some(scalar),
+                ops: 0, // QPA does not count original-curve group operations.
+                dps: 0,
+                compute_ms: started.elapsed().as_millis().min(u64::MAX as u128) as u64,
+                reason: "solved",
+            }
+        }
+        #[cfg(not(feature = "char3-qpa"))]
+        {
+            let _ = table;
+            return Err("this build lacks native characteristic-three QPA support".into());
+        }
+    } else {
+        general::solve_char3(
+            params,
+            target,
+            general::Options {
+                threads,
+                dp_bits: args.dp_bits.unwrap_or(28),
+                seed: round,
+                seconds: args.max_seconds,
+                max_points: args.max_points as usize,
+                checkpoint: Some(&checkpoint),
+            },
+        )?
+    };
     let scalar = stats.scalar.ok_or_else(|| {
         format!(
             "generic characteristic-three solver stopped: {}; {} ops, {} DPs; checkpoint {}",
@@ -545,7 +593,14 @@ fn solve_char3(args: SolveArgs, params: &'static char3::Parameters) -> Result<()
         compute_ms: stats.compute_ms,
         total_ops: stats.ops,
         threads,
-        engine_revision: format!("{ENGINE_REVISION}+char3-generic-rho-v1"),
+        engine_revision: format!(
+            "{ENGINE_REVISION}+{}",
+            if args.field_logs.is_some() {
+                "char3-qpa-gevermann-7f046cb-v1"
+            } else {
+                "char3-generic-rho-v1"
+            }
+        ),
     };
     verify(&proof)?;
     save_new(&path, &proof)?;
@@ -1675,6 +1730,42 @@ fn run() -> Result<()> {
             device,
             gpu_threads,
         } => bench_cuda(&curve, seconds, device, gpu_threads),
+        #[cfg(feature = "char3-qpa")]
+        Command::Char3Preload {
+            curve,
+            field_logs,
+            threads,
+        } => {
+            let params = char3::parameters(&curve).ok_or("QPA preload requires a char3 curve")?;
+            let started = Instant::now();
+            char3_qpa::preload(params, &field_logs, thread_count(threads))?;
+            println!(
+                "{}",
+                serde_json::json!({"curve": curve, "field_logs": field_logs,
+                    "generator_log_cached": true,
+                    "preparation_seconds": started.elapsed().as_secs_f64()})
+            );
+            Ok(())
+        }
+        #[cfg(feature = "char3-qpa")]
+        Command::Char3Prepare {
+            curve,
+            field_logs,
+            threads,
+        } => {
+            let params =
+                char3::parameters(&curve).ok_or("QPA preparation requires a char3 curve")?;
+            let _lock = runtime::JobLock::acquire(&runtime::sidecar(&field_logs, ".lock"))?;
+            let started = Instant::now();
+            let bytes = char3_qpa::prepare(params, &field_logs, thread_count(threads))?;
+            println!(
+                "{}",
+                serde_json::json!({"curve": curve, "field_logs": field_logs,
+                    "table_bytes": bytes, "generator_log_cached": true,
+                    "preparation_seconds": started.elapsed().as_secs_f64()})
+            );
+            Ok(())
+        }
         Command::Curves => {
             let mut catalog = general::catalog();
             catalog

@@ -24,16 +24,27 @@ fn main() {
 
     if std::env::var_os("CARGO_FEATURE_CHAR3_QPA").is_some() {
         println!("cargo:rerun-if-changed=src/char3_qpa_bridge.cpp");
+        println!("cargo:rerun-if-changed=src/char3_qpa_prepare97.cpp");
+        println!("cargo:rerun-if-changed=src/char3_qpa_prepare163.cpp");
         println!("cargo:rerun-if-changed=third_party/gevermann/char3");
         let mut qpa = cc::Build::new();
         qpa.cpp(true)
             .include("third_party/gevermann/char3")
             .file("src/char3_qpa_bridge.cpp")
+            .file("src/char3_qpa_prepare97.cpp")
+            .file("src/char3_qpa_prepare163.cpp")
             .flag_if_supported("-std=c++20")
             .flag_if_supported("/std:c++20");
         let compiler = qpa.get_compiler();
         if compiler.is_like_msvc() && !compiler.is_like_clang_cl() {
             panic!("char3-qpa requires Clang C++20 on Windows; set CXX to clang++.exe");
+        }
+        // GitHub's current Windows image pairs Clang 20 with a newer MSVC STL
+        // that demands Clang 22. The imported code uses ordinary C++20 library
+        // features; keep this compatibility override scoped to this optional
+        // static library and let the Windows build and tests validate it.
+        if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+            qpa.define("_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH", None);
         }
         qpa.compile("char3_qpa_bridge");
     }

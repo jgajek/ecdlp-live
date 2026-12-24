@@ -98,106 +98,6 @@ pub struct Args {
     max_bytes: u64,
 }
 
-#[cfg(test)]
-mod grid_tests {
-    use super::*;
-    #[test]
-    fn adaptive_plan_rejects_noncanonical_ends_and_mode_changes() {
-        let mut template = crate::sieve::relations::tests::job("ss-128", 1000);
-        template.quadratic_root = true;
-        template.radius = 32;
-        template.b_max = 1_000_000;
-        let base = VerifiedBase::new(template.base().clone()).unwrap();
-        let ctx = template_context(&base, &template, true).unwrap();
-        let ideals = generate::select_where(&template, 1, 3, 1000, 4, false, |ideal| {
-            Ok(sampling::Plan::fit_b_max(&ideal_job(&template, ideal), &ctx.model)?.is_some())
-        })
-        .unwrap();
-        let ends = ideals
-            .iter()
-            .map(|ideal| {
-                sampling::Plan::fit_b_max(&ideal_job(&template, ideal), &ctx.model)
-                    .unwrap()
-                    .unwrap()
-            })
-            .collect::<Vec<_>>();
-        assert!(ends.iter().any(|&end| end < template.b_max));
-        let original = Plan {
-            schema: ADAPTIVE_SCHEMA.into(),
-            template,
-            ideals,
-            row_bands: None,
-            q_b_max: Some(ends),
-            physical_bound: None,
-            share_base: false,
-        };
-        original.verify().unwrap();
-        for kind in 0..7 {
-            let mut changed: Plan =
-                serde_json::from_value(serde_json::to_value(&original).unwrap()).unwrap();
-            match kind {
-                0 => changed.q_b_max.as_mut().unwrap()[0] -= 1,
-                1 => changed.q_b_max.as_mut().unwrap()[0] += 1,
-                2 => {
-                    changed.q_b_max.as_mut().unwrap().pop();
-                }
-                3 => changed.q_b_max = None,
-                4 => changed.schema = SCHEMA.into(),
-                5 => changed.template.quadratic_root = false,
-                _ => changed.row_bands = Some(vec![[1, 2]]),
-            }
-            assert!(changed.verify().is_err());
-        }
-    }
-    #[test]
-    fn row_partitions_cover_boundaries_and_reject_gaps_overlaps_and_wrong_modes() {
-        for (first, last) in [(1, 1), (7, 38), (999_999, 1_000_000), (1, 1_000_000)] {
-            for count in [1, 2, 3, 64, 4096] {
-                let bands = partition(first, last, count).unwrap();
-                assert_eq!(bands.first().unwrap()[0], first);
-                assert_eq!(bands.last().unwrap()[1], last);
-                assert!(bands.windows(2).all(|b| b[0][1] + 1 == b[1][0]));
-                assert_eq!(
-                    bands
-                        .iter()
-                        .map(|b| u64::from(b[1] - b[0]) + 1)
-                        .sum::<u64>(),
-                    u64::from(last - first) + 1
-                );
-            }
-        }
-        assert!(partition(0, 10, 1).is_err());
-        assert!(partition(2, 1, 1).is_err());
-        assert!(partition(1, 1_000_001, 1).is_err());
-        assert!(partition(1, 10, 0).is_err());
-        let mut template = crate::sieve::relations::tests::job("ss-36", 257);
-        template.b_min = Some(7);
-        let bands = partition(7, template.b_max, 8).unwrap();
-        let original = Plan {
-            schema: GRID_SCHEMA.into(),
-            template,
-            ideals: Vec::new(),
-            row_bands: Some(bands),
-            q_b_max: None,
-            physical_bound: None,
-            share_base: false,
-        };
-        original.verify().unwrap();
-        for kind in 0..6 {
-            let mut changed: Plan =
-                serde_json::from_value(serde_json::to_value(&original).unwrap()).unwrap();
-            match kind {
-                0 => changed.row_bands.as_mut().unwrap()[0][0] += 1,
-                1 => changed.row_bands.as_mut().unwrap()[1][0] -= 1,
-                2 => changed.row_bands.as_mut().unwrap().swap(0, 1),
-                3 => changed.schema = SCHEMA.into(),
-                4 => changed.row_bands.as_mut().unwrap().clear(),
-                _ => changed.ideals.push(lattice::Plan::new(1, 101, 73).unwrap()),
-            }
-            assert!(changed.verify().is_err());
-        }
-    }
-}
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Plan {
@@ -911,4 +811,105 @@ pub(in crate::sieve) fn visit_sources(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+    #[test]
+    fn adaptive_plan_rejects_noncanonical_ends_and_mode_changes() {
+        let mut template = crate::sieve::relations::tests::job("ss-128", 1000);
+        template.quadratic_root = true;
+        template.radius = 32;
+        template.b_max = 1_000_000;
+        let base = VerifiedBase::new(template.base().clone()).unwrap();
+        let ctx = template_context(&base, &template, true).unwrap();
+        let ideals = generate::select_where(&template, 1, 3, 1000, 4, false, |ideal| {
+            Ok(sampling::Plan::fit_b_max(&ideal_job(&template, ideal), &ctx.model)?.is_some())
+        })
+        .unwrap();
+        let ends = ideals
+            .iter()
+            .map(|ideal| {
+                sampling::Plan::fit_b_max(&ideal_job(&template, ideal), &ctx.model)
+                    .unwrap()
+                    .unwrap()
+            })
+            .collect::<Vec<_>>();
+        assert!(ends.iter().any(|&end| end < template.b_max));
+        let original = Plan {
+            schema: ADAPTIVE_SCHEMA.into(),
+            template,
+            ideals,
+            row_bands: None,
+            q_b_max: Some(ends),
+            physical_bound: None,
+            share_base: false,
+        };
+        original.verify().unwrap();
+        for kind in 0..7 {
+            let mut changed: Plan =
+                serde_json::from_value(serde_json::to_value(&original).unwrap()).unwrap();
+            match kind {
+                0 => changed.q_b_max.as_mut().unwrap()[0] -= 1,
+                1 => changed.q_b_max.as_mut().unwrap()[0] += 1,
+                2 => {
+                    changed.q_b_max.as_mut().unwrap().pop();
+                }
+                3 => changed.q_b_max = None,
+                4 => changed.schema = SCHEMA.into(),
+                5 => changed.template.quadratic_root = false,
+                _ => changed.row_bands = Some(vec![[1, 2]]),
+            }
+            assert!(changed.verify().is_err());
+        }
+    }
+    #[test]
+    fn row_partitions_cover_boundaries_and_reject_gaps_overlaps_and_wrong_modes() {
+        for (first, last) in [(1, 1), (7, 38), (999_999, 1_000_000), (1, 1_000_000)] {
+            for count in [1, 2, 3, 64, 4096] {
+                let bands = partition(first, last, count).unwrap();
+                assert_eq!(bands.first().unwrap()[0], first);
+                assert_eq!(bands.last().unwrap()[1], last);
+                assert!(bands.windows(2).all(|b| b[0][1] + 1 == b[1][0]));
+                assert_eq!(
+                    bands
+                        .iter()
+                        .map(|b| u64::from(b[1] - b[0]) + 1)
+                        .sum::<u64>(),
+                    u64::from(last - first) + 1
+                );
+            }
+        }
+        assert!(partition(0, 10, 1).is_err());
+        assert!(partition(2, 1, 1).is_err());
+        assert!(partition(1, 1_000_001, 1).is_err());
+        assert!(partition(1, 10, 0).is_err());
+        let mut template = crate::sieve::relations::tests::job("ss-36", 257);
+        template.b_min = Some(7);
+        let bands = partition(7, template.b_max, 8).unwrap();
+        let original = Plan {
+            schema: GRID_SCHEMA.into(),
+            template,
+            ideals: Vec::new(),
+            row_bands: Some(bands),
+            q_b_max: None,
+            physical_bound: None,
+            share_base: false,
+        };
+        original.verify().unwrap();
+        for kind in 0..6 {
+            let mut changed: Plan =
+                serde_json::from_value(serde_json::to_value(&original).unwrap()).unwrap();
+            match kind {
+                0 => changed.row_bands.as_mut().unwrap()[0][0] += 1,
+                1 => changed.row_bands.as_mut().unwrap()[1][0] -= 1,
+                2 => changed.row_bands.as_mut().unwrap().swap(0, 1),
+                3 => changed.schema = SCHEMA.into(),
+                4 => changed.row_bands.as_mut().unwrap().clear(),
+                _ => changed.ideals.push(lattice::Plan::new(1, 101, 73).unwrap()),
+            }
+            assert!(changed.verify().is_err());
+        }
+    }
 }
