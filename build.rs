@@ -39,13 +39,6 @@ fn main() {
         if compiler.is_like_msvc() && !compiler.is_like_clang_cl() {
             panic!("char3-qpa requires Clang C++20 on Windows; set CXX to clang++.exe");
         }
-        // GitHub's current Windows image pairs Clang 20 with a newer MSVC STL
-        // that demands Clang 22. The imported code uses ordinary C++20 library
-        // features; keep this compatibility override scoped to this optional
-        // static library and let the Windows build and tests validate it.
-        if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-            qpa.define("_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH", None);
-        }
         qpa.compile("char3_qpa_bridge");
     }
 }
