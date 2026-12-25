@@ -1,4 +1,4 @@
-"""Check the four signed SS-128 balanced-product workstation comparisons."""
+"""Check six signed SS-128 balanced-product workstation comparisons."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ EVIDENCE = ROOT / "docs/benchmarks/ss128-balanced-product-2026-12-25"
 BASELINE_SHA = "9d5d6845432f7da4da26a829012a812f46d786fded71f61724948265121a28d1"
 CANDIDATE_SHA = "db257da544528f404a0393a5092b101af39f1efeb94502ef0f1669642724f041"
 LOGS_SHA = "59190a13d5a4b9b540ae4c6e9345e68becf921c15b3bd6d04ac0866d8e135283"
+SWITCH_PAIRS = ("dec19", "dec20")
+RELEASE_PAIRS = ("dec21", "dec22", "dec23", "dec24")
 
 
 def digest(path: Path) -> str:
@@ -24,7 +26,7 @@ def digest(path: Path) -> str:
 
 def check_manifest(check_git_blobs: bool) -> None:
     entries = json.loads((EVIDENCE / "manifest.json").read_text(encoding="utf-8"))
-    assert len(entries) == 29
+    assert len(entries) == 44
     assert len({item["path"] for item in entries}) == len(entries)
     for item in entries:
         relative = Path(item["path"])
@@ -43,7 +45,8 @@ def check_arm(day: str, arm: str, record: dict, binary: Path | None) -> tuple[in
     proof_path = folder / "proof.json"
     proof = json.loads(proof_path.read_text(encoding="utf-8"))
     assert proof["curve_id"] == "ss-128" and proof["handle"] == "jgajek"
-    assert record["binary_sha256"].lower() == (BASELINE_SHA if arm == "baseline" else CANDIDATE_SHA)
+    expected_binary = CANDIDATE_SHA if day in SWITCH_PAIRS or arm == "candidate" else BASELINE_SHA
+    assert record["binary_sha256"].lower() == expected_binary
     assert digest(proof_path) == record["proof_sha256"].lower()
     assert proof["signature_hex"] == record["signature_hex"]
     assert proof["compute_ms"] == record["compute_ms"]
@@ -74,7 +77,8 @@ def main() -> None:
     args = parser.parse_args()
     check_manifest(args.git_blobs)
     totals = {"baseline": [0, 0], "candidate": [0, 0]}
-    for day in ("dec21", "dec22", "dec23", "dec24"):
+    switch_totals = {"baseline": [0, 0], "candidate": [0, 0]}
+    for day in SWITCH_PAIRS + RELEASE_PAIRS:
         summary = json.loads((EVIDENCE / day / "summary.json").read_text(encoding="utf-8"))
         assert summary["date"] == f"2026-12-{day[-2:]}" and summary["submitted"] is False
         records = {record["name"]: record for record in summary["results"]}
@@ -88,16 +92,19 @@ def main() -> None:
         assert proofs["baseline"]["signature_hex"] == proofs["candidate"]["signature_hex"]
         for arm in totals:
             trials, ms = check_arm(day, arm, records[arm], args.binary)
-            totals[arm][0] += trials
-            totals[arm][1] += ms
+            cohort_totals = switch_totals if day in SWITCH_PAIRS else totals
+            cohort_totals[arm][0] += trials
+            cohort_totals[arm][1] += ms
         base_rate = records["baseline"]["trials_per_second"]
         candidate_rate = records["candidate"]["trials_per_second"]
         print(f"{day}: {base_rate:,.0f} -> {candidate_rate:,.0f} trials/s "
               f"({100 * (candidate_rate / base_rate - 1):+.2f}%)")
-    base_total = totals["baseline"][0] * 1000 / totals["baseline"][1]
-    candidate_total = totals["candidate"][0] * 1000 / totals["candidate"][1]
-    print(f"Aggregate: {base_total:,.0f} -> {candidate_total:,.0f} trials/s "
-          f"({100 * (candidate_total / base_total - 1):+.2f}%); 8 signed proofs audited")
+    for label, cohort in (("Released-control", totals), ("Same-binary switch", switch_totals)):
+        base_total = cohort["baseline"][0] * 1000 / cohort["baseline"][1]
+        candidate_total = cohort["candidate"][0] * 1000 / cohort["candidate"][1]
+        print(f"{label}: {base_total:,.0f} -> {candidate_total:,.0f} trials/s "
+              f"({100 * (candidate_total / base_total - 1):+.2f}%)")
+    print("12 signed proofs audited")
 
 
 if __name__ == "__main__":

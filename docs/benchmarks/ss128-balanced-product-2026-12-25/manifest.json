@@ -1,5 +1,61 @@
 [
   {
+    "path": "dec19/baseline/proof.json",
+    "sha256": "7f5f5547b5f96eb6eeeeb474506bb1777ba3d9e766c952e40a47ec292f2a2d4a"
+  },
+  {
+    "path": "dec19/baseline/stderr.log",
+    "sha256": "4a4ccd9138ba24eb68f16b3e6e053265f6af5e446620966ce257bfb0072894ca"
+  },
+  {
+    "path": "dec19/baseline/stdout.log",
+    "sha256": "90f67c8df1aa9ac113601b79b352fcc135e61fbd98f674e091e1a97c76ae3b10"
+  },
+  {
+    "path": "dec19/candidate/proof.json",
+    "sha256": "91864c9b275faa47f95a641757ba40edf84c561a84c5a634dbcfa9d45fd1e2e3"
+  },
+  {
+    "path": "dec19/candidate/stderr.log",
+    "sha256": "d5a6e54cc7c2e5fbfcda6239115cbdb286edd8343fe250846db4317bbba9cffe"
+  },
+  {
+    "path": "dec19/candidate/stdout.log",
+    "sha256": "647858a851f4ded80adbf41f6daaa3d497cd61c1d313fb0660bc4756533e86a4"
+  },
+  {
+    "path": "dec19/summary.json",
+    "sha256": "e52fad562bcf603ce082df58d91676f1a37db18aa82527b705cef0e4abfbca20"
+  },
+  {
+    "path": "dec20/baseline/proof.json",
+    "sha256": "96d2e8fa52eebd0b03204c2733418918b49ff7b6c9bcaf95eeddc8dcda252520"
+  },
+  {
+    "path": "dec20/baseline/stderr.log",
+    "sha256": "77274abb9fced5360ff20d8a3daeb7b94f43194184692daa3714a710fdcfbd91"
+  },
+  {
+    "path": "dec20/baseline/stdout.log",
+    "sha256": "9df31de8f0941910ed67268c49b842569b3e510849e36b334d3f78c59ab170fb"
+  },
+  {
+    "path": "dec20/candidate/proof.json",
+    "sha256": "8e46f238f2e13f8667bf0b2a62723bb49592f67c969dd7fca058c85f756e826d"
+  },
+  {
+    "path": "dec20/candidate/stderr.log",
+    "sha256": "776f9c9c02ceb6c295b2bf07436a3033232e2ef73d34c41f38f934eb2b08c8a2"
+  },
+  {
+    "path": "dec20/candidate/stdout.log",
+    "sha256": "91df57805107cd3362693afe88bbb392b9cd811c5c6a7ca90df04dedc5b887dd"
+  },
+  {
+    "path": "dec20/summary.json",
+    "sha256": "50afbd63a01e26bb5235fa62a335ac7cd0a59aa101585844e3ec2aefe9b24608"
+  },
+  {
     "path": "dec21/baseline/proof.json",
     "sha256": "25289f07a18f8cca09a70394e90a02de3ba50326e7f9204b661fd16b5af8eb51"
   },
@@ -110,6 +166,10 @@
   {
     "path": "dec24/summary.json",
     "sha256": "93f07c45e97516591ceef0a50b8b55c381644cba3b359e2adeeda395d75a1ab8"
+  },
+  {
+    "path": "run-optout-pair.ps1",
+    "sha256": "4f81cd70713a789e870890313637c125cb68b57bd070d2f1016237e53c2983a2"
   },
   {
     "path": "run-pair.ps1",

@@ -30,7 +30,7 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 
 | Processor | Candidate and signed curve | Matched result | Decision |
 | --- | --- | --- | --- |
-| CPU | [Balanced SS-128 cofactor products](docs/benchmarks/ss128-balanced-product-2026-12-25/README.md), four signed targets | Eight complete proofs; +1.37% to +4.49% target-trial rate, +2.48% aggregate | Adopt the exact balanced product; retain an opt-out for other log geometries |
+| CPU | [Balanced SS-128 cofactor products](docs/benchmarks/ss128-balanced-product-2026-12-25/README.md), six signed targets | Twelve complete proofs; +2.48% rate across four release-control pairs, +1.36% across two same-binary switch-only pairs | Adopt the exact balanced product; retain an opt-out for other log geometries |
 | CPU | [80 exact lifts](docs/benchmarks/ss128-80-candidates-2026-12-24/README.md), SS-128 on ten signed targets | Twenty complete proofs; 80 won 1/10 solve times despite +6.0% aggregate trial throughput | Retain 40-lift default; archive 80-lift source and evidence |
 | CUDA | [ECDLP-80 rho versus prepared table](docs/benchmarks/ecdlp80-precomp-second-target-2026-12-24/README.md), two signed targets | Prepared online 108.092 s versus rho 40.369 s on December 23; prepared 195.739 s versus rho 541.883 s on December 24 | Mixed stochastic results; retain rho default and measure a bounded prepared fallback after the small-curve sprint |
 | CPU | [SS-128 P-core placement](docs/benchmarks/ss128-pcore-affinity-2026-12-20/README.md), two signed targets | Four full proofs; 16 workers delivered +14.05% and +14.98% post-beacon trials/s versus eight physical-core workers | Keep the 16-worker `0xffff` workstation profile |
