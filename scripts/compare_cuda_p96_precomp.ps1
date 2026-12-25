@@ -42,11 +42,20 @@ function Invoke-Prepare([string]$Name, [string]$Cache) {
     $process = Start-Process -FilePath $Binary -ArgumentList $arguments `
         -WorkingDirectory $OutDir -RedirectStandardOutput $stdout -RedirectStandardError $stderr `
         -WindowStyle Hidden -PassThru -Wait
-    if ($process.ExitCode -ne 0) {
+    $process.Refresh()
+    $exitCode = $process.ExitCode
+    if ($null -ne $exitCode -and $exitCode -ne 0) {
         $tail = [IO.File]::ReadAllLines($stderr) | Select-Object -Last 12
-        throw "$Name failed with exit $($process.ExitCode): $($tail -join ' | ')"
+        throw "$Name failed with exit $exitCode`: $($tail -join ' | ')"
     }
-    return [IO.File]::ReadAllText($stdout) | ConvertFrom-Json
+    $result = [IO.File]::ReadAllText($stdout) | ConvertFrom-Json
+    if ($null -eq $exitCode -and
+        (-not (Test-Path -LiteralPath $Cache) -or
+         -not [bool]$result.cache_verified -or
+         (Get-Content -LiteralPath $stderr -Tail 1) -match '^Error:')) {
+        throw "$Name exited without a usable process status or verified cache"
+    }
+    return $result
 }
 
 try {

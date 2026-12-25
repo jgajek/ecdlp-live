@@ -13,6 +13,9 @@ param(
     [ValidateRange(1, 1440)][int]$CutoffMinutesBeforeMidnight = 35,
     [string]$SerialBn96FromUtcDate,
     [switch]$GenericArithmetic,
+    [switch]$AutoTuneBlockInverse,
+    [ValidateRange(8, 20)][int]$TuneTableBits = 16,
+    [ValidateRange(60, 1800)][int]$TuneBuildSeconds = 600,
     [switch]$PlanOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -88,6 +91,8 @@ if ($PlanOnly) {
         max_build_seconds = $MaxBuildSeconds
         min_build_seconds = $MinBuildSeconds
         p96_special = -not [bool]$GenericArithmetic
+        autotune_block_inverse = [bool]$AutoTuneBlockInverse
+        tune_table_bits = $TuneTableBits
     } | ConvertTo-Json -Compress
     return
 }
@@ -135,18 +140,95 @@ try {
     $drive = [IO.Path]::GetPathRoot($TableCache)
     $freeDisk = ([IO.DriveInfo]::new($drive)).AvailableFreeSpace
     if ($freeDisk -lt 80GB) { throw 'Table cache volume needs at least 80 GiB free' }
-    # Leave ten minutes for the final 16 GiB checksummed snapshot and another
-    # 25 minutes before the 23:55 UTC record sprint begins.
-    $remaining = [int][Math]::Floor(($cutoff - [datetime]::UtcNow).TotalSeconds) - 600
-    $budget = [Math]::Min($MaxBuildSeconds, $remaining)
-    if ($budget -lt $MinBuildSeconds) { return }
-    Write-Scheduler "Starting public-table build: budget_seconds=$budget gpu_free_mib=$free"
     $env:Path = "$NvrtcBin;$env:Path"
     if ($GenericArithmetic) {
         Remove-Item Env:ECDLP_CUDA_P96_SPECIAL -ErrorAction SilentlyContinue
     } else {
         $env:ECDLP_CUDA_P96_SPECIAL = '1'
     }
+    if ($AutoTuneBlockInverse) {
+        # A small, same-geometry ABBA comparison costs public preparation time,
+        # not a signed curve solve. Run it once per executable and reuse its
+        # verified cache files on later days. If anything fails, retain the
+        # ordinary kernel and the resumable public table.
+        Remove-Item Env:ECDLP_CUDA_PRECOMP_BLOCK_INV -ErrorAction SilentlyContinue
+        $comparison = Join-Path $PSScriptRoot 'compare_cuda_p96_precomp.ps1'
+        $binaryHash = (Get-FileHash -LiteralPath $Binary -Algorithm SHA256).Hash
+        $tuneName = 'p96-block-inv-' + $binaryHash.Substring(0, 16) +
+            '-t' + $TuneTableBits + '-dp20'
+        $tuneStem = Join-Path $cacheDir $tuneName
+        $completed = @(Get-ChildItem -LiteralPath $cacheDir -Directory -Filter "$tuneName*" |
+            Sort-Object LastWriteTimeUtc -Descending |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'summary.json') })
+        $summaryPath = if ($completed.Count) {
+            Join-Path $completed[0].FullName 'summary.json'
+        } else {
+            Join-Path $tuneStem 'summary.json'
+        }
+        $requiredWindow = 4 * $TuneBuildSeconds + $MinBuildSeconds + 900
+        $canTune = -not $GenericArithmetic -and
+            ($cutoff - [datetime]::UtcNow).TotalSeconds -ge $requiredWindow
+        try {
+            if (-not $canTune -and -not (Test-Path -LiteralPath $summaryPath)) {
+                Write-Scheduler 'Skipping block-inverse comparison: insufficient safe window or generic arithmetic'
+            } elseif (-not (Test-Path -LiteralPath $summaryPath)) {
+                if (-not (Test-Path -LiteralPath $comparison)) {
+                    throw "Block-inverse comparison script missing: $comparison"
+                }
+                $outDir = if (Test-Path -LiteralPath $tuneStem) {
+                    "$tuneStem-$($utcDate.ToString('yyyyMMdd-HHmmss'))"
+                } else { $tuneStem }
+                Write-Scheduler "Comparing ordinary and cooperative public-table kernels: $outDir"
+                & $comparison -Binary $Binary -OutDir $outDir -TableBits $TuneTableBits `
+                    -DpBits 20 -GpuThreads 32768 -BuildSeconds $TuneBuildSeconds `
+                    -P96Special:$true | Out-Null
+                $summaryPath = Join-Path $outDir 'summary.json'
+            }
+            if (-not $GenericArithmetic -and (Test-Path -LiteralPath $summaryPath)) {
+                $summary = Get-Content -LiteralPath $summaryPath -Raw | ConvertFrom-Json
+                $order = @($summary.runs | ForEach-Object mode) -join ','
+                if ($summary.schema -ne 'ecdlp-participant/p96-precomp-comparison/v1' -or
+                    $summary.executable_sha256 -ne $binaryHash -or
+                    [int]$summary.table_bits -ne $TuneTableBits -or
+                    [int]$summary.dp_bits -ne 20 -or
+                    [int]$summary.gpu_threads -ne 32768 -or
+                    -not [bool]$summary.p96_special -or
+                    $order -ne 'ordinary,cooperative,cooperative,ordinary' -or
+                    [double]$summary.ordinary_mean_build_seconds -le 0 -or
+                    [double]$summary.cooperative_mean_build_seconds -le 0) {
+                    throw "Block-inverse comparison summary failed validation: $summaryPath"
+                }
+                foreach ($run in $summary.runs) {
+                    $cacheName = '{0:D2}-{1}.bin' -f [int]$run.position, $run.mode
+                    $cache = Join-Path (Split-Path -Parent $summaryPath) $cacheName
+                    $saved = Get-Item -LiteralPath $cache -ErrorAction Stop
+                    if ($saved.Length -ne [long]$run.cache_bytes -or
+                        (Get-FileHash -LiteralPath $cache -Algorithm SHA256).Hash -ne $run.cache_sha256) {
+                        throw "Block-inverse comparison cache failed validation: $cache"
+                    }
+                }
+                $ordinary = [double]$summary.ordinary_mean_build_seconds
+                $cooperative = [double]$summary.cooperative_mean_build_seconds
+                # Require a five-percent gain to avoid changing the long build
+                # on a marginal short diagnostic.
+                if ($cooperative -le 0.95 * $ordinary) {
+                    $env:ECDLP_CUDA_PRECOMP_BLOCK_INV = '1'
+                    Write-Scheduler "Selected cooperative inversion: ordinary=$ordinary cooperative=$cooperative summary=$summaryPath"
+                } else {
+                    Write-Scheduler "Kept ordinary inversion: ordinary=$ordinary cooperative=$cooperative summary=$summaryPath"
+                }
+            }
+        } catch {
+            Remove-Item Env:ECDLP_CUDA_PRECOMP_BLOCK_INV -ErrorAction SilentlyContinue
+            Write-Scheduler "Block-inverse comparison failed; using ordinary inversion: $_"
+        }
+    }
+    # Leave ten minutes for the final 16 GiB checksummed snapshot and another
+    # 25 minutes before the 23:55 UTC record sprint begins.
+    $remaining = [int][Math]::Floor(($cutoff - [datetime]::UtcNow).TotalSeconds) - 600
+    $budget = [Math]::Min($MaxBuildSeconds, $remaining)
+    if ($budget -lt $MinBuildSeconds) { return }
+    Write-Scheduler "Starting public-table build: budget_seconds=$budget gpu_free_mib=$free"
     $logBase = Join-Path $cacheDir ('ecdlp-96-build-' + $utcDate.ToString('yyyy-MM-dd'))
     $stdout = "$logBase.stdout.log"
     $stderr = "$logBase.stderr.log"
