@@ -66,7 +66,9 @@ if ((Get-Date) -ge $first.AddHours(18).AddMinutes(55)) { $first = $first.AddDays
 
 The recurring task starts at 23:55 UTC in either Eastern daylight or standard
 time. It checks the public tables before the beacon, then solves and directly
-submits Char3-163 first, followed by Char3-97. It saves each verified proof and
+submits Char3-97 first, followed by Char3-163. The shorter solve gets the
+earliest submission opportunity, based on five [complete signed workstation
+solves](benchmarks/char3-97-thread-2026-12-25/README.md). It saves each verified proof and
 matched site receipt, retries ambiguous submissions using the same proof, and
 can be restarted with `-Date YYYY-MM-DD` to recover that day's saved results.
 The existing daily runner continues with its other curves. For a no-submission

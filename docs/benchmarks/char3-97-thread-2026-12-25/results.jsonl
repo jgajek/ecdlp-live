@@ -1,0 +1,5 @@
+{"valid":true,"wall_ms":4719,"compute_ms":4544,"threads":8,"exit":0}
+{"valid":true,"wall_ms":3725,"compute_ms":3629,"threads":12,"exit":0}
+{"valid":true,"wall_ms":2824,"compute_ms":2730,"threads":16,"exit":0}
+{"valid":true,"wall_ms":3083,"compute_ms":2990,"threads":20,"exit":0}
+{"valid":true,"wall_ms":3308,"compute_ms":3217,"threads":24,"exit":0}
