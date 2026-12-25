@@ -175,6 +175,9 @@ can leave the rest of the day for the reusable table. Keep the record sprint,
 Char3 sprint and SS-128 CPU task on their separate schedules. Switch the daily
 runner only after its current long-search child has finished and its process
 tree has been checked by the [guarded cutover helper](../scripts/cutover-workstation-daily.ps1).
+The helper also checks the running profile, so a stopped job with unused
+budget or a proof still awaiting submission cannot be discarded by switching
+to the short-curve profile.
 
 `workstation-precompute-p96.ps1 -CampaignMode` waits for every job in that
 short-curve profile to finish, checks sprint tasks named with
