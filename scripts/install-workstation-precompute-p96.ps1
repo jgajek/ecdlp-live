@@ -8,6 +8,7 @@ param(
     [Parameter(Mandatory = $true)][string]$TableCache,
     [Parameter(Mandatory = $true)][string]$NvrtcBin,
     [string]$SerialBn96FromUtcDate,
+    [switch]$AutoTuneBlockInverse,
     [switch]$PlanOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -32,6 +33,7 @@ if ($SerialBn96FromUtcDate) {
         [Globalization.CultureInfo]::InvariantCulture)
     $arguments += ' -SerialBn96FromUtcDate ' + (Quote $SerialBn96FromUtcDate)
 }
+if ($AutoTuneBlockInverse) { $arguments += ' -AutoTuneBlockInverse' }
 $execute = Join-Path $PSHOME 'powershell.exe'
 $existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 if ($existing -and (@($existing.Actions).Count -ne 1 -or
@@ -52,8 +54,10 @@ $workerArgs = @{
     PlanOnly = $true
 }
 if ($SerialBn96FromUtcDate) { $workerArgs.SerialBn96FromUtcDate = $SerialBn96FromUtcDate }
+if ($AutoTuneBlockInverse) { $workerArgs.AutoTuneBlockInverse = $true }
 $workerPlan = & $Script @workerArgs | ConvertFrom-Json
-if ($workerPlan.schema -ne 'ecdlp-participant/p96-precompute-plan/v1') {
+if ($workerPlan.schema -ne 'ecdlp-participant/p96-precompute-plan/v1' -or
+    [bool]$workerPlan.autotune_block_inverse -ne [bool]$AutoTuneBlockInverse) {
     throw 'Worker did not return a valid plan'
 }
 $plan = [pscustomobject]@{
