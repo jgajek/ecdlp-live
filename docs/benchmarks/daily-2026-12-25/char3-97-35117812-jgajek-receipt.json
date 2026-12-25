@@ -1,0 +1,25 @@
+{
+    "dailyRank":  1,
+    "isAllTimeRecord":  false,
+    "isFirstBlood":  true,
+    "ok":  true,
+    "submission":  {
+                       "computeMs":  2805,
+                       "curveId":  "char3-97",
+                       "handle":  "jgajek",
+                       "id":  3962,
+                       "publicKeyHex":  "03017e272a8222c8b6f5879607e9c5f01fbdf9737f",
+                       "receivedAtMs":  1798156828542,
+                       "round":  35117812,
+                       "signatureHex":  "636afe00b2a136896a0bab077972ac998d2dcb32231790a78f36ebb3ceb725c16feee07b632d",
+                       "solveMs":  28542,
+                       "utcDate":  "2026-12-25",
+                       "verifiedAtMs":  1798156828621,
+                       "verifiedBy":  "bigint-char3"
+                   },
+    "transparencyLog":  {
+                            "bucketKey":  "curve:2026-12-25:char3-97",
+                            "contentHashHex":  "b881b1293f71f987a6fef3f5d75669a2bbd3def274b643919c4ea173dba91064",
+                            "leafIndex":  0
+                        }
+}

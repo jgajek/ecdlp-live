@@ -153,3 +153,5 @@ docs/validation-char3-v094-official-2026-12-24/*.json -text -eol -whitespace
 # Preserve the signed SS-128 paired-solve archive exactly as emitted.
 docs/benchmarks/ss128-balanced-product-2026-12-25/** -text -eol -whitespace
 docs/benchmarks/ss128-fixed-projection-2026-12-25/** -text -eol -whitespace
+# Keep the December 25 signed proofs, receipts, and public bundles byte-identical.
+docs/benchmarks/daily-2026-12-25/*.json -text -eol -whitespace

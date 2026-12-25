@@ -50,6 +50,13 @@ completed five more signed solves of one December 25 target at 8–24 CPU thread
 Sixteen threads was fastest in this sample at 2.730 s of reported compute;
 these historical runs were not resubmitted.
 
+The [December 25 characteristic-three signed results](benchmarks/daily-2026-12-25/README.md)
+add two site-accepted daily first-blood proofs with archived receipts and
+offline bundles. Char3-97 completed in 2.805 s of local CPU compute but its
+site clock was 28.542 s because Char3-163 ran first. Char3-163 completed in
+24.156 s locally and arrived at 24.819 s. The next prearmed sprint places
+Char3-97 first; no live result for that new order is claimed yet.
+
 The published v0.7.92 Windows CUDA executable passed RTX 4090 hardware checks
 for all nine GPU curves and completed a separate [signed ECDLP-64 release
 check](benchmarks/v92-ecdlp64-2026-12-24/README.md) on the original December 24
