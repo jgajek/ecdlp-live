@@ -891,6 +891,122 @@ fn nvrtc_compiles_device_kernels() {
         assert!(p96_precomp.to_src().contains(&format!(".entry {name}")));
     }
     assert_ne!(p96_precomp.to_src(), precomp.to_src());
+    for special in [false, true] {
+        let cooperative = precomp::block_inv_kernels(special).unwrap();
+        for name in ["precomp_build", "precomp_search", "precomp_target"] {
+            assert!(cooperative.to_src().contains(&format!(".entry {name}")));
+        }
+        assert_ne!(cooperative.to_src(), precomp.to_src());
+    }
+}
+
+#[test]
+#[ignore = "requires an NVIDIA GPU and CUDA Toolkit; run on the target workstation"]
+fn precomp_block_inverse_matches_cpu_and_default_walks() {
+    for (id, specialized) in [
+        (CurveId::Ecdlp36, false),
+        (CurveId::Ecdlp96, false),
+        (CurveId::Ecdlp96, true),
+    ] {
+        check_precomp_block_inverse(id, specialized);
+    }
+}
+
+fn check_precomp_block_inverse(id: CurveId, specialized: bool) {
+    let r = Reference::new(id).unwrap();
+    let target = r.group.generator();
+    let device = Device::new_variant(0, specialized).unwrap();
+    let threads = 256usize;
+    let params = device.stream.clone_htod(&[r.params]).unwrap();
+    for exceptional in [false, true] {
+        let mut states = r.states(&target, 43, threads * BATCH);
+        let mut table = r.table(&target, 42);
+        if exceptional {
+            let high = &r.c.n - 1u32;
+            let jump = r.encode(
+                r.group.plus(
+                    &r.group.scale(&r.group.generator(), &high),
+                    &r.group.scale(&target, &high),
+                ),
+                high.clone(),
+                high,
+            );
+            table.fill(jump);
+            states[0] = jump;
+            states[1] = r.encode(
+                r.group.scale(&r.point(jump), &(&r.c.n - 1u32)),
+                BigUint::one(),
+                BigUint::one(),
+            );
+            states[2] = Walk::default();
+        }
+        let input = soa(&states, threads);
+        for _ in 0..3 {
+            for state in &mut states {
+                let jump = table[selector(*state)];
+                *state = r.encode(
+                    r.group.plus(&r.point(*state), &r.point(jump)),
+                    (integer(state.a) + integer(jump.a)) % &r.c.n,
+                    (integer(state.b) + integer(jump.b)) % &r.c.n,
+                );
+            }
+        }
+        let expected = soa(&states, threads);
+        let table = device.stream.clone_htod(&table).unwrap();
+        for cooperative in [false, true] {
+            let ptx = if cooperative {
+                precomp::block_inv_kernels(specialized)
+            } else if specialized {
+                precomp::p96_kernels()
+            } else {
+                precomp::kernels()
+            }
+            .unwrap();
+            let module = device.context.load_module((*ptx).clone()).unwrap();
+            let kernel = module.load_function("precomp_search").unwrap();
+            let mut states = device.stream.clone_htod(&input).unwrap();
+            let mut prefix = device
+                .stream
+                .alloc_zeros::<u32>(threads * BATCH * 3)
+                .unwrap();
+            let mut keys = device.stream.clone_htod(&vec![u32::MAX; 1024]).unwrap();
+            let mut values = device.stream.alloc_zeros::<u32>(1024 * 3).unwrap();
+            let mut count = device.stream.alloc_zeros::<u32>(1).unwrap();
+            let mut error = device.stream.alloc_zeros::<u32>(1).unwrap();
+            let mut answer = device.stream.alloc_zeros::<u32>(9).unwrap();
+            // Search an empty table, so the kernel exercises every walk step
+            // without publishing candidates or spending time on a large cache.
+            unsafe {
+                device
+                    .stream
+                    .launch_builder(&kernel)
+                    .arg(&mut states)
+                    .arg(&mut prefix)
+                    .arg(&table)
+                    .arg(&params)
+                    .arg(&mut keys)
+                    .arg(&mut values)
+                    .arg(&1023u32)
+                    .arg(&3u32)
+                    .arg(&mut count)
+                    .arg(&0u32)
+                    .arg(&mut error)
+                    .arg(&mut answer)
+                    .arg(&(threads as u32))
+                    .arg(&3u32)
+                    .arg(&0u32)
+                    .launch(LaunchConfig {
+                        grid_dim: (2, 1, 1),
+                        block_dim: (128, 1, 1),
+                        shared_mem_bytes: 0,
+                    })
+                    .unwrap();
+            }
+            assert_eq!(device.stream.clone_dtoh(&error).unwrap(), [0]);
+            assert_eq!(device.stream.clone_dtoh(&count).unwrap(), [0]);
+            assert_eq!(device.stream.clone_dtoh(&states).unwrap(), expected);
+        }
+    }
 }
 #[test]
 #[ignore = "requires an NVIDIA GPU and CUDA Toolkit; run cuda-check on the target workstation"]

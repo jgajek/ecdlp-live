@@ -67,6 +67,40 @@ pub(super) fn p96_kernels() -> Result<Arc<Ptx>> {
     })
 }
 
+fn block_inv_source() -> Result<String> {
+    let kernel = include_str!("precomp_kernel.cu");
+    const CALL: &str = "U inverse=inv(product,c);";
+    if kernel.matches(CALL).count() != 1 {
+        return Err("public-table inversion call changed; review the cooperative variant".into());
+    }
+    Ok(format!(
+        "{}\n{}\n{}\n{}",
+        include_str!("../cuda_kernel.cu"),
+        include_str!("shared_kernel_helpers.cu"),
+        include_str!("precomp_block_inverse.cu"),
+        kernel.replacen(CALL, "U inverse=precomp_block_inverse(product,c);", 1)
+    ))
+}
+
+pub(super) fn block_inv_kernels(p96_special: bool) -> Result<Arc<Ptx>> {
+    static PTX: OnceLock<resident::Resident<Ptx>> = OnceLock::new();
+    PTX.get_or_init(|| resident::Resident::new(2))
+        .get(usize::from(p96_special), || {
+            let mut options = vec!["--std=c++14".into()];
+            if p96_special {
+                options.push("-DECDLP96_SPECIAL=1".into());
+            }
+            Ok(compile_ptx_with_opts(
+                &block_inv_source()?,
+                CompileOptions {
+                    arch: Some("compute_75"),
+                    options,
+                    ..Default::default()
+                },
+            )?)
+        })
+}
+
 const SEED: u64 = 0xecd1_6400;
 
 #[derive(clap::Args)]
@@ -373,6 +407,12 @@ impl Prepared {
         }
         let p96_special =
             id == CurveId::Ecdlp96 && std::env::var("ECDLP_CUDA_P96_SPECIAL").as_deref() == Ok("1");
+        let block_inv = std::env::var("ECDLP_CUDA_PRECOMP_BLOCK_INV").as_deref() == Ok("1");
+        if block_inv && threads % 128 != 0 {
+            return Err(
+                "cooperative public-table inversion requires GPU threads divisible by 128".into(),
+            );
+        }
         if p96_special && reference.params.p != U([0xffff_ffef, u32::MAX, u32::MAX]) {
             return Err("P96 specialized CUDA arithmetic requires p=2^96-17".into());
         }
@@ -381,6 +421,11 @@ impl Prepared {
         device.stream.synchronize()?;
         if p96_special {
             eprintln!("Using opt-in P96 arithmetic for the public generator table");
+        }
+        if block_inv {
+            eprintln!(
+                "Using opt-in four-lane cooperative inversion for the public generator table"
+            );
         }
         let required = (slots as usize)
             .checked_mul(4 + value_words as usize * 4)
@@ -393,7 +438,9 @@ impl Prepared {
             )
             .into());
         }
-        let precomp_ptx = if p96_special {
+        let precomp_ptx = if block_inv {
+            block_inv_kernels(p96_special)?
+        } else if p96_special {
             p96_kernels()?
         } else {
             kernels()?

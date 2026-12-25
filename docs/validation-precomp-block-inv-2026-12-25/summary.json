@@ -1,0 +1,20 @@
+{
+    "curve":  "ecdlp-36",
+    "table_sha256":  "E651F25925F93A52EF222838949F66ED8B7DD464CC4B62DF818F52FBE0A8DA47",
+    "generic":  {
+                    "mode":  "generic",
+                    "cache_loaded":  false,
+                    "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\ops\\precomp-block-inv-test\\signed-control-2026-12-25\\generic\\ecdlp-36-35089012-precomputed-jgajek.json",
+                    "preparation_seconds":  10.609636,
+                    "search_seconds":  0.0037647
+                },
+    "cooperative":  {
+                        "mode":  "cooperative",
+                        "cache_loaded":  true,
+                        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\ops\\precomp-block-inv-test\\signed-control-2026-12-25\\cooperative\\ecdlp-36-35089012-precomputed-jgajek.json",
+                        "preparation_seconds":  3.0341439,
+                        "search_seconds":  0.0021126
+                    },
+    "native_verification":  true,
+    "submitted":  false
+}
