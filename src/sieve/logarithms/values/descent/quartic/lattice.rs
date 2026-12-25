@@ -1,7 +1,7 @@
 //! Rank-one modular kernel, reduced by exact dimension-four LLL (delta=3/4).
 use super::*;
 use crate::fixed::Field;
-use crypto_bigint::Uint;
+use crypto_bigint::{Uint, Word};
 use num_integer::Integer;
 #[cfg(test)]
 use num_rational::BigRational;
@@ -34,7 +34,8 @@ impl Powers {
         let cube = square.multiply(alpha, p);
         let direct = [Fp2::one(), alpha.clone(), square, cube];
         let conjugate = std::array::from_fn(|i| conjugate(&direct[i], p));
-        let fixed = (p.bits() == 128
+        let fixed = (Word::BITS == 64
+            && p.bits() == 128
             && p > &BigUint::from(2u32)
             && p.bit(0)
             && direct.iter().all(|v| v.re < *p && v.im < *p))
