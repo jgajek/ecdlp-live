@@ -1,20 +1,22 @@
 {
     "curve":  "ecdlp-36",
-    "table_sha256":  "E651F25925F93A52EF222838949F66ED8B7DD464CC4B62DF818F52FBE0A8DA47",
+    "table_sha256":  "6139B6BB2334CB2AE6B215DBBC2C54D26CE2633F6586191964E7FAD9E241EBAE",
     "generic":  {
                     "mode":  "generic",
                     "cache_loaded":  false,
-                    "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\ops\\precomp-block-inv-test\\signed-control-2026-12-25\\generic\\ecdlp-36-35089012-precomputed-jgajek.json",
-                    "preparation_seconds":  10.609636,
-                    "search_seconds":  0.0037647
+                    "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\ops\\precomp-block-inv-test\\signed-control-2026-12-25-v2\\generic\\ecdlp-36-35089012-precomputed-jgajek.json",
+                    "preparation_seconds":  10.6700752,
+                    "search_seconds":  0.0035364
                 },
     "cooperative":  {
                         "mode":  "cooperative",
                         "cache_loaded":  true,
-                        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\ops\\precomp-block-inv-test\\signed-control-2026-12-25\\cooperative\\ecdlp-36-35089012-precomputed-jgajek.json",
-                        "preparation_seconds":  3.0341439,
-                        "search_seconds":  0.0021126
+                        "proof":  "C:\\Users\\jgaje\\ecdlp-live-runtime\\ops\\precomp-block-inv-test\\signed-control-2026-12-25-v2\\cooperative\\ecdlp-36-35089012-precomputed-jgajek.json",
+                        "preparation_seconds":  3.074579,
+                        "search_seconds":  0.0017817
                     },
+    "p96_tiny_table_sha256":  "54D429B79A5C99783C32E3CA57650BA90064ECE097D52AD77DEAA5275E25D288",
+    "p96_cooperative_build_generic_reload":  true,
     "native_verification":  true,
     "submitted":  false
 }
