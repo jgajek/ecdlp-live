@@ -7,6 +7,7 @@ param(
     [Parameter(Mandatory = $true)][string]$DailyConfig,
     [Parameter(Mandatory = $true)][string]$TableCache,
     [Parameter(Mandatory = $true)][string]$NvrtcBin,
+    [string]$SerialBn96FromUtcDate,
     [switch]$PlanOnly
 )
 $ErrorActionPreference = 'Stop'
@@ -26,6 +27,11 @@ $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hi
     ' -DailyConfig ' + (Quote $DailyConfig) +
     ' -TableCache ' + (Quote $TableCache) +
     ' -NvrtcBin ' + (Quote $NvrtcBin)
+if ($SerialBn96FromUtcDate) {
+    [void][datetime]::ParseExact($SerialBn96FromUtcDate, 'yyyy-MM-dd',
+        [Globalization.CultureInfo]::InvariantCulture)
+    $arguments += ' -SerialBn96FromUtcDate ' + (Quote $SerialBn96FromUtcDate)
+}
 $execute = Join-Path $PSHOME 'powershell.exe'
 $existing = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
 if ($existing -and (@($existing.Actions).Count -ne 1 -or
@@ -38,8 +44,15 @@ if ($existing -and (@($existing.Actions).Count -ne 1 -or
     $existing.Settings.ExecutionTimeLimit -ne 'PT18H')) {
     throw 'Existing ECDLP-96 precomputation task differs from this plan'
 }
-$workerPlan = & $Script -Binary $Binary -DailyConfig $DailyConfig `
-    -TableCache $TableCache -NvrtcBin $NvrtcBin -PlanOnly | ConvertFrom-Json
+$workerArgs = @{
+    Binary = $Binary
+    DailyConfig = $DailyConfig
+    TableCache = $TableCache
+    NvrtcBin = $NvrtcBin
+    PlanOnly = $true
+}
+if ($SerialBn96FromUtcDate) { $workerArgs.SerialBn96FromUtcDate = $SerialBn96FromUtcDate }
+$workerPlan = & $Script @workerArgs | ConvertFrom-Json
 if ($workerPlan.schema -ne 'ecdlp-participant/p96-precompute-plan/v1') {
     throw 'Worker did not return a valid plan'
 }
