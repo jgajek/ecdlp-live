@@ -73,6 +73,7 @@ class ReleaseTests(unittest.TestCase):
             "docs/releases/v0.7.9.md": b"release notes",
             "docs/benchmarks-2026-12-10-v0.7.8.md": b"headline benchmark",
             "docs/benchmarks/cpu-2026-12-10/results.json": b"verified results",
+            "docs/validation-precomp-block-inv-2026-12-25/summary.json": b"signed control",
         }
         for name, data in tracked.items():
             path = self.root / name
