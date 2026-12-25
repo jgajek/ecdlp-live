@@ -44,7 +44,9 @@ def audit(directory: Path, binary: Path) -> list[dict]:
                 proof["engine_revision"].endswith("+char3-qpa-gevermann-7f046cb-v1"),
                 f"{curve}: solve metadata")
         submission = receipt["submission"]
-        require(receipt["ok"] is True and submission["id"] == proof_id and
+        require(receipt["ok"] is True and receipt["isFirstBlood"] is True and
+                receipt["dailyRank"] == 1 and receipt["isAllTimeRecord"] is False and
+                submission["id"] == proof_id and
                 submission["curveId"] == curve and submission["handle"] == handle and
                 submission["round"] == round_number and submission["utcDate"] == date and
                 submission["computeMs"] == expected["compute_ms"] and
