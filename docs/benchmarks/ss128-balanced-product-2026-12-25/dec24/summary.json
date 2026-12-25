@@ -1,0 +1,26 @@
+{
+    "date":  "2026-12-24",
+    "results":  [
+                    {
+                        "name":  "baseline",
+                        "binary_sha256":  "9D5D6845432F7DA4DA26A829012A812F46D786FDED71F61724948265121A28D1",
+                        "proof_sha256":  "F533E6C77EC0D48271B0109023953FB70B963A277724436AAE77D176803DF5B1",
+                        "signature_hex":  "0bd196e9b6128db5347ab0ed04559e930ff410d4fe9c48025cd8189563ae8c4e",
+                        "compute_ms":  7120,
+                        "trials":  2485141,
+                        "trials_per_second":  349036.65730337077,
+                        "process_wall_seconds":  null
+                    },
+                    {
+                        "name":  "candidate",
+                        "binary_sha256":  "DB257DA544528F404A0393A5092B101AF39F1EFEB94502EF0F1669642724F041",
+                        "proof_sha256":  "48D2478EFC438532E1BF5A82B5ABC0964E7E3EC45790BF4D109118155BB7F6F6",
+                        "signature_hex":  "0bd196e9b6128db5347ab0ed04559e930ff410d4fe9c48025cd8189563ae8c4e",
+                        "compute_ms":  7201,
+                        "trials":  2561341,
+                        "trials_per_second":  355692.40383280104,
+                        "process_wall_seconds":  123.56860599999999
+                    }
+                ],
+    "submitted":  false
+}

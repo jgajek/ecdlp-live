@@ -1,5 +1,13 @@
 # Current actual-curve benchmarks
 
+An exact [balanced norm product](benchmarks/ss128-balanced-product-2026-12-25/README.md)
+improved SS-128 CPU target-trial throughput in four matched signed-target
+pairs on the i9-14900K workstation: +1.37% to +4.49%, or +2.48% across all
+eight complete proofs. Two pairs reversed run order. The candidate won three
+of four proof compute times; certified-log replay was separate and no
+historical proof was resubmitted. The path is now the default for quartic
+cofactor screening, with a process-level opt-out.
+
 An opt-in [128-thread cooperative CUDA inversion](benchmarks/cuda-block-inv-2026-12-24/README.md)
 completed six signed ECDLP-64 proofs on the RTX 4090 across two fixed walk
 nonces. Three same-walk pairs used exactly the same group operations and

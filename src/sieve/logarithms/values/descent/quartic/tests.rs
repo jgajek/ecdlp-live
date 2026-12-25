@@ -108,6 +108,18 @@ fn batched_smoothness_cofactors_match_independent_trial_division() {
             .cofactors_with_profile(norms.iter(), &c, Some(&mut profile))
             .unwrap();
         assert_eq!(profiled, actual);
+        assert_eq!(
+            product
+                .cofactors_with_profile_mode(norms.iter(), &c, None, true)
+                .unwrap(),
+            actual
+        );
+        assert_eq!(
+            product
+                .cofactors_with_profile_mode(norms.iter(), &c, None, false)
+                .unwrap(),
+            actual
+        );
         assert_eq!(profile[0], 1);
         assert_eq!(profile[1], norms.len() as u128);
         for (offset, cofactor) in actual.into_iter().enumerate() {
@@ -137,6 +149,12 @@ fn batched_smoothness_cofactors_match_independent_trial_division() {
     ];
     assert_eq!(
         product.cofactors(repeated.iter(), &c).unwrap(),
+        [19u32.into(), 19u32.into(), 1u32.into(), 19u32.into()]
+    );
+    assert_eq!(
+        product
+            .cofactors_with_profile_mode(repeated.iter(), &c, None, true)
+            .unwrap(),
         [19u32.into(), 19u32.into(), 1u32.into(), 19u32.into()]
     );
 }

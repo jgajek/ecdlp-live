@@ -48,6 +48,17 @@ fn gcd_binary(mut a: BigUint, mut b: BigUint) -> BigUint {
     }
 }
 
+fn balanced_norm_product(norms: &[&BigUint]) -> BigUint {
+    match norms.len() {
+        0 => BigUint::one(),
+        1 => (*norms[0]).clone(),
+        len => {
+            let middle = len / 2;
+            balanced_norm_product(&norms[..middle]) * balanced_norm_product(&norms[middle..])
+        }
+    }
+}
+
 fn norm(v: &Vector) -> BigUint {
     if let Some(value) = norm_i128(v) {
         return value;
@@ -180,7 +191,23 @@ impl Product {
         &self,
         norms: impl Iterator<Item = &'a BigUint> + Clone,
         control: &linear::Control,
+        profile: Option<&mut [u128; 7]>,
+    ) -> Result<Vec<BigUint>> {
+        // Balanced multiplication shortens the repeated growing-operand
+        // products on the signed SS-128 workload. Keep a process-local opt-out
+        // for recovery if a different field-log geometry regresses.
+        static BALANCED: OnceLock<bool> = OnceLock::new();
+        let balanced = *BALANCED.get_or_init(|| {
+            std::env::var("ECDLP_QUARTIC_BALANCED_NORM_PRODUCT").as_deref() != Ok("0")
+        });
+        self.cofactors_with_profile_mode(norms, control, profile, balanced)
+    }
+    fn cofactors_with_profile_mode<'a>(
+        &self,
+        norms: impl Iterator<Item = &'a BigUint> + Clone,
+        control: &linear::Control,
         mut profile: Option<&mut [u128; 7]>,
+        balanced: bool,
     ) -> Result<Vec<BigUint>> {
         control.check()?;
         let count = norms.clone().count();
@@ -197,6 +224,7 @@ impl Product {
         let started = profile.is_some().then(Instant::now);
         let mut combined = BigUint::one();
         let mut previous = None;
+        let mut unique = balanced.then(|| Vec::with_capacity(count));
         for norm in norms.clone().filter(|norm| !norm.is_zero()) {
             control.check()?;
             // Candidate norms arrive sorted. Repeating an equal norm only
@@ -204,8 +232,15 @@ impl Product {
             if previous == Some(norm) {
                 continue;
             }
-            combined *= norm;
+            if let Some(values) = unique.as_mut() {
+                values.push(norm);
+            } else {
+                combined *= norm;
+            }
             previous = Some(norm);
+        }
+        if let Some(values) = unique {
+            combined = balanced_norm_product(&values);
         }
         if let Some(started) = started {
             let metrics = profile.as_mut().unwrap();
