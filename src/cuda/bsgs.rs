@@ -117,6 +117,27 @@ pub(super) fn p96_kernels() -> Result<Arc<Ptx>> {
     })
 }
 
+/// Experimental 128-thread cooperative inversion for the L2 walk. The
+/// arithmetic and walk rule are unchanged; only the inversion schedule differs.
+pub(super) fn block_kernels(p96_special: bool) -> Result<Arc<Ptx>> {
+    static PTX: OnceLock<resident::Resident<Ptx>> = OnceLock::new();
+    PTX.get_or_init(|| resident::Resident::new(2))
+        .get(usize::from(p96_special), || {
+            let mut options = vec!["--std=c++14".into(), "-DECDLP_BLOCK_INV=1".into()];
+            if p96_special {
+                options.push("-DECDLP96_SPECIAL=1".into());
+            }
+            Ok(compile_ptx_with_opts(
+                SOURCE_BSGS,
+                CompileOptions {
+                    arch: Some("compute_75"),
+                    options,
+                    ..Default::default()
+                },
+            )?)
+        })
+}
+
 fn launch_config(elements: u32) -> LaunchConfig {
     LaunchConfig {
         grid_dim: (elements.div_ceil(128), 1, 1),

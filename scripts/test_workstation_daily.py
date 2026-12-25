@@ -76,7 +76,9 @@ class SupervisorTests(unittest.TestCase):
             settings["field_logs"] = {"ss-128": {"logs": str(logs), "descent_directory": str(cache),
                                                   "trials": 10000000, "attempt_seconds": 3600}}
             config.write_text(json.dumps(settings), encoding="utf-8")
-            date = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).date().isoformat()
+            # Tomorrow's 23:45 UTC preload is already past during the final
+            # 15 minutes of the current UTC day. Use a safely future round.
+            date = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=2)).date().isoformat()
             preloader = ROOT / "scripts/workstation-ss128-preload.ps1"
             common = ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass"]
             planned = subprocess.run(
