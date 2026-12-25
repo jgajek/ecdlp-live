@@ -92,7 +92,12 @@ function Get-Readiness {
     if (@($workerPlan.campaign_guards | Where-Object state -ne 'Ready').Count) {
         $reasons += 'A campaign guard task is active'
     }
-    if (@($workerPlan.participant_gpu_pids).Count) {
+    # Older workers can serialize an empty PID list as {}. Accept only numeric
+    # PIDs here; the worker itself still checks GPU occupancy before launching.
+    $activeParticipantPids = @($workerPlan.participant_gpu_pids | Where-Object {
+        $_ -is [int] -or $_ -is [long]
+    })
+    if ($activeParticipantPids.Count) {
         $reasons += 'A participant GPU process is active'
     }
     [pscustomobject]@{
