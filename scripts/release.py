@@ -217,6 +217,7 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "scripts/audit_ecdsa.py": (root / "scripts/audit_ecdsa.py").read_bytes(),
         "scripts/audit_daily_artifact.py": (root / "scripts/audit_daily_artifact.py").read_bytes(),
         "scripts/audit_ss128_balanced_product_2026_12_25.py": (root / "scripts/audit_ss128_balanced_product_2026_12_25.py").read_bytes(),
+        "scripts/audit_ss128_fixed_projection_2026_12_25.py": (root / "scripts/audit_ss128_fixed_projection_2026_12_25.py").read_bytes(),
         "scripts/audit_ecdlp80_precomp_second_target.py": (root / "scripts/audit_ecdlp80_precomp_second_target.py").read_bytes(),
         "scripts/audit_cuda64_table29_2026_12_20.py": (root / "scripts/audit_cuda64_table29_2026_12_20.py").read_bytes(),
         "scripts/audit_ss68_table27_2026_12_20.py": (root / "scripts/audit_ss68_table27_2026_12_20.py").read_bytes(),
