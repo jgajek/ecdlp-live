@@ -66,8 +66,8 @@ fn ss128_fixed_width_inverse_preserves_exact_reduced_basis() {
     let mut rng = SplitMix64::new(0x1280_5184_2ced);
     for _ in 0..16 {
         let x = Fp2 {
-            re: BigUint::from(rng.next_u64()) % &p,
-            im: BigUint::from(rng.next_u64()) % &p,
+            re: ((BigUint::from(rng.next_u64()) << 64) + rng.next_u64()) % &p,
+            im: ((BigUint::from(rng.next_u64()) << 64) + rng.next_u64()) % &p,
         };
         let norm = (&x.re * &x.re + &x.im * &x.im) % &p;
         let inverse = norm.modinv(&p).unwrap();
@@ -80,8 +80,25 @@ fn ss128_fixed_width_inverse_preserves_exact_reduced_basis() {
         let reference = basis_with_inverse(&powers, &target, &p, &control(), false).unwrap();
         let candidate = basis_with_inverse(&powers, &target, &p, &control(), true).unwrap();
         assert_eq!(candidate, reference);
+        assert_eq!(
+            basis_with_fixed_projection(&powers, &target, &p, &control(), true).unwrap(),
+            reference
+        );
         assert_eq!(basis(&alpha, &target, &p, &control()).unwrap(), candidate);
     }
+    let powers = Powers::new(&alpha, &p);
+    assert_eq!(
+        basis_with_fixed_projection(&powers, &Fp2::one(), &p, &control(), true).unwrap(),
+        basis_with_inverse(&powers, &Fp2::one(), &p, &control(), true).unwrap()
+    );
+    let noncanonical = Fp2 {
+        re: &p + 1u32,
+        im: p.clone(),
+    };
+    assert_eq!(
+        basis_with_fixed_projection(&powers, &noncanonical, &p, &control(), true).unwrap(),
+        basis_with_inverse(&powers, &noncanonical, &p, &control(), true).unwrap()
+    );
 }
 fn determinant(b: &Matrix) -> BigInt {
     let mut total = BigInt::zero();

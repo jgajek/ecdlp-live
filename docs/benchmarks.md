@@ -1,5 +1,15 @@
 # Current actual-curve benchmarks
 
+A [fixed-width Montgomery Frobenius projection](benchmarks/ss128-fixed-projection-2026-12-25/README.md)
+replaces arbitrary-precision field products in SS-128's quartic lattice setup.
+Seven same-binary, switch-only pairs completed 14 signed solves on six original
+targets, including a reversed-order replay. Every pair favored the candidate
+in post-preload target trials per second; the aggregate changed from 357,135
+to 360,181 trials/s (+0.85%). Five of seven proof compute times fell. Native
+and independent audits pass all proofs. The path is the 128-bit quartic
+default, with `ECDLP_QUARTIC_FIXED_PROJECTION=0` as an opt-out; wider fields
+retain arbitrary-precision arithmetic.
+
 An exact [balanced norm product](benchmarks/ss128-balanced-product-2026-12-25/README.md)
 improved SS-128 CPU target-trial throughput in four matched signed-target
 pairs against the published release on the i9-14900K workstation: +1.37% to

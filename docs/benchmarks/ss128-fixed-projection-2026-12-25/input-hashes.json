@@ -1,0 +1,41 @@
+{
+    "binary_sha256":  "04F65903994000380E183963C3887379B411BAF64D581D592AD8D1E900FFC0F4",
+    "runner_sha256":  "232413C4E06C81B75986953FBE1D25FF6ED068A472A7EB63E680254F9E29C5F1",
+    "runs":  [
+                 {
+                     "run":  "dec24-control-first",
+                     "date":  "2026-12-24",
+                     "beacon_sha256":  "1E66385023EA93237608BC8C21EF268792DCD6FBB23DDC96A55D1C0102693F0E"
+                 },
+                 {
+                     "run":  "dec23-candidate-first",
+                     "date":  "2026-12-23",
+                     "beacon_sha256":  "2FDF9594094CC7F7964B519DA6BCD61FA4986C318F6E4DABB7C1AF1FE20FDCAD"
+                 },
+                 {
+                     "run":  "dec22-control-first",
+                     "date":  "2026-12-22",
+                     "beacon_sha256":  "9DDC7F5016B4C1F49E7DECEB8FCA0D696CB98EA8B5AFAE583060C41A1061BB4F"
+                 },
+                 {
+                     "run":  "dec21-candidate-first",
+                     "date":  "2026-12-21",
+                     "beacon_sha256":  "354EB798A74D491F3180626FD0A88356C9C874C3A6D6C3DA45D7839507D9BF9E"
+                 },
+                 {
+                     "run":  "dec20-control-first",
+                     "date":  "2026-12-20",
+                     "beacon_sha256":  "17A07334978D1D268DCF1A3EEA5026384F0183095889AB4D365F2C2401F1B129"
+                 },
+                 {
+                     "run":  "dec19-candidate-first",
+                     "date":  "2026-12-19",
+                     "beacon_sha256":  "F00042E318CBECAAB83BD48C6029C10B7AEB419164317C3EDD03BAB80115D512"
+                 },
+                 {
+                     "run":  "dec24-candidate-first-replay",
+                     "date":  "2026-12-24",
+                     "beacon_sha256":  "1E66385023EA93237608BC8C21EF268792DCD6FBB23DDC96A55D1C0102693F0E"
+                 }
+             ]
+}
