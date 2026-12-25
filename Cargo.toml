@@ -1,6 +1,6 @@
 [package]
 name = "ecdlp-participant"
-version = "0.7.99"
+version = "0.7.100"
 edition = "2021"
 rust-version = "1.89"
 description = "Verified, proof-preserving CPU and NVIDIA CUDA participant for ecdlp.live"
@@ -13,7 +13,8 @@ name = "ecdlp"
 path = "src/main.rs"
 
 [dependencies]
-ecdlp-core = { git = "https://github.com/grittygrease/ecdlp.live.git", rev = "77f8b5008cb0033b19a9010e918e006e66f4d178" }
+# The public archive retains the exact upstream-authored revision while the original repository is unavailable.
+ecdlp-core = { git = "https://github.com/clfs/ecdlp.live.git", rev = "77f8b5008cb0033b19a9010e918e006e66f4d178" }
 bls12_381 = { version = "0.9", features = ["experimental"] }
 chrono = "0.4"
 clap = { version = "4", features = ["derive"] }

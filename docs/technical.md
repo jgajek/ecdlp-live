@@ -348,6 +348,8 @@ Current laptop solve times, the exact build, signed proofs and historical comple
 
 This is a separate participation tool built on [grittygrease/ecdlp.live](https://github.com/grittygrease/ecdlp.live). Version 0.7.10 pins its 40-curve core to commit [`6d691ecc98348acac60a550ab3cf5074d915ec5c`](https://github.com/grittygrease/ecdlp.live/tree/6d691ecc98348acac60a550ab3cf5074d915ec5c); v0.7.18 through v0.7.23 pin the 42-curve core at [`07a74e0560607149c665a9707ae038b182574a82`](https://github.com/grittygrease/ecdlp.live/tree/07a74e0560607149c665a9707ae038b182574a82). v0.7.3 pinned the earlier 34-curve core at `3e1f6a9502b158ffc70f473015a696bc81f25c2f`. Cargo.lock pins transitive dependencies. See [current curve support](solvers.md#current-curve-catalog) for CPU routes and unfinished pairing methods.
 
+Current source pins upstream-authored `ecdlp-core` commit `77f8b5008cb0033b19a9010e918e006e66f4d178` through the [public `clfs/ecdlp.live` archive](https://github.com/clfs/ecdlp.live/commit/77f8b5008cb0033b19a9010e918e006e66f4d178), because the original GitHub repository was unavailable to fresh CI builds on December 25, 2026. The Git commit remains identical; this changes only its fetch location. CI still depends on a public Git host for this core.
+
 - Upstream `ecdlp-core` supplies small-curve solving, challenge derivation, deterministic signing, and signature verification.
 - `src/protocol.rs` adapts beacon verification from the earlier pinned native solver CLI; beacon and proof compatibility are checked against saved project proofs.
 - `src/word_backend.rs`, instantiated by `src/wide.rs` and `src/wide96.rs`, implements the specialized 80/96-bit arithmetic and walk engines.
