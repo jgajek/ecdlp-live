@@ -85,7 +85,8 @@ shares one field inversion among four lanes in each 128-thread block, so
 `--gpu-threads` must be a multiple of 128. It preserves the arithmetic, walk
 and checkpoint identity. [Three complete same-walk ECDLP-64 pairs on the RTX
 4090](benchmarks/cuda-block-inv-2026-12-24/README.md) reduced compute time
-13.4–14.7% against v0.7.94; ECDLP-80/96 and BN-96 still need complete
+13.4–14.7% against v0.7.94; a matched signed ECDLP-80 pair reduced compute
+time 22.0% with identical operations. ECDLP-96 and BN-96 still need complete
 signed-solve comparisons. The default remains the ordinary inversion path.
 
 At each distinguished point, the host checks for either the same point or its negative at the same x-coordinate. Opposite-point recovery negates one walk's coefficients modulo the subgroup order and checks the resulting scalar against the original target before signing. The GPU walk and stored point format are unchanged, so old CUDA checkpoints and cluster journals remain compatible; a resumed standalone search also checks pairs already stored in its checkpoint. This adds no per-step device arithmetic or negation-map walk cycles. The larger collision search space is a mathematical opportunity, not a measured complete-solve speedup.
