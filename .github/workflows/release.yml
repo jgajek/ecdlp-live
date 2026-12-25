@@ -133,6 +133,8 @@ jobs:
         run: python scripts/audit_ss128_norm_dedup.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check SS-128 balanced-product signed solve comparisons
         run: python scripts/audit_ss128_balanced_product_2026_12_25.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} --git-blobs
+      - name: Check SS-128 fixed-width Frobenius signed comparisons
+        run: python scripts/audit_ss128_fixed_projection_2026_12_25.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check ECDLP-80 four-product and 1024-step signed comparison
         run: python scripts/audit_cpu80_four_product_batch1024_2026_12_19.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check v3 precomputed-cache signed build and reload proofs

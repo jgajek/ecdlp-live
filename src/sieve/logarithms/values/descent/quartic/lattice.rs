@@ -1,5 +1,7 @@
 //! Rank-one modular kernel, reduced by exact dimension-four LLL (delta=3/4).
 use super::*;
+use crate::fixed::Field;
+use crypto_bigint::{Uint, Word};
 use num_integer::Integer;
 #[cfg(test)]
 use num_rational::BigRational;
@@ -18,6 +20,12 @@ type FractionFreeGram = ([[BigInt; 4]; 4], [BigInt; 4]);
 pub(super) struct Powers {
     direct: [Fp2; 4],
     conjugate: [Fp2; 4],
+    fixed: Option<FixedPowers>,
+}
+
+struct FixedPowers {
+    field: Field<2>,
+    direct: [(Uint<2>, Uint<2>); 4],
 }
 
 impl Powers {
@@ -26,8 +34,64 @@ impl Powers {
         let cube = square.multiply(alpha, p);
         let direct = [Fp2::one(), alpha.clone(), square, cube];
         let conjugate = std::array::from_fn(|i| conjugate(&direct[i], p));
-        Self { direct, conjugate }
+        let fixed = (Word::BITS == 64
+            && p.bits() == 128
+            && p > &BigUint::from(2u32)
+            && p.bit(0)
+            && direct.iter().all(|v| v.re < *p && v.im < *p))
+        .then(|| {
+            let field = Field::<2>::new(p);
+            let direct =
+                std::array::from_fn(|i| (field.encode(&direct[i].re), field.encode(&direct[i].im)));
+            FixedPowers { field, direct }
+        });
+        Self {
+            direct,
+            conjugate,
+            fixed,
+        }
     }
+}
+
+// A fixed-width Montgomery projection avoids full Fp2 products in the
+// SS-128 Frobenius constraint. Keep the arbitrary-precision path for wider
+// fields and noncanonical inputs; seven matched signed pairs favored this
+// path, with an opt-out for unusual field-log geometries.
+fn basis_with_fixed_projection(
+    powers: &Powers,
+    target: &Fp2,
+    p: &BigUint,
+    control: &linear::Control,
+    fast_inverse: bool,
+) -> Result<Matrix> {
+    let Some(fixed) = &powers.fixed else {
+        return basis_with_inverse(powers, target, p, control, fast_inverse);
+    };
+    if target.re >= *p || target.im >= *p {
+        return basis_with_inverse(powers, target, p, control, fast_inverse);
+    }
+    control.check()?;
+    let field = &fixed.field;
+    let re = field.encode(&target.re);
+    let im = field.encode(&target.im);
+    if field.add(field.square(re), field.square(im)) != field.one {
+        return Err("Frobenius lift requires a bounded norm-one field target".into());
+    }
+    let one_minus_re = field.sub(field.one, re);
+    let mut coefficients: Vec<BigUint> = fixed
+        .direct
+        .iter()
+        .map(|&(a, b)| field.decode(field.sub(field.mul(one_minus_re, a), field.mul(im, b))))
+        .collect();
+    if coefficients.iter().all(BigUint::is_zero) {
+        let one_plus_re = field.add(field.one, re);
+        coefficients = fixed
+            .direct
+            .iter()
+            .map(|&(a, b)| field.decode(field.sub(field.mul(one_plus_re, b), field.mul(im, a))))
+            .collect();
+    }
+    basis_from_coefficients(&coefficients, p, control, fast_inverse)
 }
 
 #[cfg(test)]
@@ -400,6 +464,13 @@ pub(super) fn basis_precomputed(
     // explicit opt-out for diagnostics and the arbitrary-precision fallback.
     let fast = *FAST_INVERSE
         .get_or_init(|| std::env::var("ECDLP_QUARTIC_U128_INVERSE").as_deref() != Ok("0"));
+    static FIXED_PROJECTION: OnceLock<bool> = OnceLock::new();
+    if *FIXED_PROJECTION
+        .get_or_init(|| std::env::var("ECDLP_QUARTIC_FIXED_PROJECTION").as_deref() != Ok("0"))
+        && powers.fixed.is_some()
+    {
+        return basis_with_fixed_projection(powers, target, p, control, fast);
+    }
     basis_with_inverse(powers, target, p, control, fast)
 }
 
@@ -431,6 +502,15 @@ fn basis_with_inverse(
         .iter()
         .map(|v| if real { v.re.clone() } else { v.im.clone() })
         .collect();
+    basis_from_coefficients(&coefficients, p, control, fast)
+}
+
+fn basis_from_coefficients(
+    coefficients: &[BigUint],
+    p: &BigUint,
+    control: &linear::Control,
+    fast: bool,
+) -> Result<Matrix> {
     let pivot = coefficients
         .iter()
         .position(|v| !v.is_zero())

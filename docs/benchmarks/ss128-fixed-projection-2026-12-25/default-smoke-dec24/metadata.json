@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-24",
+  "curve": "ss-128",
+  "projection_switch": "unset",
+  "binary_sha256": "CE70A6C00B1ACE09DD224E05546DB27F265E7B46C61BA25C1D65B12A7668D9E9",
+  "proof_sha256": "574E15757055DE18D3C50F2EFCD13A7B36694F51A19EFEC29374EEA073B634CD",
+  "compute_ms": 7259,
+  "trials": 2587661,
+  "submitted": false
+}
