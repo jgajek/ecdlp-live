@@ -71,13 +71,15 @@ function Round-For([string]$Day) {
     if ($Status.handle -ne $Handle -or [int64]$Status.round -le 0) { throw 'Daily status identity mismatch' }
     return [int64]$Status.round
 }
-function Check-Proof([string]$Curve, [int64]$Round, [string]$ProofPath) {
+function Confirm-Proof([string]$Curve, [string]$ProofPath) {
     $Saved = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
         & $Binary verify $ProofPath *> $null
         if ($LASTEXITCODE -ne 0) { throw "$Curve native proof verification failed" }
     } finally { $ErrorActionPreference = $Saved }
+}
+function Check-ProofIdentity([string]$Curve, [int64]$Round, [string]$ProofPath) {
     $Proof = Get-Content -LiteralPath $ProofPath -Raw | ConvertFrom-Json
     if ($Proof.curve_id -ne $Curve -or $Proof.handle -ne $Handle -or
         [int64]$Proof.beacon.round -ne $Round -or
@@ -194,8 +196,12 @@ foreach ($Curve in @('char3-97', 'char3-163')) {
             } finally { $ErrorActionPreference = $Saved }
             if ($Code -ne 0) { throw "$Curve solver exited $Code; proof recovery remains available" }
         }
-        $Proof = Check-Proof $Curve $Round $ProofPath
-        if ($DryRun) { Write-Sprint "$Curve signed rehearsal proof verified"; continue }
+        $Proof = Check-ProofIdentity $Curve $Round $ProofPath
+        if ($DryRun) {
+            Confirm-Proof $Curve $ProofPath
+            Write-Sprint "$Curve signed rehearsal proof verified"
+            continue
+        }
         Save-For-Daily $Curve $Round $Day $ProofPath $Proof
         $ReceiptPath = Join-Path $OutputDay "$Curve-$Round-$Handle-receipt.json"
         if (Test-Path -LiteralPath $ReceiptPath) {
@@ -223,6 +229,9 @@ foreach ($Curve in @('char3-97', 'char3-163')) {
             }
             if (-not $Accepted) { throw "$Curve saved proof has no confirmed site receipt" }
         }
+        # `submit` verifies the complete proof before its HTTP request. Keep
+        # this separate verifier as a post-receipt audit, outside the site clock.
+        Confirm-Proof $Curve $ProofPath
         Write-Sprint "$Curve accepted as proof #$($Receipt.submission.id)"
     } catch {
         $Failed = $true
