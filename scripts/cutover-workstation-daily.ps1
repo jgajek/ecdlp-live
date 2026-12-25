@@ -39,12 +39,23 @@ function Write-Cutover([string]$Message) {
     Add-Content -LiteralPath $LogPath -Encoding utf8 -Value ('{0:o} {1}' -f [datetime]::UtcNow, $Message)
 }
 function Get-UnfinishedJobs([string]$Binary, [string]$DailyConfig) {
+    $configured = @((Get-Content -LiteralPath $DailyConfig -Raw | ConvertFrom-Json).curves)
+    if (-not $configured.Count -or
+        @($configured | Select-Object -Unique).Count -ne $configured.Count) {
+        throw "Daily config has no unique curve list: $DailyConfig"
+    }
     $json = & $Binary daily status --config $DailyConfig --date $ExpectedUtcDate
     if ($LASTEXITCODE -ne 0) { throw "Daily status failed for $DailyConfig; refusing cutover" }
     $status = $json | ConvertFrom-Json
     $jobs = @($status.jobs)
-    if ($jobs.Count -eq 0) { throw "Daily status has no jobs for $DailyConfig" }
-    @($jobs | Where-Object {
+    $selectedJobs = @(foreach ($curve in $configured) {
+        $matches = @($jobs | Where-Object curve -eq $curve)
+        if ($matches.Count -ne 1) {
+            throw "Daily status has no unique $curve job for $DailyConfig"
+        }
+        $matches[0]
+    })
+    @($selectedJobs | Where-Object {
         if ($_.process_lock_held) { return $true }
         if ($_.status -eq 'submitted') { return $false }
         # A stopped search can be resumed if it has not spent its entire

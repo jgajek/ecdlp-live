@@ -178,6 +178,9 @@ tree has been checked by the [guarded cutover helper](../scripts/cutover-worksta
 The helper also checks the running profile, so a stopped job with unused
 budget or a proof still awaiting submission cannot be discarded by switching
 to the short-curve profile.
+The daily state can report jobs from earlier profiles; each handoff check
+considers only the curves named in its own profile and rejects a missing or
+duplicate selected job.
 
 `workstation-precompute-p96.ps1 -CampaignMode` waits for every job in that
 short-curve profile to finish, checks sprint tasks named with
