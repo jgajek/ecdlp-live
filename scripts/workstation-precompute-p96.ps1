@@ -1,5 +1,6 @@
 # Advance the reusable ECDLP-96 CUDA generator table after the daily ECDLP-96
-# attempt. A bounded invocation leaves a checksummed partial table for tomorrow.
+# solve, and optionally after BN-96 to avoid GPU contention.
+# A bounded invocation leaves a checksummed partial table for tomorrow.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Binary,
@@ -10,6 +11,7 @@ param(
     [ValidateRange(1, 86400)][int]$MinBuildSeconds = 1800,
     [ValidateRange(1024, 24564)][int]$MinFreeGpuMiB = 20000,
     [ValidateRange(1, 1440)][int]$CutoffMinutesBeforeMidnight = 35,
+    [string]$SerialBn96FromUtcDate,
     [switch]$GenericArithmetic,
     [switch]$PlanOnly
 )
@@ -27,6 +29,13 @@ $settings = Get-Content -LiteralPath $DailyConfig -Raw | ConvertFrom-Json
 if ($settings.curves -notcontains 'ecdlp-96' -or -not $settings.submit) {
     throw 'Daily configuration must submit ECDLP-96'
 }
+$serialBn96 = $false
+if ($SerialBn96FromUtcDate) {
+    if ($settings.curves -notcontains 'bn-96') { throw 'Serial BN-96 requires BN-96 in the daily configuration' }
+    $firstSerialDate = [datetime]::ParseExact($SerialBn96FromUtcDate, 'yyyy-MM-dd',
+        [Globalization.CultureInfo]::InvariantCulture)
+    $serialBn96 = $utcDate -ge $firstSerialDate
+}
 $cacheExists = Test-Path -LiteralPath $TableCache
 if ($cacheExists -and -not $PlanOnly) {
     # The native command will verify the full cache again. Avoid starting a
@@ -42,22 +51,37 @@ function Get-GpuFreeMiB {
     }
     return [int]$Matches[1]
 }
-function Get-Daily96 {
+function Get-DailyLongJobs {
     $json = & $Binary daily status --config $DailyConfig --date $utcDate.ToString('yyyy-MM-dd')
     if ($LASTEXITCODE -ne 0) { throw 'Cannot read the daily ECDLP-96 state' }
     $status = $json | ConvertFrom-Json
-    $job = @($status.jobs | Where-Object curve -eq 'ecdlp-96')
-    if ($job.Count -ne 1) { throw 'Daily state has no unique ECDLP-96 job' }
-    return $job[0]
+    $p96 = @($status.jobs | Where-Object curve -eq 'ecdlp-96')
+    if ($p96.Count -ne 1) { throw 'Daily state has no unique ECDLP-96 job' }
+    $bn96 = @($status.jobs | Where-Object curve -eq 'bn-96')
+    if ($serialBn96 -and $bn96.Count -ne 1) { throw 'Daily state has no unique BN-96 job' }
+    return [pscustomobject]@{ P96 = $p96[0]; BN96 = if ($bn96.Count -eq 1) { $bn96[0] } else { $null } }
+}
+function Test-DailyJobDone($Job) {
+    if (-not $Job -or $Job.process_lock_held) { return $false }
+    # A verified proof can be awaiting only network submission or retry.
+    if ($Job.status -in @('submitted', 'submission-pending', 'solved')) { return $true }
+    # A stopped job with unused budget can be resumed by the daily runner.
+    return ($Job.status -eq 'stopped' -and
+        [int64]$Job.budget_used_ms -ge 1000 * [int64]$Job.budget_seconds)
 }
 if ($PlanOnly) {
-    $job = Get-Daily96
+    $jobs = Get-DailyLongJobs
     [pscustomobject]@{
         schema = 'ecdlp-participant/p96-precompute-plan/v1'
         utc_date = $utcDate.ToString('yyyy-MM-dd')
         cutoff_utc = $cutoff.ToString('o')
-        daily_status = $job.status
-        daily_lock_held = [bool]$job.process_lock_held
+        daily_status = $jobs.P96.status
+        daily_lock_held = [bool]$jobs.P96.process_lock_held
+        serial_bn96 = $serialBn96
+        bn96_status = if ($jobs.BN96) { $jobs.BN96.status } else { $null }
+        bn96_lock_held = if ($jobs.BN96) { [bool]$jobs.BN96.process_lock_held } else { $null }
+        p96_done = Test-DailyJobDone $jobs.P96
+        bn96_done = if ($jobs.BN96) { Test-DailyJobDone $jobs.BN96 } else { $null }
         gpu_free_mib = Get-GpuFreeMiB
         cache = $TableCache
         cache_exists = $cacheExists
@@ -79,7 +103,11 @@ $lockPath = "$TableCache.scheduler.lock"
 $lock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate,
     [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
 try {
-    Write-Scheduler 'Waiting for the signed ECDLP-96 job to finish'
+    if ($serialBn96) {
+        Write-Scheduler 'Waiting for the signed ECDLP-96 and BN-96 jobs to finish'
+    } else {
+        Write-Scheduler 'Waiting for the signed ECDLP-96 job to finish'
+    }
     $lastReport = [datetime]::UtcNow
     while ($true) {
         $now = [datetime]::UtcNow
@@ -88,14 +116,18 @@ try {
             Write-Output 'No safe ECDLP-96 table-build window remains today'
             return
         }
-        $job = Get-Daily96
+        $jobs = Get-DailyLongJobs
+        $p96 = $jobs.P96
+        $bn96 = $jobs.BN96
         $free = 0
-        if ($job.status -in @('submitted', 'stopped') -and -not $job.process_lock_held) {
+        $p96Done = Test-DailyJobDone $p96
+        $bn96Done = -not $serialBn96 -or (Test-DailyJobDone $bn96)
+        if ($p96Done -and $bn96Done) {
             $free = Get-GpuFreeMiB
             if ($free -ge $MinFreeGpuMiB) { break }
         }
         if (($now - $lastReport).TotalMinutes -ge 10) {
-            Write-Scheduler "Waiting: daily=$($job.status), proof_lock=$($job.process_lock_held), gpu_free_mib=$free"
+            Write-Scheduler "Waiting: p96=$($p96.status), p96_lock=$($p96.process_lock_held), bn96=$($bn96.status), bn96_lock=$($bn96.process_lock_held), serial_bn96=$serialBn96, gpu_free_mib=$free"
             $lastReport = $now
         }
         Start-Sleep -Seconds 30
