@@ -1,4 +1,4 @@
-# Prearm the two native characteristic-three QPA curves, prioritizing 163.
+# Prearm the two native characteristic-three QPA curves, prioritizing 97.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Config,
@@ -174,9 +174,9 @@ if ($DryRun) {
 $Round = Round-For $Day
 if ($DryRun -and [int64]$Beacon.round -ne $Round) { throw 'Rehearsal beacon has the wrong signed round' }
 New-Item -ItemType Directory -Path $OutputDay -Force | Out-Null
-Write-Sprint "Starting $Day round $Round dry_run=$DryRun with Char3-163 first"
+Write-Sprint "Starting $Day round $Round dry_run=$DryRun with Char3-97 first"
 $Failed = $false
-foreach ($Curve in @('char3-163', 'char3-97')) {
+foreach ($Curve in @('char3-97', 'char3-163')) {
     try {
         $ProofPath = Join-Path $OutputDay "$Curve-$Round-$Handle.json"
         if (-not (Test-Path -LiteralPath $ProofPath)) {

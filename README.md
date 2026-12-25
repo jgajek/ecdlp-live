@@ -22,6 +22,8 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 
 **Char3-163 prearm tuning:** [five complete same-target signed solves](docs/benchmarks/char3-qpa-prearm-2026-12-24/README.md) at 12, 16, 20, 24 and 32 CPU threads took 15.065, **13.207**, 13.772, 13.210 and 13.368 s of reported compute, respectively. Sixteen and 24 threads are effectively tied in this sample; 16 uses fewer CPU threads. These historical runs did not include live beacon delivery or site submission.
 
+**Char3-97 thread tuning:** [five complete December 25 signed solves](docs/benchmarks/char3-97-thread-2026-12-25/README.md) at 8, 12, 16, 20 and 24 CPU threads took 4.544, 3.629, **2.730**, 2.990 and 3.217 s of reported compute on the RTX 4090 workstation's CPU. Sixteen threads remains the setting; the daily Char3 sprint now submits this shorter curve first. These historical runs were not resubmitted to the site.
+
 **Latest matched CPU improvement:** [five archived signed SS-128 targets](docs/benchmarks/ss128-full-candidates-2026-12-24/README.md) compare 16 versus 40 exact lift candidates per lattice basis. The 40-candidate arm won four of five solve times and processed 25.5% more candidate trials per second in aggregate. All ten proofs pass native and independent audits. The expanded roster is now the default for the 128-bit quartic field; this retrospective result does not change the already submitted December 24 proof.
 
 **Latest CPU screen:** [ten matched SS-128 targets](docs/benchmarks/ss128-80-candidates-2026-12-24/README.md) compare 40 versus 80 exact lifts. The wider roster raised aggregate trial throughput 6.0% but won only one of ten complete solve times. All twenty signed proofs pass native and independent audits, so 40 remains the default.
