@@ -12,6 +12,9 @@ param(
     [ValidateRange(1024, 24564)][int]$MinFreeGpuMiB = 20000,
     [ValidateRange(1, 1440)][int]$CutoffMinutesBeforeMidnight = 35,
     [string]$SerialBn96FromUtcDate,
+    [switch]$CampaignMode,
+    [string]$GuardTaskNamesCsv,
+    [switch]$ScheduledCampaignTrigger,
     [switch]$GenericArithmetic,
     [switch]$AutoTuneBlockInverse,
     [ValidateRange(8, 20)][int]$TuneTableBits = 16,
@@ -21,6 +24,15 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if ($MinBuildSeconds -gt $MaxBuildSeconds) { throw 'Minimum build time exceeds maximum' }
+if ($ScheduledCampaignTrigger -and -not $CampaignMode) {
+    throw 'ScheduledCampaignTrigger requires CampaignMode'
+}
+if ($ScheduledCampaignTrigger -and -not $PlanOnly -and [datetime]::UtcNow.Hour -ne 0) {
+    # Two local triggers cover Eastern standard and daylight time. Exactly
+    # one fires shortly after 00:00 UTC; the other must do no work.
+    Write-Output 'Skipping the non-UTC campaign trigger'
+    return
+}
 $Binary = (Resolve-Path -LiteralPath $Binary).Path
 $DailyConfig = (Resolve-Path -LiteralPath $DailyConfig).Path
 $NvrtcBin = (Resolve-Path -LiteralPath $NvrtcBin).Path
@@ -29,8 +41,25 @@ $cacheDir = Split-Path -Parent $TableCache
 $utcDate = [datetime]::UtcNow.Date
 $cutoff = $utcDate.AddDays(1).AddMinutes(-$CutoffMinutesBeforeMidnight)
 $settings = Get-Content -LiteralPath $DailyConfig -Raw | ConvertFrom-Json
-if ($settings.curves -notcontains 'ecdlp-96' -or -not $settings.submit) {
+if (-not $settings.submit) { throw 'Daily configuration must submit signed proofs' }
+if ($CampaignMode) {
+    if ($SerialBn96FromUtcDate) { throw 'Campaign mode cannot wait for serial BN-96' }
+    if (-not @($settings.curves).Count -or $settings.curves -contains 'ecdlp-96' -or
+        $settings.curves -contains 'bn-96') {
+        throw 'Campaign daily configuration must contain short curves, not ECDLP-96 or BN-96'
+    }
+} elseif ($settings.curves -notcontains 'ecdlp-96') {
     throw 'Daily configuration must submit ECDLP-96'
+}
+$guardTasks = @()
+if ($GuardTaskNamesCsv) {
+    if (-not $CampaignMode) { throw 'GuardTaskNamesCsv requires CampaignMode' }
+    $guardTasks = @($GuardTaskNamesCsv.Split(',') | ForEach-Object { $_.Trim() })
+    if ($guardTasks -contains '' -or
+        @($guardTasks | Where-Object { $_ -notmatch '^[A-Za-z0-9_-]+$' }).Count -or
+        @($guardTasks | Select-Object -Unique).Count -ne $guardTasks.Count) {
+        throw 'Invalid campaign guard task names'
+    }
 }
 $serialBn96 = $false
 if ($SerialBn96FromUtcDate) {
@@ -54,6 +83,19 @@ function Get-GpuFreeMiB {
     }
     return [int]$Matches[1]
 }
+function Get-ParticipantGpuPids {
+    # WDDM may list desktop processes as compute clients. Intersect its live
+    # GPU PIDs with this participant's processes, without reading command lines.
+    $lines = @(& nvidia-smi --id=0 --query-compute-apps=pid --format=csv,noheader,nounits)
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot read active GPU process IDs' }
+    $gpuPids = @($lines | ForEach-Object {
+        if ([string]$_ -match '^\s*(\d+)\s*$') { [int]$Matches[1] }
+    })
+    if (-not $gpuPids.Count) { return }
+    Get-Process -Name ecdlp -ErrorAction SilentlyContinue |
+        Where-Object { $gpuPids -contains $_.Id } |
+        ForEach-Object { $_.Id }
+}
 function Get-DailyLongJobs {
     $json = & $Binary daily status --config $DailyConfig --date $utcDate.ToString('yyyy-MM-dd')
     if ($LASTEXITCODE -ne 0) { throw 'Cannot read the daily ECDLP-96 state' }
@@ -64,6 +106,23 @@ function Get-DailyLongJobs {
     if ($serialBn96 -and $bn96.Count -ne 1) { throw 'Daily state has no unique BN-96 job' }
     return [pscustomobject]@{ P96 = $p96[0]; BN96 = if ($bn96.Count -eq 1) { $bn96[0] } else { $null } }
 }
+function Get-CampaignJobs {
+    $json = & $Binary daily status --config $DailyConfig --date $utcDate.ToString('yyyy-MM-dd')
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot read campaign daily state' }
+    $status = $json | ConvertFrom-Json
+    foreach ($curve in $settings.curves) {
+        $jobs = @($status.jobs | Where-Object curve -eq $curve)
+        if ($jobs.Count -ne 1) { throw "Campaign daily state has no unique $curve job" }
+        $jobs[0]
+    }
+}
+function Get-GuardTaskStates {
+    foreach ($name in $guardTasks) {
+        $task = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+        if (-not $task) { throw "Missing campaign guard task: $name" }
+        [pscustomobject]@{ name = $name; state = $task.State.ToString() }
+    }
+}
 function Test-DailyJobDone($Job) {
     if (-not $Job -or $Job.process_lock_held) { return $false }
     # A verified proof can be awaiting only network submission or retry.
@@ -73,17 +132,27 @@ function Test-DailyJobDone($Job) {
         [int64]$Job.budget_used_ms -ge 1000 * [int64]$Job.budget_seconds)
 }
 if ($PlanOnly) {
-    $jobs = Get-DailyLongJobs
+    $jobs = if ($CampaignMode) { $null } else { Get-DailyLongJobs }
+    $campaignJobs = if ($CampaignMode) { @(Get-CampaignJobs) } else { @() }
+    $guards = @(Get-GuardTaskStates)
+    $participantGpuPids = if ($CampaignMode) { @(Get-ParticipantGpuPids) } else { @() }
     [pscustomobject]@{
         schema = 'ecdlp-participant/p96-precompute-plan/v1'
         utc_date = $utcDate.ToString('yyyy-MM-dd')
         cutoff_utc = $cutoff.ToString('o')
-        daily_status = $jobs.P96.status
-        daily_lock_held = [bool]$jobs.P96.process_lock_held
+        daily_status = if ($jobs) { $jobs.P96.status } else { $null }
+        daily_lock_held = if ($jobs) { [bool]$jobs.P96.process_lock_held } else { $null }
+        campaign_mode = [bool]$CampaignMode
+        campaign_jobs = @($campaignJobs | ForEach-Object {
+            [pscustomobject]@{ curve = $_.curve; status = $_.status;
+                lock_held = [bool]$_.process_lock_held; done = Test-DailyJobDone $_ }
+        })
+        campaign_guards = $guards
+        participant_gpu_pids = $participantGpuPids
         serial_bn96 = $serialBn96
         bn96_status = if ($jobs.BN96) { $jobs.BN96.status } else { $null }
         bn96_lock_held = if ($jobs.BN96) { [bool]$jobs.BN96.process_lock_held } else { $null }
-        p96_done = Test-DailyJobDone $jobs.P96
+        p96_done = if ($jobs) { Test-DailyJobDone $jobs.P96 } else { $null }
         bn96_done = if ($jobs.BN96) { Test-DailyJobDone $jobs.BN96 } else { $null }
         gpu_free_mib = Get-GpuFreeMiB
         cache = $TableCache
@@ -108,7 +177,9 @@ $lockPath = "$TableCache.scheduler.lock"
 $lock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate,
     [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
 try {
-    if ($serialBn96) {
+    if ($CampaignMode) {
+        Write-Scheduler 'Waiting for the signed short-curve jobs and guard tasks to finish'
+    } elseif ($serialBn96) {
         Write-Scheduler 'Waiting for the signed ECDLP-96 and BN-96 jobs to finish'
     } else {
         Write-Scheduler 'Waiting for the signed ECDLP-96 job to finish'
@@ -121,18 +192,36 @@ try {
             Write-Output 'No safe ECDLP-96 table-build window remains today'
             return
         }
-        $jobs = Get-DailyLongJobs
-        $p96 = $jobs.P96
-        $bn96 = $jobs.BN96
         $free = 0
-        $p96Done = Test-DailyJobDone $p96
-        $bn96Done = -not $serialBn96 -or (Test-DailyJobDone $bn96)
-        if ($p96Done -and $bn96Done) {
+        if ($CampaignMode) {
+            $campaignJobs = @(Get-CampaignJobs)
+            $guards = @(Get-GuardTaskStates)
+            $participantGpuPids = @(Get-ParticipantGpuPids)
+            $ready = @($campaignJobs | Where-Object { -not (Test-DailyJobDone $_) }).Count -eq 0 -and
+                @($guards | Where-Object state -ne 'Ready').Count -eq 0 -and
+                $participantGpuPids.Count -eq 0
+        } else {
+            $jobs = Get-DailyLongJobs
+            $p96 = $jobs.P96
+            $bn96 = $jobs.BN96
+            $p96Done = Test-DailyJobDone $p96
+            $bn96Done = -not $serialBn96 -or (Test-DailyJobDone $bn96)
+            $ready = $p96Done -and $bn96Done
+        }
+        if ($ready) {
             $free = Get-GpuFreeMiB
             if ($free -ge $MinFreeGpuMiB) { break }
         }
         if (($now - $lastReport).TotalMinutes -ge 10) {
-            Write-Scheduler "Waiting: p96=$($p96.status), p96_lock=$($p96.process_lock_held), bn96=$($bn96.status), bn96_lock=$($bn96.process_lock_held), serial_bn96=$serialBn96, gpu_free_mib=$free"
+            if ($CampaignMode) {
+                $pending = @($campaignJobs | Where-Object { -not (Test-DailyJobDone $_) } |
+                    ForEach-Object { $_.curve }) -join ','
+                $notReady = @($guards | Where-Object state -ne 'Ready' |
+                    ForEach-Object { $_.name }) -join ','
+                Write-Scheduler "Waiting: campaign_pending=$pending guard_not_ready=$notReady participant_gpu_pids=$($participantGpuPids -join ',') gpu_free_mib=$free"
+            } else {
+                Write-Scheduler "Waiting: p96=$($p96.status), p96_lock=$($p96.process_lock_held), bn96=$($bn96.status), bn96_lock=$($bn96.process_lock_held), serial_bn96=$serialBn96, gpu_free_mib=$free"
+            }
             $lastReport = $now
         }
         Start-Sleep -Seconds 30
@@ -228,6 +317,13 @@ try {
     $remaining = [int][Math]::Floor(($cutoff - [datetime]::UtcNow).TotalSeconds) - 600
     $budget = [Math]::Min($MaxBuildSeconds, $remaining)
     if ($budget -lt $MinBuildSeconds) { return }
+    if ($CampaignMode) {
+        if (@(Get-CampaignJobs | Where-Object { -not (Test-DailyJobDone $_) }).Count -or
+            @(Get-GuardTaskStates | Where-Object state -ne 'Ready').Count -or
+            @(Get-ParticipantGpuPids).Count) {
+            throw 'A campaign job, guard task or participant GPU process became active before launch'
+        }
+    }
     Write-Scheduler "Starting public-table build: budget_seconds=$budget gpu_free_mib=$free"
     $logBase = Join-Path $cacheDir ('ecdlp-96-build-' + $utcDate.ToString('yyyy-MM-dd'))
     $stdout = "$logBase.stdout.log"
