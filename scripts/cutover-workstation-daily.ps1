@@ -38,13 +38,27 @@ $LogPath = Join-Path (Split-Path -Parent $Config) 'daily-release-cutover.log'
 function Write-Cutover([string]$Message) {
     Add-Content -LiteralPath $LogPath -Encoding utf8 -Value ('{0:o} {1}' -f [datetime]::UtcNow, $Message)
 }
-function Get-Readiness {
-    $json = & $TargetBinary daily status --config $Config --date $ExpectedUtcDate
-    if ($LASTEXITCODE -ne 0) { throw 'Daily status failed; refusing cutover' }
+function Get-UnfinishedJobs([string]$Binary, [string]$DailyConfig) {
+    $json = & $Binary daily status --config $DailyConfig --date $ExpectedUtcDate
+    if ($LASTEXITCODE -ne 0) { throw "Daily status failed for $DailyConfig; refusing cutover" }
     $status = $json | ConvertFrom-Json
     $jobs = @($status.jobs)
-    if ($jobs.Count -eq 0) { throw 'Daily status has no jobs' }
-    $unfinished = @($jobs | Where-Object { $_.status -notin @('submitted', 'stopped') -or $_.process_lock_held })
+    if ($jobs.Count -eq 0) { throw "Daily status has no jobs for $DailyConfig" }
+    @($jobs | Where-Object {
+        if ($_.process_lock_held) { return $true }
+        if ($_.status -eq 'submitted') { return $false }
+        # A stopped search can be resumed if it has not spent its entire
+        # configured budget. A saved but unsubmitted proof still needs the
+        # running profile to retry publication before that curve is omitted.
+        if ($_.status -eq 'stopped') {
+            return [int64]$_.budget_used_ms -lt 1000 * [int64]$_.budget_seconds
+        }
+        return $true
+    } | ForEach-Object { $_.curve + ':' + $_.status })
+}
+function Get-Readiness {
+    $runningUnfinished = @(Get-UnfinishedJobs $RunningBinary $RunningConfig)
+    $targetUnfinished = @(Get-UnfinishedJobs $TargetBinary $Config)
     $plan = (& $StopScript -TaskName $TaskName -RunningBinary $RunningBinary -RunningConfig $RunningConfig -PlanOnly) | ConvertFrom-Json
     $oldIds = @($plan.process_ids)
     $processes = @(Get-CimInstance Win32_Process)
@@ -66,11 +80,13 @@ function Get-Readiness {
         running_binary = $RunningBinary
         running_config = $RunningConfig
         target_binary = $TargetBinary
-        unfinished = @($unfinished | ForEach-Object { $_.curve + ':' + $_.status })
+        running_unfinished = $runningUnfinished
+        target_unfinished = $targetUnfinished
         old_process_ids = $oldIds
         active_child_ids = @($activeChildren | ForEach-Object { [int]$_.ProcessId })
         new_runner_ids = @($newRunner | ForEach-Object { [int]$_.ProcessId })
-        safe = ($unfinished.Count -eq 0 -and $activeChildren.Count -eq 0)
+        safe = ($runningUnfinished.Count -eq 0 -and $targetUnfinished.Count -eq 0 -and
+            $activeChildren.Count -eq 0)
     }
 }
 if ($PlanOnly) {
@@ -97,7 +113,7 @@ do {
     Start-Sleep -Seconds 15
 } while ([datetime]::UtcNow -lt $EndWait)
 if (-not $state.safe) {
-    Write-Cutover "Cutover skipped: unfinished=$($state.unfinished -join ',') active_children=$($state.active_child_ids -join ',')"
+    Write-Cutover "Cutover skipped: running_unfinished=$($state.running_unfinished -join ',') target_unfinished=$($state.target_unfinished -join ',') active_children=$($state.active_child_ids -join ',')"
     throw 'Daily jobs or solver children remain active; old runner was left intact'
 }
 # Another administrator may have changed the scheduled action while we waited.

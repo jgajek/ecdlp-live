@@ -45,6 +45,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: .\scripts\test-stop-workstation-daily.ps1
+      - name: Test daily cutover source and target gates
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\scripts\test-cutover-workstation-daily.ps1
       - run: cargo clippy --release --locked --all-targets -- -D warnings
       - run: cargo build --release --locked
       - name: Offline daily runs, crash recovery and scheduler generation
@@ -56,7 +60,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          foreach ($script in @('scripts/workstation-ss128-auto-preload.ps1', 'scripts/workstation-record-sprint.ps1', 'scripts/workstation-precompute-p96.ps1', 'scripts/test_p96_campaign_plan.ps1', 'scripts/activate-workstation-p96-campaign.ps1', 'scripts/test_p96_campaign_activation.ps1', 'scripts/compare_cuda_p96_precomp.ps1', 'scripts/workstation-char3-sprint.ps1', 'scripts/install-workstation-precompute-p96.ps1', 'scripts/cutover-workstation-daily.ps1')) {
+          foreach ($script in @('scripts/workstation-ss128-auto-preload.ps1', 'scripts/workstation-record-sprint.ps1', 'scripts/workstation-precompute-p96.ps1', 'scripts/test_p96_campaign_plan.ps1', 'scripts/activate-workstation-p96-campaign.ps1', 'scripts/test_p96_campaign_activation.ps1', 'scripts/compare_cuda_p96_precomp.ps1', 'scripts/workstation-char3-sprint.ps1', 'scripts/install-workstation-precompute-p96.ps1', 'scripts/cutover-workstation-daily.ps1', 'scripts/test-cutover-workstation-daily.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors) | Out-Null
