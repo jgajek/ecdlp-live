@@ -81,6 +81,8 @@ jobs:
         run: python scripts/test_benchmark_cpu.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }} -v
       - name: Check signed characteristic-three QPA proofs and published bundles
         run: python scripts/audit_char3_qpa_2026_12_24.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: December 25 characteristic-three signed solves and receipts
+        run: python scripts/audit_char3_daily.py --artifact docs/benchmarks/daily-2026-12-25 --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check the Char3 workstation sprint's signed no-submission rehearsal
         run: python scripts/audit_char3_sprint_2026_12_24.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Signed CPU and CUDA one-pass proof-verification comparison
