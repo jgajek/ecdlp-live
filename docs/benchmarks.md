@@ -4,9 +4,12 @@ An opt-in [128-thread cooperative CUDA inversion](benchmarks/cuda-block-inv-2026
 completed six signed ECDLP-64 proofs on the RTX 4090 across two fixed walk
 nonces. Three same-walk pairs used exactly the same group operations and
 reduced CUDA compute time by 13.4–14.7% relative to the published v0.7.94
-binary. The released verifier and independent ECDSA audit passed every proof.
-The ordinary kernel remains the default; no complete ECDLP-80/96 solve has
-measured this variant yet.
+binary. A separate [matched signed ECDLP-80 pair](benchmarks/cuda-block-inv-2026-12-24/README.md)
+used exactly the same 2,350,873,313,280 operations and reduced reported CUDA
+compute from 364.124 to 284.035 seconds (22.0%). The released verifier and
+independent ECDSA audit passed all eight proofs. The ordinary kernel remains
+the default; complete ECDLP-96 and BN-96 comparisons have not measured this
+variant at 48-bit effective security.
 
 The [December 24 live-round snapshot](benchmarks/daily-2026-12-24/README.md)
 contains eight initially accepted, independently audited workstation solves.
@@ -22,6 +25,10 @@ The [Char3-163 prearm sweep](benchmarks/char3-qpa-prearm-2026-12-24/README.md)
 completed five additional verified solves of one archived signed target using
 12–32 CPU threads. Sixteen and 24 threads were within 3 ms of each other at
 13.207 and 13.210 s of client compute; live network timing remains unmeasured.
+The [Char3-97 thread sweep](benchmarks/char3-97-thread-2026-12-25/README.md)
+completed five more signed solves of one December 25 target at 8–24 CPU threads.
+Sixteen threads was fastest in this sample at 2.730 s of reported compute;
+these historical runs were not resubmitted.
 
 The published v0.7.92 Windows CUDA executable passed RTX 4090 hardware checks
 for all nine GPU curves and completed a separate [signed ECDLP-64 release
