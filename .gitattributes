@@ -150,3 +150,5 @@ docs/validation-char3-qpa-2026-12-24/prepare.ps1 -text -eol -whitespace
 docs/benchmarks/char3-qpa-prearm-2026-12-24/*.json -text -eol -whitespace
 docs/validation-char3-sprint-2026-12-24/* -text -eol -whitespace
 docs/validation-char3-v094-official-2026-12-24/*.json -text -eol -whitespace
+# Preserve the signed SS-128 paired-solve archive exactly as emitted.
+docs/benchmarks/ss128-balanced-product-2026-12-25/** -text -eol -whitespace
