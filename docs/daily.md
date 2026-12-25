@@ -189,6 +189,17 @@ so the start follows daylight-saving changes. After the full cache is verified,
 restore the long daily profile and test a complete signed ECDLP-96 target with
 `cuda-precomputed` before claiming any online performance gain.
 
+On the Eastern-time workstation, the
+[campaign activation helper](../scripts/activate-workstation-p96-campaign.ps1)
+updates the existing precomputation task only after the short-curve daily
+profile is installed and the previous GPU child has exited. Supply the staged
+worker script, executable, short-curve config, table path, NVRTC directory and
+a backup directory; use `-PlanOnly` first. A safe plan requires the existing
+task to be `Ready`, every short-curve job to be terminal, sprint guard tasks to
+be `Ready`, and no participant GPU PID. Applying the plan saves the old task
+XML before installing the two daily triggers. If the update fails, it attempts
+to restore that backup. The helper never stops a running task or solver process.
+
 Version 0.7.25 can select the six-point BN-96 CUDA walk in the same profile with `"cuda_orbits": {"bn-96": "cubic"}`. The daily runner passes `--cuda-cubic-orbit` only for BN-96 and uses a distinct checkpoint, so a prior full-point search remains intact. ECDLP-80/96 may likewise opt into `"negation"`; they also receive separate checkpoints. The BN-96 orbit passed device arithmetic and distinguished-point continuation checks, then completed a [signed December 17 daily solve](benchmarks/bn96-2026-12-17/README.md) after 12.658 hours on the RTX 4090. A matched end-to-end speedup over full-point rho remains unmeasured. Leave the setting absent if you prefer the separate full-point checkpoint route.
 
 To test the specialized ECDLP-96 arithmetic on a complete signed daily solve, add `"cuda_p96_special": true` to a CUDA profile containing `ecdlp-96`. The runner sets the option only on that curve's child; it keeps the same checkpoint path, walk, and distinguished-point representation. Device arithmetic and walk equivalence are checked before the search. This option has not yet completed an original signed target, so compare its full solve and proof with the standard CUDA route before making it a default. An older daily executable rejects the new field; deploy the matching release before using an edited profile.
