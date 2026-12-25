@@ -165,6 +165,30 @@ The v0.7.24 daily runner can use the verified `cuda-precomputed` route for selec
 
 The cache path is relative to `daily.json` unless absolute. The first run builds and atomically saves the public table if it is absent; later runs verify its identity and digest before loading it. A wrong or corrupt cache stops that curve without trusting its contents. The daily runner still verifies the signed beacon and proof, keeps the saved proof on submission failure, and advances to the next curve if a prepared search ends without a proof. The prepared job has a bounded search and no partial-search checkpoint; its reusable public table is the durable precomputation. ECDLP-96 and BN-96 continue to use checkpointed CUDA rho. The [full-size ECDLP-80 cache validation](validation-precomp80-cache-2026-12-14.json) confirms a complete signed solve after reload, but one repeated target does not establish a future daily time. A separate [signed daily integration check](validation-daily-prepared-2026-12-14.json) built and reloaded a small public table, reused a saved proof, and rejected a corrupt cache without submission.
 
+### Give the ECDLP-96 public table a dedicated build window
+
+The 2²⁹-endpoint ECDLP-96 public table is a multi-day GPU job on one RTX 4090.
+If the daily ECDLP-96 and BN-96 searches occupy most of every UTC day, the
+bounded public-table scheduler can save partial snapshots but will make little
+progress. A temporary short-curve daily profile, excluding ECDLP-96 and BN-96,
+can leave the rest of the day for the reusable table. Keep the record sprint,
+Char3 sprint and SS-128 CPU task on their separate schedules. Switch the daily
+runner only after its current long-search child has finished and its process
+tree has been checked by the [guarded cutover helper](../scripts/cutover-workstation-daily.ps1).
+
+`workstation-precompute-p96.ps1 -CampaignMode` waits for every job in that
+short-curve profile to finish, checks sprint tasks named with
+`-GuardTaskNamesCsv`, and refuses to start
+while another `ecdlp.exe` process owns the NVIDIA GPU. It still requires enough
+free GPU memory and disk, keeps alternating checksummed partial snapshots, and
+stops before the next 23:55 UTC sprint. Run `-PlanOnly` first; its
+`participant_gpu_pids` field should be empty before an actual build. The
+optional `-ScheduledCampaignTrigger` accepts the 19:10 and 20:10 Eastern
+Task Scheduler triggers and skips whichever one is not in the 00:00 UTC hour,
+so the start follows daylight-saving changes. After the full cache is verified,
+restore the long daily profile and test a complete signed ECDLP-96 target with
+`cuda-precomputed` before claiming any online performance gain.
+
 Version 0.7.25 can select the six-point BN-96 CUDA walk in the same profile with `"cuda_orbits": {"bn-96": "cubic"}`. The daily runner passes `--cuda-cubic-orbit` only for BN-96 and uses a distinct checkpoint, so a prior full-point search remains intact. ECDLP-80/96 may likewise opt into `"negation"`; they also receive separate checkpoints. The BN-96 orbit passed device arithmetic and distinguished-point continuation checks, then completed a [signed December 17 daily solve](benchmarks/bn96-2026-12-17/README.md) after 12.658 hours on the RTX 4090. A matched end-to-end speedup over full-point rho remains unmeasured. Leave the setting absent if you prefer the separate full-point checkpoint route.
 
 To test the specialized ECDLP-96 arithmetic on a complete signed daily solve, add `"cuda_p96_special": true` to a CUDA profile containing `ecdlp-96`. The runner sets the option only on that curve's child; it keeps the same checkpoint path, walk, and distinguished-point representation. Device arithmetic and walk equivalence are checked before the search. This option has not yet completed an original signed target, so compare its full solve and proof with the standard CUDA route before making it a default. An older daily executable rejects the new field; deploy the matching release before using an edited profile.
