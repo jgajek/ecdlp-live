@@ -359,6 +359,7 @@ pub(crate) struct Prepared {
     reference: Reference,
     p96_special: bool,
     cache_loaded: bool,
+    table_build_seconds: f64,
     partial_slot: Option<u8>,
     threads: u32,
     goal: u32,
@@ -494,6 +495,7 @@ impl Prepared {
             reference,
             p96_special,
             cache_loaded: false,
+            table_build_seconds: 0.0,
             partial_slot: None,
             threads,
             goal,
@@ -566,6 +568,7 @@ impl Prepared {
                 reported = Instant::now();
             }
         }
+        engine.table_build_seconds = started.elapsed().as_secs_f64();
         engine.check_samples()?;
         engine.prewarm()?;
         if let Some(path) = cache_path {
@@ -929,6 +932,7 @@ pub(crate) fn prepare(args: PrepareArgs) -> Result<()> {
         serde_json::json!({"curve":id.as_str(),"table_cache":args.table_cache,
             "cache_loaded":cache_loaded,"cache_verified":true,"cache_bytes":bytes,
             "p96_special":engine.p96_special,
+            "table_build_seconds":engine.table_build_seconds,
             "stored_endpoints":engine.goal,"table_slots":engine.slots,
             "table_fill_percent":args.table_fill_percent,"dp_bits":engine.dp,
             "preparation_seconds":started.elapsed().as_secs_f64()})
