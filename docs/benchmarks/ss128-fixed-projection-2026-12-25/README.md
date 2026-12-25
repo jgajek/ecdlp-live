@@ -38,7 +38,15 @@ minutes of certified-log replay per process are excluded from the solve
 compute timer; the summaries record fresh-process wall times separately.
 The candidate won all seven rate pairs and five of seven proof compute times.
 
-All 14 proofs passed the native verifier and an independent Python
+A separate [default-on smoke solve](default-smoke-dec24/proof.json) used the
+final source configuration with the projection switch unset. Its executable
+SHA-256 was `CE70A6C00B1ACE09DD224E05546DB27F265E7B46C61BA25C1D65B12A7668D9E9`.
+It completed the same signed December 24 target in 7.259 s after 2,587,661
+trials, produced the identical signature, and passed both proof verifiers.
+This is a correctness check of the default setting, not an eighth matched
+performance pair.
+
+All 15 proofs passed the native verifier and an independent Python
 curve/subgroup/ECDSA audit. Each pair produced the same signed target and
 signature. The [runner](compare.ps1), [input-hash manifest](input-hashes.json),
 [signed beacons](beacons), per-arm logs, summaries, and proof JSON files retain

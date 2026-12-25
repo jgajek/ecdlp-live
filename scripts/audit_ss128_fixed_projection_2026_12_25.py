@@ -53,6 +53,7 @@ def audit(binary: Path, evidence: Path, candidate_binary: Path | None = None) ->
     require("ECDLP_QUARTIC_FIXED_PROJECTION" in runner, "runner lacks projection switch")
     totals = {"baseline": [0, 0], "candidate": [0, 0]}
     pairs = []
+    signatures_by_date = {}
     for row in manifest["runs"]:
         name, date = row["run"], row["date"]
         beacon_path = evidence / "beacons" / f"{date}.json"
@@ -97,13 +98,36 @@ def audit(binary: Path, evidence: Path, candidate_binary: Path | None = None) ->
             signatures.add(proof["signature_hex"])
             keys.add(proof["public_key_compressed"])
         require(len(signatures) == len(keys) == 1, f"{name}: differing signed targets")
+        signature = signatures.pop()
+        require(signatures_by_date.get(date, signature) == signature, f"{name}: date replay signature")
+        signatures_by_date.setdefault(date, signature)
         by_arm = {item["name"]: item for item in results}
         change = by_arm["candidate"]["trials_per_second"] / by_arm["baseline"]["trials_per_second"] - 1
         pairs.append({"run": name, "date": date, "rate_change_percent": round(change * 100, 4)})
+    smoke_dir = evidence / "default-smoke-dec24"
+    smoke = read_json(smoke_dir / "metadata.json")
+    smoke_proof_path = smoke_dir / "proof.json"
+    smoke_proof = read_json(smoke_proof_path)
+    require(smoke["projection_switch"] == "unset" and smoke["submitted"] is False, "default smoke metadata")
+    require(smoke["date"] == "2026-12-24" and smoke["curve"] == "ss-128", "default smoke target")
+    require(sha256(smoke_proof_path) == smoke["proof_sha256"], "default smoke proof hash")
+    require(smoke_proof["beacon"] == read_json(evidence / "beacons/2026-12-24.json"), "default smoke beacon")
+    require(smoke_proof["signature_hex"] == signatures_by_date["2026-12-24"], "default smoke signature")
+    require(smoke_proof["compute_ms"] == smoke["compute_ms"], "default smoke compute time")
+    smoke_search = [
+        line.removeprefix("Curve-log search: ")
+        for line in (smoke_dir / "stderr.log").read_text(encoding="utf-8").splitlines()
+        if line.startswith("Curve-log search: ")
+    ]
+    require(len(smoke_search) == 1, "default smoke search telemetry")
+    require(json.loads(smoke_search[0])["trials"][1] == smoke["trials"], "default smoke trials")
+    run_verified([str(binary), "verify", str(smoke_proof_path)])
+    run_verified([sys.executable, str(ROOT / "scripts/audit_ecdsa.py"), str(smoke_proof_path)])
     base_rate = totals["baseline"][0] * 1000 / totals["baseline"][1]
     candidate_rate = totals["candidate"][0] * 1000 / totals["candidate"][1]
     return {
-        "proofs_audited": 2 * len(pairs),
+        "proofs_audited": 2 * len(pairs) + 1,
+        "matched_proofs": 2 * len(pairs),
         "pairs": pairs,
         "baseline_trials": totals["baseline"][0],
         "baseline_compute_ms": totals["baseline"][1],
