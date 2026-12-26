@@ -17,7 +17,9 @@ resubmitted.
 
 The 8 + 24 split raised the Char3-97 median from 5.665 to 13.716 s and the
 Char3-163 median from 16.386 to 16.583 s. It improves neither curve on this
-target. Keep the production parallel sprint at **16 + 16 unpinned**. This is a
+target. That parallel configuration kept **16 + 16 unpinned** for its subsequent
+rehearsal; the [later serial thread sweep](../char3-163-thread-sweep-2026-12-26/README.md)
+selected 32 threads for Char3-163 first in the current sprint. This is a
 same-target CPU comparison, not a forecast for future rounds; public
 preparation, proof preload and site arrival are separate from these proof
 compute timers.

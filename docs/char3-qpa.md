@@ -66,18 +66,23 @@ if ((Get-Date) -ge $first.AddHours(18).AddMinutes(55)) { $first = $first.AddDays
 
 The recurring task starts at 23:55 UTC in either Eastern daylight or standard
 time. By default it checks the public tables before the beacon, then solves
-and directly submits Char3-97 first, followed by Char3-163. The shorter solve
-gets the earliest submission opportunity, based on five [complete signed
-workstation solves](benchmarks/char3-97-thread-2026-12-25/README.md). Add
-`-Parallel` when registering a new task to start both preloaded solvers before
-the beacon; their proof locks and outputs remain separate, and the runner
-submits Char3-97 as soon as it finishes while Char3-163 continues. The
-[December 26 same-target comparison](benchmarks/char3-parallel-2026-12-26/README.md)
-found a possible Char3-163 site-clock advantage but slower Char3-97 compute.
-The first parallel live receipt remains to be measured. For an existing idle
-task, `scripts/activate-workstation-char3-parallel.ps1 -PlanOnly` checks the
-exact old action, task state and 16+16-thread configuration before backing up
-the task XML and changing its action.
+and directly submits Char3-97 first, followed by Char3-163. Add `-Parallel`
+when registering a new task to start both preloaded solvers before the beacon;
+their proof locks and outputs remain separate, and the runner submits
+Char3-97 as soon as it finishes while Char3-163 continues. Use `-Prioritize163`
+with a serial 16/32-thread configuration to solve and submit Char3-163 first,
+then Char3-97. These two modes are mutually exclusive.
+
+The [December 26 parallel comparison](benchmarks/char3-parallel-2026-12-26/README.md)
+found slower Char3-97 compute at 16+16, and a later [nine-proof signed
+Char3-163 sweep](benchmarks/char3-163-thread-sweep-2026-12-26/README.md)
+found a 13.431 s median at 32 threads versus 16.230 s at 16 on the same
+i9-14900K workstation target. The current workstation task uses
+`-Prioritize163` after a no-submit two-curve rehearsal. Fresh-target site
+arrival is still unmeasured. For an existing idle 16+16 parallel task,
+`scripts/activate-workstation-char3-priority.ps1 -PlanOnly` checks the exact
+old action, pinned executable and public tables, both rehearsal proofs, and
+task state before backing up the task XML and changing its action.
 
 The runner saves each verified proof and
 matched site receipt, retries ambiguous submissions using the same proof, and

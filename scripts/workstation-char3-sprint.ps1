@@ -1,10 +1,11 @@
-# Prearm the two native characteristic-three QPA curves, prioritizing 97.
+# Prearm the two native characteristic-three QPA curves.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Config,
     [switch]$ValidateOnly,
     [switch]$Register,
     [switch]$Parallel,
+    [switch]$Prioritize163,
     [datetime]$FirstLocalDate,
     [string]$Date,
     [string]$DryRunBeacon,
@@ -13,6 +14,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if ($ValidateOnly -and $Register) { throw 'Choose ValidateOnly or Register' }
+if ($Parallel -and $Prioritize163) { throw 'Choose Parallel or Prioritize163' }
 if ($DryRunBeacon -and ($ValidateOnly -or $Register -or $Date)) { throw 'DryRunBeacon cannot register or override Date' }
 if ([bool]$DryRunBeacon -ne [bool]$DryRunDate) { throw 'DryRunBeacon requires DryRunDate' }
 $Config = (Resolve-Path -LiteralPath $Config).Path
@@ -141,6 +143,7 @@ if ($Register) {
     $Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' +
         $PSCommandPath + '" -Config "' + $Config + '"'
     if ($Parallel) { $Arguments += ' -Parallel' }
+    if ($Prioritize163) { $Arguments += ' -Prioritize163' }
     $Action = New-ScheduledTaskAction -Execute $PowerShell -Argument $Arguments -WorkingDirectory $DailyDirectory
     $Triggers = @((New-ScheduledTaskTrigger -Daily -At $First),
                   (New-ScheduledTaskTrigger -Daily -At $Second))
@@ -178,7 +181,9 @@ if ($DryRun) {
 $Round = Round-For $Day
 if ($DryRun -and [int64]$Beacon.round -ne $Round) { throw 'Rehearsal beacon has the wrong signed round' }
 New-Item -ItemType Directory -Path $OutputDay -Force | Out-Null
-Write-Sprint "Starting $Day round $Round dry_run=$DryRun parallel=$Parallel with Char3-97 first"
+$CurveOrder = if ($Prioritize163) { @('char3-163', 'char3-97') }
+              else { @('char3-97', 'char3-163') }
+Write-Sprint "Starting $Day round $Round dry_run=$DryRun parallel=$Parallel with $($CurveOrder[0]) first"
 $Solvers = @{}
 $LaunchErrors = @{}
 if ($Parallel) {
@@ -204,7 +209,7 @@ if ($Parallel) {
     }
 }
 $Failed = $false
-foreach ($Curve in @('char3-97', 'char3-163')) {
+foreach ($Curve in $CurveOrder) {
     try {
         $ProofPath = Join-Path $OutputDay "$Curve-$Round-$Handle.json"
         if ($Parallel -and $Solvers.ContainsKey($Curve)) {

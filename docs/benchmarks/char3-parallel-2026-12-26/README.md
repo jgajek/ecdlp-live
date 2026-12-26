@@ -24,9 +24,11 @@ proofs were saved locally and were not resubmitted.
 The 16+16 parallel layout gives char3-163 a chance to reach the site without
 waiting for char3-97. It slowed char3-97 on this target, and two same-target
 trials do not establish a future solve-time distribution. The 8+16 layout
-slowed char3-97 much more. The next live sprint uses parallel 16+16 as an
-explicit record attempt; its actual site receipt, rather than these historical
-proof timers, will decide whether this helps.
+slowed char3-97 much more. The 16+16 layout was staged as the next record
+attempt. A subsequent [nine-proof serial thread sweep](../char3-163-thread-sweep-2026-12-26/README.md)
+favored 32 threads for Char3-163, so the current live task instead runs
+Char3-163 first at 32 threads and Char3-97 second at 16. Its first site
+receipt will establish the fresh-target outcome.
 
 All eight proof files in this directory bind the same official beacon and the
 same per-curve public keys and signatures. The two live receipts and published

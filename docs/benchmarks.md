@@ -24,6 +24,14 @@ twenty improved it by only 0.06% and lost the shorter target's proof time.
 All six proofs pass native and independent audits. This is too small and
 inconsistent a gain to change the 16-norm default.
 
+The [nine-proof Char3-163 thread sweep](benchmarks/char3-163-thread-sweep-2026-12-26/README.md)
+used one original December 26 signed target on the i9-14900K workstation.
+Median complete CPU compute fell from 16.230 seconds with 16 threads to
+13.431 seconds with 32 threads. A separate signed rehearsal of the sprint
+runner verified Char3-163 first at 15.158 seconds with 32 threads and
+Char3-97 second at 3.644 seconds with 16 threads. The live task is now
+armed for this order; fresh-target site arrival remains unmeasured.
+
 Two December 26 [CPU-affinity](benchmarks/char3-affinity-2026-12-26/README.md)
 and [thread-allocation](benchmarks/char3-thread-split-2026-12-26/README.md)
 comparisons add twenty complete, same-target signed Char3 proofs on the
@@ -32,8 +40,8 @@ Char3-97 to logical CPUs 0–15 shortened its median compute from 5.601 to
 4.405 seconds but lengthened Char3-163 from 16.691 to 17.797 seconds.
 Changing the unpinned parallel allocation from 16+16 to 8+24 threads
 lengthened both medians, from 5.665 to 13.716 seconds for Char3-97 and from
-16.386 to 16.583 seconds for Char3-163. The live sprint retains 16+16
-unpinned. Both comparisons reuse one official signed day and report no site
+16.386 to 16.583 seconds for Char3-163. Both comparisons reuse one official
+signed day and report no site
 arrival measurements; neither predicts the next target's solve time.
 
 A [fixed-width Montgomery Frobenius projection](benchmarks/ss128-fixed-projection-2026-12-25/README.md)
