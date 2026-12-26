@@ -385,13 +385,20 @@ pub(super) fn search_workers(
     let p = &view.group.p;
     let n = &view.group.n;
     let full_candidates = expanded_candidates(p)?;
-    // Keep the released full-family product by default. A smaller batch can
-    // return an early smooth lift without screening the rest of the family.
-    // Candidate order and durable family cursors remain identical.
+    // The signed SS-128 comparison favors a 16-norm batch. Other quartic
+    // widths retain the released full-family product until measured. Batch
+    // size changes neither candidate order nor durable family cursors.
     let cofactor_batch = match std::env::var("ECDLP_QUARTIC_COFACTOR_BATCH").as_deref() {
         Ok("8") => 8,
         Ok("16") => 16,
-        Ok("40") | Err(std::env::VarError::NotPresent) => usize::MAX,
+        Ok("40") => usize::MAX,
+        Err(std::env::VarError::NotPresent) => {
+            if p.bits() == 128 {
+                16
+            } else {
+                usize::MAX
+            }
+        }
         _ => return Err("ECDLP_QUARTIC_COFACTOR_BATCH must be 8, 16 or 40".into()),
     };
     let powers = lattice::Powers::new(view.alpha, p);
