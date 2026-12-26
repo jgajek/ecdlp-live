@@ -70,6 +70,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: .\scripts\test_p96_campaign_plan.ps1
+      - name: P96 postbuild UTC rollover window
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\scripts\test_p96_postbuild_window.ps1
       - name: P96 campaign activation gates
         if: runner.os == 'Windows'
         shell: powershell

@@ -164,6 +164,10 @@ jobs:
             [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors) | Out-Null
             if ($errors) { throw ($errors | Out-String) }
           }
+      - name: Check P96 postbuild UTC rollover window
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\scripts\test_p96_postbuild_window.ps1
       - name: Package and check binary version
         env:
           RELEASE_TAG: ${{ github.ref_name }}
