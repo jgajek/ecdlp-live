@@ -123,6 +123,8 @@ def package(root: Path, tag: str, output: Path, variant: str = "cpu"):
         "scripts/install-workstation-ss128-preload.ps1": (root / "scripts/install-workstation-ss128-preload.ps1").read_bytes(),
         "scripts/workstation-ss128-auto-preload.ps1": (root / "scripts/workstation-ss128-auto-preload.ps1").read_bytes(),
         "scripts/workstation-precompute-p96.ps1": (root / "scripts/workstation-precompute-p96.ps1").read_bytes(),
+        "scripts/workstation-p96-postbuild.ps1": (root / "scripts/workstation-p96-postbuild.ps1").read_bytes(),
+        "scripts/install-workstation-p96-postbuild.ps1": (root / "scripts/install-workstation-p96-postbuild.ps1").read_bytes(),
         "scripts/workstation-char3-sprint.ps1": (root / "scripts/workstation-char3-sprint.ps1").read_bytes(),
         "scripts/activate-workstation-char3-parallel.ps1": (root / "scripts/activate-workstation-char3-parallel.ps1").read_bytes(),
         "scripts/workstation-char3-sprint.example.json": (root / "scripts/workstation-char3-sprint.example.json").read_bytes(),
