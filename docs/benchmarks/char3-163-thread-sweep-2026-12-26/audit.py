@@ -25,13 +25,21 @@ def main():
     parser.add_argument("--binary", required=True, type=Path)
     args = parser.parse_args()
     control = json.loads(CONTROL.read_text(encoding="utf-8-sig"))
-    runs = json.loads((DATA / "results.json").read_text(encoding="utf-8-sig"))
+    report = json.loads((DATA / "results.json").read_text(encoding="utf-8-sig"))
+    raw_runs = json.loads((DATA / "raw-results.json").read_text(encoding="utf-8-sig"))
+    assert report["schema"] == "ecdlp-participant/char3-163-thread-sweep/v1"
+    assert report["curve"] == "char3-163" and report["round"] == 35146612
+    assert report["date"] == "2026-12-26" and report["handle"] == "jgajek"
+    assert report["binary_sha256"] == BINARY_SHA256
+    runs = report["runs"]
     assert [run["threads"] for run in runs] == SEQUENCE
+    assert [{key: value for key, value in run.items() if key != "proof"} for run in runs] == raw_runs
     groups = {16: [], 24: [], 32: []}
     for index, run in enumerate(runs, start=1):
         name = f"trial-{index:02}-t{run['threads']}"
         assert run["name"] == name
-        path = DATA / f"{name}.json"
+        assert run["proof"] == f"{name}.json"
+        path = DATA / run["proof"]
         raw = path.read_bytes()
         proof = json.loads(raw)
         assert hashlib.sha256(raw).hexdigest() == run["proof_sha256"]

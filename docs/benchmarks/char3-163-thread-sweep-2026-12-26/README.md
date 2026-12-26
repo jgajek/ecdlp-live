@@ -26,8 +26,11 @@ target. The next target may differ, and these offline runs do not measure site
 arrival or guarantee a record. Starting Char3-163 first also gives it a chance
 to arrive without waiting for Char3-97's proof and submission.
 
-[`results.json`](results.json) contains each proof hash and exact timing;
-[`run.ps1`](run.ps1) is the workstation harness. To check every archived proof:
+[`raw-results.json`](raw-results.json) is the original workstation output;
+[`results.json`](results.json) adds proof paths and benchmark identity for the
+repository's general evidence check. Each contains the exact timings and proof
+hashes. [`run.ps1`](run.ps1) is the workstation harness. To check every
+archived proof:
 
 ```powershell
 python docs/benchmarks/char3-163-thread-sweep-2026-12-26/audit.py --binary target/release/ecdlp.exe
