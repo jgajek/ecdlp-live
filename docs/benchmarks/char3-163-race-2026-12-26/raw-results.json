@@ -1,0 +1,122 @@
+[
+    {
+        "name":  "trial-01-single32",
+        "mode":  "single32",
+        "threads_per_solver":  32,
+        "first_ready_wall_ms":  15030,
+        "proofs":  [
+                       {
+                           "file":  "proof-1.json",
+                           "proof_sha256":  "63252db9c69d42d10b02b8cd03133127d6926b518fd56db4fdfcb9b9b8af1b54",
+                           "compute_ms":  14842,
+                           "ready_wall_ms":  15030
+                       }
+                   ],
+        "binary_sha256":  "27f28a86490f77905849c26f28f1f0e13ff2e38fbd0dbc06716625acdb545343",
+        "round":  35146612,
+        "date":  "2026-12-26"
+    },
+    {
+        "name":  "trial-02-race16",
+        "mode":  "race16",
+        "threads_per_solver":  16,
+        "first_ready_wall_ms":  23777,
+        "proofs":  [
+                       {
+                           "file":  "proof-1.json",
+                           "proof_sha256":  "4a29e2027a6f29c27a84bab36b0134c21152a95a1645efce8e267dded3f7f3d6",
+                           "compute_ms":  24216,
+                           "ready_wall_ms":  24395
+                       },
+                       {
+                           "file":  "proof-2.json",
+                           "proof_sha256":  "9b878a46b4fd86a5cc46a590866ad41dde1a9f94cdde8f7dcde9c93186db8b0d",
+                           "compute_ms":  23584,
+                           "ready_wall_ms":  23777
+                       }
+                   ],
+        "binary_sha256":  "27f28a86490f77905849c26f28f1f0e13ff2e38fbd0dbc06716625acdb545343",
+        "round":  35146612,
+        "date":  "2026-12-26"
+    },
+    {
+        "name":  "trial-03-race16",
+        "mode":  "race16",
+        "threads_per_solver":  16,
+        "first_ready_wall_ms":  24017,
+        "proofs":  [
+                       {
+                           "file":  "proof-1.json",
+                           "proof_sha256":  "24c6a8b6b94b8b089bcca7981427d8ada0d393e3493f0e81e1eb3876ed1cce70",
+                           "compute_ms":  24298,
+                           "ready_wall_ms":  24475
+                       },
+                       {
+                           "file":  "proof-2.json",
+                           "proof_sha256":  "48b1fa9ea218a57ec71f8af045a9a96b54b8406e9041c413b6363a3efdd7154a",
+                           "compute_ms":  23819,
+                           "ready_wall_ms":  24017
+                       }
+                   ],
+        "binary_sha256":  "27f28a86490f77905849c26f28f1f0e13ff2e38fbd0dbc06716625acdb545343",
+        "round":  35146612,
+        "date":  "2026-12-26"
+    },
+    {
+        "name":  "trial-04-single32",
+        "mode":  "single32",
+        "threads_per_solver":  32,
+        "first_ready_wall_ms":  14520,
+        "proofs":  [
+                       {
+                           "file":  "proof-1.json",
+                           "proof_sha256":  "d3e35d469dc434e6dc53bab38e77db80214185ff922e97c5a91286b62e3b95d5",
+                           "compute_ms":  14346,
+                           "ready_wall_ms":  14520
+                       }
+                   ],
+        "binary_sha256":  "27f28a86490f77905849c26f28f1f0e13ff2e38fbd0dbc06716625acdb545343",
+        "round":  35146612,
+        "date":  "2026-12-26"
+    },
+    {
+        "name":  "trial-05-single32",
+        "mode":  "single32",
+        "threads_per_solver":  32,
+        "first_ready_wall_ms":  12722,
+        "proofs":  [
+                       {
+                           "file":  "proof-1.json",
+                           "proof_sha256":  "63e0ced8883399dc92ed8a182b52928cb143e3a43c5ef927a3ce362d2f1c8357",
+                           "compute_ms":  12546,
+                           "ready_wall_ms":  12722
+                       }
+                   ],
+        "binary_sha256":  "27f28a86490f77905849c26f28f1f0e13ff2e38fbd0dbc06716625acdb545343",
+        "round":  35146612,
+        "date":  "2026-12-26"
+    },
+    {
+        "name":  "trial-06-race16",
+        "mode":  "race16",
+        "threads_per_solver":  16,
+        "first_ready_wall_ms":  23329,
+        "proofs":  [
+                       {
+                           "file":  "proof-1.json",
+                           "proof_sha256":  "cef43ad40facbdf9d7697d1aae54fe214add796fc19b39c8ad653518a1a31e11",
+                           "compute_ms":  23259,
+                           "ready_wall_ms":  23436
+                       },
+                       {
+                           "file":  "proof-2.json",
+                           "proof_sha256":  "68637cd9e0f5508df464a7c76e341964c0e8e93502640d8cb961a7896f1c6e19",
+                           "compute_ms":  23150,
+                           "ready_wall_ms":  23329
+                       }
+                   ],
+        "binary_sha256":  "27f28a86490f77905849c26f28f1f0e13ff2e38fbd0dbc06716625acdb545343",
+        "round":  35146612,
+        "date":  "2026-12-26"
+    }
+]
