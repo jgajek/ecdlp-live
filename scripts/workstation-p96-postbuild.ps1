@@ -126,16 +126,31 @@ try {
     $prepared = $saved.prepared.'ecdlp-96'
     if ($saved.handle -ne $template.handle -or
         @($saved.curves).Count -ne 1 -or $saved.curves[0] -ne 'ecdlp-96' -or
+        $saved.backend -ne 'cuda' -or $saved.state_dir -ne 'state' -or
         -not $saved.submit -or $prepared.table_cache -ne $TableCache -or
-        $prepared.table_bits -ne 29 -or $prepared.dp_bits -ne 20 -or
-        $prepared.gpu_threads -ne 32768) {
+        $prepared.table_bits -ne 29 -or $prepared.table_fill_percent -ne 50 -or
+        $prepared.dp_bits -ne 20 -or $prepared.gpu_threads -ne 32768 -or
+        $prepared.build_seconds -ne 1 -or
+        $prepared.search_seconds -lt 1 -or $prepared.search_seconds -gt 86400) {
         throw 'Saved P96 daily profile does not match the requested solve'
     }
     & $Binary daily status --config $configPath | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Native daily profile validation failed' }
     $statePath = Join-Path $dateRoot ('state\' + $template.handle + '\' + $date + '\status.json')
     for ($runAttempt = 0; $runAttempt -lt 3; $runAttempt++) {
-        Write-Log "Starting signed $date ECDLP-96 attempt $($runAttempt + 1) with a $seconds-second total budget"
+        # Reapply the UTC cutoff before every launch, including a retry after
+        # an early crash or a restart of this scheduled watcher.
+        $remainingNow = [int][math]::Floor(($cutoff - [datetime]::UtcNow).TotalSeconds) - 180
+        if ($remainingNow -lt 300) { break }
+        $current = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
+        if ([int]$current.prepared.'ecdlp-96'.search_seconds -gt $remainingNow) {
+            $current.prepared.'ecdlp-96'.search_seconds = $remainingNow
+            $temp = "$configPath.tmp-$PID"
+            [IO.File]::WriteAllText($temp, ($current | ConvertTo-Json -Depth 12),
+                [Text.UTF8Encoding]::new($false))
+            [IO.File]::Replace($temp, $configPath, "$configPath.previous")
+        }
+        Write-Log "Starting signed $date ECDLP-96 attempt $($runAttempt + 1) with at most $remainingNow seconds before cutoff"
         $stdout = Join-Path $dateRoot "runner-$runAttempt.stdout.log"
         $stderr = Join-Path $dateRoot "runner-$runAttempt.stderr.log"
         $child = Start-Process -FilePath $Binary -ArgumentList @(
