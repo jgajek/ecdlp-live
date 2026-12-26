@@ -155,3 +155,5 @@ docs/benchmarks/ss128-balanced-product-2026-12-25/** -text -eol -whitespace
 docs/benchmarks/ss128-fixed-projection-2026-12-25/** -text -eol -whitespace
 # Keep the December 25 signed proofs, receipts, and public bundles byte-identical.
 docs/benchmarks/daily-2026-12-25/*.json -text -eol -whitespace
+# Keep the December 26 signed trials, receipts and site bundles byte-identical.
+docs/benchmarks/char3-parallel-2026-12-26/*.json -text -eol -whitespace

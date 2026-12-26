@@ -60,7 +60,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          foreach ($script in @('scripts/workstation-ss128-auto-preload.ps1', 'scripts/workstation-record-sprint.ps1', 'scripts/workstation-precompute-p96.ps1', 'scripts/test_p96_campaign_plan.ps1', 'scripts/activate-workstation-p96-campaign.ps1', 'scripts/test_p96_campaign_activation.ps1', 'scripts/compare_cuda_p96_precomp.ps1', 'scripts/workstation-char3-sprint.ps1', 'scripts/install-workstation-precompute-p96.ps1', 'scripts/cutover-workstation-daily.ps1', 'scripts/test-cutover-workstation-daily.ps1')) {
+          foreach ($script in @('scripts/workstation-ss128-auto-preload.ps1', 'scripts/workstation-record-sprint.ps1', 'scripts/workstation-precompute-p96.ps1', 'scripts/test_p96_campaign_plan.ps1', 'scripts/activate-workstation-p96-campaign.ps1', 'scripts/test_p96_campaign_activation.ps1', 'scripts/compare_cuda_p96_precomp.ps1', 'scripts/workstation-char3-sprint.ps1', 'scripts/activate-workstation-char3-parallel.ps1', 'scripts/install-workstation-precompute-p96.ps1', 'scripts/cutover-workstation-daily.ps1', 'scripts/test-cutover-workstation-daily.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors) | Out-Null
@@ -95,6 +95,8 @@ jobs:
         run: python scripts/audit_char3_qpa_2026_12_24.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: December 25 characteristic-three signed solves and receipts
         run: python scripts/audit_char3_daily.py --artifact docs/benchmarks/daily-2026-12-25 --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: December 26 characteristic-three parallel signed comparison
+        run: python docs/benchmarks/char3-parallel-2026-12-26/audit.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check the Char3 workstation sprint's signed no-submission rehearsal
         run: python scripts/audit_char3_sprint_2026_12_24.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Signed CPU and CUDA one-pass proof-verification comparison
