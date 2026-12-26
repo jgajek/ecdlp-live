@@ -86,6 +86,10 @@ jobs:
         run: python scripts/audit_char3_qpa_2026_12_24.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check December 26 parallel characteristic-three signed proofs
         run: python docs/benchmarks/char3-parallel-2026-12-26/audit.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Check December 26 characteristic-three CPU-affinity signed proofs
+        run: python docs/benchmarks/char3-affinity-2026-12-26/audit.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: Check December 26 characteristic-three CPU allocation signed proofs
+        run: python docs/benchmarks/char3-thread-split-2026-12-26/audit.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check the Char3 workstation sprint's signed no-submission rehearsal
         run: python scripts/audit_char3_sprint_2026_12_24.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check CUDA negation parity signed solve evidence

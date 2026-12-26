@@ -1,5 +1,17 @@
 # Current actual-curve benchmarks
 
+Two December 26 [CPU-affinity](benchmarks/char3-affinity-2026-12-26/README.md)
+and [thread-allocation](benchmarks/char3-thread-split-2026-12-26/README.md)
+comparisons add twenty complete, same-target signed Char3 proofs on the
+i9-14900K / RTX 4090 workstation while P96 precomputation ran. Pinning only
+Char3-97 to logical CPUs 0–15 shortened its median compute from 5.601 to
+4.405 seconds but lengthened Char3-163 from 16.691 to 17.797 seconds.
+Changing the unpinned parallel allocation from 16+16 to 8+24 threads
+lengthened both medians, from 5.665 to 13.716 seconds for Char3-97 and from
+16.386 to 16.583 seconds for Char3-163. The live sprint retains 16+16
+unpinned. Both comparisons reuse one official signed day and report no site
+arrival measurements; neither predicts the next target's solve time.
+
 A [fixed-width Montgomery Frobenius projection](benchmarks/ss128-fixed-projection-2026-12-25/README.md)
 replaces arbitrary-precision field products in SS-128's quartic lattice setup.
 Seven same-binary, switch-only pairs completed 14 signed solves on six original
