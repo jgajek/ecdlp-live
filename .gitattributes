@@ -157,3 +157,5 @@ docs/benchmarks/ss128-fixed-projection-2026-12-25/** -text -eol -whitespace
 docs/benchmarks/daily-2026-12-25/*.json -text -eol -whitespace
 # Keep the December 26 signed trials, receipts and site bundles byte-identical.
 docs/benchmarks/char3-parallel-2026-12-26/*.json -text -eol -whitespace
+# Preserve the exact signed SS-128 cofactor-batch evidence bytes.
+docs/benchmarks/ss128-cofactor-batch-2026-12-26/evidence/** -text -eol -whitespace
