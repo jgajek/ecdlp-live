@@ -65,10 +65,21 @@ if ((Get-Date) -ge $first.AddHours(18).AddMinutes(55)) { $first = $first.AddDays
 ```
 
 The recurring task starts at 23:55 UTC in either Eastern daylight or standard
-time. It checks the public tables before the beacon, then solves and directly
-submits Char3-97 first, followed by Char3-163. The shorter solve gets the
-earliest submission opportunity, based on five [complete signed workstation
-solves](benchmarks/char3-97-thread-2026-12-25/README.md). It saves each verified proof and
+time. By default it checks the public tables before the beacon, then solves
+and directly submits Char3-97 first, followed by Char3-163. The shorter solve
+gets the earliest submission opportunity, based on five [complete signed
+workstation solves](benchmarks/char3-97-thread-2026-12-25/README.md). Add
+`-Parallel` when registering a new task to start both preloaded solvers before
+the beacon; their proof locks and outputs remain separate, and the runner
+submits Char3-97 as soon as it finishes while Char3-163 continues. The
+[December 26 same-target comparison](benchmarks/char3-parallel-2026-12-26/README.md)
+found a possible Char3-163 site-clock advantage but slower Char3-97 compute.
+The first parallel live receipt remains to be measured. For an existing idle
+task, `scripts/activate-workstation-char3-parallel.ps1 -PlanOnly` checks the
+exact old action, task state and 16+16-thread configuration before backing up
+the task XML and changing its action.
+
+The runner saves each verified proof and
 matched site receipt, retries ambiguous submissions using the same proof, and
 can be restarted with `-Date YYYY-MM-DD` to recover that day's saved results.
 The existing daily runner continues with its other curves. For a no-submission

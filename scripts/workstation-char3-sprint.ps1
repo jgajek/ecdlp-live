@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Config,
     [switch]$ValidateOnly,
     [switch]$Register,
+    [switch]$Parallel,
     [datetime]$FirstLocalDate,
     [string]$Date,
     [string]$DryRunBeacon,
@@ -139,6 +140,7 @@ if ($Register) {
     $PowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "' +
         $PSCommandPath + '" -Config "' + $Config + '"'
+    if ($Parallel) { $Arguments += ' -Parallel' }
     $Action = New-ScheduledTaskAction -Execute $PowerShell -Argument $Arguments -WorkingDirectory $DailyDirectory
     $Triggers = @((New-ScheduledTaskTrigger -Daily -At $First),
                   (New-ScheduledTaskTrigger -Daily -At $Second))
@@ -176,24 +178,66 @@ if ($DryRun) {
 $Round = Round-For $Day
 if ($DryRun -and [int64]$Beacon.round -ne $Round) { throw 'Rehearsal beacon has the wrong signed round' }
 New-Item -ItemType Directory -Path $OutputDay -Force | Out-Null
-Write-Sprint "Starting $Day round $Round dry_run=$DryRun with Char3-97 first"
+Write-Sprint "Starting $Day round $Round dry_run=$DryRun parallel=$Parallel with Char3-97 first"
+$Solvers = @{}
+$LaunchErrors = @{}
+if ($Parallel) {
+    # Start both preloaded searches before the beacon. Each solver owns its
+    # proof lock and output; the loop below submits the shorter result first.
+    foreach ($Curve in @('char3-97', 'char3-163')) {
+        $ProofPath = Join-Path $OutputDay "$Curve-$Round-$Handle.json"
+        if (Test-Path -LiteralPath $ProofPath) { continue }
+        $Arguments = @('solve','--curve',$Curve,'--backend','auto','--field-logs',
+            ('"' + $Tables[$Curve].Path + '"'),'--handle',$Handle,'--threads',
+            [string]$Tables[$Curve].Threads,'--date',$Day,
+            '--preload-field-logs','--beacon-wait-seconds','1200','--out',('"' + $ProofPath + '"'))
+        if ($DryRun) { $Arguments += @('--beacon',('"' + $DryRunBeacon + '"')) }
+        try {
+            $Solvers[$Curve] = Start-Process -FilePath $Binary -ArgumentList $Arguments `
+                -WorkingDirectory $OutputDay -RedirectStandardOutput (Join-Path $OutputDay "$Curve.stdout.log") `
+                -RedirectStandardError (Join-Path $OutputDay "$Curve.stderr.log") `
+                -WindowStyle Hidden -PassThru
+        } catch {
+            $LaunchErrors[$Curve] = $_.Exception.Message
+            Write-Sprint "$Curve parallel launch failed: $($LaunchErrors[$Curve])"
+        }
+    }
+}
 $Failed = $false
 foreach ($Curve in @('char3-97', 'char3-163')) {
     try {
         $ProofPath = Join-Path $OutputDay "$Curve-$Round-$Handle.json"
+        if ($Parallel -and $Solvers.ContainsKey($Curve)) {
+            $Process = $Solvers[$Curve]
+            $Process.WaitForExit()
+            $Process.Refresh()
+            # Windows PowerShell can discard Start-Process's exit code after
+            # the child exits. A complete proof is still checked below.
+            if ($null -ne $Process.ExitCode -and $Process.ExitCode -ne 0) {
+                throw "$Curve solver exited $($Process.ExitCode); proof recovery remains available"
+            }
+        }
         if (-not (Test-Path -LiteralPath $ProofPath)) {
-            $Arguments = @('solve','--curve',$Curve,'--backend','auto','--field-logs',
-                $Tables[$Curve].Path,'--handle',$Handle,'--threads',
-                [string]$Tables[$Curve].Threads,'--date',$Day,
-                '--preload-field-logs','--beacon-wait-seconds','1200','--out',$ProofPath)
-            if ($DryRun) { $Arguments += @('--beacon',$DryRunBeacon) }
-            $Saved = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            try {
-                & $Binary @Arguments 1> (Join-Path $OutputDay "$Curve.stdout.log") `
-                    2> (Join-Path $OutputDay "$Curve.stderr.log")
-                $Code = $LASTEXITCODE
-            } finally { $ErrorActionPreference = $Saved }
+            if ($Parallel) {
+                if ($LaunchErrors.ContainsKey($Curve)) {
+                    throw "$Curve parallel solver failed to start: $($LaunchErrors[$Curve])"
+                }
+                throw "$Curve parallel solver produced no proof"
+            }
+            else {
+                $Arguments = @('solve','--curve',$Curve,'--backend','auto','--field-logs',
+                    $Tables[$Curve].Path,'--handle',$Handle,'--threads',
+                    [string]$Tables[$Curve].Threads,'--date',$Day,
+                    '--preload-field-logs','--beacon-wait-seconds','1200','--out',$ProofPath)
+                if ($DryRun) { $Arguments += @('--beacon',$DryRunBeacon) }
+                $Saved = $ErrorActionPreference
+                $ErrorActionPreference = 'Continue'
+                try {
+                    & $Binary @Arguments 1> (Join-Path $OutputDay "$Curve.stdout.log") `
+                        2> (Join-Path $OutputDay "$Curve.stderr.log")
+                    $Code = $LASTEXITCODE
+                } finally { $ErrorActionPreference = $Saved }
+            }
             if ($Code -ne 0) { throw "$Curve solver exited $Code; proof recovery remains available" }
         }
         $Proof = Check-ProofIdentity $Curve $Round $ProofPath
