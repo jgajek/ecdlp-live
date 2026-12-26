@@ -83,6 +83,9 @@ arrival is still unmeasured. For an existing idle 16+16 parallel task,
 `scripts/activate-workstation-char3-priority.ps1 -PlanOnly` checks the exact
 old action, pinned executable and public tables, both rehearsal proofs, and
 task state before backing up the task XML and changing its action.
+Racing two 16-thread Char3-163 solvers was tested on the same signed target;
+their [first-proof median was slower](benchmarks/char3-163-race-2026-12-26/README.md)
+than one 32-thread solver, so the live task remains serial.
 
 The runner saves each verified proof and
 matched site receipt, retries ambiguous submissions using the same proof, and
