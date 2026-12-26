@@ -50,6 +50,14 @@ lengthened both medians, from 5.665 to 13.716 seconds for Char3-97 and from
 signed day and report no site
 arrival measurements; neither predicts the next target's solve time.
 
+A [twelve-proof closed-form quadratic-remainder comparison](benchmarks/char3-h6-remainder-2026-12-26/README.md)
+tested an exact replacement for the general polynomial division inside
+Char3-163's `q27` degree-two fallback. The formula matched 20,025 independent
+reference divisions, and every signed proof verified against the accepted
+original target. Median complete compute improved 15.744→15.536 seconds on
+December 26 but worsened 19.289→20.026 seconds on December 25. The result is
+mixed, so the candidate was archived without changing the released solver.
+
 A [fixed-width Montgomery Frobenius projection](benchmarks/ss128-fixed-projection-2026-12-25/README.md)
 replaces arbitrary-precision field products in SS-128's quartic lattice setup.
 Seven same-binary, switch-only pairs completed 14 signed solves on six original

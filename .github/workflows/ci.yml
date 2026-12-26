@@ -111,6 +111,8 @@ jobs:
         run: python docs/benchmarks/char3-163-race-2026-12-26/audit.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check the Char3 workstation sprint's signed no-submission rehearsal
         run: python scripts/audit_char3_sprint_2026_12_24.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: December 25-26 characteristic-three quadratic-remainder signed comparison
+        run: python docs/benchmarks/char3-h6-remainder-2026-12-26/audit.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Signed CPU and CUDA one-pass proof-verification comparison
         run: python scripts/audit_onepass_verify_2026_12_18.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: ECDLP-80 signed CPU history-copy comparison

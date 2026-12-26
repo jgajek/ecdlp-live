@@ -1,0 +1,27 @@
+diff --git a/third_party/gevermann/char3/descent_163.hpp b/third_party/gevermann/char3/descent_163.hpp
+index f979ee7..8a653c5 100644
+--- a/third_party/gevermann/char3/descent_163.hpp
++++ b/third_party/gevermann/char3/descent_163.hpp
+@@ -382,0 +383,13 @@ public:
++    // In GF(3^12)[Y]/(Y^2 + q1*Y + q0), Y^3 = a*Y + b with
++    // a = q1^2 - q0 and b = q1*q0. Squaring and adding Y^3 gives
++    // Y^6 + Y^3 without a general polynomial division or allocation.
++    static std::pair<uint32_t, uint32_t> h6_mod_quadratic(uint32_t q0, uint32_t q1) {
++        const auto& F = GF3_12::instance();
++        const uint32_t a = F.sub(GF3_12::sqr(q1), q0);
++        const uint32_t b = GF3_12::mul(q1, q0);
++        const uint32_t a2 = GF3_12::sqr(a);
++        const uint32_t h0 = F.add(F.sub(GF3_12::sqr(b), GF3_12::mul(a2, q0)), b);
++        const uint32_t h1 = F.sub(a, F.add(GF3_12::mul(a2, q1), GF3_12::mul(a, b)));
++        return {h0, h1};
++    }
++
+@@ -395 +407,0 @@ public:
+-    Poly12 H6_poly;        // h1(Y)^3 = Y^6 + Y^3
+@@ -436 +447,0 @@ public:
+-        H6_poly = h1_pows[3]; // Y^6 + Y^3
+@@ -666,3 +677 @@ public:
+-        Poly12 H6m = Poly12::mod(H6_poly, Poly12({q0, q1, GF3_12::ONE}));
+-        uint32_t h6_0 = (H6m.deg() >= 0) ? H6m.c[0] : GF3_12::ZERO;
+-        uint32_t h6_1 = (H6m.deg() >= 1) ? H6m.c[1] : GF3_12::ZERO;
++        const auto [h6_0, h6_1] = h6_mod_quadratic(q0, q1);
