@@ -385,6 +385,15 @@ pub(super) fn search_workers(
     let p = &view.group.p;
     let n = &view.group.n;
     let full_candidates = expanded_candidates(p)?;
+    // Keep the released full-family product by default. A smaller batch can
+    // return an early smooth lift without screening the rest of the family.
+    // Candidate order and durable family cursors remain identical.
+    let cofactor_batch = match std::env::var("ECDLP_QUARTIC_COFACTOR_BATCH").as_deref() {
+        Ok("8") => 8,
+        Ok("16") => 16,
+        Ok("40") | Err(std::env::VarError::NotPresent) => usize::MAX,
+        _ => return Err("ECDLP_QUARTIC_COFACTOR_BATCH must be 8, 16 or 40".into()),
+    };
     let powers = lattice::Powers::new(view.alpha, p);
     let step = view.generator.pow(h, p);
     let projected = projected_input.multiply(&step.pow(shift, p), p);
@@ -448,130 +457,83 @@ pub(super) fn search_workers(
                 if let Some(started) = phase_started {
                     phases[1] += started.elapsed().as_nanos();
                 }
-                let phase_started = profile.then(Instant::now);
-                let cofactors = if profile {
-                    setup.products[0].cofactors_with_profile(
-                        candidates.iter().map(|(norm, _)| norm),
-                        control,
-                        Some(&mut cofactor_phases),
-                    )?
-                } else {
-                    setup.products[0].cofactors(candidates.iter().map(|(norm, _)| norm), control)?
-                };
-                if let Some(started) = phase_started {
-                    phases[2] += started.elapsed().as_nanos();
-                }
-                for ((exact_norm, lift), cofactor) in candidates.into_iter().zip(cofactors) {
+                for group in candidates.chunks(cofactor_batch) {
                     if found.load(Ordering::Acquire) {
                         break 'families;
                     }
-                    loop {
-                        let count = counter.load(Ordering::Relaxed);
-                        if count >= trials {
-                            break 'families;
-                        }
-                        if counter
-                            .compare_exchange_weak(
-                                count,
-                                count + 1,
-                                Ordering::AcqRel,
-                                Ordering::Relaxed,
-                            )
-                            .is_ok()
-                        {
-                            break;
-                        }
-                    }
-                    control.check()?;
-                    if !cofactor.is_one()
-                        && (checkpoint.is_none() || !cofactor_may_yield_leaf(&cofactor))
-                    {
-                        // With a checkpoint, one missing prime can contribute
-                        // a partial equation. Reject every other unusable norm
-                        // before its field image and congruence calculation.
-                        continue;
-                    }
-                    let value = image(&lift, view.alpha, p);
-                    if value.re.is_zero() && value.im.is_zero() {
-                        continue;
-                    }
-                    if value != family_target.multiply(&conjugate(&value, p), p) {
-                        return Err("quartic lift failed its complete Frobenius congruence".into());
-                    }
-                    // Partial equations are useful only with a durable
-                    // checkpoint. Keep the ordinary target-search hot path
-                    // on the original fully-known-ideal test.
-                    let candidate = if checkpoint.is_some() {
-                        setup.leaf_candidate_screened(
-                            view,
-                            &lift,
-                            &exact_norm,
-                            &cofactor,
+                    let phase_started = profile.then(Instant::now);
+                    let cofactors = if profile {
+                        setup.products[0].cofactors_with_profile(
+                            group.iter().map(|(norm, _)| norm),
                             control,
+                            Some(&mut cofactor_phases),
                         )?
                     } else {
-                        setup
-                            .leaf_view(view, &lift, &exact_norm, control)?
-                            .map(LiftLog::Complete)
+                        setup.products[0].cofactors(group.iter().map(|(norm, _)| norm), control)?
                     };
-                    let Some(candidate) = candidate else {
-                        continue;
-                    };
-                    match candidate {
-                        LiftLog::Complete(log) => {
-                            let result = (log * 2u32 * h_inverse + n - &family_shift) % n;
-                            if &view.generator.pow(&(h * &result), p) != projected_input {
-                                return Err("Frobenius lift failed exact field verification".into());
-                            }
-                            let mut slot = winner
-                                .lock()
-                                .map_err(|_| "quartic split winner lock poisoned")?;
-                            if slot.is_none() {
-                                *slot = Some(result);
-                                found.store(true, Ordering::Release);
-                            }
+                    if let Some(started) = phase_started {
+                        phases[2] += started.elapsed().as_nanos();
+                    }
+                    for ((exact_norm, lift), cofactor) in group.iter().zip(cofactors) {
+                        if found.load(Ordering::Acquire) {
                             break 'families;
                         }
-                        LiftLog::OneMissing {
-                            known,
-                            column,
-                            coefficient,
-                        } => {
-                            let equation =
-                                partial_equation(&known, coefficient, &family_shift, h_inverse, n);
-                            let candidate = {
-                                let mut partials = partials
-                                    .lock()
-                                    .map_err(|_| "quartic partial-lift lock poisoned")?;
-                                if !partials.contains_key(&column)
-                                    && partials.len() >= MAX_PARTIAL_COLUMNS
-                                {
-                                    None
-                                } else {
-                                    let entries = partials.entry(column).or_default();
-                                    let mut candidate = None;
-                                    for previous in entries.iter() {
-                                        candidate = pair_equations(previous, &equation, n)?;
-                                        if candidate.is_some() {
-                                            break;
-                                        }
-                                    }
-                                    if candidate.is_none()
-                                        && entries.len() < MAX_EQUATIONS_PER_COLUMN
-                                        && entries
-                                            .iter()
-                                            .all(|e| e.coefficient != equation.coefficient)
-                                    {
-                                        entries.push(equation);
-                                    }
-                                    candidate
-                                }
-                            };
-                            if let Some(result) = candidate {
+                        loop {
+                            let count = counter.load(Ordering::Relaxed);
+                            if count >= trials {
+                                break 'families;
+                            }
+                            if counter
+                                .compare_exchange_weak(
+                                    count,
+                                    count + 1,
+                                    Ordering::AcqRel,
+                                    Ordering::Relaxed,
+                                )
+                                .is_ok()
+                            {
+                                break;
+                            }
+                        }
+                        control.check()?;
+                        if !cofactor.is_one()
+                            && (checkpoint.is_none() || !cofactor_may_yield_leaf(&cofactor))
+                        {
+                            // With a checkpoint, one missing prime can contribute
+                            // a partial equation. Reject every other unusable norm
+                            // before its field image and congruence calculation.
+                            continue;
+                        }
+                        let value = image(lift, view.alpha, p);
+                        if value.re.is_zero() && value.im.is_zero() {
+                            continue;
+                        }
+                        if value != family_target.multiply(&conjugate(&value, p), p) {
+                            return Err(
+                                "quartic lift failed its complete Frobenius congruence".into()
+                            );
+                        }
+                        // Partial equations are useful only with a durable
+                        // checkpoint. Keep the ordinary target-search hot path
+                        // on the original fully-known-ideal test.
+                        let candidate = if checkpoint.is_some() {
+                            setup.leaf_candidate_screened(
+                                view, lift, exact_norm, &cofactor, control,
+                            )?
+                        } else {
+                            setup
+                                .leaf_view(view, lift, exact_norm, control)?
+                                .map(LiftLog::Complete)
+                        };
+                        let Some(candidate) = candidate else {
+                            continue;
+                        };
+                        match candidate {
+                            LiftLog::Complete(log) => {
+                                let result = (log * 2u32 * h_inverse + n - &family_shift) % n;
                                 if &view.generator.pow(&(h * &result), p) != projected_input {
                                     return Err(
-                                        "paired Frobenius lifts failed exact field verification"
-                                            .into(),
+                                        "Frobenius lift failed exact field verification".into()
                                     );
                                 }
                                 let mut slot = winner
@@ -582,6 +544,63 @@ pub(super) fn search_workers(
                                     found.store(true, Ordering::Release);
                                 }
                                 break 'families;
+                            }
+                            LiftLog::OneMissing {
+                                known,
+                                column,
+                                coefficient,
+                            } => {
+                                let equation = partial_equation(
+                                    &known,
+                                    coefficient,
+                                    &family_shift,
+                                    h_inverse,
+                                    n,
+                                );
+                                let candidate = {
+                                    let mut partials = partials
+                                        .lock()
+                                        .map_err(|_| "quartic partial-lift lock poisoned")?;
+                                    if !partials.contains_key(&column)
+                                        && partials.len() >= MAX_PARTIAL_COLUMNS
+                                    {
+                                        None
+                                    } else {
+                                        let entries = partials.entry(column).or_default();
+                                        let mut candidate = None;
+                                        for previous in entries.iter() {
+                                            candidate = pair_equations(previous, &equation, n)?;
+                                            if candidate.is_some() {
+                                                break;
+                                            }
+                                        }
+                                        if candidate.is_none()
+                                            && entries.len() < MAX_EQUATIONS_PER_COLUMN
+                                            && entries
+                                                .iter()
+                                                .all(|e| e.coefficient != equation.coefficient)
+                                        {
+                                            entries.push(equation);
+                                        }
+                                        candidate
+                                    }
+                                };
+                                if let Some(result) = candidate {
+                                    if &view.generator.pow(&(h * &result), p) != projected_input {
+                                        return Err(
+                                        "paired Frobenius lifts failed exact field verification"
+                                            .into(),
+                                    );
+                                    }
+                                    let mut slot = winner
+                                        .lock()
+                                        .map_err(|_| "quartic split winner lock poisoned")?;
+                                    if slot.is_none() {
+                                        *slot = Some(result);
+                                        found.store(true, Ordering::Release);
+                                    }
+                                    break 'families;
+                                }
                             }
                         }
                     }
