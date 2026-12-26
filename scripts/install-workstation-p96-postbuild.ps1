@@ -31,7 +31,7 @@ $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hi
     ' -TableCache ' + (Quote $TableCache) +
     ' -NvrtcBin ' + (Quote $NvrtcBin) + ' -Root ' + (Quote $Root)
 $execute = Join-Path $PSHOME 'powershell.exe'
-function Test-Task($task) {
+function Test-Task($task, [int]$limitHours) {
     if (-not $task -or @($task.Actions).Count -ne 1 -or
         $task.Actions[0].Execute -ne $execute -or
         $task.Actions[0].Arguments -ne $arguments -or
@@ -40,7 +40,7 @@ function Test-Task($task) {
         [datetime]::Parse($task.Triggers[0].StartBoundary).ToString('HH:mm') -ne '01:00' -or
         -not $task.Settings.StartWhenAvailable -or
         [string]$task.Settings.MultipleInstances -ne 'IgnoreNew' -or
-        [Xml.XmlConvert]::ToTimeSpan($task.Settings.ExecutionTimeLimit).TotalHours -ne 24) {
+        [Xml.XmlConvert]::ToTimeSpan($task.Settings.ExecutionTimeLimit).TotalHours -ne $limitHours) {
         return $false
     }
     return $true
@@ -54,9 +54,11 @@ if ($workerPlan.schema -ne 'ecdlp-participant/p96-postbuild-plan/v1' -or
 }
 $existing = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
 $alreadyInstalled = $false
+$upgradeRequired = $false
 if ($existing) {
-    $alreadyInstalled = Test-Task $existing
-    if (-not $alreadyInstalled) {
+    $alreadyInstalled = Test-Task $existing 0
+    $upgradeRequired = Test-Task $existing 24
+    if (-not $alreadyInstalled -and -not $upgradeRequired) {
         throw 'Existing scheduled task has a different action, trigger or settings'
     }
 }
@@ -64,6 +66,7 @@ $plan = [pscustomobject]@{
     schema = 'ecdlp-participant/p96-postbuild-install/v1'
     task = $TaskName
     already_installed = [bool]$alreadyInstalled
+    upgrade_required = [bool]$upgradeRequired
     start_now = [bool]$StartNow
     trigger_local = '01:00 daily'
     worker = $workerPlan
@@ -81,12 +84,28 @@ if (-not $existing) {
         -WorkingDirectory (Split-Path -Parent $WorkerScript)
     $trigger = New-ScheduledTaskTrigger -Daily -At ([datetime]::Today.AddHours(1))
     $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable `
-        -ExecutionTimeLimit (New-TimeSpan -Hours 24) -MultipleInstances IgnoreNew
+        -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger `
         -Settings $settings -User 'SYSTEM' -RunLevel Highest | Out-Null
 }
+if ($upgradeRequired) {
+    # A 24-hour scheduler timeout can kill a watcher while a public table is
+    # still building. Preserve every other setting and the original XML.
+    $originalXml = Export-ScheduledTask -TaskName $TaskName
+    $settings = $existing.Settings
+    $settings.ExecutionTimeLimit = 'PT0S'
+    try {
+        Set-ScheduledTask -TaskName $TaskName -Settings $settings | Out-Null
+        if (-not (Test-Task (Get-ScheduledTask -TaskName $TaskName) 0)) {
+            throw 'Unlimited P96 watcher task did not pass verification'
+        }
+    } catch {
+        Register-ScheduledTask -TaskName $TaskName -Xml $originalXml -Force | Out-Null
+        throw
+    }
+}
 $actual = Get-ScheduledTask -TaskName $TaskName
-if (-not (Test-Task $actual)) {
+if (-not (Test-Task $actual 0)) {
     throw 'Installed task failed action, trigger or settings verification'
 }
 if ($StartNow) {

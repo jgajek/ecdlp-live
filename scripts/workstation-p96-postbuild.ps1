@@ -26,13 +26,23 @@ if ($template.schema -ne 'ecdlp-participant/daily-config/v1' -or
     -not @($template.curves).Count) {
     throw 'Expected a submitting daily profile with an explicit handle'
 }
-$day = [datetime]::UtcNow.Date
-$date = $day.ToString('yyyy-MM-dd')
-$cutoff = $day.AddDays(1).AddMinutes(-20)
 $expectedBytes = 17179869268L # v3, 2^29 endpoints at 50% occupancy
 $env:PATH = "$NvrtcBin;$env:PATH"
 $smi = (Get-Command nvidia-smi.exe -ErrorAction Stop).Source
+function Get-DailyWindow([datetime]$nowUtc) {
+    if ($nowUtc.Kind -ne [DateTimeKind]::Utc) { throw 'Expected a UTC timestamp' }
+    $day = $nowUtc.Date
+    $cutoff = $day.AddDays(1).AddMinutes(-20)
+    $seconds = [int][math]::Floor(($cutoff - $nowUtc).TotalSeconds) - 180
+    [pscustomobject]@{
+        date = $day.ToString('yyyy-MM-dd')
+        cutoff = $cutoff
+        search_seconds = $seconds
+        eligible = ($seconds -ge 300)
+    }
+}
 function Get-Readiness {
+    $window = Get-DailyWindow ([datetime]::UtcNow)
     $builders = @(Get-CimInstance Win32_Process -Filter "Name='ecdlp.exe'" |
         Where-Object { $_.CommandLine -match '(?i)\bcuda-prepare-table\b' -and
             $_.CommandLine -match '(?i)--curve\s+ecdlp-96(?:\s|$)' } |
@@ -47,8 +57,9 @@ function Get-Readiness {
     $free = [int]$Matches[1]
     [pscustomobject]@{
         schema = 'ecdlp-participant/p96-postbuild-plan/v1'
-        utc_date = $date
-        cutoff_utc = $cutoff.ToString('o')
+        utc_date = $window.date
+        cutoff_utc = $window.cutoff.ToString('o')
+        daily_window_open = $window.eligible
         table_cache = $TableCache
         cache_bytes = if ($cache) { [long]$cache.Length } else { $null }
         builder_pids = $builders
@@ -67,12 +78,16 @@ $lockPath = Join-Path $Root 'postbuild.lock'
 $lock = [IO.File]::Open($lockPath, [IO.FileMode]::OpenOrCreate,
     [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
 try {
-    $log = Join-Path $Root ('postbuild-' + $date + '.log')
+    $log = Join-Path $Root 'postbuild-watcher.log'
     function Write-Log([string]$message) {
         Add-Content -LiteralPath $log -Value "$([datetime]::UtcNow.ToString('o')) $message"
     }
     Write-Log 'Waiting for the complete verified public table'
-    while (-not $plan.ready -and [datetime]::UtcNow -lt $cutoff) {
+    while ($true) {
+        # The public table may take more than one day to build. Select the
+        # target round only after it is complete and the daily window is open.
+        $window = Get-DailyWindow ([datetime]::UtcNow)
+        if ($plan.ready -and $window.eligible) { break }
         if ($plan.builder_pids.Count -eq 0 -and $null -eq $plan.cache_bytes) {
             Write-Log 'Builder stopped without publishing a complete table'
             throw 'Public table is absent and no ECDLP-96 builder is running'
@@ -84,9 +99,10 @@ try {
         Start-Sleep -Seconds $PollSeconds
         $plan = Get-Readiness
     }
-    if (-not $plan.ready) { throw 'Public table was not ready before the daily cutoff' }
-    $seconds = [int][math]::Floor(($cutoff - [datetime]::UtcNow).TotalSeconds) - 180
-    if ($seconds -lt 300) { throw 'Insufficient time remains for a signed P96 attempt' }
+    $date = $window.date
+    $cutoff = $window.cutoff
+    $seconds = $window.search_seconds
+    Write-Log "Complete public table ready; selecting signed $date round"
     $dateRoot = Join-Path $Root $date
     [IO.Directory]::CreateDirectory($dateRoot) | Out-Null
     $configPath = Join-Path $dateRoot 'daily-p96.json'
