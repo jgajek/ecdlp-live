@@ -150,7 +150,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          foreach ($script in @('scripts/workstation-char3-sprint.ps1', 'scripts/activate-workstation-char3-parallel.ps1')) {
+          foreach ($script in @('scripts/workstation-char3-sprint.ps1', 'scripts/activate-workstation-char3-parallel.ps1', 'scripts/workstation-p96-postbuild.ps1', 'scripts/install-workstation-p96-postbuild.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile($script, [ref]$tokens, [ref]$errors) | Out-Null
