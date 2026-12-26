@@ -109,6 +109,10 @@ jobs:
         run: python docs/benchmarks/char3-163-thread-sweep-2026-12-26/audit.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: December 26 characteristic-three duplicate-solver signed comparison
         run: python docs/benchmarks/char3-163-race-2026-12-26/audit.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: December 26 characteristic-three Layer 1 counter signed comparison
+        run: python docs/benchmarks/char3-l1-counter-2026-12-26/audit.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
+      - name: December 26 characteristic-three signed descent phase profile
+        run: python docs/benchmarks/char3-phase-profile-2026-12-26/audit.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Check the Char3 workstation sprint's signed no-submission rehearsal
         run: python scripts/audit_char3_sprint_2026_12_24.py --binary target/release/ecdlp${{ runner.os == 'Windows' && '.exe' || '' }}
       - name: Signed CPU and CUDA one-pass proof-verification comparison

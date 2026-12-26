@@ -1,0 +1,7 @@
+diff --git a/src/char3_qpa_bridge.cpp b/src/char3_qpa_bridge.cpp
+index ef951de..32cb811 100644
+--- a/src/char3_qpa_bridge.cpp
++++ b/src/char3_qpa_bridge.cpp
+@@ -116 +116 @@ void run_with_rep(const Rep& rep, const char* table_path, const char* x_hex,
+-    const auto log_q = descent.individual_log(mapped_q, threads, false);
++    const auto log_q = descent.individual_log(mapped_q, threads, true);
