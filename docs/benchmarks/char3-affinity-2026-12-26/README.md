@@ -16,8 +16,8 @@ public table. These historical proofs were not resubmitted.
 
 Pinning only Char3-97 improved its median by 21.3% on this signed target,
 but slowed Char3-163's median by 6.6%. The latter curve is the stronger
-all-time-record opportunity, so the scheduled 16+16-thread parallel sprint
-remains unpinned. These are same-target measurements, not a distribution of
+all-time-record opportunity, so the staged 16+16-thread parallel sprint
+remained unpinned during this comparison. These are same-target measurements, not a distribution of
 future solve times; no site arrival time was measured for the offline runs.
 
 The ten [raw proofs](.) bind the same official beacon, public keys, messages
