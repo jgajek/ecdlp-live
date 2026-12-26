@@ -111,7 +111,7 @@ CUDA operation rate accounts for random differences in Pollard-rho collision len
 | `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 0.293 s (rho L2, dev) | 3.702 ms (BSGS) | [0.159 s](https://ecdlp.live/proof/3894) · jok2000 |
 | `ecdlp-52` | 0.368 s (`auto`, 16 threads) | 0.451 s (BSGS, dev) | 7.311 ms (fixed generator) | [0.174 s](https://ecdlp.live/proof/3900) · jok2000 |
 | `ecdlp-64` | 17.042 s (`auto`, 12 threads; 7 solves) | 3.708 s (rho L2, dev) | 93.686 ms (fixed generator) | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
-| `ecdlp-80` | 4399.556 s (`word-seeded-negation`, 20 threads; single solve) | 250.569 s (rho L2, dev) | [2.258 s](docs/benchmarks/daily-2026-12-17/README.md) (fixed generator; one live solve) | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
+| `ecdlp-80` | 4399.556 s (`word-seeded-negation`, 20 threads; single solve) | 250.569 s (rho L2, dev) | [2.258 s](docs/benchmarks/daily-2026-12-17/README.md) (fixed generator; one live solve) | [0.330 s](https://ecdlp.live/proof/4016) · odinfree |
 | `ecdlp-96` | — | 15.038 h (rho, resumed) | — | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
 | `ss-36` | 0.033 s (`auto`, 4 threads) | 0.254 s (rho L2, dev) | 2.853 ms (BSGS) | [0.160 s](https://ecdlp.live/proof/3902) · jok2000 |
 | `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.100 ms (fixed generator) | [0.173 s](https://ecdlp.live/proof/3897) · jok2000 |

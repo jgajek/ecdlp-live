@@ -561,7 +561,7 @@ The [unbalanced-limb signed pair](benchmarks/cpu80-unbalanced-2026-12-20/README.
 
 This table includes the 36 main-ladder curves and 11 auxiliary challenges. “Workstation proof” means a completed local solve in the evidence above. Other rows have **no verified complete workstation solve-time measurement**; this does not imply that the curve cannot be solved. The [solver catalog](solvers.md#current-curve-catalog) explains implemented routes and missing large-curve algorithms.
 
-The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 25, 2026 at 09:47:58 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-25.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
+The site column is the **all-time official leaderboard record**, as captured from the [ecdlp.live overview API](https://ecdlp.live/api/overview) on **December 26, 2026 at 05:33:53 UTC** ([archived snapshot](benchmarks/leaderboard-2026-12-26.json)). Its clock runs from the midnight UTC drand anchor to submission arrival. It is **not the same metric** as our local fresh-process solve time and may reflect a different machine, method and submission latency. Click a record to view its proof; `—` means the site reported no all-time verified record in this snapshot.
 
 ### Prime-field curves
 
@@ -570,7 +570,7 @@ The site column is the **all-time official leaderboard record**, as captured fro
 | `ecdlp-36` | 18 | CPU + CUDA | [0.159 s](https://ecdlp.live/proof/3894) · jok2000 |
 | `ecdlp-52` | 26 | CPU + CUDA | [0.174 s](https://ecdlp.live/proof/3900) · jok2000 |
 | `ecdlp-64` | 32 | CPU + CUDA | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
-| `ecdlp-80` | 40 | CPU + CUDA | [0.385 s](https://ecdlp.live/proof/2914) · rossng |
+| `ecdlp-80` | 40 | CPU + CUDA | [0.330 s](https://ecdlp.live/proof/4016) · odinfree |
 | `ecdlp-96` | 48 | CUDA | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
 | `eccp-109` | 54 | — | [44,012.637 s](https://ecdlp.live/proof/2590) · Hatted_Magi |
 | `secp112r1` | 56 | — | [104,581.055 s](https://ecdlp.live/proof/2556) · MAXSIM |
