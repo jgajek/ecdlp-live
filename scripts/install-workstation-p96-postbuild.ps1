@@ -72,6 +72,10 @@ if ($PlanOnly) {
     $plan | ConvertTo-Json -Compress -Depth 5
     return
 }
+if ($StartNow -and -not $workerPlan.ready -and
+    @($workerPlan.builder_pids).Count -eq 0) {
+    throw 'No complete public table or live builder; refusing to start watcher'
+}
 if (-not $existing) {
     $action = New-ScheduledTaskAction -Execute $execute -Argument $arguments `
         -WorkingDirectory (Split-Path -Parent $WorkerScript)
@@ -86,10 +90,6 @@ if (-not (Test-Task $actual)) {
     throw 'Installed task failed action, trigger or settings verification'
 }
 if ($StartNow) {
-    if (-not $workerPlan.ready -and
-        @($workerPlan.builder_pids).Count -eq 0) {
-        throw 'No complete public table or live builder; refusing to start watcher'
-    }
     Start-ScheduledTask -TaskName $TaskName
     Start-Sleep -Seconds 3
     $actual = Get-ScheduledTask -TaskName $TaskName
