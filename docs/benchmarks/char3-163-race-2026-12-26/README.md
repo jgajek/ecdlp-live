@@ -11,7 +11,10 @@ Each single trial ran one 32-thread solver. Each race trial started two
 16-thread solvers with separate proof locks and files, then measured when the
 **first complete proof** was written. The six trials rotated modes as
 single/race/race/single/single/race. Every solver was allowed to finish, so
-all nine signed proofs are archived and verified.
+all nine signed proofs are archived and verified. The native Layer 1 solver
+seeds each thread deterministically from its thread ID, so the two processes
+repeat the same search paths. This tests duplicate-process scheduling, not an
+independently seeded portfolio.
 
 | Mode | First proof ready, three complete trials | Median |
 | --- | --- | ---: |

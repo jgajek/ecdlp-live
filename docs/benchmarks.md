@@ -33,8 +33,9 @@ Char3-97 second at 3.644 seconds with 16 threads. The live task is now
 armed for this order; fresh-target site arrival remains unmeasured. A separate
 [nine-proof redundant-solver comparison](benchmarks/char3-163-race-2026-12-26/README.md)
 measured the first complete proof at a 14.520-second median from one 32-thread
-solver versus 23.777 seconds from two concurrent 16-thread solvers. The
-duplicate race lost all three rotated same-target trials, so the live task
+solver versus 23.777 seconds from two concurrent 16-thread solvers. Those
+processes use identical search seeds, so this is a duplicate-process test.
+The duplicate race lost all three rotated same-target trials, so the live task
 retains the single 32-thread solver.
 
 Two December 26 [CPU-affinity](benchmarks/char3-affinity-2026-12-26/README.md)
