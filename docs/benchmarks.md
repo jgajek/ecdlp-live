@@ -38,6 +38,14 @@ processes use identical search seeds, so this is a duplicate-process test.
 The duplicate race lost all three rotated same-target trials, so the live task
 retains the single 32-thread solver.
 
+A [twelve-proof Layer 1 counter comparison](benchmarks/char3-l1-counter-2026-12-26/README.md)
+tested replacing every trial's contended atomic counter update with a
+worker-local count and one final update. On the same signed Char3-163 target,
+the patched solver's median compute was 14.670 versus 13.981 seconds against
+the published binary, and 15.967 versus 15.824 seconds against an unmodified
+same-source, same-toolchain control. All proofs verify; the candidate showed no
+end-to-end gain and was not adopted.
+
 Two December 26 [CPU-affinity](benchmarks/char3-affinity-2026-12-26/README.md)
 and [thread-allocation](benchmarks/char3-thread-split-2026-12-26/README.md)
 comparisons add twenty complete, same-target signed Char3 proofs on the

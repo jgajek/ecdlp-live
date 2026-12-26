@@ -1,0 +1,68 @@
+[
+    {
+        "name":  "trial-01-baseline",
+        "mode":  "baseline",
+        "round":  35146612,
+        "date":  "2026-12-26",
+        "threads":  32,
+        "binary_sha256":  "80a598daba731852b7af10b130f2126a423041e81f7c92a8ac941410c76676bc",
+        "proof_sha256":  "ab3cf56f244788e65c60e8dff0daef84f535b50c61e02fa94cb8b2b78a4d8022",
+        "compute_ms":  14574,
+        "ready_wall_ms":  14992
+    },
+    {
+        "name":  "trial-02-candidate",
+        "mode":  "candidate",
+        "round":  35146612,
+        "date":  "2026-12-26",
+        "threads":  32,
+        "binary_sha256":  "b95ebe1084bd567dd6027d28a0e459c3625f5c694636aa579022ae9ad05cc8a2",
+        "proof_sha256":  "3ff4a2e76fc548b73486435debee6740f37194e11a8009e226231b6da9129290",
+        "compute_ms":  15414,
+        "ready_wall_ms":  15586
+    },
+    {
+        "name":  "trial-03-candidate",
+        "mode":  "candidate",
+        "round":  35146612,
+        "date":  "2026-12-26",
+        "threads":  32,
+        "binary_sha256":  "b95ebe1084bd567dd6027d28a0e459c3625f5c694636aa579022ae9ad05cc8a2",
+        "proof_sha256":  "ff1f936c5f3a15edf2ede754d53e0aeba66fe4b9d7b1506155053f66c440c4c3",
+        "compute_ms":  15981,
+        "ready_wall_ms":  16152
+    },
+    {
+        "name":  "trial-04-baseline",
+        "mode":  "baseline",
+        "round":  35146612,
+        "date":  "2026-12-26",
+        "threads":  32,
+        "binary_sha256":  "80a598daba731852b7af10b130f2126a423041e81f7c92a8ac941410c76676bc",
+        "proof_sha256":  "fe97c080512cb54b72ce12d51d70a0e7ef5ae8a1d88db00cc5dda8d0afcd4d06",
+        "compute_ms":  15828,
+        "ready_wall_ms":  16000
+    },
+    {
+        "name":  "trial-05-baseline",
+        "mode":  "baseline",
+        "round":  35146612,
+        "date":  "2026-12-26",
+        "threads":  32,
+        "binary_sha256":  "80a598daba731852b7af10b130f2126a423041e81f7c92a8ac941410c76676bc",
+        "proof_sha256":  "17552a143503bd39cd70651268f47e411d850ea4c6b19f339501ae2bb52c5f4f",
+        "compute_ms":  15824,
+        "ready_wall_ms":  15995
+    },
+    {
+        "name":  "trial-06-candidate",
+        "mode":  "candidate",
+        "round":  35146612,
+        "date":  "2026-12-26",
+        "threads":  32,
+        "binary_sha256":  "b95ebe1084bd567dd6027d28a0e459c3625f5c694636aa579022ae9ad05cc8a2",
+        "proof_sha256":  "384ba02fa99a492be113d929dadef166466aca2c0f186b0f9661c1ee1cdbae06",
+        "compute_ms":  15967,
+        "ready_wall_ms":  16141
+    }
+]
