@@ -92,7 +92,20 @@ function Get-Readiness {
     if (@($workerPlan.campaign_guards | Where-Object state -ne 'Ready').Count) {
         $reasons += 'A campaign guard task is active'
     }
-    if (@($workerPlan.participant_gpu_pids).Count) {
+    # Older workers can serialize an empty PID list as {}. Treat only that
+    # exact shape as empty and reject malformed plans rather than missing a PID.
+    $pidPlan = $workerPlan.participant_gpu_pids
+    if ($pidPlan -is [pscustomobject] -and
+        @($pidPlan.PSObject.Properties).Count -eq 0) {
+        $activeParticipantPids = @()
+    } else {
+        if ($null -eq $pidPlan -or $pidPlan -is [pscustomobject] -or
+            @($pidPlan | Where-Object { $_ -isnot [int] -and $_ -isnot [long] }).Count) {
+            throw 'Worker returned an invalid participant GPU PID list'
+        }
+        $activeParticipantPids = @($pidPlan)
+    }
+    if ($activeParticipantPids.Count) {
         $reasons += 'A participant GPU process is active'
     }
     [pscustomobject]@{

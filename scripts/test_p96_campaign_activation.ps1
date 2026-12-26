@@ -61,6 +61,24 @@ param($Binary,$DailyConfig,$TableCache,$NvrtcBin,$GuardTaskNamesCsv,
     if (-not $ready.safe -or $ready.reasons.Count -ne 0 -or $ready.already_campaign) {
         throw 'Ready campaign plan was not accepted'
     }
+    $workerText = Get-Content -LiteralPath $worker -Raw
+    Set-Content -LiteralPath $worker -Value ($workerText.Replace(
+        'participant_gpu_pids = @()', 'participant_gpu_pids = [pscustomobject]@{}'))
+    $legacyEmpty = & $script @args | ConvertFrom-Json
+    if (-not $legacyEmpty.safe) { throw 'Legacy empty GPU PID object blocked activation' }
+    Set-Content -LiteralPath $worker -Value ($workerText.Replace(
+        'participant_gpu_pids = @()', 'participant_gpu_pids = @(12345)'))
+    $gpuBlocked = & $script @args | ConvertFrom-Json
+    if ($gpuBlocked.safe -or
+        $gpuBlocked.reasons -notcontains 'A participant GPU process is active') {
+        throw 'Live participant GPU PID was not rejected'
+    }
+    Set-Content -LiteralPath $worker -Value ($workerText.Replace(
+        'participant_gpu_pids = @()', 'participant_gpu_pids = [pscustomobject]@{unknown=1}'))
+    $malformedFailed = $false
+    try { & $script @args | Out-Null } catch { $malformedFailed = $true }
+    if (-not $malformedFailed) { throw 'Malformed GPU PID plan was accepted' }
+    Set-Content -LiteralPath $worker -Value $workerText
     function Export-ScheduledTask { param([string]$TaskName) '<Task/>' }
     function New-ScheduledTaskAction {
         param([string]$Execute, [string]$Argument, [string]$WorkingDirectory)

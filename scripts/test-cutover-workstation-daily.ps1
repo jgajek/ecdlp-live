@@ -7,7 +7,8 @@ try {
     $target = Join-Path $root 'target.ps1'
     $sourceConfig = Join-Path $root 'source.json'
     $targetConfig = Join-Path $root 'target.json'
-    New-Item -ItemType File -Path $sourceConfig, $targetConfig | Out-Null
+    Set-Content -LiteralPath $sourceConfig -Value '{"curves":["bn-96"]}'
+    Set-Content -LiteralPath $targetConfig -Value '{"curves":["ecdlp-36"]}'
     Set-Content -LiteralPath $source -Value @'
 $global:LASTEXITCODE = 0
 Get-Content -LiteralPath $env:TEST_CUTOVER_SOURCE -Raw
@@ -67,6 +68,22 @@ Get-Content -LiteralPath $env:TEST_CUTOVER_TARGET -Raw
     if (-not $done.safe -or $done.running_unfinished.Count -or $done.target_unfinished.Count) {
         throw 'Exhausted source job was not accepted'
     }
+    # Status reads the shared day state and can report jobs omitted from the
+    # replacement profile. They must not keep a finished short profile open.
+    [pscustomobject]@{jobs=@(
+        [pscustomobject]@{curve='ecdlp-36';status='submitted';budget_used_ms=0;
+            budget_seconds=600;process_lock_held=$false},
+        [pscustomobject]@{curve='ecdlp-96';status='stopped';budget_used_ms=0;
+            budget_seconds=82800;process_lock_held=$false},
+        [pscustomobject]@{curve='bn-96';status='running';budget_used_ms=0;
+            budget_seconds=82800;process_lock_held=$true}
+    )} | ConvertTo-Json -Compress -Depth 4 |
+        Set-Content -LiteralPath $env:TEST_CUTOVER_TARGET
+    $sharedState = & $script @args | ConvertFrom-Json
+    if (-not $sharedState.safe -or $sharedState.target_unfinished.Count) {
+        throw 'Persisted jobs omitted from target profile blocked cutover'
+    }
+    Write-Status $env:TEST_CUTOVER_TARGET 'ecdlp-36' 'submitted' 0 600 $false
     Write-Status $env:TEST_CUTOVER_SOURCE 'bn-96' 'stopped' 100000 100 $true
     $locked = & $script @args | ConvertFrom-Json
     if ($locked.safe -or $locked.running_unfinished -notcontains 'bn-96:stopped') {

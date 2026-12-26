@@ -135,7 +135,9 @@ if ($PlanOnly) {
     $jobs = if ($CampaignMode) { $null } else { Get-DailyLongJobs }
     $campaignJobs = if ($CampaignMode) { @(Get-CampaignJobs) } else { @() }
     $guards = @(Get-GuardTaskStates)
-    $participantGpuPids = if ($CampaignMode) { @(Get-ParticipantGpuPids) } else { @() }
+    # Keep the JSON field an array even when PowerShell's pipeline emits no PIDs.
+    $participantGpuPids = [int[]]@()
+    if ($CampaignMode) { $participantGpuPids = [int[]]@(Get-ParticipantGpuPids) }
     [pscustomobject]@{
         schema = 'ecdlp-participant/p96-precompute-plan/v1'
         utc_date = $utcDate.ToString('yyyy-MM-dd')
