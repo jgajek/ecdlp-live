@@ -1,5 +1,16 @@
 # Current actual-curve benchmarks
 
+The [SS-128 cofactor-batch comparison](benchmarks/ss128-cofactor-batch-2026-12-26/README.md)
+completed fourteen original signed CPU solves on the i9-14900K workstation
+while the RTX 4090 built the separate ECDLP-96 public table. Keeping 40 exact
+lift candidates per family but sending norms to the exact cofactor GCD in
+groups of 16 won all five matched proof compute times against full-family
+batches and raised aggregate target-trial rate from 339,552 to 403,687
+trials/s (+18.9%). Three eight-norm controls were slower. A separate
+no-override proof confirmed the new 128-bit default. All proofs pass native
+and independent audits; certified-log setup and preload are excluded from
+the proof timer.
+
 Two December 26 [CPU-affinity](benchmarks/char3-affinity-2026-12-26/README.md)
 and [thread-allocation](benchmarks/char3-thread-split-2026-12-26/README.md)
 comparisons add twenty complete, same-target signed Char3 proofs on the

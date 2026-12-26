@@ -36,6 +36,8 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 
 **Latest CPU screen:** [ten matched SS-128 targets](docs/benchmarks/ss128-80-candidates-2026-12-24/README.md) compare 40 versus 80 exact lifts. The wider roster raised aggregate trial throughput 6.0% but won only one of ten complete solve times. All twenty signed proofs pass native and independent audits, so 40 remains the default.
 
+**SS-128 cofactor batching:** [five matched original signed targets](docs/benchmarks/ss128-cofactor-batch-2026-12-26/README.md) kept the 40 exact lifts but processed their norms in groups of 16 instead of one group of 40. Sixteen won all five proof compute times and raised aggregate target-trial rate from 339,552 to 403,687 trials/s (+18.9%). Three eight-norm controls were slower than 16. All 14 proofs, including a no-override default check, pass native and independent audits. The 128-bit quartic field now defaults to 16; other widths retain their full-family batch.
+
 | Processor | Candidate and signed curve | Matched result | Decision |
 | --- | --- | --- | --- |
 | CPU | [Fixed-width SS-128 Frobenius projection](docs/benchmarks/ss128-fixed-projection-2026-12-25/README.md), seven same-binary signed pairs | Fourteen complete proofs; 357,135→360,181 trials/s in aggregate (+0.85%); candidate won all seven trial-rate pairs and five proof compute times | Enable for the 128-bit quartic field; `ECDLP_QUARTIC_FIXED_PROJECTION=0` retains the arbitrary-precision path |
