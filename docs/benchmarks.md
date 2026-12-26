@@ -17,6 +17,13 @@ On two matched signed targets, that exact path delivered **50.8%** and
 **61.4%** fewer target trials per second than the 16-norm batch. The released
 batch default remains the faster measured CPU method on this workstation.
 
+A [nearby SS-128 batch-size comparison](benchmarks/ss128-batch-near-2026-12-26/README.md)
+adds six complete signed solves on two original targets. Twelve norms per
+cofactor batch lost 1.99% aggregate target-trial rate to the released 16;
+twenty improved it by only 0.06% and lost the shorter target's proof time.
+All six proofs pass native and independent audits. This is too small and
+inconsistent a gain to change the 16-norm default.
+
 Two December 26 [CPU-affinity](benchmarks/char3-affinity-2026-12-26/README.md)
 and [thread-allocation](benchmarks/char3-thread-split-2026-12-26/README.md)
 comparisons add twenty complete, same-target signed Char3 proofs on the
