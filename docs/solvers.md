@@ -4,6 +4,14 @@ Every implemented solver runs inside the executable. No SageMath, WSL, CADO-NFS 
 
 The [December 2026 general ECDLP preprints](research/general-ecdlp-lhalf-2026-12-24.md) are reviewed separately. Their claimed asymptotic bounds have no demonstrated fixed-size advantage for the practical 80/96-bit challenges, so they are not implemented backends.
 
+SS-128's prepared quartic descent retains 40 sorted exact lift candidates per
+family and now sends their norms to the exact cofactor GCD in 16-norm groups.
+The [five-target signed comparison](benchmarks/ss128-cofactor-batch-2026-12-26/README.md)
+raised aggregate trial rate by 18.9%, with all fourteen proofs independently
+and natively verified. `ECDLP_QUARTIC_COFACTOR_BATCH=8|16|40` selects a size
+for controlled experiments; 128-bit fields default to 16 and other widths
+retain one full-family batch.
+
 ## Current curve catalog
 
 Version 0.7.8 pins upstream [v4.16.0](https://github.com/grittygrease/ecdlp.live/releases/tag/v4.16.0) core revision [`6d691ecc`](https://github.com/grittygrease/ecdlp.live/tree/6d691ecc98348acac60a550ab3cf5074d915ec5c) and covers all 40 daily curves in that catalog. The tagged v0.7.3 release pins the earlier v4.9.0 core and covers 34; v0.7.0 covered 22. Use `ecdlp curves` for the exact supported IDs and backend capabilities.
