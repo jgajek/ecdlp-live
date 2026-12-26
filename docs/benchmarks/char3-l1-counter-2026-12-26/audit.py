@@ -25,8 +25,10 @@ COHORTS = {
 }
 
 
-def checked_bytes(path: Path, expected_sha: str) -> bytes:
+def checked_bytes(path: Path, expected_sha: str, text_file: bool = False) -> bytes:
     data = path.read_bytes()
+    if text_file:
+        data = data.replace(b"\r\n", b"\n")
     assert hashlib.sha256(data).hexdigest() == expected_sha, path
     return data
 
@@ -35,8 +37,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", required=True, type=Path)
     args = parser.parse_args()
-    checked_bytes(DATA / "candidate.patch", "9660e9b43b3207b503e2d0ee7b87f4ddf995d985697bda139e1705712099b22c")
-    checked_bytes(DATA / "run.ps1", "f7dd59192cd6b4ac62a66d0a0aa88e116b27c8d91791898a6884de7048a56cf7")
+    checked_bytes(DATA / "candidate.patch", "cc5a00b2926643b0ae7fea96d873b06f4dd9439313b8878401e1c69e3cda3c3e", text_file=True)
+    checked_bytes(DATA / "run.ps1", "f7dd59192cd6b4ac62a66d0a0aa88e116b27c8d91791898a6884de7048a56cf7", text_file=True)
     control = json.loads((CONTROL_DIR / "live-char3-163.json").read_text(encoding="utf-8-sig"))
     receipt = json.loads((CONTROL_DIR / "live-char3-163-receipt.json").read_text(encoding="utf-8-sig"))
     assert receipt["ok"] is True and receipt["submission"]["id"] == 4026

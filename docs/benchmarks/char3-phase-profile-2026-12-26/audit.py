@@ -22,8 +22,10 @@ L23 = re.compile(r"\[Layer 2\+3\] Completed descent in ([\d.]+)s "
                  r"\[dir=(\d+), flip=(\d+), q27=(\d+)\], cache_hits=(\d+)\)")
 
 
-def checked(path: Path, sha: str) -> bytes:
+def checked(path: Path, sha: str, text_file: bool = False) -> bytes:
     data = path.read_bytes()
+    if text_file:
+        data = data.replace(b"\r\n", b"\n")
     assert hashlib.sha256(data).hexdigest() == sha, path
     return data
 
@@ -32,8 +34,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", required=True, type=Path)
     args = parser.parse_args()
-    checked(DATA / "profile.patch", "9ee3129b807e535cc7a9f68b0da18702a25fae05844e38d29ad7082bee471a21")
-    checked(DATA / "run.ps1", "1e20fe4cb78a13759da393a2262a9d5577817a35bf1ad9f7a4f1dc6c35c199c2")
+    checked(DATA / "profile.patch", "61219765d95e8287a7c165865c68b458f865f931d2732633405fac4d86cbddff", text_file=True)
+    checked(DATA / "run.ps1", "1e20fe4cb78a13759da393a2262a9d5577817a35bf1ad9f7a4f1dc6c35c199c2", text_file=True)
     control = json.loads(CONTROL.read_text(encoding="utf-8-sig"))
     receipt = json.loads(RECEIPT.read_text(encoding="utf-8-sig"))
     assert receipt["ok"] and receipt["submission"]["id"] == 4026
