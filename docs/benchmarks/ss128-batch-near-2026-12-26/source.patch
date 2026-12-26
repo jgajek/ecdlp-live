@@ -1,0 +1,23 @@
+diff --git a/src/sieve/logarithms/values/descent/quartic/parallel.rs b/src/sieve/logarithms/values/descent/quartic/parallel.rs
+index 9b6b8c5..53addc4 100644
+--- a/src/sieve/logarithms/values/descent/quartic/parallel.rs
++++ b/src/sieve/logarithms/values/descent/quartic/parallel.rs
+@@ -390,7 +390,9 @@ pub(super) fn search_workers(
+     // size changes neither candidate order nor durable family cursors.
+     let cofactor_batch = match std::env::var("ECDLP_QUARTIC_COFACTOR_BATCH").as_deref() {
+         Ok("8") => 8,
++        Ok("12") => 12,
+         Ok("16") => 16,
++        Ok("20") => 20,
+         Ok("40") => usize::MAX,
+         Err(std::env::VarError::NotPresent) => {
+             if p.bits() == 128 {
+@@ -399,7 +401,7 @@ pub(super) fn search_workers(
+                 usize::MAX
+             }
+         }
+-        _ => return Err("ECDLP_QUARTIC_COFACTOR_BATCH must be 8, 16 or 40".into()),
++        _ => return Err("ECDLP_QUARTIC_COFACTOR_BATCH must be 8, 12, 16, 20 or 40".into()),
+     };
+     let powers = lattice::Powers::new(view.alpha, p);
+     let step = view.generator.pow(h, p);

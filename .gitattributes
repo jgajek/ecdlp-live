@@ -161,3 +161,6 @@ docs/benchmarks/char3-parallel-2026-12-26/*.json -text -eol -whitespace
 docs/benchmarks/ss128-cofactor-batch-2026-12-26/evidence/** -text -eol -whitespace
 # Preserve the signed individual-remainder comparison and harness bytes.
 docs/benchmarks/ss128-individual-remainder-2026-12-26/** -text -eol -whitespace
+
+# Preserve all signed nearby batch comparison evidence exactly as captured.
+docs/benchmarks/ss128-batch-near-2026-12-26/** -text -eol -whitespace
