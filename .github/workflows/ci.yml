@@ -346,7 +346,7 @@ jobs:
           path: dist/candidate/*
           if-no-files-found: error
           retention-days: 14
-      - name: Verify specialized P96 arithmetic against the independent reference
+      - name: Verify specialized P96 arithmetic and orbit against independent references
         env:
           ECDLP_TEST_P96_SPECIAL: '1'
-        run: cargo test --release --locked --features cuda cuda::tests::p96_arithmetic_and_l2_match_independent_reference -- --exact
+        run: cargo test --release --locked --features cuda cuda::tests::p96_ -- --nocapture
