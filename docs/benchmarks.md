@@ -11,6 +11,12 @@ no-override proof confirmed the new 128-bit default. All proofs pass native
 and independent audits; certified-log setup and preload are excluded from
 the proof timer.
 
+A [four-proof follow-up](benchmarks/ss128-individual-remainder-2026-12-26/README.md)
+tested reducing the fixed prime product separately modulo each SS-128 norm.
+On two matched signed targets, that exact path delivered **50.8%** and
+**61.4%** fewer target trials per second than the 16-norm batch. The released
+batch default remains the faster measured CPU method on this workstation.
+
 Two December 26 [CPU-affinity](benchmarks/char3-affinity-2026-12-26/README.md)
 and [thread-allocation](benchmarks/char3-thread-split-2026-12-26/README.md)
 comparisons add twenty complete, same-target signed Char3 proofs on the

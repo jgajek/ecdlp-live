@@ -1,0 +1,78 @@
+diff --git a/src/sieve/logarithms/values/descent/quartic.rs b/src/sieve/logarithms/values/descent/quartic.rs
+index c3eb0de..16b795e 100644
+--- a/src/sieve/logarithms/values/descent/quartic.rs
++++ b/src/sieve/logarithms/values/descent/quartic.rs
+@@ -202,6 +202,31 @@ impl Product {
+         });
+         self.cofactors_with_profile_mode(norms, control, profile, balanced)
+     }
++    fn cofactors_individual<'a>(
++        &self,
++        norms: impl Iterator<Item = &'a BigUint>,
++        control: &linear::Control,
++    ) -> Result<Vec<BigUint>> {
++        norms
++            .map(|norm| {
++                control.check()?;
++                if norm.is_zero() {
++                    return Ok(BigUint::zero());
++                }
++                let allowed = gcd_binary(norm.clone(), &self.0 % norm);
++                let mut remaining = norm / &allowed;
++                while !remaining.is_one() {
++                    control.check()?;
++                    let factor = gcd_binary(remaining.clone(), allowed.clone());
++                    if factor.is_one() {
++                        break;
++                    }
++                    remaining /= factor;
++                }
++                Ok(remaining)
++            })
++            .collect()
++    }
+     fn cofactors_with_profile_mode<'a>(
+         &self,
+         norms: impl Iterator<Item = &'a BigUint> + Clone,
+@@ -215,6 +240,15 @@ impl Product {
+             metrics[0] += 1;
+             metrics[1] += count as u128;
+         }
++        // Experimental comparison: reduce the fixed prime product separately
++        // modulo each exact norm instead of constructing a combined modulus.
++        static INDIVIDUAL: OnceLock<bool> = OnceLock::new();
++        let individual = *INDIVIDUAL.get_or_init(|| {
++            std::env::var("ECDLP_QUARTIC_INDIVIDUAL_COFACTORS").as_deref() == Ok("1")
++        });
++        if individual {
++            return self.cofactors_individual(norms, control);
++        }
+         if count <= 1 {
+             return norms.map(|norm| self.cofactor(norm, control)).collect();
+         }
+diff --git a/src/sieve/logarithms/values/descent/quartic/tests.rs b/src/sieve/logarithms/values/descent/quartic/tests.rs
+index 44b2fdf..aa9f72f 100644
+--- a/src/sieve/logarithms/values/descent/quartic/tests.rs
++++ b/src/sieve/logarithms/values/descent/quartic/tests.rs
+@@ -103,6 +103,10 @@ fn batched_smoothness_cofactors_match_independent_trial_division() {
+     for start in (0..4096u64).step_by(16) {
+         let norms: Vec<_> = (start..start + 16).map(BigUint::from).collect();
+         let actual = product.cofactors(norms.iter(), &c).unwrap();
++        assert_eq!(
++            product.cofactors_individual(norms.iter(), &c).unwrap(),
++            actual
++        );
+         let mut profile = [0u128; 7];
+         let profiled = product
+             .cofactors_with_profile(norms.iter(), &c, Some(&mut profile))
+@@ -151,6 +155,10 @@ fn batched_smoothness_cofactors_match_independent_trial_division() {
+         product.cofactors(repeated.iter(), &c).unwrap(),
+         [19u32.into(), 19u32.into(), 1u32.into(), 19u32.into()]
+     );
++    assert_eq!(
++        product.cofactors_individual(repeated.iter(), &c).unwrap(),
++        [19u32.into(), 19u32.into(), 1u32.into(), 19u32.into()]
++    );
+     assert_eq!(
+         product
+             .cofactors_with_profile_mode(repeated.iter(), &c, None, true)

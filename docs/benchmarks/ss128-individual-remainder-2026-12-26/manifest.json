@@ -1,0 +1,26 @@
+{
+  "schema": "ecdlp-participant/ss128-individual-remainder-comparison/v1",
+  "source_commit": "3199a244582976ef54a46af67e687a457f0bbf2d",
+  "source_patch_sha256": "e1816cab841ac7f4b1c7d2c58b07ab1caa9bb4b3c55933bab7f4c8fabf0e44af",
+  "experimental_executable_sha256": "0de03187f4bafbc36e8f35eddb1c172dfc7eae7b0c576b5d47ff2696a066cfe1",
+  "transferred_zip_sha256": "38a7374216984ed13b46523f98f74a0a41e97134f8940deb355edbb2a4422a94",
+  "files": {
+    "evidence/2026-12-22/batch/proof.json": "d33b2de9a51cfe01e9d687511744a460fc6b9468dea2eccf593137f922ef8288",
+    "evidence/2026-12-22/batch/result.json": "b0c1a5cd69f78a8a801b94d8a9f9361164325b45482352e16c2c99b156c9fc02",
+    "evidence/2026-12-22/batch/stderr.log": "5b8c793311106d18171d3965d90714528ea9938d17b65fca4c5f560d185fb4a4",
+    "evidence/2026-12-22/batch/stdout.log": "c68f17d37927c08a11f4a37803a6a71bbae0a0ce16c93f57ada70d5bd004281f",
+    "evidence/2026-12-22/individual/proof.json": "0aeccac2a44b43131df0848ee67b30c6688a383ce9d79bfc330b500c1b4e294a",
+    "evidence/2026-12-22/individual/result.json": "ddce78f0ce81bb587ecfcb3f5636205fed2608361e4b73cb2374907dc7934c23",
+    "evidence/2026-12-22/individual/stderr.log": "8f84a4047ba665d3bd98a9862c40715d18a530d5c3f5ad9fca9e2a662e5a6d1b",
+    "evidence/2026-12-22/individual/stdout.log": "d672139f13bb13ed998239b45e0731542dfce7ea89ca4ef27c060a757a26e79b",
+    "evidence/2026-12-24/batch/proof.json": "935871a48f208f4435cfac1125f7ae4c7f47266ac6f2e219b8beed5d05f8d1bf",
+    "evidence/2026-12-24/batch/result.json": "462b6a2a23e175dcb32494335487f65f9db461f3fc5bf53bebed7328a313a112",
+    "evidence/2026-12-24/batch/stderr.log": "9d1b083e091108d0b1b047036db829974d076b285090ea6f35a28e01e9339b47",
+    "evidence/2026-12-24/batch/stdout.log": "b68a13b315b442a8193aafe381c15109828d9898c078188c95afae2d59e113e4",
+    "evidence/2026-12-24/individual/proof.json": "94a75411e814f216fd51d7970b307dedfbba88891b6eddff74774368a3e423d1",
+    "evidence/2026-12-24/individual/result.json": "f675ed70366e6e5306d2dff93ffd024d224c3dc5cb305bf94768f8f1253eed46",
+    "evidence/2026-12-24/individual/stderr.log": "e8b75fa8e8854bb306e83014184600ff7dedab7612a2d9b85c2f51078e68fbdc",
+    "evidence/2026-12-24/individual/stdout.log": "77551cc22779b3de8378b58201025c5a7f96a5d72e703f200f422330739061bc",
+    "run.ps1": "c31ea6f1e36e7f9c9babfc11fd85131819204e8836491907aa77565ccbd7f030"
+  }
+}
