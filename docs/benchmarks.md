@@ -46,6 +46,15 @@ the published binary, and 15.967 versus 15.824 seconds against an unmodified
 same-source, same-toolchain control. All proofs verify; the candidate showed no
 end-to-end gain and was not adopted.
 
+A [three-proof signed descent profile](benchmarks/char3-phase-profile-2026-12-26/README.md)
+then enabled the QPA backend's existing verbose timings without changing its
+arithmetic. On the same original Char3-163 target, median full compute was
+15.424 seconds: Layer 1 took 1.53, Layer 2 took 4.48, and Layer 3 took 9.15
+seconds. The backend counted a median 473,135 degree-two calls and more than
+212,000 successful `q27` routes per solve. All three proofs and raw logs are
+hash-audited. Layer 3 is the measured next optimization target; these
+same-target diagnostics do not predict future solve times.
+
 Two December 26 [CPU-affinity](benchmarks/char3-affinity-2026-12-26/README.md)
 and [thread-allocation](benchmarks/char3-thread-split-2026-12-26/README.md)
 comparisons add twenty complete, same-target signed Char3 proofs on the
