@@ -555,7 +555,9 @@ impl Device {
                 .arg(&mut w)
                 .arg(&dt)
                 .arg(&params)
-                .launch(LaunchConfig::for_num_elems(1))?;
+                // sm_120 (RTX 5090): batch_test allows at most 768 threads/block; cudarc's
+                // for_num_elems uses 1024. One thread executes this test.
+                .launch(LaunchConfig { grid_dim: (1, 1, 1), block_dim: (1, 1, 1), shared_mem_bytes: 0 })?;
         }
         if self.stream.clone_dtoh(&w)? != expected {
             return Err("CUDA batch self-test failed".into());
