@@ -1,0 +1,68 @@
+[
+    {
+        "name":  "trial-01-candidate",
+        "mode":  "candidate",
+        "round":  35117812,
+        "date":  "2026-12-25",
+        "threads":  32,
+        "binary_sha256":  "53bc6770dfecfbe32d374d9f74e3c3091241d15298c63bb2fa79d98a9e5d2c7c",
+        "proof_sha256":  "d98547f7bff02fbab646d4e12d2ff293840382e4f1cc02400b3fac5063feae1f",
+        "compute_ms":  19224,
+        "ready_wall_ms":  19404
+    },
+    {
+        "name":  "trial-02-baseline",
+        "mode":  "baseline",
+        "round":  35117812,
+        "date":  "2026-12-25",
+        "threads":  32,
+        "binary_sha256":  "80a598daba731852b7af10b130f2126a423041e81f7c92a8ac941410c76676bc",
+        "proof_sha256":  "f05477cdb136d328240fed4b6c8649a62b441e493cbfa487caaf5be292604f94",
+        "compute_ms":  20105,
+        "ready_wall_ms":  20281
+    },
+    {
+        "name":  "trial-03-baseline",
+        "mode":  "baseline",
+        "round":  35117812,
+        "date":  "2026-12-25",
+        "threads":  32,
+        "binary_sha256":  "80a598daba731852b7af10b130f2126a423041e81f7c92a8ac941410c76676bc",
+        "proof_sha256":  "2cd61646b911f7f320288aa76f491bb8f33241b6182eb1350ad85d956d8d45cc",
+        "compute_ms":  19289,
+        "ready_wall_ms":  19459
+    },
+    {
+        "name":  "trial-04-candidate",
+        "mode":  "candidate",
+        "round":  35117812,
+        "date":  "2026-12-25",
+        "threads":  32,
+        "binary_sha256":  "53bc6770dfecfbe32d374d9f74e3c3091241d15298c63bb2fa79d98a9e5d2c7c",
+        "proof_sha256":  "0257ca8898235f4269341864b306a269b5dfb3098fbf1090f8e37ea74b247575",
+        "compute_ms":  20090,
+        "ready_wall_ms":  20263
+    },
+    {
+        "name":  "trial-05-candidate",
+        "mode":  "candidate",
+        "round":  35117812,
+        "date":  "2026-12-25",
+        "threads":  32,
+        "binary_sha256":  "53bc6770dfecfbe32d374d9f74e3c3091241d15298c63bb2fa79d98a9e5d2c7c",
+        "proof_sha256":  "563eba1e0e01befb7d3a0ff5041261e30c84cb0659c0d2c2f0787d63cbb5ec71",
+        "compute_ms":  20026,
+        "ready_wall_ms":  20200
+    },
+    {
+        "name":  "trial-06-baseline",
+        "mode":  "baseline",
+        "round":  35117812,
+        "date":  "2026-12-25",
+        "threads":  32,
+        "binary_sha256":  "80a598daba731852b7af10b130f2126a423041e81f7c92a8ac941410c76676bc",
+        "proof_sha256":  "8204c7aae2904e668583f2cccf90fbca430050e76c248d29d89fc363cf776864",
+        "compute_ms":  18959,
+        "ready_wall_ms":  19130
+    }
+]
