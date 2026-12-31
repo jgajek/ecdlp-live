@@ -68,3 +68,13 @@ extern "C" void host_l2_walk(u32 *states,u32 *prefix,const W *table,const Params
         l2_walk((W*)states,prefix,table,params,output,count,overflow,capacity,threads,iterations,mask);
     }
 }
+extern "C" void host_l2_walk_negation_orbit(u32 *states,u32 *prefix,u32 *phases,
+    const W *table,const Params *params,W *output,u32 *output_phases,u32 *count,
+    u32 *overflow,u32 capacity,u32 threads,u32 iterations,u32 mask) {
+    blockDim.x=128;
+    for(u32 tid=0;tid<threads;++tid) {
+        blockIdx.x=tid/128;threadIdx.x=tid%128;
+        l2_walk_negation_orbit((W*)states,prefix,phases,table,params,output,
+            output_phases,count,overflow,capacity,threads,iterations,mask,params->one);
+    }
+}

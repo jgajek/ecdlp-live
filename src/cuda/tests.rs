@@ -32,6 +32,21 @@ extern "C" {
         iterations: u32,
         mask: u32,
     );
+    fn host_l2_walk_negation_orbit(
+        states: *mut u32,
+        prefix: *mut u32,
+        phases: *mut u32,
+        table: *const Walk,
+        params: *const Params,
+        output: *mut Walk,
+        output_phases: *mut u32,
+        count: *mut u32,
+        overflow: *mut u32,
+        capacity: u32,
+        threads: u32,
+        iterations: u32,
+        mask: u32,
+    );
     fn host_rho_sequence(
         states: *mut u32,
         params: *const Params,
@@ -169,6 +184,75 @@ fn p96_arithmetic_and_l2_match_independent_reference() {
     }
     assert_eq!(out, expected);
     check_production_variant(CurveId::Ecdlp96, true, false);
+}
+#[test]
+fn p96_negation_orbit_kernel_preserves_independent_group_relation() {
+    const THREADS: usize = 16;
+    const ITERATIONS: usize = 4;
+    let r = Reference::new(CurveId::Ecdlp96).unwrap();
+    let target = r
+        .group
+        .scale(&r.group.generator(), &BigUint::from(1_234_567u32));
+    let orbit = CubicOrbit::new_negation(&r);
+    let mut states = r.states(&target, 44, THREADS * BATCH);
+    let mut phases = Vec::with_capacity(states.len());
+    for state in &mut states {
+        let (canonical, phase) = orbit.canonical_position(&r, *state);
+        *state = canonical;
+        phases.push(CubicOrbit::tag(canonical, phase));
+    }
+    let table = orbit.phase_table(&r, &r.table(&target, 45)).unwrap();
+    let mut device_states = soa(&states, THREADS);
+    let mut prefix = vec![0u32; THREADS * BATCH * 3];
+    let mut output = vec![Walk::default(); THREADS * BATCH * ITERATIONS];
+    let mut output_phases = vec![0u32; output.len()];
+    let mut count = 0u32;
+    let mut overflow = 0u32;
+    // SAFETY: all buffers are sized for THREADS*BATCH walks and ITERATIONS outputs.
+    unsafe {
+        host_l2_walk_negation_orbit(
+            device_states.as_mut_ptr(),
+            prefix.as_mut_ptr(),
+            phases.as_mut_ptr(),
+            table.as_ptr(),
+            &r.params,
+            output.as_mut_ptr(),
+            output_phases.as_mut_ptr(),
+            &mut count,
+            &mut overflow,
+            output.len() as u32,
+            THREADS as u32,
+            ITERATIONS as u32,
+            0,
+        );
+    }
+    assert_eq!(overflow, 0);
+    assert!(count > 0);
+    for (state, phase) in output[..count as usize]
+        .iter()
+        .zip(&output_phases[..count as usize])
+    {
+        assert!(*phase < 2);
+        let normalized = orbit.normalize(&r, *state, *phase);
+        assert_eq!(r.point(normalized), r.expected(normalized, &target));
+    }
+    for (index, tag) in phases.iter().enumerate() {
+        let batch = index / THREADS;
+        let thread = index % THREADS;
+        let field = |k: usize| {
+            U(std::array::from_fn(|j| {
+                device_states[(batch * 12 + k * 3 + j) * THREADS + thread]
+            }))
+        };
+        let state = Walk {
+            x: field(0),
+            y: field(1),
+            a: field(2),
+            b: field(3),
+        };
+        let normalized = orbit.normalize(&r, state, tag & 1);
+        assert_eq!(r.point(normalized), r.expected(normalized, &target));
+    }
 }
 #[test]
 fn shared_device_batch_matches_reference_including_exceptional_points() {
