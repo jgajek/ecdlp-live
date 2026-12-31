@@ -1,10 +1,10 @@
 # ecdlp-live
 
-Use your computer to solve the public mathematics challenges at [ecdlp.live](https://ecdlp.live/how-it-works), check your answers, and submit proof of your work to its leaderboard.
+ecdlp-live is a community client for the public mathematics challenges at [ecdlp.live](https://ecdlp.live/how-it-works). It runs locally on a CPU or, with the optional CUDA build, an NVIDIA GPU.
 
-This program runs on your computer. It can use your CPU, and an optional CUDA build can use an NVIDIA GPU. You do not need to understand elliptic-curve mathematics to take part.
+The [latest release](https://github.com/jgajek/ecdlp-live/releases/latest) is [v0.7.101](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.101) as of this revision. The catalog lists 47 curves. The [support table](#which-algorithms-are-ready) distinguishes completed runs from partial implementations and untested cases.
 
-This walkthrough explains the ideas and takes you through your first submission. The [technical guide](docs/technical.md) contains the algorithms, tuning options, checkpoint formats, test results, and release instructions.
+[Challenge overview](#what-are-we-trying-to-solve) · [Technical guide](docs/technical.md) · [Credits and provenance](#credits-and-provenance)
 
 The original work in this repository is [MIT licensed](LICENSE). The upstream
 `ecdlp-core` dependency and code adapted from the upstream project have separate,
@@ -13,6 +13,26 @@ The optional native characteristic-three QPA source retains its contributor's
 [MIT license and credit](third_party/gevermann/README.md).
 
 ## Current benchmarks
+
+The table summarizes selected verified runs on a Windows 11 workstation with an Intel Core i9-14900K and RTX 4090. The results span several releases and dates. They do not represent a single test of the latest release.
+
+| Curve | CPU complete solve | CUDA complete solve | CUDA prepared* | Site all-time record* |
+| --- | ---: | ---: | ---: | ---: |
+| `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 0.293 s (rho L2, dev) | 3.702 ms (BSGS) | [0.159 s](https://ecdlp.live/proof/3894) · jok2000 |
+| `ecdlp-52` | 0.368 s (`auto`, 16 threads) | 0.451 s (BSGS, dev) | 7.311 ms (fixed generator) | [0.174 s](https://ecdlp.live/proof/3900) · jok2000 |
+| `ecdlp-64` | 17.042 s (`auto`, 12 threads; 7 solves) | 3.708 s (rho L2, dev) | 93.686 ms (fixed generator) | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
+| `ecdlp-80` | 4399.556 s (`word-seeded-negation`, 20 threads; single solve) | 250.569 s (rho L2, dev) | [2.258 s](docs/benchmarks/daily-2026-12-17/README.md) (fixed generator; one live solve) | [0.330 s](https://ecdlp.live/proof/4016) · odinfree |
+| `ecdlp-96` | — | 15.038 h (rho, resumed) | — | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
+| `ss-36` | 0.033 s (`auto`, 4 threads) | 0.254 s (rho L2, dev) | 2.853 ms (BSGS) | [0.160 s](https://ecdlp.live/proof/3902) · jok2000 |
+| `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.100 ms (fixed generator) | [0.173 s](https://ecdlp.live/proof/3897) · jok2000 |
+| `ss-68` | 8.204 s (`mov`, 20 threads; 7 same-target solves) | 2.128 s (rho L2, single solve) | 31.812 ms (fixed generator; 7 solves) | [0.182 s](https://ecdlp.live/proof/3898) · jok2000 |
+| `ss-128` | [1.676 s](docs/benchmarks/daily-2026-12-23/README.md) (preloaded certified-log CPU target run, 16 threads; one live signed solve) | — | — | [0.228 s](https://ecdlp.live/proof/3531) · grittygrease |
+| `bn-96` | — | [12.658 h](docs/benchmarks/bn96-2026-12-17/README.md) (cubic orbit, one live signed solve) | — | [71.891 s](https://ecdlp.live/proof/3615) · zkgbo |
+
+Prepared CUDA times exclude one-time setup. Site records reflect a dated leaderboard snapshot. A dash means no result is listed here. See the [full benchmark record](docs/benchmarks.md) for dates, sample sizes and setup costs.
+
+<details>
+<summary>December 2026 experiment history and comparisons</summary>
 
 Recent matched comparisons on the RTX 4090 workstation use complete, independently verified signed solves. Each result compares the candidate with its stated baseline on the **same target**; different rows use different builds and targets. The [full benchmark record](docs/benchmarks.md) has raw proofs, setup costs, all 47 curves and separate site records.
 
@@ -106,20 +126,12 @@ Recent matched comparisons on the RTX 4090 workstation use complete, independent
 
 CUDA operation rate accounts for random differences in Pollard-rho collision length; complete wall times can move in the opposite direction. The SS-128 CPU comparisons reuse earlier certified field logs, whose construction cost is excluded. These small samples do not establish future solve-time distributions.
 
-**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified signed beacon-derived solves. The original five-curve CPU and baseline CUDA rho comparisons use published v0.7.9; the current matched ECDLP-64 CPU comparison uses v0.7.20 and the SS-68 single-target CPU result uses v0.7.18; the repeated CPU comparison uses v0.7.20. L2 rho, BSGS, the earlier fixed-generator runs, SS-68 CUDA rho and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13, BN-96 cubic-orbit CUDA uses tagged v0.7.45, and the seven-target SS-68 prepared series uses tagged v0.7.19. The original CPU and L2 rho values are three-day medians; ECDLP-64 CPU uses seven active signed targets. The SS-68 prepared series uses six retrospective pre-launch targets and the active December 13 target. Other marked results are individual solves or checkpoint totals. These sample sizes and clocks differ.
+</details>
 
-| Curve | CPU complete solve | CUDA complete solve | CUDA prepared* | Site all-time record* |
-| --- | ---: | ---: | ---: | ---: |
-| `ecdlp-36` | 0.033 s (`auto`, 4 threads) | 0.293 s (rho L2, dev) | 3.702 ms (BSGS) | [0.159 s](https://ecdlp.live/proof/3894) · jok2000 |
-| `ecdlp-52` | 0.368 s (`auto`, 16 threads) | 0.451 s (BSGS, dev) | 7.311 ms (fixed generator) | [0.174 s](https://ecdlp.live/proof/3900) · jok2000 |
-| `ecdlp-64` | 17.042 s (`auto`, 12 threads; 7 solves) | 3.708 s (rho L2, dev) | 93.686 ms (fixed generator) | [0.208 s](https://ecdlp.live/proof/3068) · rossng |
-| `ecdlp-80` | 4399.556 s (`word-seeded-negation`, 20 threads; single solve) | 250.569 s (rho L2, dev) | [2.258 s](docs/benchmarks/daily-2026-12-17/README.md) (fixed generator; one live solve) | [0.330 s](https://ecdlp.live/proof/4016) · odinfree |
-| `ecdlp-96` | — | 15.038 h (rho, resumed) | — | [32.084 s](https://ecdlp.live/proof/2455) · Hatted_Magi |
-| `ss-36` | 0.033 s (`auto`, 4 threads) | 0.254 s (rho L2, dev) | 2.853 ms (BSGS) | [0.160 s](https://ecdlp.live/proof/3902) · jok2000 |
-| `ss-52` | 0.357 s (`auto`, 12 threads) | 0.444 s (BSGS, dev) | 10.100 ms (fixed generator) | [0.173 s](https://ecdlp.live/proof/3897) · jok2000 |
-| `ss-68` | 8.204 s (`mov`, 20 threads; 7 same-target solves) | 2.128 s (rho L2, single solve) | 31.812 ms (fixed generator; 7 solves) | [0.182 s](https://ecdlp.live/proof/3898) · jok2000 |
-| `ss-128` | [1.676 s](docs/benchmarks/daily-2026-12-23/README.md) (preloaded certified-log CPU target run, 16 threads; one live signed solve) | — | — | [0.228 s](https://ecdlp.live/proof/3531) · grittygrease |
-| `bn-96` | — | [12.658 h](docs/benchmarks/bn96-2026-12-17/README.md) (cubic orbit, one live signed solve) | — | [71.891 s](https://ecdlp.live/proof/3615) · zkgbo |
+<details>
+<summary>Historical runs, measurement notes and receipts</summary>
+
+**Reference: Windows 11 x64 workstation, Intel Core i9-14900K and RTX 4090.** Complete, independently verified signed beacon-derived solves. The original five-curve CPU and baseline CUDA rho comparisons use published v0.7.9; the current matched ECDLP-64 CPU comparison uses v0.7.20 and the SS-68 single-target CPU result uses v0.7.18; the repeated CPU comparison uses v0.7.20. L2 rho, BSGS, the earlier fixed-generator runs, SS-68 CUDA rho and CPU word-negation/word-seeded/word-seeded-negation use development builds; ECDLP-96 uses tagged v0.7.13, BN-96 cubic-orbit CUDA uses tagged v0.7.45, and the seven-target SS-68 prepared series uses tagged v0.7.19. The original CPU and L2 rho values are three-day medians; ECDLP-64 CPU uses seven active signed targets. The SS-68 prepared series uses six retrospective pre-launch targets and the active December 13 target. Other marked results are individual solves or checkpoint totals. These sample sizes and clocks differ.
 
 *Prepared CUDA excludes one-time public setup but includes the full local signed-beacon-to-proof workflow. Earlier comparisons used a beacon file; the live ECDLP-80 run fetched the signed beacon after preparation. The ECDLP-80 combined CPU value is monotonic solver time; other fresh values are wall times. These clocks, builds and sample sizes differ. The [matched ECDLP-64 CPU comparison](docs/benchmarks/cpu64-matched-2026-12-13/results.json) favors `auto` on six of seven original signed targets, retaining the current default. The December 12 word-seeded CPU proof was [submitted as #3215](https://ecdlp.live/proof/3215); same-target `word-seeded-negation` and `word-negation` proofs took 4,399.556 s and 4,407.713 s and were saved locally. A [December 14 `auto` CPU proof](docs/benchmarks/cpu80-auto-2026-12-14/audited-result.json) took 11,921.334 s on another signed target; the same-target negation attempt did not finish within 14,400 s. The [full algorithm comparison, setup costs and all 47 curves](docs/benchmarks.md) retain the evidence and dated leaderboard snapshot. [Laptop history](docs/benchmarks-laptop-history.md) is background.
 
@@ -164,6 +176,8 @@ A [separate fresh-target SS-128 comparison](docs/benchmarks/ss128-fresh-target-2
 An [eight-node SS-128 recursive-descent pilot](docs/benchmarks/ss128-recursive-pilot-2026-12-15/audited-result.json) completed the same signed target in 546.802 s with 16 CPU threads, versus 472.251 s for the zero-node parallel baseline. It registered eight ideal jobs but produced no new certified extension; the proof passed native and independent audits. The separate 162.968 s forest preparation and earlier field-log construction are excluded. The current daily setting remains zero-node.
 
 A [three-target SS-128 paired comparison](docs/benchmarks/ss128-batch-smoothness-2026-12-15/audited-results.json) found that batching the norm smoothness screen raised CPU candidate throughput by 2.06%, 2.45% and 2.37% on the signed December 13–15 targets. All six complete solves passed native and independent proof checks. Total solve times varied with each parallel search path; earlier certified-log construction and network submission are excluded.
+
+</details>
 
 ## What are we trying to solve?
 
@@ -215,9 +229,7 @@ The [native Char3 sprint](docs/char3-qpa.md#automatic-windows-daily-submissions)
 
 The easiest route is a ready-made download from [GitHub Releases](https://github.com/jgajek/ecdlp-live/releases). Choose the archive for your operating system and processor, extract it, and open a terminal in the extracted folder. Release downloads cover Windows x64 (`.zip`) and Linux x64 (`.tar.gz`), with CPU and CUDA variants for each. macOS is no longer included in CI or release builds.
 
-Version 0.7.43 adds an optional denser public table with `--table-fill-percent 75`; the default remains 50% and preserves existing v3 caches. A denser table needs a separate cache path and a public rebuild before the beacon; see the [release notes](docs/releases/v0.7.43.md). Version 0.7.42 added `cuda-prepare-table`, and version 0.7.41 changed the cache format: existing v2 files still need a one-time rebuild before a prepared daily run.
-
-Starting with v0.5.1, the executable is **`ecdlp`** (`ecdlp.exe` on Windows). Releases through v0.4.0 use `ecdlp-participant`; rename that extracted file to `ecdlp` (keeping `.exe` on Windows) to follow these examples.
+The executable is **`ecdlp`** (`ecdlp.exe` on Windows).
 
 The examples below use **PowerShell on Windows**. First check that the program starts:
 
@@ -326,10 +338,6 @@ The numbers in the small challenge names describe their approximate size in **bi
 
 Search time also depends on hardware, cooling, and chance. The [running benchmark record](docs/benchmarks.md) compares actual project challenges with verified proofs and retains the exact build and machine details. Past solve times cannot predict exactly when two useful search paths will meet. A run taking longer than average is not by itself a sign that something is wrong.
 
-Version 0.6.0 adds `eccp-109`, `ss-192`, `ss-256`, and `mnt4-126`. All four have native CPU search; the two new supersingular curves also support the explicit MOV method. These larger puzzles are experimental targets. Use v0.6.0 or later for these additions.
-
-Current releases also include `curve125`, `eccp-131`, `secp144k1`, `brainpoolp256r1`, `p521`, `ed448`, `fourq`, `ss-320`, `ss-384`, `cp3-240`, `mnt6-159`, `bn-96`, `mnt6-124`, `bls12-184`, `ss-512`, `mnt4-298`, `bls12-256`, and `bls24-509`. The latest six have native CPU search, and SS-512 has a native Tate/Fp2 route. Their large field logarithms still need substantial algorithm work. None of those six has a demonstrated practical full solve on the workstation. Version 0.7.5 adds fixed-width CPU search for Ed448 and fixed-width, batched extension-field arithmetic with negation-aware search for FourQ. See the [current curve support](docs/solvers.md#current-curve-catalog).
-
 List the supported challenges with:
 
 ```powershell
@@ -370,11 +378,7 @@ Only some search progress is saved; active paths restart when you resume. An abr
 
 ## 6. Try an NVIDIA GPU
 
-A GPU is a processor designed to perform many calculations at once. **CUDA** is NVIDIA's system for running this kind of work on its GPUs. The v0.7.32 CUDA build supports `ecdlp-36`, `ecdlp-52`, `ecdlp-64`, `ecdlp-80`, `ecdlp-96`, `ss-36`, `ss-52`, `ss-68`, and `bn-96`. SS-68 passed RTX 4090 hardware validation, completed a [signed rho solve accepted as #3251](https://ecdlp.live/proof/3251), and has an [audited prepared-table solve](docs/benchmarks/ss68-2026-12-13/prepared-audited-result.json).
-
-Version 0.7.11 also supports `bn-96` through the same GPU search engine, daily runner and cluster. It passed [RTX 4090 correctness checks](docs/validation-bn96-cuda.json). The opt-in cubic-orbit route later completed an [original signed BN-96 solve](docs/benchmarks/bn96-2026-12-17/README.md); the default full-point BN-96 route still has no separate complete workstation solve.
-
-The opt-in `--cuda-cubic-orbit` BN-96 walk canonicalizes every step across the curve's verified six-point symmetry and keeps a separate checkpoint. An earlier version stopped producing distinguished points in a full-size run despite continuing to count GPU operations; the repaired walk adds cycle detection. The published v0.7.45 build completed the [original signed December 17 target](docs/benchmarks/bn96-2026-12-17/README.md) in 45,570.486 s of CUDA compute at 3.064 billion proof-normalized operations/s and submitted it as [#3511](https://ecdlp.live/proof/3511). This one solve establishes correctness on a full-sized target; a matched end-to-end speed comparison with full-point rho remains unmeasured.
+CUDA is NVIDIA's platform for running calculations on a GPU. The [support table](#which-algorithms-are-ready) lists coverage by method and curve.
 
 The opt-in `--cuda-negation-orbit` mode for ECDLP-64/80/96 treats each point and its negative as one search location. It tracks the sign of each GPU walk, checks for short cycles, and saves checkpoints separately from the normal CUDA walk. The v2 parity walk chooses the representative with one bit of its Montgomery y-coordinate; its checkpoint schema rejects old v1 walk state. The RTX 4090 hardware check compares its states and outputs with the CPU reference. Original signed [ECDLP-64](docs/validation/cuda-negation64-2026-12-17/README.md) and [ECDLP-80](docs/benchmarks/cuda-negation-2026-12-13/audited-result.json) v1 solves passed independent verification. [Matched ECDLP-64 solves](docs/benchmarks/cuda-negation-parity-2026-12-19/README.md) show a small v2 kernel-rate gain, while ECDLP-80/96 v2 speed remains unmeasured; normal L2 remains the default.
 
@@ -448,14 +452,8 @@ This participant uses [grittygrease's ecdlp.live project](https://github.com/gri
 
 ## Where to go from here
 
-For an older day's puzzle or a run without network access, see [offline and historical solves](docs/technical.md#offline-and-historical-solves). Those runs require a complete, signed copy of the day's random data; an example is included in the repository and release archives.
-
-For implementation details, tuning, benchmarks, validation coverage, release maintenance, and source provenance, see the [technical guide](docs/technical.md).
-
-The [solver guide](docs/solvers.md) explains which search methods apply to each curve. All searches run natively. Larger curves have a fixed-width CPU engine; supersingular curves also support a method that moves the puzzle into another mathematical system and uses a collision search there. An experimental [sieve pipeline](docs/sieve.md) can instead use certified precomputed field logarithms for small smooth targets. It has recovered a known SS-36 answer, but complete NFS/TNFS algorithms and practical solutions to the largest challenges remain unfinished.
-
-For sieve development, the client can divide a search into non-overlapping parts for CPU workers, save each part's progress, and combine the checked results. The [collection walkthrough](docs/sieve.md#parallel-physical-grid-batches) covers setup, resume, status and verification. An optional [special-q mode](docs/sieve.md#fitting-special-q-root-strips) fits each search to the supported coordinate limits before starting work.
-
-Development builds can try both number-field sides of an existing logarithm database. A [reusable descent workspace](docs/sieve.md#use-recursive-descent-from-a-field-or-curve-target) resolves missing pieces as a target search needs them and saves checked work and completed answers, so repeated requests can skip the search. Practical solvers for the larger supersingular curves remain unfinished.
-
-See the [v0.7.39 release notes](docs/releases/v0.7.39.md) for the SS-128 CPU screening improvement, the [v0.7.38 notes](docs/releases/v0.7.38.md) for accepted-proof reconciliation, and the [v0.7.37 notes](docs/releases/v0.7.37.md) for SS-128 pre-beacon loading. NVIDIA workstation users can follow the [packaged CUDA test walkthrough](docs/technical.md#nvidia-cuda-development) to check their hardware and collect results without submitting anything.
+- [Release history](https://github.com/jgajek/ecdlp-live/releases)
+- [Technical guide](docs/technical.md)
+- [Implementation status](docs/solvers.md)
+- [Sieve documentation](docs/sieve.md)
+- [Laptop benchmark archive](docs/benchmarks-laptop-history.md)
