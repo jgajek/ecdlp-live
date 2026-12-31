@@ -1,0 +1,11 @@
+diff --git a/third_party/gevermann/char3/descent_163.hpp b/third_party/gevermann/char3/descent_163.hpp
+index f979ee7..d438283 100644
+--- a/third_party/gevermann/char3/descent_163.hpp
++++ b/third_party/gevermann/char3/descent_163.hpp
+@@ -1834,0 +1835 @@ public:
++                uint64_t local_trials = 0;
+@@ -1864 +1865 @@ public:
+-                    total_trials.fetch_add(1, std::memory_order_relaxed);
++                    ++local_trials;
+@@ -1897,0 +1899 @@ public:
++                total_trials.fetch_add(local_trials, std::memory_order_relaxed);

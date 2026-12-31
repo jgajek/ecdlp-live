@@ -1,0 +1,5 @@
+  [Layer 1] CF split found in 1.53s (24748 trials, 32 threads, cost=11785): deg(r)=81, deg(t)=81
+    r factor degs: 1(x1) 1(x1) 1(x1) 5(x1) 10(x1) 10(x1) 16(x1) 18(x1) 19(x1)
+    t factor degs: 2(x1) 8(x1) 16(x1) 17(x1) 18(x1) 20(x1)
+  [Layer 2+3] Completed descent in 13.62s (L2=4.48s/138 ClassQ, L3=9.15s: deg4=287, deg3=8375, deg2=474328 [dir=218598, flip=30393, q27=218134], cache_hits=12096)
+Saved verified proof: C:\Users\jgaje\ecdlp-live-runtime\experiments\char3-phase-profile-2026-12-26\logged\trial-02\proof.json (15.424s, 0 ops)
