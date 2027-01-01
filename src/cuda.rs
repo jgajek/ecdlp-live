@@ -2,8 +2,8 @@
 use crate::{general::Point, Result};
 use cudarc::{
     driver::{
-        CudaContext, CudaFunction, CudaModule, CudaSlice, CudaStream, DeviceRepr, LaunchConfig, PushKernelArg,
-        ValidAsZeroBits,
+        CudaContext, CudaFunction, CudaModule, CudaSlice, CudaStream, DeviceRepr, LaunchConfig,
+        PushKernelArg, ValidAsZeroBits,
     },
     nvrtc::{compile_ptx_with_opts, CompileOptions, Ptx},
 };
@@ -81,7 +81,11 @@ pub(crate) fn x2_selection() -> Result<Option<&'static str>> {
         Ok(v) => return Err(format!("ECDLP_CUDA_WALKS_PER_THREAD must be 1 or 2, not {v}").into()),
     }
     let v = std::env::var("ECDLP_CUDA_X2_VARIANT").unwrap_or_default();
-    let want = if v.is_empty() { String::new() } else { format!("_{v}") };
+    let want = if v.is_empty() {
+        String::new()
+    } else {
+        format!("_{v}")
+    };
     X2_VARIANTS
         .iter()
         .copied()
@@ -483,7 +487,7 @@ impl Device {
         if !(128..=MAX_GPU_THREADS).contains(&threads) {
             return Err("invalid GPU initialization dimensions".into());
         }
-        if self.block_inv && threads % 128 != 0 {
+        if self.block_inv && !threads.is_multiple_of(128) {
             return Err("cooperative CUDA inversion requires a multiple of 128 GPU threads".into());
         }
         let origin = r.states(target, nonce, 1)[0];
@@ -616,7 +620,11 @@ impl Device {
                 .arg(&params)
                 // sm_120 (RTX 5090): batch_test allows at most 768 threads/block; cudarc's
                 // for_num_elems uses 1024. One thread executes this test.
-                .launch(LaunchConfig { grid_dim: (1, 1, 1), block_dim: (1, 1, 1), shared_mem_bytes: 0 })?;
+                .launch(LaunchConfig {
+                    grid_dim: (1, 1, 1),
+                    block_dim: (1, 1, 1),
+                    shared_mem_bytes: 0,
+                })?;
         }
         if self.stream.clone_dtoh(&w)? != expected {
             return Err("CUDA batch self-test failed".into());
@@ -940,6 +948,7 @@ impl Device {
     /// requires bit-identical final states and phase tags, equal DP counts and
     /// overflow flags, and identical sorted (record, phase) multisets.
     #[allow(clippy::too_many_arguments)]
+    #[cfg(test)]
     fn check_x2_one(
         &self,
         r: &Reference,
@@ -978,7 +987,12 @@ impl Device {
         let beta = U::default();
         let mask = 3u32;
         let mut results = Vec::new();
-        for (x2, capacity) in [(false, 1usize << 20), (true, 1usize << 20), (false, 8), (true, 8)] {
+        for (x2, capacity) in [
+            (false, 1usize << 20),
+            (true, 1usize << 20),
+            (false, 8),
+            (true, 8),
+        ] {
             let mut st = self.stream.clone_htod(&input)?;
             let mut ph = self.stream.clone_htod(&phases)?;
             let mut prefix = self.stream.alloc_zeros::<u32>(n_states * 3)?;
@@ -1042,7 +1056,11 @@ impl Device {
             }
             results.push((
                 self.stream.clone_dtoh(&st)?,
-                if negation { self.stream.clone_dtoh(&ph)? } else { Vec::new() },
+                if negation {
+                    self.stream.clone_dtoh(&ph)?
+                } else {
+                    Vec::new()
+                },
                 n,
                 of,
                 recs,
@@ -1252,13 +1270,15 @@ fn batch_vectors(r: &Reference, target: &Point) -> (Vec<Walk>, Vec<Walk>, Vec<Wa
     (w, table, expected)
 }
 
-
 extern "C" {
     fn host_mont_diff(a: *const U, b: *const U, out: *mut U, params: *const Params, n: u32);
 }
 const MONT_DIFF_STRIDE: usize = 12;
 fn u128_of(n: &BigUint) -> u128 {
-    n.to_u64_digits().iter().rev().fold(0u128, |acc, &d| (acc << 64) | d as u128)
+    n.to_u64_digits()
+        .iter()
+        .rev()
+        .fold(0u128, |acc, &d| (acc << 64) | d as u128)
 }
 fn u_of(v: u128) -> U {
     U([v as u32, (v >> 32) as u32, (v >> 64) as u32])
@@ -1273,7 +1293,21 @@ pub(crate) fn mont_diff_vectors(r: &Reference, pairs: usize, seed: u64) -> (Vec<
     let p = u128_of(&r.c.p);
     let rm = (1u128 << 96) % p;
     let r2 = u128_of(&(BigUint::from(rm) * BigUint::from(rm) % &r.c.p));
-    let mut edge: Vec<u128> = vec![0, 1, 2, 3, p - 1, p - 2, p / 2, p / 2 + 1, rm, r2, p - rm, v_of(r.params.one), v_of(r.params.r2)];
+    let mut edge: Vec<u128> = vec![
+        0,
+        1,
+        2,
+        3,
+        p - 1,
+        p - 2,
+        p / 2,
+        p / 2 + 1,
+        rm,
+        r2,
+        p - rm,
+        v_of(r.params.one),
+        v_of(r.params.r2),
+    ];
     for k in [31u32, 32, 33, 63, 64, 65, 94, 95] {
         edge.push((1u128 << k) % p);
         edge.push(((1u128 << k) - 1) % p);
@@ -1302,7 +1336,11 @@ pub(crate) fn mont_diff_vectors(r: &Reference, pairs: usize, seed: u64) -> (Vec<
     for i in 0..pairs {
         let x = next(&mut rng, i);
         // every eighth pair has a == b (x+x, x-x paths)
-        let y = if i % 8 == 7 { x } else { next(&mut rng, i / 3 + 1) };
+        let y = if i % 8 == 7 {
+            x
+        } else {
+            next(&mut rng, i / 3 + 1)
+        };
         a.push(u_of(x));
         b.push(u_of(y));
     }
@@ -1312,7 +1350,11 @@ pub(crate) fn mont_diff_vectors(r: &Reference, pairs: usize, seed: u64) -> (Vec<
 /// device, portable squaring on the CPU) against the original reference
 /// multiply, for every 96-bit kernel curve; a prefix is also checked against
 /// big integers. Returns per-curve counts; Err on any mismatch.
-pub fn mont_diff_check(device: Option<usize>, pairs: usize, seed: u64) -> Result<serde_json::Value> {
+pub fn mont_diff_check(
+    device: Option<usize>,
+    pairs: usize,
+    seed: u64,
+) -> Result<serde_json::Value> {
     let mut report = Vec::new();
     let gpu = match device {
         Some(d) => {
@@ -1330,9 +1372,17 @@ pub fn mont_diff_check(device: Option<usize>, pairs: usize, seed: u64) -> Result
         let n = a.len();
         let mut host = vec![U::default(); MONT_DIFF_STRIDE * n];
         // SAFETY: n inputs each, 4*n outputs, repr(C) ABI shared with the kernel.
-        unsafe { host_mont_diff(a.as_ptr(), b.as_ptr(), host.as_mut_ptr(), &r.params, n as u32) };
+        unsafe {
+            host_mont_diff(
+                a.as_ptr(),
+                b.as_ptr(),
+                host.as_mut_ptr(),
+                &r.params,
+                n as u32,
+            )
+        };
         let mut cpu_bad = 0usize;
-        for h in host.chunks_exact(MONT_DIFF_STRIDE) {
+        for h in host.as_chunks::<MONT_DIFF_STRIDE>().0 {
             if (0..MONT_DIFF_STRIDE).step_by(2).any(|k| h[k] != h[k + 1]) {
                 cpu_bad += 1;
             }
@@ -1367,15 +1417,21 @@ pub fn mont_diff_check(device: Option<usize>, pairs: usize, seed: u64) -> Result
                     .arg(&mut out)
                     .arg(&params)
                     .arg(&(n as u32))
-                    .launch(LaunchConfig { grid_dim: ((n as u32).div_ceil(128), 1, 1), block_dim: (128, 1, 1), shared_mem_bytes: 0 })?;
+                    .launch(LaunchConfig {
+                        grid_dim: ((n as u32).div_ceil(128), 1, 1),
+                        block_dim: (128, 1, 1),
+                        shared_mem_bytes: 0,
+                    })?;
             }
             let dev = stream.clone_dtoh(&out)?;
             // GPU mul (PTX) and sqr (PTX) must equal the host reference; the
             // GPU-compiled reference must too.
             // (all twelve slots must equal the host reference of their pair).
             gpu_bad = Some(
-                dev.chunks_exact(MONT_DIFF_STRIDE)
-                    .zip(host.chunks_exact(MONT_DIFF_STRIDE))
+                dev.as_chunks::<MONT_DIFF_STRIDE>()
+                    .0
+                    .iter()
+                    .zip(host.as_chunks::<MONT_DIFF_STRIDE>().0.iter())
                     .filter(|(d, h)| (0..MONT_DIFF_STRIDE).any(|k| d[k] != h[k | 1]))
                     .count(),
             );
@@ -1391,6 +1447,7 @@ pub fn mont_diff_check(device: Option<usize>, pairs: usize, seed: u64) -> Result
 }
 /// opt4 x2 self-test: register/local usage of every variant plus a
 /// bit-for-bit comparison against the one-walk kernels on all curves.
+#[cfg(test)]
 pub fn x2_check(device: usize) -> Result<serde_json::Value> {
     let d = Device::new(device)?;
     let mut usage = serde_json::Map::new();
@@ -1425,7 +1482,8 @@ pub fn x2_check(device: usize) -> Result<serde_json::Value> {
             for threads in [129u32, 4096] {
                 for exceptional in [false, true] {
                     for s in X2_VARIANTS {
-                        let (dps, _) = d.check_x2_one(&r, &target, neg, threads, 16, exceptional, s)?;
+                        let (dps, _) =
+                            d.check_x2_one(&r, &target, neg, threads, 16, exceptional, s)?;
                         checks.push(serde_json::json!({"curve":id.as_str(),"negation":neg,"threads":threads,"exceptional":exceptional,"variant":format!("x2{s}"),"dps":dps}));
                     }
                 }
@@ -1956,27 +2014,35 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             "L2"
         }
     );
-    let x2_kernel = match x2_selection()? {
-        Some(suffix)
-            if !o.legacy_kernel && orbit.as_ref().is_none_or(CubicOrbit::negation_only) =>
-        {
-            let name = format!(
-                "l2_walk{}_x2{suffix}",
-                if orbit.is_some() { "_negation_orbit" } else { "" }
-            );
-            let f = d.x2_function(&name)?;
-            eprintln!(
+    let x2_kernel =
+        match x2_selection()? {
+            Some(suffix)
+                if !o.legacy_kernel && orbit.as_ref().is_none_or(CubicOrbit::negation_only) =>
+            {
+                let name = format!(
+                    "l2_walk{}_x2{suffix}",
+                    if orbit.is_some() {
+                        "_negation_orbit"
+                    } else {
+                        ""
+                    }
+                );
+                let f = d.x2_function(&name)?;
+                eprintln!(
                 "opt4: {name} ({} registers, {} local bytes), {} CUDA threads for {} walk columns",
                 f.num_regs()?,
                 f.local_size_bytes()?,
                 o.gpu_threads.div_ceil(2),
                 o.gpu_threads
             );
-            Some(f)
-        }
-        Some(_) => return Err("ECDLP_CUDA_WALKS_PER_THREAD=2 supports only the plain and negation-orbit L2 walks".into()),
-        None => None,
-    };
+                Some(f)
+            }
+            Some(_) => return Err(
+                "ECDLP_CUDA_WALKS_PER_THREAD=2 supports only the plain and negation-orbit L2 walks"
+                    .into(),
+            ),
+            None => None,
+        };
     let base_table = r.table(target, o.seed);
     let table_data = match &orbit {
         Some(orbit) => orbit.phase_table(&r, &base_table)?,
