@@ -448,7 +448,9 @@ Cluster support shares the CUDA curve list above. Process tests exercise enrollm
 
 This participant uses [grittygrease's ecdlp.live project](https://github.com/grittygrease/ecdlp.live) for the curve catalog and cryptographic core. The beacon verifier also adapts code from that project. The [technical guide](docs/technical.md#upstream-and-provenance) identifies the pinned upstream revisions and explains which code comes from upstream.
 
-[Gunnar Evermann](https://github.com/gevermann) authored the original [beacon retry](https://github.com/jgajek/ecdlp-live/pull/82), [bounded record fetch](https://github.com/jgajek/ecdlp-live/pull/84), [CUDA checkpoint recovery](https://github.com/jgajek/ecdlp-live/pull/83), and [native Brent cycle detection](https://github.com/jgajek/ecdlp-live/pull/86) contributions. His original commits retain their authorship in Git history; the [v0.7.17 release notes](docs/releases/v0.7.17.md) describe their integration. Future outside contributions should likewise retain their authorship and be credited in the relevant documentation.
+[Gunnar Evermann](https://github.com/gevermann) authored the original [beacon retry](https://github.com/jgajek/ecdlp-live/pull/82), [bounded record fetch](https://github.com/jgajek/ecdlp-live/pull/84), [CUDA checkpoint recovery](https://github.com/jgajek/ecdlp-live/pull/83), and [native Brent cycle detection](https://github.com/jgajek/ecdlp-live/pull/86) contributions. His original commits retain their authorship in Git history; the [v0.7.17 release notes](docs/releases/v0.7.17.md) describe their integration. [Jeff Kesner](https://github.com/jok2000ca) authored the CUDA PTX arithmetic and opt-in two-batch L2 walk work in [PR #355](https://github.com/jgajek/ecdlp-live/pull/355). His six original commits retain their authorship in Git history; the [unreleased notes](docs/releases/unreleased.md) credit the contribution and its integration.
+
+Future outside contributions should likewise retain their authorship and be credited in the relevant documentation.
 
 ## Where to go from here
 
