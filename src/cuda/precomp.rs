@@ -409,7 +409,7 @@ impl Prepared {
         let p96_special =
             id == CurveId::Ecdlp96 && std::env::var("ECDLP_CUDA_P96_SPECIAL").as_deref() == Ok("1");
         let block_inv = std::env::var("ECDLP_CUDA_PRECOMP_BLOCK_INV").as_deref() == Ok("1");
-        if block_inv && threads % 128 != 0 {
+        if block_inv && !threads.is_multiple_of(128) {
             return Err(
                 "cooperative public-table inversion requires GPU threads divisible by 128".into(),
             );
