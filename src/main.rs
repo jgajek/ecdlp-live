@@ -118,6 +118,19 @@ enum Command {
     },
     /// List NVIDIA GPU indices and capabilities without creating search contexts
     CudaDevices,
+    /// Differential test of the Montgomery mul/sqr kernels (GPU PTX and CPU) against the reference
+    #[cfg(feature = "cuda")]
+    CudaMontDiff {
+        /// GPU index; omit with --cpu-only to test only the portable CPU path
+        #[arg(long, default_value_t = 0)]
+        device: usize,
+        #[arg(long)]
+        cpu_only: bool,
+        #[arg(long, default_value_t = 2_000_000)]
+        pairs: usize,
+        #[arg(long, default_value_t = 0x96)]
+        seed: u64,
+    },
     /// Experimental complete signed small-curve solve with a process-local GPU baby table
     #[cfg(feature = "cuda")]
     CudaBsgs(cuda::bsgs::Args),
@@ -144,8 +157,11 @@ enum Command {
         seconds: u64,
         #[arg(long, default_value_t = 0)]
         device: usize,
-        #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=131072))]
+        #[arg(long, default_value_t = 32768, value_parser = clap::value_parser!(u32).range(128..=262144))]
         gpu_threads: u32,
+        /// Benchmark the ECDLP-80/96 negation-orbit kernel (the one daily ECDLP-96 solves use)
+        #[arg(long)]
+        negation_orbit: bool,
     },
     /// Solve and save a proof locally. Does not submit.
     Solve(SolveArgs),
@@ -1685,7 +1701,7 @@ fn cuda_devices() -> Result<()> {
         unreachable!()
     }
 }
-fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Result<()> {
+fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32, negation_orbit: bool) -> Result<()> {
     require_cuda()?;
     #[cfg(feature = "cuda")]
     {
@@ -1701,7 +1717,7 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
                 gpu_threads,
                 legacy_kernel: false,
                 cubic_orbit: false,
-                negation_orbit: false,
+                negation_orbit,
                 walk_nonce: None,
                 dp_bits: cuda::default_dp(cid),
                 seed: 42,
@@ -1717,13 +1733,13 @@ fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32) -> Res
         }
         println!(
             "{}",
-            serde_json::json!({"curve":curve,"backend":"cuda-mont96-v2","device":device,"gpu_threads":gpu_threads,"walks":gpu_threads*8,"ops":stats.ops,"compute_ms":stats.compute_ms,"setup_ms":stats.setup_ms,"search_ms":stats.search_ms,"search_ops":stats.search_ops,"ops_per_second":stats.search_ops as f64/(stats.search_ms as f64/1000.).max(1e-6),"end_to_end_ops_per_second":stats.ops as f64/(stats.compute_ms as f64/1000.).max(1e-6),"rate_scope":"search loop including transfers and DP processing; excludes setup and final checkpoint","dps":stats.dps,"recovered":stats.scalar.is_some(),"reason":stats.reason,"kernel_only":true})
+            serde_json::json!({"curve":curve,"backend":"cuda-mont96-v2","negation_orbit":negation_orbit,"device":device,"gpu_threads":gpu_threads,"walks":gpu_threads*8,"walks_per_cuda_thread":std::env::var("ECDLP_CUDA_WALKS_PER_THREAD").unwrap_or_else(|_|"1".into()),"x2_variant":std::env::var("ECDLP_CUDA_X2_VARIANT").unwrap_or_default(),"ops":stats.ops,"compute_ms":stats.compute_ms,"setup_ms":stats.setup_ms,"search_ms":stats.search_ms,"search_ops":stats.search_ops,"ops_per_second":stats.search_ops as f64/(stats.search_ms as f64/1000.).max(1e-6),"end_to_end_ops_per_second":stats.ops as f64/(stats.compute_ms as f64/1000.).max(1e-6),"rate_scope":"search loop including transfers and DP processing; excludes setup and final checkpoint","dps":stats.dps,"recovered":stats.scalar.is_some(),"reason":stats.reason,"kernel_only":true})
         );
         Ok(())
     }
     #[cfg(not(feature = "cuda"))]
     {
-        let _ = (curve, seconds, device, gpu_threads);
+        let _ = (curve, seconds, device, gpu_threads, negation_orbit);
         unreachable!()
     }
 }
@@ -1751,6 +1767,11 @@ fn run() -> Result<()> {
         Command::CudaCheck { device } => cuda_check(device),
         Command::CudaDevices => cuda_devices(),
         #[cfg(feature = "cuda")]
+        Command::CudaMontDiff { device, cpu_only, pairs, seed } => {
+            println!("{}", cuda::mont_diff_check((!cpu_only).then_some(device), pairs, seed)?);
+            Ok(())
+        }
+        #[cfg(feature = "cuda")]
         Command::CudaBsgs(args) => cuda::bsgs::run(args),
         #[cfg(feature = "cuda")]
         Command::CudaPrecomputed(args) => cuda::precomp::run(args),
@@ -1770,7 +1791,8 @@ fn run() -> Result<()> {
             seconds,
             device,
             gpu_threads,
-        } => bench_cuda(&curve, seconds, device, gpu_threads),
+            negation_orbit,
+        } => bench_cuda(&curve, seconds, device, gpu_threads, negation_orbit),
         #[cfg(feature = "char3-qpa")]
         Command::Char3Preload {
             curve,

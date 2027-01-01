@@ -9,6 +9,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/cuda/shared_kernel_helpers.cu");
     println!("cargo:rerun-if-changed=src/cuda/bsgs_kernel.cu");
     println!("cargo:rerun-if-changed=src/cuda/l2_kernel.cu");
+    println!("cargo:rerun-if-changed=src/cuda/l2x2_kernel.cu");
     println!("cargo:rerun-if-changed=src/cuda/precomp_kernel.cu");
     println!("cargo:rerun-if-changed=src/cuda/precomp_block_inverse.cu");
     println!("cargo:rerun-if-env-changed=ECDLP_TEST_P96_SPECIAL");

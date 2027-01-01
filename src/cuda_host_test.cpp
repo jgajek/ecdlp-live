@@ -68,3 +68,7 @@ extern "C" void host_l2_walk(u32 *states,u32 *prefix,const W *table,const Params
         l2_walk((W*)states,prefix,table,params,output,count,overflow,capacity,threads,iterations,mask);
     }
 }
+extern "C" void host_mont_diff(const U *a,const U *b,U *out,const Params *params,u32 n) {
+    blockDim.x=128;
+    for(u32 i=0;i<n;++i){blockIdx.x=i/128;threadIdx.x=i%128;mont_diff(a,b,out,params,n);}
+}
