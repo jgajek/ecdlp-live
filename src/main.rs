@@ -1701,7 +1701,13 @@ fn cuda_devices() -> Result<()> {
         unreachable!()
     }
 }
-fn bench_cuda(curve: &str, seconds: u64, device: usize, gpu_threads: u32, negation_orbit: bool) -> Result<()> {
+fn bench_cuda(
+    curve: &str,
+    seconds: u64,
+    device: usize,
+    gpu_threads: u32,
+    negation_orbit: bool,
+) -> Result<()> {
     require_cuda()?;
     #[cfg(feature = "cuda")]
     {
@@ -1767,8 +1773,16 @@ fn run() -> Result<()> {
         Command::CudaCheck { device } => cuda_check(device),
         Command::CudaDevices => cuda_devices(),
         #[cfg(feature = "cuda")]
-        Command::CudaMontDiff { device, cpu_only, pairs, seed } => {
-            println!("{}", cuda::mont_diff_check((!cpu_only).then_some(device), pairs, seed)?);
+        Command::CudaMontDiff {
+            device,
+            cpu_only,
+            pairs,
+            seed,
+        } => {
+            println!(
+                "{}",
+                cuda::mont_diff_check((!cpu_only).then_some(device), pairs, seed)?
+            );
             Ok(())
         }
         #[cfg(feature = "cuda")]
