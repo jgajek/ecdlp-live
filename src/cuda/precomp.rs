@@ -10,11 +10,10 @@ const SOURCE_PRECOMP: &str = concat!(
     include_str!("precomp_kernel.cu")
 );
 
-// v0.7.90's public walk differs from SOURCE_PRECOMP only in field-subtraction
-// implementation. Its identity hashed include_str! bytes, which were CRLF on
-// Windows and LF on Linux; the explicit separators were LF on both. Rebuild
-// both exact source variants from pinned Git blobs before accepting old caches.
-fn v90_source(windows_lines: bool) -> String {
+// Older cache identities hashed include_str! bytes, which were CRLF on Windows
+// and LF on Linux; the explicit separators were LF on both. Rebuild both exact
+// source variants from pinned Git blobs before accepting an older cache.
+fn legacy_source(kernel: &str, helpers: &str, precomp: &str, windows_lines: bool) -> String {
     fn lines(source: &str, windows_lines: bool) -> String {
         let normalized = source.replace("\r\n", "\n");
         if windows_lines {
@@ -25,15 +24,27 @@ fn v90_source(windows_lines: bool) -> String {
     }
     format!(
         "{}\n{}\n{}",
-        lines(include_str!("compat/v0_7_90/cuda_kernel.cu"), windows_lines),
-        lines(
-            include_str!("compat/v0_7_90/shared_kernel_helpers.cu"),
-            windows_lines
-        ),
-        lines(
-            include_str!("compat/v0_7_90/precomp_kernel.cu"),
-            windows_lines
-        )
+        lines(kernel, windows_lines),
+        lines(helpers, windows_lines),
+        lines(precomp, windows_lines)
+    )
+}
+
+fn v90_source(windows_lines: bool) -> String {
+    legacy_source(
+        include_str!("compat/v0_7_90/cuda_kernel.cu"),
+        include_str!("compat/v0_7_90/shared_kernel_helpers.cu"),
+        include_str!("compat/v0_7_90/precomp_kernel.cu"),
+        windows_lines,
+    )
+}
+
+fn v99_source(windows_lines: bool) -> String {
+    legacy_source(
+        include_str!("compat/v0_7_99/cuda_kernel.cu"),
+        include_str!("compat/v0_7_99/shared_kernel_helpers.cu"),
+        include_str!("compat/v0_7_99/precomp_kernel.cu"),
+        windows_lines,
     )
 }
 

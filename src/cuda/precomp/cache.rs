@@ -104,6 +104,21 @@ fn v90_identity(engine: &Prepared, id: CurveId, jumps: &[Walk], windows_lines: b
     )
 }
 
+fn v99_identity(engine: &Prepared, id: CurveId, jumps: &[Walk], windows_lines: bool) -> [u8; 32] {
+    identity_for_source(
+        &engine.reference,
+        IdentityGeometry {
+            goal: engine.goal,
+            slots: engine.slots,
+            dp: engine.dp,
+            value_words: engine.value_words,
+        },
+        id,
+        jumps,
+        &v99_source(windows_lines),
+    )
+}
+
 fn header(identity: [u8; 32], goal: u32, slots: u32, dp: u32) -> [u8; HEADER_LEN] {
     let mut bytes = [0u8; HEADER_LEN];
     bytes[..8].copy_from_slice(MAGIC);
@@ -348,6 +363,8 @@ pub(super) fn load(engine: &mut Prepared, path: &Path, id: CurveId, jumps: &[Wal
         identity(engine, id, jumps),
         v90_identity(engine, id, jumps, false),
         v90_identity(engine, id, jumps, true),
+        v99_identity(engine, id, jumps, false),
+        v99_identity(engine, id, jumps, true),
     ];
     let selected = compatible_identity(actual, &candidates, engine.goal, engine.slots, engine.dp)?;
     load_with_identity(engine, path, selected)
@@ -479,6 +496,8 @@ pub(super) fn load_partial(
         identity(engine, id, jumps),
         v90_identity(engine, id, jumps, false),
         v90_identity(engine, id, jumps, true),
+        v99_identity(engine, id, jumps, false),
+        v99_identity(engine, id, jumps, true),
     ];
     let mut candidates = Vec::new();
     let mut saw_progress = false;
@@ -707,6 +726,54 @@ mod tests {
         let mut damaged = archived;
         damaged[8] ^= 1;
         assert!(compatible_identity(damaged, &candidates, 1 << 29, 1 << 30, 20).is_err());
+    }
+
+    #[test]
+    fn v99_source_reproduces_complete_workstation_p96_identity() {
+        // Header of the v0.7.99 cache that the RTX 4090 verified and loaded
+        // with 536,870,912 endpoints on January 2, 2027.
+        let reference = Reference::new(CurveId::Ecdlp96).unwrap();
+        let entries = jumps(&reference);
+        let geometry = IdentityGeometry {
+            goal: 1 << 29,
+            slots: 1 << 30,
+            dp: 20,
+            value_words: 3,
+        };
+        let old = identity_for_source(
+            &reference,
+            geometry,
+            CurveId::Ecdlp96,
+            &entries,
+            &v99_source(true),
+        );
+        assert_eq!(
+            hex::encode(old),
+            "ee7691396ba48d6c9725c4d3b804beec0a139eb09f14192656334f427adafdad"
+        );
+        let candidates = [
+            identity_for_source(
+                &reference,
+                geometry,
+                CurveId::Ecdlp96,
+                &entries,
+                SOURCE_PRECOMP,
+            ),
+            identity_for_source(
+                &reference,
+                geometry,
+                CurveId::Ecdlp96,
+                &entries,
+                &v99_source(false),
+            ),
+            old,
+        ];
+        let archived = header(old, 1 << 29, 1 << 30, 20);
+        assert_eq!(
+            compatible_identity(archived, &candidates, 1 << 29, 1 << 30, 20).unwrap(),
+            old
+        );
+        assert!(compatible_identity(archived, &candidates, 1 << 29, 1 << 30, 21).is_err());
     }
 
     #[test]

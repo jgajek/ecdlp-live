@@ -2,7 +2,7 @@
 
 ecdlp-live is a community client for the public mathematics challenges at [ecdlp.live](https://ecdlp.live/how-it-works). It runs locally on a CPU or, with the optional CUDA build, an NVIDIA GPU.
 
-The [latest release](https://github.com/jgajek/ecdlp-live/releases/latest) is [v0.7.102](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.102) as of this revision. The catalog lists 47 curves. The [support table](#which-algorithms-are-ready) distinguishes completed runs from partial implementations and untested cases.
+The [latest release](https://github.com/jgajek/ecdlp-live/releases/latest) is [v0.7.103](https://github.com/jgajek/ecdlp-live/releases/tag/v0.7.103) as of this revision. The catalog lists 47 curves. The [support table](#which-algorithms-are-ready) distinguishes completed runs from partial implementations and untested cases.
 
 [Challenge overview](#what-are-we-trying-to-solve) · [Technical guide](docs/technical.md) · [Credits and provenance](#credits-and-provenance)
 
