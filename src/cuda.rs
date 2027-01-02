@@ -71,16 +71,25 @@ fn x2_kernels() -> std::result::Result<Arc<Ptx>, String> {
 /// caps) and "_noshare" (uncapped, one inversion per batch instead of a
 /// shared one).
 pub(crate) const X2_VARIANTS: [&str; 5] = ["", "_r96", "_r128", "_r160", "_noshare"];
-/// Opt-in: ECDLP_CUDA_WALKS_PER_THREAD=2 selects the x2 kernels for the plain
-/// and negation-orbit L2 walks; ECDLP_CUDA_X2_VARIANT=r96|r128|r160|noshare
-/// picks a variant (default uncapped). Returns the kernel-name suffix.
-pub(crate) fn x2_selection() -> Result<Option<&'static str>> {
-    match std::env::var("ECDLP_CUDA_WALKS_PER_THREAD").as_deref() {
-        Err(_) | Ok("") | Ok("1") => return Ok(None),
-        Ok("2") => {}
-        Ok(v) => return Err(format!("ECDLP_CUDA_WALKS_PER_THREAD must be 1 or 2, not {v}").into()),
+/// Plain and negation-orbit L2 walks use two batches per CUDA thread by default.
+/// ECDLP_CUDA_WALKS_PER_THREAD=1 selects the original one-batch kernel;
+/// ECDLP_CUDA_X2_VARIANT=r96|r128|r160|noshare selects an x2 variant.
+fn select_x2(mode: Option<&str>, variant: &str, supported: bool) -> Result<Option<&'static str>> {
+    match mode {
+        None | Some("") if !supported => return Ok(None),
+        None | Some("") | Some("2") => {}
+        Some("1") => return Ok(None),
+        Some(v) => {
+            return Err(format!("ECDLP_CUDA_WALKS_PER_THREAD must be 1 or 2, not {v}").into())
+        }
     }
-    let v = std::env::var("ECDLP_CUDA_X2_VARIANT").unwrap_or_default();
+    if !supported {
+        return Err(
+            "ECDLP_CUDA_WALKS_PER_THREAD=2 supports only the plain and negation-orbit L2 walks"
+                .into(),
+        );
+    }
+    let v = variant;
     let want = if v.is_empty() {
         String::new()
     } else {
@@ -92,6 +101,12 @@ pub(crate) fn x2_selection() -> Result<Option<&'static str>> {
         .find(|s| *s == want)
         .map(Some)
         .ok_or_else(|| format!("unknown ECDLP_CUDA_X2_VARIANT {v}").into())
+}
+
+pub(crate) fn x2_selection(supported: bool) -> Result<Option<&'static str>> {
+    let mode = std::env::var("ECDLP_CUDA_WALKS_PER_THREAD");
+    let variant = std::env::var("ECDLP_CUDA_X2_VARIANT").unwrap_or_default();
+    select_x2(mode.as_deref().ok(), &variant, supported)
 }
 fn x2_launch(threads: u32) -> LaunchConfig {
     LaunchConfig {
@@ -2014,35 +2029,29 @@ pub fn solve(id: CurveId, target: &Point, o: Options<'_>) -> Result<Stats> {
             "L2"
         }
     );
-    let x2_kernel =
-        match x2_selection()? {
-            Some(suffix)
-                if !o.legacy_kernel && orbit.as_ref().is_none_or(CubicOrbit::negation_only) =>
-            {
-                let name = format!(
-                    "l2_walk{}_x2{suffix}",
-                    if orbit.is_some() {
-                        "_negation_orbit"
-                    } else {
-                        ""
-                    }
-                );
-                let f = d.x2_function(&name)?;
-                eprintln!(
+    let x2_supported = !o.legacy_kernel && orbit.as_ref().is_none_or(CubicOrbit::negation_only);
+    let x2_kernel = match x2_selection(x2_supported)? {
+        Some(suffix) => {
+            let name = format!(
+                "l2_walk{}_x2{suffix}",
+                if orbit.is_some() {
+                    "_negation_orbit"
+                } else {
+                    ""
+                }
+            );
+            let f = d.x2_function(&name)?;
+            eprintln!(
                 "opt4: {name} ({} registers, {} local bytes), {} CUDA threads for {} walk columns",
                 f.num_regs()?,
                 f.local_size_bytes()?,
                 o.gpu_threads.div_ceil(2),
                 o.gpu_threads
             );
-                Some(f)
-            }
-            Some(_) => return Err(
-                "ECDLP_CUDA_WALKS_PER_THREAD=2 supports only the plain and negation-orbit L2 walks"
-                    .into(),
-            ),
-            None => None,
-        };
+            Some(f)
+        }
+        None => None,
+    };
     let base_table = r.table(target, o.seed);
     let table_data = match &orbit {
         Some(orbit) => orbit.phase_table(&r, &base_table)?,

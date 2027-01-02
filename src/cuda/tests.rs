@@ -1,6 +1,17 @@
 use super::*;
 
 #[test]
+fn two_walk_selection_defaults_to_supported_l2_only() {
+    assert_eq!(select_x2(None, "", true).unwrap(), Some(""));
+    assert_eq!(select_x2(None, "", false).unwrap(), None);
+    assert_eq!(select_x2(Some("1"), "", true).unwrap(), None);
+    assert_eq!(select_x2(Some("2"), "r96", true).unwrap(), Some("_r96"));
+    assert!(select_x2(Some("2"), "", false).is_err());
+    assert!(select_x2(Some("3"), "", true).is_err());
+    assert!(select_x2(None, "invalid", true).is_err());
+}
+
+#[test]
 fn dense_small_curve_output_keeps_headroom_without_changing_launch_cadence() {
     assert_eq!(search_output_capacity(131_072, 4), 262_144);
     assert_eq!(search_output_capacity(32_768, 4), CAPACITY);
